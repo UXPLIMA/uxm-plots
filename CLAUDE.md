@@ -77,7 +77,10 @@ Each item names the guard that fails the build. The guards are in
 - Every public method validates its input at entry.
 - Every user-facing string is a key in `application/message/Keys.java`, and the key
   carries its own English default.
-- Every command can be renamed, aliased, or disabled in `commands.conf`.
+- Every command can be renamed, aliased, or disabled in `commands.conf`. A handler
+  carries `@FromConfig`, **never** `@Command`: uxmLib keeps a declared annotation over a
+  produced one, so a handler with both would read the file and then ignore it.
+  `CommandRenameTest` proves the value reaches the built node. Keep that test.
 - Every configuration file is read into a typed record and swapped in as one snapshot.
 - Every map keyed by player is a `ConcurrentHashMap` holding an immutable value, and
   it is mutated only through `compute` or `computeIfAbsent`.
