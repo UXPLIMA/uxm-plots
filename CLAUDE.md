@@ -26,10 +26,12 @@
 - **Paper 26.2** through `compileOnly`. Never shade `paper-api`. Never shade
   Adventure or Kyori: Paper bundles them, and relocating them breaks the server.
 - **uxmLib**, taken as **individual modules**, never `uxmlib-all`. That artifact
-  is the shaded standalone plugin jar, and its relocated internals leak into the
-  signatures a consumer must name. The version is in `gradle/libs.versions.toml`,
-  which is the one place it is written. This line said 0.5.0 while the build was on
-  0.46.0: a number in prose goes stale the day after somebody writes it. See
+  is the aggregate of every module, so a plugin that takes it ships classes it
+  never calls and rebuilds on a change to a module it does not use. The shaded jar
+  is a separate artifact under the `standalone` classifier. The version is in
+  `gradle/libs.versions.toml`, which is the one place it is written. This line said
+  0.5.0 while the build was on 0.46.0: a number in prose goes stale the day after
+  somebody writes it. See
   `docs/02-build.md`.
 - **Gradle 9, Kotlin DSL.** Groovy DSL is forbidden. Convention plugin in `buildSrc`.
   `gradle/libs.versions.toml` is the only place a version is written.

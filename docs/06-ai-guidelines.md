@@ -26,8 +26,8 @@ this repository already departs from them in three places, each for a stated rea
   without review.
 - The version catalog is never copied into a document. uxmEssentials keeps a second copy in
   `docs/04-build.md`, and the copy fell six months behind.
-- uxmLib is taken as individual modules. `uxmlib-all` leaks its relocated internals into a
-  consumer's signatures.
+- uxmLib is taken as individual modules. `uxmlib-all` is the aggregate of every one of
+  them, and a plugin that takes it ships classes it never calls.
 
 When you find a better way, propose it with the reason. Do not copy a pattern because it is
 there.
