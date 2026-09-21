@@ -1,0 +1,248 @@
+package com.uxplima.plots.adapter.outbound;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.application.port.RatingRepository;
+import com.uxplima.plots.application.port.VisitRepository;
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.PlotTag;
+import com.uxplima.plots.domain.Rating;
+import com.uxplima.plots.domain.Stars;
+import com.uxplima.plots.domain.TrustGrade;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What this plugin says about a plot, in the one vocabulary a window and a scoreboard share.
+ *
+ * <p>The case that matters most is the unrated plot. Nought out of five reads as bad and an unrated plot is
+ * unseen, which is the opposite thing, so it has to come back empty and let whatever draws it decide. The
+ * others are about a free plot still answering where it is, because the panel is drawn on free plots.
+ */
+final class PlotWordsTest {
+
+    private static final Instant CLAIMED = Instant.parse("2026-09-01T12:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
+
+    private final UUID owner = UUID.randomUUID();
+    private final UUID friend = UUID.randomUUID();
+    private final UUID stranger = UUID.randomUUID();
+    private final PlotId id = PlotId.of("creative", 3, 4);
+
+    private final InMemoryPlots plots = new InMemoryPlots();
+    private final InMemoryRatings ratings = new InMemoryRatings();
+    private final InMemoryVisits visits = new InMemoryVisits();
+
+    private final PlotWords words = new PlotWords(
+            new PlotCardSource(
+                    plots,
+                    new PlotScores(
+                            ratings,
+                            () -> new PluginSettings.RatingRules(
+                                    java.time.Duration.ofSeconds(30),
+                                    java.time.Duration.ofHours(1),
+                                    java.time.Duration.ofDays(7),
+                                    5,
+                                    3.0d),
+                            Clock.fixed(NOW, ZoneOffset.UTC)),
+                    visits,
+                    who -> who.equals(owner) ? "Ayse" : "Somebody"),
+            plots,
+            Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @Nested
+    @DisplayName("a claimed plot")
+    final class Claimed {
+
+        @Test
+        @DisplayName("answers every name the vocabulary offers")
+        void answersEveryName() {
+            plots.given(Plot.claimedBy(id, owner, CLAIMED)
+                    .renamedTo(PlotName.of("Cathedral", 32))
+                    .withMember(friend, java.util.Set.of(TrustGrade.BUILD))
+                    .withBan(stranger));
+            ratings.given(new Rating(id, friend, new Stars(4), NOW));
+            visits.given(id, 7);
+
+            assertThat(words.of(id, "plot_id")).isEqualTo("creative:3;4");
+            assertThat(words.of(id, "plot_world")).isEqualTo("creative");
+            assertThat(words.of(id, "plot_owner")).isEqualTo("Ayse");
+            assertThat(words.of(id, "plot_name")).isEqualTo("Cathedral");
+            assertThat(words.of(id, "plot_members")).isEqualTo("1");
+            assertThat(words.of(id, "plot_banned")).isEqualTo("1");
+            assertThat(words.of(id, "plot_rating")).isEqualTo("4.0");
+            assertThat(words.of(id, "plot_votes")).isEqualTo("1");
+            assertThat(words.of(id, "plot_visits")).isEqualTo("7");
+            assertThat(words.of(id, "plot_age_days")).isEqualTo("20");
+        }
+
+        @Test
+        @DisplayName("writes its tags in one order, separated the same way everywhere")
+        void writesItsTags() {
+            Plot plot = Plot.claimedBy(id, owner, CLAIMED);
+            plots.given(plot.withListing(
+                    plot.listing().withTag(new PlotTag("redstone")).withTag(new PlotTag("medieval"))));
+
+            assertThat(words.of(id, "plot_tags")).isEqualTo("medieval, redstone");
+        }
+
+        @Test
+        @DisplayName("says nothing rather than nought out of five when nobody has rated it")
+        void saysNothingAboutAnUnratedPlot() {
+            plots.given(Plot.claimedBy(id, owner, CLAIMED));
+
+            // Nought out of five reads as bad. An unrated plot is unseen, which is the opposite thing, and
+            // a placeholder cannot know the reader's language well enough to write a word for it.
+            assertThat(words.of(id, "plot_rating")).isEmpty();
+            assertThat(words.of(id, "plot_votes")).isEqualTo("0");
+        }
+    }
+
+    @Nested
+    @DisplayName("a free plot")
+    final class Free {
+
+        @Test
+        @DisplayName("still says where it is, because the panel is drawn on free plots too")
+        void saysWhereItIs() {
+            assertThat(words.of(id, "plot_id")).isEqualTo("creative:3;4");
+            assertThat(words.of(id, "plot_world")).isEqualTo("creative");
+        }
+
+        @Test
+        @DisplayName("says nothing about a claim it does not have")
+        void saysNothingAboutAClaim() {
+            for (String name : words.names()) {
+                if (PlotWords.WITHOUT_A_CLAIM.contains(name)) {
+                    continue;
+                }
+                assertThat(words.of(id, name)).describedAs("%s", name).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("answers nothing for a name it does not know, rather than throwing at a scoreboard")
+    void answersNothingForAnUnknownName() {
+        plots.given(Plot.claimedBy(id, owner, CLAIMED));
+
+        assertThat(words.of(id, "plot_vibes")).isEmpty();
+    }
+
+    /** The three stores, in maps. A card is built from all three, so a fake of one would say nothing. */
+    private static final class InMemoryPlots implements PlotRepository {
+
+        private final java.util.Map<PlotId, Plot> rows = new java.util.LinkedHashMap<>();
+
+        void given(Plot plot) {
+            rows.put(plot.id(), plot);
+        }
+
+        @Override
+        public Optional<Plot> find(PlotId plot) {
+            return Optional.ofNullable(rows.get(plot));
+        }
+
+        @Override
+        public List<Plot> all() {
+            return List.copyOf(rows.values());
+        }
+
+        @Override
+        public List<Plot> ownedBy(UUID who) {
+            return List.of();
+        }
+
+        @Override
+        public int countIn(UUID who, String world) {
+            return 0;
+        }
+
+        @Override
+        public int countEverywhere(UUID who) {
+            return 0;
+        }
+
+        @Override
+        public void save(Plot plot) {
+            rows.put(plot.id(), plot);
+        }
+
+        @Override
+        public void delete(PlotId plot) {
+            rows.remove(plot);
+        }
+    }
+
+    private static final class InMemoryRatings implements RatingRepository {
+
+        private final List<Rating> rows = new java.util.ArrayList<>();
+
+        void given(Rating rating) {
+            rows.add(rating);
+        }
+
+        @Override
+        public Optional<Rating> find(PlotId plot, UUID voter) {
+            return rows.stream()
+                    .filter(rating ->
+                            rating.plot().equals(plot) && rating.voter().equals(voter))
+                    .findFirst();
+        }
+
+        @Override
+        public List<Rating> of(PlotId plot) {
+            return rows.stream().filter(rating -> rating.plot().equals(plot)).toList();
+        }
+
+        @Override
+        public void save(Rating rating) {
+            rows.add(rating);
+        }
+
+        @Override
+        public void forget(PlotId plot) {
+            rows.removeIf(rating -> rating.plot().equals(plot));
+        }
+    }
+
+    private static final class InMemoryVisits implements VisitRepository {
+
+        private final java.util.Map<PlotId, Integer> rows = new java.util.LinkedHashMap<>();
+
+        void given(PlotId plot, int visitors) {
+            rows.put(plot, visitors);
+        }
+
+        @Override
+        public void record(PlotId plot, UUID visitor, Instant when) {
+            rows.merge(plot, 1, Integer::sum);
+        }
+
+        @Override
+        public int visitorsOf(PlotId plot) {
+            return rows.getOrDefault(plot, 0);
+        }
+
+        @Override
+        public Optional<Instant> lastVisit(PlotId plot, UUID visitor) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void forget(PlotId plot) {
+            rows.remove(plot);
+        }
+    }
+}

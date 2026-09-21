@@ -25,6 +25,7 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
@@ -49,7 +50,9 @@ import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
+import com.uxplima.plots.adapter.outbound.PlotPlaceholders;
 import com.uxplima.plots.adapter.outbound.PlotScores;
+import com.uxplima.plots.adapter.outbound.PlotWords;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
@@ -100,6 +103,8 @@ import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
+import com.uxplima.uxmlib.hook.placeholder.PlaceholderExpansions;
+import com.uxplima.uxmlib.hook.placeholder.PlaceholderRegistry;
 import com.uxplima.uxmlib.menu.MenuBasics;
 import com.uxplima.uxmlib.menu.Menus;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
@@ -217,6 +222,12 @@ final class PluginModule {
 
     private @Nullable BrowsePlots browse;
 
+    /** What this plugin can say about a plot, which the windows write and the placeholders answer. */
+    private @Nullable PlotWords vocabulary;
+
+    /** How the expansion is taken down again, held so a reload does not leave two of them. */
+    private @Nullable Runnable unpublish;
+
     private @Nullable GalleryMenu gallery;
 
     private @Nullable Guestbook guestbook;
@@ -333,6 +344,11 @@ final class PluginModule {
                 Objects.requireNonNull(visits, "visits"),
                 Objects.requireNonNull(notes, "notes"),
                 Objects.requireNonNull(tips, "tips"));
+        this.vocabulary = new PlotWords(
+                holding(new PlotCardSource(
+                        repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)),
+                repository,
+                Clock.systemUTC());
         PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
         // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places
         // for the money to move in a different order from the claim being written.
@@ -361,8 +377,7 @@ final class PluginModule {
                                         .secondsIn(player, plot),
                                 Clock.systemUTC()),
                         new SetListing(repository),
-                        holding(new BrowsePlots(holding(new PlotCardSource(
-                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)))),
+                        holding(new BrowsePlots(Objects.requireNonNull(cards, "cards"))),
                         pricing,
                         holding(new Guestbook(
                                 repository,
@@ -465,8 +480,8 @@ final class PluginModule {
         PlotSnapshots taking = Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands");
         // Every word a tile writes is answered once for every window of this plugin, so the panel and a
         // gallery row cannot mean two different things by plot_owner.
-        PlotCardSource source = Objects.requireNonNull(cards, "the cards are built while the commands are");
-        new PlotTokens(source, repository, Clock.systemUTC()).register(bindings);
+        new PlotTokens(Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"))
+                .register(bindings);
         this.panel = new PlotPanel(
                 bindings,
                 open,
@@ -698,6 +713,28 @@ final class PluginModule {
 
         registerCommands(scheduler, messages, choices, repository, limits, directory, locations);
         installMenus(scheduler, messages, repository, directory);
+        publishPlaceholders(repository, limits, standing);
+    }
+
+    /**
+     * Offer what this plugin knows to PlaceholderAPI, when that plugin is there.
+     *
+     * <p>The library owns the expansion and only touches PlaceholderAPI when it is installed, so this is
+     * not guarded here and nothing loads early because of it. The way to take it down again is held, so a
+     * reload does not leave a second expansion beside the first.
+     */
+    private void publishPlaceholders(SqlPlotRepository repository, PlotLimits limits, Standing standing) {
+        this.unpublish = PlaceholderExpansions.registered(
+                        PlotPlaceholders.IDENTIFIER,
+                        new PlaceholderRegistry()
+                                .fallback(new PlotPlaceholders(
+                                        Objects.requireNonNull(vocabulary, "the vocabulary is built with the commands"),
+                                        standing,
+                                        repository,
+                                        limits)),
+                        "UXPLIMA",
+                        plugin.getPluginMeta().getVersion())
+                .orElse(null);
     }
 
     /**
@@ -727,6 +764,7 @@ final class PluginModule {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
                 }),
+                PluginHealth.placeholders(() -> unpublish != null),
                 PluginHealth.currencies(
                         () -> {
                             CurrencyFiles held = money;
@@ -762,6 +800,10 @@ final class PluginModule {
      * not a task that runs while the server is already tearing the plugin down.
      */
     void shutdown() {
+        if (unpublish != null) {
+            unpublish.run();
+            unpublish = null;
+        }
         if (menuClicks != null) {
             menuClicks.uninstall();
             menuClicks = null;

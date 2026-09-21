@@ -176,6 +176,22 @@ public final class PluginHealth {
         return check("tips", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
     }
 
+    /**
+     * Whether anybody is listening to what this plugin says about a plot.
+     *
+     * <p>A warning rather than a failure. Our placeholders read as nothing when PlaceholderAPI is not on
+     * the server, every other part of the plugin works, and nothing else anywhere shows it: an operator
+     * whose scoreboard is blank has no way to tell that from a placeholder they spelled wrong.
+     */
+    public static HealthCheck placeholders(BooleanSupplier published) {
+        return check(
+                "placeholders",
+                () -> published.getAsBoolean()
+                        ? HealthResult.ok("published")
+                        : HealthResult.warn("PlaceholderAPI is not on this server, so our placeholders publish"
+                                + " nothing: every other part of the plugin works"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

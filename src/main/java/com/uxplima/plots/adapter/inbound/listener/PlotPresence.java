@@ -75,8 +75,8 @@ public final class PlotPresence implements Listener, Standing {
         return Math.max(0L, Duration.between(here.since(), clock.instant()).toSeconds());
     }
 
-    /** The plot somebody is standing in, when they are in one. */
-    public Optional<PlotId> plotOf(UUID player) {
+    @Override
+    public Optional<PlotId> at(UUID player) {
         return Optional.ofNullable(standing.get(player)).map(Where::plot);
     }
 

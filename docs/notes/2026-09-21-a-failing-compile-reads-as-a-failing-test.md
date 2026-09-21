@@ -38,3 +38,22 @@ not compile. The shapes differ and the lesson does not.
 `EveryPortMethodIsCalledTest`, which is worth having and found a real defect on its first honest
 run: `RatingRepository.forget` and `VisitRepository.forget` had shipped with no caller, so
 abandoning a plot left its ratings and its visits behind for whoever claimed the square next.
+
+## The third and fourth times, 2026-09-21
+
+Twice more the same day, and each with a different task stopping the build before the tests ran.
+
+- `compileTestJava` failed on `StringSplitter`, which is what this note was written for.
+- `spotlessJavaCheck` failed because a line grew past the width after an edit, and the build stopped
+  at formatting. Same symptom exactly: the old XML sat there and read as one failing guard.
+
+The rule that would have caught all four, written as a command rather than as a resolution:
+
+```
+./gradlew build -q > /tmp/build.log 2>&1; code=$?; echo "build exit=$code"
+[ $code -ne 0 ] && grep -E "Task :.*FAILED|error:" /tmp/build.log | head -5
+```
+
+**Print the exit code, then the failing task, and only then the test results.** A results scan on its
+own cannot tell a run that failed a test from a run that never reached one, and the second is more
+common than the first.

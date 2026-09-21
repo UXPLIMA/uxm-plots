@@ -22,4 +22,13 @@ public interface Standing {
 
     /** Everybody who is standing in a plot right now, and which one. */
     Map<UUID, PlotId> everyone();
+
+    /**
+     * Which plot {@code player} is standing in, when they are in one.
+     *
+     * <p>A map read and never a question for the server. A scoreboard asks this several times a second for
+     * every player on it, from whatever thread it happens to be on, and a plugin that answered by reading a
+     * player's location would throw the moment two of them were in different regions.
+     */
+    java.util.Optional<PlotId> at(UUID player);
 }

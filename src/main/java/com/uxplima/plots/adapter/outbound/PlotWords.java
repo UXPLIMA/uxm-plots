@@ -1,0 +1,138 @@
+package com.uxplima.plots.adapter.outbound;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.PlotTag;
+import com.uxplima.plots.domain.gallery.GalleryCard;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * What this plugin can say about a plot, in one vocabulary.
+ *
+ * <p>Two things ask: a tile in a window, and a placeholder on somebody's scoreboard. They are the same
+ * question asked from two places, and a plugin that answered them separately would be a plugin where
+ * {@code plot_rating} on a panel and {@code %uxmplots_plot_rating%} on a scoreboard showed different
+ * numbers. That has happened in this market and it is the kind of bug nobody reports because everybody
+ * assumes they misread it.
+ *
+ * <p>The names and the answers are one structure rather than a list beside a switch. A list can gain a name
+ * the switch does not answer, and a switch can answer a name the list does not offer; a map cannot do
+ * either.
+ *
+ * <p>Everything is read from memory. A scoreboard asks several times a second per player, from whatever
+ * thread it is on, so nothing here may touch a disk, a network or the server.
+ */
+@NullMarked
+public final class PlotWords {
+
+    /** What a plot with no claim still answers: where it is. Everything else is a fact about a claim. */
+    public static final List<String> WITHOUT_A_CLAIM = List.of("plot_id", "plot_world");
+
+    private static final String NOBODY = "0";
+
+    /** What separates one tag from the next on a line. */
+    private static final String TAG_SEPARATOR = ", ";
+
+    private final PlotCardSource cards;
+    private final PlotRepository plots;
+    private final Clock clock;
+    private final Map<String, Function<GalleryCard, String>> answers;
+
+    public PlotWords(PlotCardSource cards, PlotRepository plots, Clock clock) {
+        this.cards = Objects.requireNonNull(cards, "cards");
+        this.plots = Objects.requireNonNull(plots, "plots");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.answers = built();
+    }
+
+    /** Every name this plugin answers about a plot, in the order they are worth reading. */
+    public List<String> names() {
+        return List.copyOf(answers.keySet());
+    }
+
+    /** What {@code name} says about {@code card}, or empty when it is not a name this plugin knows. */
+    public String of(GalleryCard card, String name) {
+        Objects.requireNonNull(card, "card");
+        Objects.requireNonNull(name, "name");
+        Function<GalleryCard, String> answer = answers.get(name);
+        return answer == null ? "" : answer.apply(card);
+    }
+
+    /** The same, for a plot rather than a card, which is how a window opened on a free plot asks. */
+    public String of(PlotId plot, String name) {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(name, "name");
+        if (WITHOUT_A_CLAIM.contains(name)) {
+            return "plot_id".equals(name) ? plot.toString() : plot.world();
+        }
+        return cards.of(plot).map(card -> of(card, name)).orElse("");
+    }
+
+    /** One plot as a card, which is what a window opened on a plot id needs before it can ask anything. */
+    public Optional<GalleryCard> cardOf(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return cards.of(plot);
+    }
+
+    private Map<String, Function<GalleryCard, String>> built() {
+        Map<String, Function<GalleryCard, String>> map = new LinkedHashMap<>();
+        map.put("plot_id", card -> card.id().toString());
+        map.put("plot_world", card -> card.id().world());
+        map.put("plot_owner", GalleryCard::ownerName);
+        map.put("plot_name", card -> card.displayName().map(PlotName::value).orElse(""));
+        map.put(
+                "plot_members",
+                card -> countOf(card.id(), plot -> plot.members().size()));
+        map.put("plot_banned", card -> countOf(card.id(), plot -> plot.banned().size()));
+        map.put("plot_rating", PlotWords::rating);
+        map.put("plot_votes", card -> String.valueOf(card.score().votes()));
+        map.put("plot_visits", card -> String.valueOf(card.visitors()));
+        map.put(
+                "plot_tags",
+                card -> card.listing().tags().stream().map(PlotTag::id).collect(Collectors.joining(TAG_SEPARATOR)));
+        map.put(
+                "plot_age_days",
+                card -> String.valueOf(
+                        Duration.between(card.claimedAt(), clock.instant()).toDays()));
+        // Kept in the order it was written rather than copied into an immutable map, because Map.copyOf
+        // salts its walk order per run and this list is what a window and a set of docs are read in.
+        return java.util.Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * The average, or nothing when nobody has said anything.
+     *
+     * <p>Empty rather than a zero. A plot drawn as nought out of five reads as bad, and a plot nobody has
+     * rated is not bad: it is unseen, which is the opposite thing. Whatever draws it decides what to put in
+     * its place, because only it knows the reader's language.
+     */
+    private static String rating(GalleryCard card) {
+        // One place. A rating reads 4.3 and not 4.2857142857, which is a number nobody asked for.
+        return card.score().rated()
+                ? String.format(Locale.ROOT, "%.1f", card.score().average())
+                : "";
+    }
+
+    /**
+     * A count off the plot itself.
+     *
+     * <p>Two names are not on the card and should not be: how many people are trusted on a plot is worth
+     * one lookup when somebody asks about that plot, and putting it on every card would read the member
+     * list of every claimed plot on the server to draw nine tiles.
+     */
+    private String countOf(PlotId id, java.util.function.ToIntFunction<com.uxplima.plots.domain.Plot> how) {
+        return plots.find(id).map(plot -> String.valueOf(how.applyAsInt(plot))).orElse(NOBODY);
+    }
+}

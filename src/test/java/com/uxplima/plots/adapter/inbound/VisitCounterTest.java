@@ -162,6 +162,11 @@ final class VisitCounterTest {
         public Map<UUID, PlotId> everyone() {
             return Map.copyOf(where);
         }
+
+        @Override
+        public java.util.Optional<PlotId> at(UUID player) {
+            return java.util.Optional.ofNullable(where.get(player));
+        }
     }
 
     private static final class FakePlots implements PlotRepository {
