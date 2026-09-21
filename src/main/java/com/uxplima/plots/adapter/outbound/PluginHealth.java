@@ -39,6 +39,21 @@ public final class PluginHealth {
         });
     }
 
+    /**
+     * How many plot worlds were read.
+     *
+     * <p>None is a failure and not a warning. A plot plugin with no world is a plugin whose every command
+     * refuses, and the usual cause is one line in one file rather than anything an operator would look for.
+     */
+    public static HealthCheck worlds(IntSupplier read) {
+        return check("worlds", () -> {
+            int count = read.getAsInt();
+            return count == 0
+                    ? HealthResult.fail("no plot world was read, so every plot command has nowhere to answer about")
+                    : HealthResult.ok(count + " read");
+        });
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

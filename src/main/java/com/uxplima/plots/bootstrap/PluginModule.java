@@ -19,12 +19,19 @@ import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
+import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
+import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
+import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.uxmlib.command.annotation.AnnotatedCommands;
 import com.uxplima.uxmlib.command.annotation.CommandMessages;
 import com.uxplima.uxmlib.command.annotation.ConfiguredCommands;
 import com.uxplima.uxmlib.command.annotation.ParamResolvers;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
+import com.uxplima.uxmlib.config.ClasspathFiles;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
@@ -53,6 +60,9 @@ final class PluginModule {
 
     private static final String MESSAGES = "messages";
 
+    /** Where the plot worlds live, one file per world, named after the world. */
+    private static final String WORLDS = "worlds";
+
     /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
@@ -65,6 +75,8 @@ final class PluginModule {
 
     private final JavaPlugin plugin;
     private final PluginSettings settings;
+
+    private final PlotWorldFiles worlds;
 
     private @Nullable Styler styler;
 
@@ -84,6 +96,45 @@ final class PluginModule {
         extractDefaults(dataFolder);
         this.settings = new PluginSettings(dataFolder.resolve("config.conf"));
         this.languages = readLanguages();
+        this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
+    }
+
+    /**
+     * Say what an operator has to hear once, at the moment it is found.
+     *
+     * <p>A world file that is wrong costs that world and nothing else, and the reason has to reach the
+     * console rather than a thrown exception, because a server has to start on the morning somebody edits
+     * one.
+     */
+    private void sayOnce(String problem) {
+        plugin.getSLF4JLogger().warn(problem);
+    }
+
+    /** The plot worlds this server runs, read from the folder beside the configuration. */
+    PlotWorlds worlds() {
+        return worlds;
+    }
+
+    /**
+     * The generator for a world, or empty when the server is loading a world that is not ours.
+     *
+     * <p>Empty rather than a generator that does nothing: the server reads empty as "use your own", which
+     * is the right answer for every world this plugin was not asked about.
+     *
+     * <p>A world whose file names a block or a biome this server does not have is refused here, by name, and
+     * the world then generates as vanilla. That is loud in the console and visible in the world, which is
+     * better than a plot world silently made of air.
+     */
+    java.util.Optional<PlotChunkGenerator> generatorFor(String world) {
+        return worlds.find(world).flatMap(spec -> {
+            try {
+                return java.util.Optional.of(new PlotChunkGenerator(
+                        TerrainPalette.of(new PlotTerrain(spec)), SingleBiomeProvider.of(spec.biome())));
+            } catch (IllegalArgumentException unknownBlock) {
+                sayOnce("the world " + world + " cannot be generated: " + unknownBlock.getMessage());
+                return java.util.Optional.empty();
+            }
+        });
     }
 
     /** Build the graph and register everything that the server must see. */
@@ -124,7 +175,8 @@ final class PluginModule {
      */
     private java.util.List<com.uxplima.uxmlib.health.HealthCheck> healthChecks() {
         return java.util.List.of(
-                PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()));
+                PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
+                PluginHealth.worlds(worlds::count));
     }
 
     /**
@@ -307,6 +359,11 @@ final class PluginModule {
         mergeShippedConfig(dataFolder);
         saveIfAbsent(dataFolder, "commands.conf");
         saveSharedTheme(dataFolder);
+        // One shipped world, so that a first install has something to generate rather than a folder an
+        // operator has to guess the grammar of.
+        for (String world : ClasspathFiles.list(getClass().getClassLoader(), WORLDS)) {
+            saveIfAbsent(dataFolder, WORLDS + "/" + world);
+        }
         // The language files are discovered in the jar rather than named in a list here. A plugin gains a
         // language by gaining a file, and a list is the one place that gets forgotten when it does.
         LanguageFiles.extractShipped(getClass().getClassLoader(), MESSAGES, dataFolder.resolve(MESSAGES));

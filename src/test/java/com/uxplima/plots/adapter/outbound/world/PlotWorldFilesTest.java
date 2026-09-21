@@ -1,0 +1,160 @@
+package com.uxplima.plots.adapter.outbound.world;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * A world file is written by an operator on a live server, so the cases that matter are the ones where they
+ * got it wrong. Every one of them has to cost that world and nothing else, and every one has to say which
+ * file and what is wrong with it.
+ */
+final class PlotWorldFilesTest {
+
+    private final List<String> problems = new ArrayList<>();
+
+    @Test
+    @DisplayName("a world is read out of the file that is named after it")
+    void aWorldIsReadFromItsFileName(@TempDir Path folder) throws IOException {
+        write(folder, "creative.conf", """
+                plot-size = 32
+                road-size = 4
+                bottom-y = -64
+                layers = ["bedrock 1", "stone 3", "grass_block 1"]
+                walls { body = "smooth_stone", unclaimed-top = "stone_slab", claimed-top = "brick_slab" }
+                road-material = "smooth_stone_slab"
+                biome = "plains"
+                max-plots-per-player = 5
+                """);
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(problems).isEmpty();
+        assertThat(files.count()).isEqualTo(1);
+        PlotWorldSpec world = files.find("creative").orElseThrow();
+        assertThat(world.world()).isEqualTo("creative");
+        assertThat(world.grid().plotSize()).isEqualTo(32);
+        assertThat(world.grid().roadSize()).isEqualTo(4);
+        assertThat(world.layers().height()).isEqualTo(5);
+        assertThat(world.layers().surfaceMaterial()).isEqualTo("grass_block");
+        assertThat(world.walls().body()).isEqualTo("smooth_stone");
+        assertThat(world.maxPlotsPerPlayer()).isEqualTo(5);
+        assertThat(world.hasOwnLimit()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a file that names nothing still reads, because every value has a default")
+    void anEmptyFileStillReads(@TempDir Path folder) throws IOException {
+        write(folder, "plots.conf", "\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(problems).isEmpty();
+        PlotWorldSpec world = files.find("plots").orElseThrow();
+        assertThat(world.grid().plotSize()).isPositive();
+        assertThat(world.layers().bands()).isNotEmpty();
+        assertThat(world.hasOwnLimit()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a layer written the wrong way costs that world and says which file and which line")
+    void abadLayerCostsOneWorld(@TempDir Path folder) throws IOException {
+        write(folder, "good.conf", "plot-size = 16\n");
+        write(folder, "broken.conf", """
+                layers = ["dirt"]
+                """);
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.find("good")).isPresent();
+        assertThat(files.find("broken")).isEmpty();
+        assertThat(problems).hasSize(1);
+        assertThat(problems.get(0)).contains("broken.conf").contains("dirt");
+    }
+
+    @Test
+    @DisplayName("a depth that is not a number is refused by name rather than read as zero")
+    void adepthMustBeANumber(@TempDir Path folder) throws IOException {
+        write(folder, "broken.conf", """
+                layers = ["dirt deep"]
+                """);
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.all()).isEmpty();
+        assertThat(problems.get(0)).contains("not a number");
+    }
+
+    @Test
+    @DisplayName("a plot narrower than a block costs that world rather than the server")
+    void animpossibleGridCostsOneWorld(@TempDir Path folder) throws IOException {
+        write(folder, "broken.conf", "plot-size = 0\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.all()).isEmpty();
+        assertThat(problems.get(0)).contains("broken.conf");
+    }
+
+    @Test
+    @DisplayName("a folder that is not there is no worlds rather than an error")
+    void amissingFolderIsNoWorlds(@TempDir Path folder) {
+        PlotWorldFiles files = new PlotWorldFiles(folder.resolve("nothing"), problems::add);
+
+        assertThat(files.all()).isEmpty();
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    @DisplayName("anything that is not a conf file is left alone")
+    void onlyConfFilesAreRead(@TempDir Path folder) throws IOException {
+        write(folder, "creative.conf", "plot-size = 16\n");
+        write(folder, "creative.conf.bak", "plot-size = 999\n");
+        write(folder, "notes.txt", "hello\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.count()).isEqualTo(1);
+        assertThat(files.find("creative").orElseThrow().grid().plotSize()).isEqualTo(16);
+    }
+
+    @Test
+    @DisplayName("a reload replaces the whole snapshot, so a world an operator deleted is gone")
+    void areloadReplacesEverything(@TempDir Path folder) throws IOException {
+        write(folder, "one.conf", "plot-size = 16\n");
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+        assertThat(files.find("one")).isPresent();
+
+        Files.delete(folder.resolve("one.conf"));
+        write(folder, "two.conf", "plot-size = 48\n");
+        files.reload();
+
+        assertThat(files.find("one")).isEmpty();
+        assertThat(files.find("two").orElseThrow().grid().plotSize()).isEqualTo(48);
+    }
+
+    @Test
+    @DisplayName("the order is stable, so a menu and a log read the same way twice")
+    void theOrderIsStable(@TempDir Path folder) throws IOException {
+        write(folder, "zebra.conf", "plot-size = 16\n");
+        write(folder, "apple.conf", "plot-size = 16\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.all()).extracting(PlotWorldSpec::world).containsExactly("apple", "zebra");
+    }
+
+    private static void write(Path folder, String name, String text) throws IOException {
+        Files.createDirectories(folder);
+        Files.writeString(folder.resolve(name), text);
+    }
+}

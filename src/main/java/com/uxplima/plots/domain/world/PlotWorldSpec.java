@@ -1,0 +1,78 @@
+package com.uxplima.plots.domain.world;
+
+import java.util.Objects;
+
+import com.uxplima.plots.domain.PlotGrid;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * One plot world as its file describes it: the grid, what the ground is made of, what the roads and walls
+ * are, and how many plots one player may hold here.
+ *
+ * <p>Every one of these belongs to the world and not to the plugin. A server runs a world of small plots for
+ * beginners and a world of large ones for builders, and the only thing they share is the code that reads
+ * them. That is why nothing on this record has a counterpart in {@code config.conf}.
+ *
+ * <p>The grid, the layers and the materials cannot change once the world exists. The generator has already
+ * written them into chunks, so a later edit would leave the new plots looking nothing like the old ones. The
+ * loader compares them against what the world was generated with and refuses the change with the reason,
+ * which is the one thing every vendor in this market documents and then allows anyway.
+ *
+ * @param world the world this describes, as the server names it
+ * @param grid where the plots and the roads are
+ * @param layers what the ground is made of
+ * @param walls the ring around a plot
+ * @param roadMaterial the surface of the road between plots
+ * @param biome the biome the generator paints, as the server names it
+ * @param maxPlotsPerPlayer how many plots one player may hold in this world, zero for no limit of its own
+ */
+@NullMarked
+public record PlotWorldSpec(
+        String world,
+        PlotGrid grid,
+        WorldLayers layers,
+        PlotWalls walls,
+        String roadMaterial,
+        String biome,
+        int maxPlotsPerPlayer) {
+
+    public PlotWorldSpec {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(grid, "grid");
+        Objects.requireNonNull(layers, "layers");
+        Objects.requireNonNull(walls, "walls");
+        Objects.requireNonNull(roadMaterial, "roadMaterial");
+        Objects.requireNonNull(biome, "biome");
+        if (world.isBlank()) {
+            throw new IllegalArgumentException("a plot world names no world");
+        }
+        if (roadMaterial.isBlank()) {
+            throw new IllegalArgumentException("a plot world names no road material");
+        }
+        if (biome.isBlank()) {
+            throw new IllegalArgumentException("a plot world names no biome");
+        }
+        if (maxPlotsPerPlayer < 0) {
+            throw new IllegalArgumentException("a plot limit cannot be negative, got " + maxPlotsPerPlayer);
+        }
+    }
+
+    /** Whether this world caps how many plots one player may hold here. */
+    public boolean hasOwnLimit() {
+        return maxPlotsPerPlayer > 0;
+    }
+
+    /**
+     * What the generator wrote into the chunks, which is the part of this file that cannot change later.
+     *
+     * <p>Two worlds whose shape agrees can swap their remaining settings freely. Two worlds whose shape does
+     * not can only agree by being generated again, so the loader compares exactly this and nothing else.
+     */
+    public Shape shape() {
+        return new Shape(grid, layers, walls, roadMaterial, biome);
+    }
+
+    /** The settled part of a world, kept apart so a change to it can be refused by name. */
+    @NullMarked
+    public record Shape(PlotGrid grid, WorldLayers layers, PlotWalls walls, String roadMaterial, String biome) {}
+}

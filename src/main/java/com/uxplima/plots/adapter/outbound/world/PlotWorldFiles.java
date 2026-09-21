@@ -1,0 +1,175 @@
+package com.uxplima.plots.adapter.outbound.world;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.world.PlotWalls;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.WorldLayer;
+import com.uxplima.plots.domain.world.WorldLayers;
+import org.spongepowered.configurate.ConfigurationNode;
+import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
+
+/**
+ * Reads the {@code worlds/} folder: one file per plot world, named after the world.
+ *
+ * <p>One file per world is what lets a server run a beginners' world of small plots beside a builders' world
+ * of large ones, and what keeps the two from sharing a single block of configuration they both have to
+ * agree on. The file name is the world name, so nothing inside the file repeats it and nothing can disagree
+ * with it.
+ *
+ * <p>Nothing here throws at a caller. A file that is missing, unreadable or half wrong costs that one world,
+ * and the reason goes to the console with the file name and the line that is wrong. A server has to start
+ * when one world file is broken, because the alternative is a server that will not start on the morning an
+ * operator edits one.
+ *
+ * <p>The snapshot is swapped in as one immutable map, so a reload is never half applied and a reader on a
+ * region thread never sees a world that is being rebuilt.
+ */
+public final class PlotWorldFiles implements PlotWorlds {
+
+    private static final String SUFFIX = ".conf";
+
+    /** What a layer line looks like: a material, a space, and how many blocks deep it is. */
+    private static final int LAYER_PARTS = 2;
+
+    /** How a layer line is cut. Any run of spaces, so an operator may line the file up. */
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+
+    private final Path folder;
+    private final Consumer<String> problems;
+
+    /**
+     * The map and the order, held together so a reader cannot see one half of a reload.
+     *
+     * <p>The order is kept apart rather than read off the map, because {@code Map.copyOf} makes no promise
+     * about the order it hands its entries back in: the immutable map salts its layout per run, so a menu
+     * built from it would list the worlds one way today and another way after a restart.
+     */
+    private record Snapshot(Map<String, PlotWorldSpec> byName, List<PlotWorldSpec> inOrder) {}
+
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of());
+
+    public PlotWorldFiles(Path folder, Consumer<String> problems) {
+        this.folder = Objects.requireNonNull(folder, "folder");
+        this.problems = Objects.requireNonNull(problems, "problems");
+        reload();
+    }
+
+    /** Read the folder again. Called at boot and on every reload, and it replaces the whole snapshot. */
+    public void reload() {
+        Map<String, PlotWorldSpec> found = new LinkedHashMap<>();
+        if (!Files.isDirectory(folder)) {
+            snapshot = new Snapshot(Map.of(), List.of());
+            return;
+        }
+        try (Stream<Path> files = Files.list(folder)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(SUFFIX))
+                    .sorted()
+                    .toList()) {
+                readOne(file).ifPresent(world -> found.put(world.world(), world));
+            }
+        } catch (IOException unreadable) {
+            problems.accept("the worlds folder at " + folder + " could not be listed: " + unreadable.getMessage());
+        }
+        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()));
+    }
+
+    @Override
+    public Optional<PlotWorldSpec> find(String world) {
+        Objects.requireNonNull(world, "world");
+        return Optional.ofNullable(snapshot.byName().get(world));
+    }
+
+    @Override
+    public List<PlotWorldSpec> all() {
+        return snapshot.inOrder();
+    }
+
+    /** How many worlds were read, which is what the doctor reports. */
+    public int count() {
+        return snapshot.inOrder().size();
+    }
+
+    private Optional<PlotWorldSpec> readOne(Path file) {
+        String fileName = file.getFileName().toString();
+        String world = fileName.substring(0, fileName.length() - SUFFIX.length());
+        try {
+            ConfigurationNode root =
+                    HoconConfigurationLoader.builder().path(file).build().load();
+            return Optional.of(new PlotWorldSpec(
+                    world,
+                    grid(root),
+                    layers(root),
+                    walls(root.node("walls")),
+                    root.node("road-material").getString("SMOOTH_STONE_SLAB"),
+                    root.node("biome").getString("PLAINS"),
+                    root.node("max-plots-per-player").getInt(0)));
+        } catch (IOException unreadable) {
+            problems.accept(fileName + " could not be read: " + unreadable.getMessage());
+        } catch (IllegalArgumentException wrong) {
+            problems.accept(fileName + " describes no world we can generate: " + wrong.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    private static PlotGrid grid(ConfigurationNode root) {
+        return new PlotGrid(
+                root.node("plot-size").getInt(64),
+                root.node("road-size").getInt(7),
+                root.node("origin", "x").getInt(0),
+                root.node("origin", "z").getInt(0));
+    }
+
+    private static WorldLayers layers(ConfigurationNode root) {
+        List<WorldLayer> bands = new ArrayList<>();
+        for (ConfigurationNode line : root.node("layers").childrenList()) {
+            bands.add(layer(line.getString("")));
+        }
+        if (bands.isEmpty()) {
+            bands = List.of(new WorldLayer("BEDROCK", 1), new WorldLayer("DIRT", 2), new WorldLayer("GRASS_BLOCK", 1));
+        }
+        return new WorldLayers(root.node("bottom-y").getInt(-64), bands);
+    }
+
+    /**
+     * One layer line: {@code "dirt 2"}.
+     *
+     * <p>A material and a count rather than a block of two keys, because an operator reads the ground as a
+     * list from the bottom up and a list of four words is the shape that reads like one.
+     */
+    private static WorldLayer layer(String line) {
+        // Splitter rather than String.split, which drops a trailing empty field and would read "dirt 2 "
+        // as a well formed line by accident.
+        List<String> parts = List.of(WHITESPACE.split(line.trim(), -1));
+        if (parts.size() != LAYER_PARTS) {
+            throw new IllegalArgumentException(
+                    "a layer is written as a material and a depth, such as \"dirt 2\", and this reads \"" + line
+                            + "\"");
+        }
+        try {
+            return new WorldLayer(parts.get(0), Integer.parseInt(parts.get(1)));
+        } catch (NumberFormatException notANumber) {
+            throw new IllegalArgumentException("the depth of the layer \"" + line + "\" is not a number");
+        }
+    }
+
+    private static PlotWalls walls(ConfigurationNode node) {
+        return new PlotWalls(
+                node.node("body").getString("SMOOTH_STONE"),
+                node.node("unclaimed-top").getString("STONE_SLAB"),
+                node.node("claimed-top").getString("BRICK_SLAB"));
+    }
+}
