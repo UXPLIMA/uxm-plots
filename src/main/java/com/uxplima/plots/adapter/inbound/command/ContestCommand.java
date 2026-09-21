@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.bukkit.entity.Player;
 
@@ -56,6 +57,7 @@ public final class ContestCommand {
     private final Scheduler scheduler;
     private final JudgeEntry judging;
     private final VotePayouts payouts;
+    private final Consumer<Player> hall;
     private final PlotTravel travel;
 
     public ContestCommand(
@@ -68,6 +70,7 @@ public final class ContestCommand {
             Scheduler scheduler,
             JudgeEntry judging,
             VotePayouts payouts,
+            Consumer<Player> hall,
             PlotTravel travel) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -78,6 +81,7 @@ public final class ContestCommand {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.judging = Objects.requireNonNull(judging, "judging");
         this.payouts = Objects.requireNonNull(payouts, "payouts");
+        this.hall = Objects.requireNonNull(hall, "hall");
         this.travel = Objects.requireNonNull(travel, "travel");
     }
 
@@ -125,6 +129,20 @@ public final class ContestCommand {
             return;
         }
         scheduler.async(() -> said(player, entering.withdraw(player.getUniqueId(), found.get()), found.get()));
+    }
+
+    /**
+     * Open the hall of fame.
+     *
+     * <p>Every contest this server has closed and the build that won it, kept whatever has happened to the
+     * plot since. No contest is named, because the window's own filter does that better than an argument
+     * would: somebody who wants one contest presses a button rather than remembering its id.
+     */
+    @Subcommand("hall")
+    @Permission("uxmplots.contest.hall")
+    @PlayerOnly
+    public void hall(Sender sender) {
+        hall.accept(sender.player().orElseThrow());
     }
 
     /**

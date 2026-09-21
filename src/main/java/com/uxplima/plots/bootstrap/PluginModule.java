@@ -44,6 +44,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
+import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
@@ -57,6 +58,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
+import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
@@ -90,6 +92,7 @@ import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.BrowseArchive;
 import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
@@ -329,6 +332,8 @@ final class PluginModule {
     private @Nullable TaskHandle sessionSweep;
 
     private @Nullable GalleryMenu gallery;
+
+    private @Nullable HallOfFameMenu hall;
 
     private @Nullable Guestbook guestbook;
 
@@ -656,6 +661,14 @@ final class PluginModule {
                 this::openPanel,
                 scheduler,
                 () -> settings.current().rating());
+        this.hall = new HallOfFameMenu(
+                bindings,
+                open,
+                new BrowseArchive(Objects.requireNonNull(archive, "the archive is built with the stores")),
+                new HallWords(repository, directory::of, Clock.systemUTC()),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                messages,
+                scheduler);
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -674,6 +687,19 @@ final class PluginModule {
                 plugin.getSLF4JLogger()
                         .warn("'{}' sits in a slot the list is paged through, so a page turn writes over it.", button);
             }
+        }
+    }
+
+    /**
+     * Show the hall of fame, once the windows exist.
+     *
+     * <p>The same seam as the panel: nothing happens in the window between a command being registered and
+     * the menus being installed, and nobody can type a command in it.
+     */
+    private void openHall(org.bukkit.entity.Player player) {
+        HallOfFameMenu open = hall;
+        if (open != null) {
+            open.open(player);
         }
     }
 
@@ -823,6 +849,7 @@ final class PluginModule {
             open.read(PlotPanel.MENU, PlotPanel.ROWS);
             open.read(GalleryMenu.MENU, GalleryMenu.ROWS);
             open.read(GuestbookMenu.MENU, GuestbookMenu.ROWS);
+            open.read(HallOfFameMenu.MENU, HallOfFameMenu.ROWS);
         }
     }
 
@@ -1353,6 +1380,7 @@ final class PluginModule {
                                     new Effects(plugin.getSLF4JLogger()),
                                     () -> settings.current().votePaid(),
                                     () -> settings.current().voteCapped()),
+                            this::openHall,
                             Objects.requireNonNull(travel, "travel")),
                     resolvers,
                     scheduler);

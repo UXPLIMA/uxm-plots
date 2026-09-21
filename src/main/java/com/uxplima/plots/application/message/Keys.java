@@ -90,6 +90,9 @@ public enum Keys implements MessageKey {
     PLOT_BUSY("plot.busy", "<etag:'ERROR'> <body>This plot is already being worked on. Wait for it to finish."),
 
     MENU_MISSING("menu.missing", "<etag:'ERROR'> <body>The window <value><menu><body> has no file."),
+    MENU_HALL_GROUND_GONE(
+            "menu.hall.ground-gone",
+            "<etag:'ERROR'> <body>That ground is not a plot any more. The build is kept, the plot is not."),
     MENU_TITLE_PANEL("menu.panel.title", "This plot"),
     MENU_LORE_DESCRIPTION("menu.lore.description", "Description"),
     MENU_LORE_DETAILS("menu.lore.details", "Details"),

@@ -100,6 +100,9 @@ permissions:
   uxmplots.chat.spy:
     description: Read every plot channel on the server
     default: op
+  uxmplots.contest.hall:
+    description: Read the hall of fame
+    default: true
   uxmplots.follow:
     description: Follow a builder and hear what they build
     default: true
