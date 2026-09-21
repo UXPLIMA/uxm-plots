@@ -124,7 +124,17 @@ public enum PlotFlag {
      * else on the server does not want. An owner who is running a shop rather than a build site turns it
      * off and everybody in it talks to the server as usual.
      */
-    CHAT(true);
+    CHAT(true),
+
+    /**
+     * Whether this plot wears the sign the operator wrote.
+     *
+     * <p>On by default, because the sign is how a visitor knows whose build they are standing in and what
+     * anybody thought of it. An owner who wants their entrance clear turns it off, and it is theirs to
+     * turn off: a sign nobody asked for floating over somebody's gate is a sign they will ask staff to
+     * remove one at a time.
+     */
+    HOLOGRAM(true);
 
     private final boolean shippedDefault;
 

@@ -83,6 +83,23 @@ public final class PlotWords {
         return cards.of(plot).map(card -> of(card, name)).orElse("");
     }
 
+    /**
+     * Everything this plugin can say about one plot, in one map.
+     *
+     * <p>A sign asks for all of it at once, because it writes a whole block of text in one go, and asking
+     * name by name would work the card out again for each of eleven words. Kept in the vocabulary's own
+     * order, so what a sign says reads the way the list reads.
+     */
+    public Map<String, String> all(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        Map<String, String> said = new LinkedHashMap<>();
+        Optional<GalleryCard> card = cards.of(plot);
+        for (String name : answers.keySet()) {
+            said.put(name, card.map(one -> of(one, name)).orElseGet(() -> of(plot, name)));
+        }
+        return java.util.Collections.unmodifiableMap(said);
+    }
+
     /** One plot as a card, which is what a window opened on a plot id needs before it can ask anything. */
     public Optional<GalleryCard> cardOf(PlotId plot) {
         Objects.requireNonNull(plot, "plot");

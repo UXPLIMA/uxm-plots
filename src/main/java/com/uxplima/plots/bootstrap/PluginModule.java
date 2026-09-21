@@ -33,6 +33,7 @@ import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotRelease;
+import com.uxplima.plots.adapter.inbound.PlotSigns;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
@@ -74,6 +75,7 @@ import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PlotWords;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.SignFile;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
@@ -143,6 +145,7 @@ import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
 import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
+import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
 import com.uxplima.uxmlib.hook.placeholder.PlaceholderExpansions;
@@ -226,6 +229,14 @@ final class PluginModule {
     private static final Duration FEELING_TICK = Duration.ofSeconds(1);
 
     /**
+     * How often the signs are put up, taken down and redrawn.
+     *
+     * <p>Three seconds. A sign says a rating and a visit count, neither of which moves in less time than
+     * that, and the sweep spawns and removes entities, which is the one thing here worth doing rarely.
+     */
+    private static final Duration SIGN_SWEEP = Duration.ofSeconds(3);
+
+    /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
      * business.
@@ -241,6 +252,7 @@ final class PluginModule {
     private final PlotWorldFiles worlds;
     private final TagCatalogue tags;
     private final PersonalityCatalogue feelings;
+    private final SignFile signWriting;
     private final ContestFiles contests;
     private final LevelFile levels;
 
@@ -375,6 +387,15 @@ final class PluginModule {
     /** The timer that puts a viewing plot back when the time is up. */
     private @Nullable TaskHandle viewingSweep;
 
+    /** The signs over the plots people are near, held so shutdown can take every one of them down. */
+    private @Nullable PlotSigns signs;
+
+    /** The timer that puts them up and takes them down. */
+    private @Nullable TaskHandle signSweep;
+
+    /** The library's own hologram bookkeeping, held so shutdown can let go of what it is tracking. */
+    private @Nullable HologramManager hologramManager;
+
     /** What every plot sounds and looks like, held so shutdown can put everybody's hour and sky back. */
     private @Nullable PlotFeeling feeling;
 
@@ -450,6 +471,7 @@ final class PluginModule {
         this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
+        this.signWriting = new SignFile(dataFolder.resolve(SignFile.FILE), this::sayOnce);
         // The economy is resolved once, here, and a server with none gets a bridge that says so rather
         // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
         this.levels = new LevelFile(dataFolder.resolve(LevelFile.FILE), this::sayOnce);
@@ -917,6 +939,11 @@ final class PluginModule {
         }
     }
 
+    /** The sign's file, which the sweep and the doctor both read. */
+    private SignFile signs() {
+        return signWriting;
+    }
+
     /**
      * Whether a player holds a node, asked of the server.
      *
@@ -1111,6 +1138,21 @@ final class PluginModule {
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
+        // Signs go up around the people online rather than over every plot, so the number of entities in
+        // the air is bounded by how many players are on and not by how big the estate is.
+        HologramManager tracking = new HologramManager();
+        tracking.installLifecycleListener(plugin);
+        this.hologramManager = tracking;
+        PlotSigns wearing = new PlotSigns(
+                plugin.getServer(),
+                tracking,
+                repository,
+                worlds,
+                Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
+                signs(),
+                () -> settings.current().signRadius());
+        this.signs = wearing;
+        this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
         // Everything a plot's personality does is sent to a player, so it follows people rather than
         // plots: the tick asks where everybody is and brings what they are being sent into line.
         PlotFeeling felt = new PlotFeeling(
@@ -1293,6 +1335,16 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.signs(
+                        () -> signs().lineCount(),
+                        () -> {
+                            PlotSigns wearing = signs;
+                            return wearing == null ? 0 : wearing.standing();
+                        },
+                        () -> {
+                            HologramManager tracking = hologramManager;
+                            return tracking == null ? 0 : tracking.count();
+                        }),
                 PluginHealth.personality(feelings::size, () -> {
                     PlotFeeling felt = feeling;
                     return felt == null ? 0 : felt.feeling();
@@ -1387,6 +1439,17 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (signSweep != null) {
+            signSweep.cancel();
+            signSweep = null;
+        }
+        if (signs != null) {
+            // Taken down before the plugin goes. A hologram left standing is an entity nothing owns,
+            // ticking in a chunk nobody is in, until somebody finds it a month later.
+            signs.takeEverythingDown();
+            signs = null;
+        }
+        hologramManager = null;
         if (feelingTick != null) {
             feelingTick.cancel();
             feelingTick = null;
@@ -1684,6 +1747,7 @@ final class PluginModule {
         saveIfAbsent(dataFolder, "commands.conf");
         saveIfAbsent(dataFolder, CurrencyFiles.FILE);
         saveIfAbsent(dataFolder, LevelFile.FILE);
+        saveIfAbsent(dataFolder, SignFile.FILE);
         saveSharedTheme(dataFolder);
         // One shipped world, so that a first install has something to generate rather than a folder an
         // operator has to guess the grammar of.

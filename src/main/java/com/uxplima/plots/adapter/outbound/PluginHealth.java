@@ -248,6 +248,36 @@ public final class PluginHealth {
     }
 
     /**
+     * How many lines the sign says, and how many signs are in the air.
+     *
+     * <p>The second number is the one worth reading, and what makes it worth reading is that it is bounded
+     * by how many players are online rather than by how many plots exist. An operator who sees it climb
+     * with the estate has found a defect this plugin exists to not have.
+     *
+     * <p>The third is the library's own count of what it is tracking, and it is here to disagree. The two
+     * are the same thing counted from two sides, so they match or something has been let go of without
+     * being removed, which is an entity nothing owns ticking in a chunk nobody is in.
+     *
+     * @param lines how many lines the operator wrote
+     * @param standing how many signs this plugin thinks are up
+     * @param tracked how many the library is tracking
+     */
+    public static HealthCheck signs(IntSupplier lines, IntSupplier standing, IntSupplier tracked) {
+        return check("signs", () -> {
+            if (lines.getAsInt() == 0) {
+                return HealthResult.ok("none written, so no plot wears one");
+            }
+            int up = standing.getAsInt();
+            int held = tracked.getAsInt();
+            String said = lines.getAsInt() + " lines, " + up + " in the air";
+            return up == held
+                    ? HealthResult.ok(said)
+                    : HealthResult.warn(said + ", and the library is tracking " + held + ": one of them has"
+                            + " been let go of without being removed");
+        });
+    }
+
+    /**
      * What an owner may choose about how their plot feels, and how many people are being sent something.
      *
      * <p>Zero on offer is not a warning. It is a server that wants none of this, which the brief says every
