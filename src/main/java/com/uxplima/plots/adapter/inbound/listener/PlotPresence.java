@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.domain.PlotId;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -39,14 +40,14 @@ import org.jspecify.annotations.Nullable;
  * player and a tick there is not a tick anywhere else.
  */
 @NullMarked
-public final class PlotPresence implements Listener {
+public final class PlotPresence implements Listener, Standing {
 
     /** Where somebody is standing, and when they got there. */
-    private record Standing(PlotId plot, Instant since) {}
+    private record Where(PlotId plot, Instant since) {}
 
     private final PlotLocations where;
     private final Clock clock;
-    private final Map<UUID, Standing> standing = new ConcurrentHashMap<>();
+    private final Map<UUID, Where> standing = new ConcurrentHashMap<>();
 
     public PlotPresence(PlotLocations where) {
         this(where, Clock.systemUTC());
@@ -63,10 +64,11 @@ public final class PlotPresence implements Listener {
      * <p>Zero when they are somewhere else, which is the answer a rating rule wants: the question is not
      * how long they have ever spent there, it is whether they are looking at it now.
      */
+    @Override
     public long secondsIn(UUID player, PlotId plot) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(plot, "plot");
-        Standing here = standing.get(player);
+        Where here = standing.get(player);
         if (here == null || !here.plot().equals(plot)) {
             return 0L;
         }
@@ -75,12 +77,24 @@ public final class PlotPresence implements Listener {
 
     /** The plot somebody is standing in, when they are in one. */
     public Optional<PlotId> plotOf(UUID player) {
-        return Optional.ofNullable(standing.get(player)).map(Standing::plot);
+        return Optional.ofNullable(standing.get(player)).map(Where::plot);
     }
 
     /** How many players are being followed, which the doctor reports. */
     public int following() {
         return standing.size();
+    }
+
+    /**
+     * Everybody who is standing in a plot right now, and which one.
+     *
+     * <p>A copy, because the caller walks it while players keep moving. It is bounded by who is online.
+     */
+    @Override
+    public Map<UUID, PlotId> everyone() {
+        Map<UUID, PlotId> found = new java.util.LinkedHashMap<>();
+        standing.forEach((player, here) -> found.put(player, here.plot()));
+        return Map.copyOf(found);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -128,6 +142,6 @@ public final class PlotPresence implements Listener {
         standing.compute(
                 player,
                 (key, before) ->
-                        before != null && before.plot().equals(plot) ? before : new Standing(plot, clock.instant()));
+                        before != null && before.plot().equals(plot) ? before : new Where(plot, clock.instant()));
     }
 }

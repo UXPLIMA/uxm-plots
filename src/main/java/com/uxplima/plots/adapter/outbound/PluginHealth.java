@@ -118,6 +118,16 @@ public final class PluginHealth {
         });
     }
 
+    /**
+     * How many visit rows are held.
+     *
+     * <p>Not a fault at any number. It is here because a gallery that sorts by who has seen what is only as
+     * good as this, and an operator who suspects it is not counting has no other way to look.
+     */
+    public static HealthCheck visits(IntSupplier loaded) {
+        return check("visits", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

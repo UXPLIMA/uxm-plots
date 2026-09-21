@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,7 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.adapter.inbound.VisitCounter;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
@@ -47,6 +49,7 @@ import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
@@ -148,6 +151,11 @@ final class PluginModule {
 
     private @Nullable PlotPresence presence;
 
+    /** Held so the doctor can say how many visits are loaded, and so the sweep can be stopped. */
+    private @Nullable SqlVisitRepository visits;
+
+    private @Nullable TaskHandle visitSweep;
+
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
     private @Nullable RedstoneLimiter redstone;
 
@@ -174,10 +182,10 @@ final class PluginModule {
 
     private @Nullable PlotPanel panel;
 
-    private com.uxplima.uxmlib.scheduler.@Nullable TaskHandle redstoneSweep;
+    private @Nullable TaskHandle redstoneSweep;
 
     /** How often the idle redstone counters are dropped. */
-    private static final java.time.Duration IDLE_SWEEP = java.time.Duration.ofMinutes(5L);
+    private static final Duration IDLE_SWEEP = Duration.ofMinutes(5L);
 
     private @Nullable Styler styler;
 
@@ -227,7 +235,7 @@ final class PluginModule {
             PlotLocations locations) {
         PlotReplies replies = new PlotReplies(messages, directory);
         PlotTeleports teleports = new PlotTeleports(plugin.getServer());
-        ClaimPlot claim = new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC());
+        ClaimPlot claim = new ClaimPlot(worlds, repository, limits, Clock.systemUTC());
         FindFreePlot free = new FindFreePlot(repository);
         RequireOwner owner = new RequireOwner(repository);
         PlotOperations built = operations(scheduler);
@@ -237,7 +245,7 @@ final class PluginModule {
                 scheduler,
                 messages,
                 () -> settings.current().snapshots(),
-                java.time.Clock.systemUTC(),
+                Clock.systemUTC(),
                 plugin.getSLF4JLogger());
         this.snapshots = snapshots;
         OwnerGate gate = new OwnerGate(messages, owner, built, worlds);
@@ -263,7 +271,7 @@ final class PluginModule {
                                 Objects.requireNonNull(ratings, "ratings"),
                                 (player, plot) -> Objects.requireNonNull(presence, "presence")
                                         .secondsIn(player, plot),
-                                java.time.Clock.systemUTC())),
+                                Clock.systemUTC())),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -280,7 +288,7 @@ final class PluginModule {
                         new PlotScores(
                                 Objects.requireNonNull(ratings, "ratings"),
                                 () -> settings.current().rating(),
-                                java.time.Clock.systemUTC())));
+                                Clock.systemUTC())));
     }
 
     /**
@@ -447,6 +455,9 @@ final class PluginModule {
         SqlRatingRepository rated = new SqlRatingRepository(opened, plugin.getSLF4JLogger());
         rated.load();
         this.ratings = rated;
+        SqlVisitRepository seen = new SqlVisitRepository(opened, scheduler, plugin.getSLF4JLogger());
+        seen.load();
+        this.visits = seen;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -455,6 +466,10 @@ final class PluginModule {
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
         plugin.getServer().getPluginManager().registerEvents(standing, plugin);
+        VisitCounter counting = new VisitCounter(
+                standing, repository, seen, () -> settings.current().visits(), Clock.systemUTC());
+        Duration sweep = settings.current().visits().sweepEvery();
+        this.visitSweep = scheduler.asyncTimer(sweep, sweep, handle -> counting.sweep());
         PlotAccess access =
                 new PlotAccess(locations, repository, () -> settings.current().protection());
         Refusals refusals = new Refusals(
@@ -525,6 +540,10 @@ final class PluginModule {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
                 }),
+                PluginHealth.visits(() -> {
+                    SqlVisitRepository seen = visits;
+                    return seen == null ? 0 : seen.size();
+                }),
                 PluginHealth.windows(() -> {
                     Windows open = windows;
                     return open == null ? 0 : open.count();
@@ -548,6 +567,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (visitSweep != null) {
+            visitSweep.cancel();
+            visitSweep = null;
+        }
         if (redstoneSweep != null) {
             redstoneSweep.cancel();
             redstoneSweep = null;

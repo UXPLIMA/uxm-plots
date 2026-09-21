@@ -48,7 +48,8 @@ public final class PluginSettings {
             Protection protection,
             Work work,
             SnapshotRules snapshots,
-            RatingRules rating) {
+            RatingRules rating,
+            VisitRules visits) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -59,6 +60,7 @@ public final class PluginSettings {
             Objects.requireNonNull(work, "work");
             Objects.requireNonNull(snapshots, "snapshots");
             Objects.requireNonNull(rating, "rating");
+            Objects.requireNonNull(visits, "visits");
         }
 
         /** The language every message falls back to. */
@@ -289,6 +291,28 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * What counts as somebody having been to a plot.
+     *
+     * <p>The headline number is how many different people have seen it rather than how many times a door
+     * opened, because a count of entries is farmed by walking in and out of your own build.
+     *
+     * @param countAfter how long somebody has to stay before it is a visit rather than a corner cut
+     * @param countAgainAfter how long before the same player counts again
+     * @param sweepEvery how often to look at who is standing where
+     */
+    public record VisitRules(Duration countAfter, Duration countAgainAfter, Duration sweepEvery) {
+
+        public VisitRules {
+            Objects.requireNonNull(countAfter, "countAfter");
+            Objects.requireNonNull(countAgainAfter, "countAgainAfter");
+            Objects.requireNonNull(sweepEvery, "sweepEvery");
+            if (sweepEvery.isZero() || sweepEvery.isNegative()) {
+                throw new IllegalArgumentException("visits.sweep-every-seconds has to be a length of time");
+            }
+        }
+    }
+
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
@@ -344,7 +368,8 @@ public final class PluginSettings {
                 protection(config),
                 work(config),
                 snapshots(config),
-                rating(config));
+                rating(config),
+                visits(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -381,6 +406,13 @@ public final class PluginSettings {
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
+    }
+
+    private static VisitRules visits(HoconConfig config) {
+        return new VisitRules(
+                Duration.ofSeconds(config.getLong("visits.count-after-seconds", 15L)),
+                Duration.ofSeconds(config.getLong("visits.count-again-after-seconds", 3600L)),
+                Duration.ofSeconds(config.getLong("visits.sweep-every-seconds", 10L)));
     }
 
     private static RatingRules rating(HoconConfig config) {
