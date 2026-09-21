@@ -3,6 +3,7 @@ package com.uxplima.plots.adapter.inbound;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 import org.bukkit.Server;
@@ -54,8 +55,15 @@ public final class ContestSettlement {
     private final Messages messages;
     private final Server server;
     private final Scheduler scheduler;
+    private final BiConsumer<UUID, String> placed;
     private final Logger logger;
 
+    /**
+     * @param placed told the builder and the place they took, so whoever follows that builder hears about
+     *     it. A seam rather than the notices themselves, because a contest being settled has nothing to do
+     *     with who is listening and a settlement that knew would be a settlement nobody can test without a
+     *     follow store.
+     */
     public ContestSettlement(
             SettleContest settling,
             ContestFiles contests,
@@ -67,6 +75,7 @@ public final class ContestSettlement {
             Messages messages,
             Server server,
             Scheduler scheduler,
+            BiConsumer<UUID, String> placed,
             Logger logger) {
         this.settling = Objects.requireNonNull(settling, "settling");
         this.contests = Objects.requireNonNull(contests, "contests");
@@ -78,6 +87,7 @@ public final class ContestSettlement {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.placed = Objects.requireNonNull(placed, "placed");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -111,6 +121,9 @@ public final class ContestSettlement {
                 continue;
             }
             String who = nameOf(result);
+            for (UUID winner : result.paid()) {
+                placed.accept(winner, String.valueOf(result.place()));
+            }
             scheduler.global(() -> {
                 for (Player watching : server.getOnlinePlayers()) {
                     messages.send(

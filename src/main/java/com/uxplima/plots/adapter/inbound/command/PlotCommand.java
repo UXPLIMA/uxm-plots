@@ -15,6 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
+import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
@@ -32,6 +33,7 @@ import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
+import com.uxplima.plots.application.Following;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Leaderboards;
@@ -60,6 +62,7 @@ import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.gallery.GalleryCard;
 import com.uxplima.plots.domain.gallery.GalleryQuery;
+import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.PlayerNames;
@@ -132,7 +135,8 @@ public final class PlotCommand {
             Leaderboards boards,
             Guestbook guestbook,
             TipBuilder tip,
-            BuildSessions sessions) {
+            BuildSessions sessions,
+            Following follow) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -155,6 +159,7 @@ public final class PlotCommand {
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
             Objects.requireNonNull(sessions, "sessions");
+            Objects.requireNonNull(follow, "follow");
         }
     }
 
@@ -184,6 +189,7 @@ public final class PlotCommand {
             VisitRepository visits,
             TipRepository tips,
             PlotChat chat,
+            FollowNotices notices,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -206,6 +212,7 @@ public final class PlotCommand {
             Objects.requireNonNull(visits, "visits");
             Objects.requireNonNull(tips, "tips");
             Objects.requireNonNull(chat, "chat");
+            Objects.requireNonNull(notices, "notices");
             Objects.requireNonNull(dice, "dice");
         }
     }
@@ -350,6 +357,62 @@ public final class PlotCommand {
                                                         settings.current()
                                                                 .rating()
                                                                 .waitBeforeChanging()))));
+    }
+
+    /** Hear about what a builder does. They are not asked, the same way a gallery is not asked. */
+    @Subcommand("follow")
+    @Permission("uxmplots.follow")
+    @PlayerOnly
+    public void follow(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
+        aboutPlayer(
+                sender,
+                who,
+                (player, subject) -> wiring.replies()
+                        .followed(
+                                player,
+                                verbs.follow()
+                                        .start(
+                                                player.getUniqueId(),
+                                                subject,
+                                                settings.current().follows().maxFollowed()),
+                                who));
+    }
+
+    /** Stop hearing about them. */
+    @Subcommand("unfollow")
+    @Permission("uxmplots.follow")
+    @PlayerOnly
+    public void unfollow(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
+        aboutPlayer(
+                sender,
+                who,
+                (player, subject) ->
+                        wiring.replies().followed(player, verbs.follow().stop(player.getUniqueId(), subject), who));
+    }
+
+    /** Keep following somebody and hear nothing from them, or hear from them again. */
+    @Subcommand("mute")
+    @Permission("uxmplots.follow")
+    @PlayerOnly
+    public void mute(
+            Sender sender,
+            @Arg("player") @SuggestUsing(PlayerNames.KEY) String who,
+            @Arg(value = "quiet", optional = true) String written) {
+        boolean quiet = written == null || !"off".equalsIgnoreCase(written.trim());
+        aboutPlayer(
+                sender,
+                who,
+                (player, subject) -> wiring.replies()
+                        .followed(player, verbs.follow().mute(player.getUniqueId(), subject, quiet), who));
+    }
+
+    /** Read who you follow, with the quiet ones marked. */
+    @Subcommand("following")
+    @Permission("uxmplots.follow")
+    @PlayerOnly
+    public void following(Sender sender) {
+        Player asking = player(sender);
+        scheduler.async(() -> wiring.replies().following(asking, verbs.follow().followedBy(asking.getUniqueId())));
     }
 
     /** Let somebody build here. Without a grade, they may build and interact and nothing else. */
@@ -589,7 +652,20 @@ public final class PlotCommand {
                             .find(id)
                             .map(plot -> !plot.listing().hidden())
                             .orElse(true);
-            wiring.replies().hiddenSet(player, verbs.listing().hidden(player.getUniqueId(), id, wanted), wanted);
+            SetListing.Outcome outcome = verbs.listing().hidden(player.getUniqueId(), id, wanted);
+            wiring.replies().hiddenSet(player, outcome, wanted);
+            // Coming out of hiding is what publishing is here. There is no separate publish verb, because a
+            // second verb that did the same thing would be a second state to disagree with this one.
+            if (!wanted && outcome instanceof SetListing.Outcome.Changed shown) {
+                wiring.notices()
+                        .tell(
+                                shown.plot().owner(),
+                                Milestone.PUBLISHED,
+                                shown.plot()
+                                        .displayName()
+                                        .map(com.uxplima.plots.domain.PlotName::value)
+                                        .orElseGet(() -> shown.plot().id().toString()));
+            }
         });
     }
 
@@ -1057,6 +1133,25 @@ public final class PlotCommand {
         onThePlotUnderInWorld(
                 sender,
                 (player, id, world) -> wiring.gate().run(player, id, (who, plot, where) -> verb.run(who, plot, where)));
+    }
+
+    /**
+     * Run something about another player, wherever the two of them are standing.
+     *
+     * <p>The sibling of {@link #withPlayer} for the verbs that are about a person rather than about a
+     * plot. Following somebody is not something you do on a plot, so asking for the plot underneath would
+     * refuse the command in the one place people would use it: the spawn.
+     */
+    private void aboutPlayer(Sender sender, String who, java.util.function.BiConsumer<Player, UUID> verb) {
+        Player player = player(sender);
+        scheduler.async(() -> {
+            Optional<UUID> subject = wiring.names().idOf(who);
+            if (subject.isEmpty()) {
+                messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
+                return;
+            }
+            verb.accept(player, subject.get());
+        });
     }
 
     /** The same, for a verb that also names another player. */

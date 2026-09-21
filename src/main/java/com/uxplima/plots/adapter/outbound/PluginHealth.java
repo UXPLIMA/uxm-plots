@@ -247,6 +247,17 @@ public final class PluginHealth {
         });
     }
 
+    /**
+     * How many follows are loaded, and how many plots the level watch is keeping an eye on.
+     *
+     * <p>The second number is the one worth reading. It is the size of the sweep that runs on a timer, and
+     * it grows with the social graph rather than with the world, so an operator who sees it climb past what
+     * their server can carry raises {@code follow.watch-seconds} rather than wondering what is slow.
+     */
+    public static HealthCheck follows(IntSupplier held, IntSupplier watched) {
+        return check("follows", () -> HealthResult.ok(held.getAsInt() + " held, " + watched.getAsInt() + " watched"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

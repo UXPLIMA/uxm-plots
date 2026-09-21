@@ -13,6 +13,7 @@ import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.domain.expiry.Dormancy;
+import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
 import org.jspecify.annotations.Nullable;
@@ -61,7 +62,8 @@ public final class PluginSettings {
             Dormancy expiry,
             Reports.Rules reports,
             java.util.List<String> reportReward,
-            Boards boards) {
+            Boards boards,
+            Follows follows) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -80,6 +82,7 @@ public final class PluginSettings {
             Objects.requireNonNull(reports, "reports");
             Objects.requireNonNull(reportReward, "reportReward");
             Objects.requireNonNull(boards, "boards");
+            Objects.requireNonNull(follows, "follows");
         }
 
         /** The language every message falls back to. */
@@ -407,7 +410,8 @@ public final class PluginSettings {
                 expiry(config),
                 reports(config),
                 config.getList("reports.reward", String.class),
-                boards(config));
+                boards(config),
+                follows(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -541,6 +545,56 @@ public final class PluginSettings {
                 throw new IllegalArgumentException("a board cannot hold " + size + " lines");
             }
         }
+    }
+
+    /**
+     * What a player is told about the builders they follow.
+     *
+     * <p>One effect list per milestone, and an empty list means the milestone is never announced. That is
+     * how a milestone is turned off: there is no separate switch to disagree with the list.
+     *
+     * @param watchEvery how often the plots of followed builders are looked at to see whether one has
+     *     levelled up. A level is worked out rather than stored, so there is no moment to subscribe to and
+     *     somebody has to look.
+     * @param maxFollowed how many builders one player may follow, because a notice is sent to a player and
+     *     not to a list, and somebody following everybody is somebody who has muted the server
+     */
+    public record Follows(
+            Duration watchEvery,
+            int maxFollowed,
+            java.util.List<String> onPublished,
+            java.util.List<String> onPlaced,
+            java.util.List<String> onLevelled) {
+
+        public Follows {
+            Objects.requireNonNull(watchEvery, "watchEvery");
+            Objects.requireNonNull(onPublished, "onPublished");
+            Objects.requireNonNull(onPlaced, "onPlaced");
+            Objects.requireNonNull(onLevelled, "onLevelled");
+            if (watchEvery.isZero() || watchEvery.isNegative()) {
+                throw new IllegalArgumentException("follow.watch-seconds has to be a length of time");
+            }
+            if (maxFollowed < 1) {
+                throw new IllegalArgumentException("nobody can follow " + maxFollowed + " builders");
+            }
+        }
+
+        /** The lists keyed the way the notices ask for them. */
+        public java.util.Map<Milestone, java.util.List<String>> lines() {
+            return java.util.Map.of(
+                    Milestone.PUBLISHED, onPublished,
+                    Milestone.PLACED, onPlaced,
+                    Milestone.LEVELLED, onLevelled);
+        }
+    }
+
+    private static Follows follows(HoconConfig config) {
+        return new Follows(
+                Duration.ofSeconds(config.getLong("follow.watch-seconds", 300L)),
+                config.getInt("follow.max-followed", 100),
+                config.getList("follow.on-published", String.class),
+                config.getList("follow.on-placed", String.class),
+                config.getList("follow.on-levelled", String.class));
     }
 
     private static Boards boards(HoconConfig config) {

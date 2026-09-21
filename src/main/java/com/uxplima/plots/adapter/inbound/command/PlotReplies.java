@@ -18,6 +18,7 @@ import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.Following;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
@@ -536,6 +537,49 @@ public final class PlotReplies {
                         Keys.PLOT_RATE_WAIT,
                         Text.placeholder(
                                 "left", String.valueOf(Math.max(1L, wait.left().toMinutes()))));
+        }
+    }
+
+    /**
+     * What happened when somebody followed, stopped following, or asked for quiet.
+     *
+     * <p>Muting and unmuting share one outcome, because they are one call with a boolean, and the two
+     * lines are told apart here rather than in the use case. A use case that returned two records for one
+     * question would be a use case shaped by its wording.
+     */
+    public void followed(Player player, Following.Outcome outcome, String who) {
+        switch (outcome) {
+            case Following.Outcome.Started started ->
+                messages.send(player, Keys.PLOT_FOLLOW_STARTED, Text.placeholder("player", who));
+            case Following.Outcome.Stopped stopped ->
+                messages.send(player, Keys.PLOT_FOLLOW_STOPPED, Text.placeholder("player", who));
+            case Following.Outcome.Already already ->
+                messages.send(player, Keys.PLOT_FOLLOW_ALREADY, Text.placeholder("player", who));
+            case Following.Outcome.NotFollowing none ->
+                messages.send(player, Keys.PLOT_FOLLOW_NOT_FOLLOWING, Text.placeholder("player", who));
+            case Following.Outcome.Themselves own -> messages.send(player, Keys.PLOT_FOLLOW_YOURSELF);
+            case Following.Outcome.TooMany many ->
+                messages.send(player, Keys.PLOT_FOLLOW_TOO_MANY, Text.placeholder("most", String.valueOf(many.most())));
+            case Following.Outcome.Muted muted ->
+                messages.send(
+                        player,
+                        muted.follow().muted() ? Keys.PLOT_FOLLOW_MUTED : Keys.PLOT_FOLLOW_UNMUTED,
+                        Text.placeholder("player", who));
+        }
+    }
+
+    /** Who somebody follows, with the quiet ones marked so they know why they hear nothing. */
+    public void following(Player player, List<com.uxplima.plots.domain.social.Follow> held) {
+        messages.send(player, Keys.PLOT_FOLLOW_HEADER);
+        if (held.isEmpty()) {
+            messages.send(player, Keys.PLOT_FOLLOW_NONE);
+            return;
+        }
+        for (com.uxplima.plots.domain.social.Follow one : held) {
+            messages.send(
+                    player,
+                    one.muted() ? Keys.PLOT_FOLLOW_LINE_MUTED : Keys.PLOT_FOLLOW_LINE,
+                    Text.placeholder("player", names.of(one.builder())));
         }
     }
 

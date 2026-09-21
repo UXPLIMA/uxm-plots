@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.outbound;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.bukkit.entity.Player;
@@ -54,6 +55,36 @@ public final class Effects {
             logger.warn("An effect list could not be run for {}", player.getName(), unreadable);
             return false;
         }
+    }
+
+    /**
+     * The same, with words the operator may drop into any line.
+     *
+     * <p>A notice that cannot name the builder it is about is a notice nobody can write. The words are
+     * written the way a MiniMessage tag is written, {@code <builder>}, because that is the grammar an
+     * operator is already in the middle of using on the same line, and an unknown tag is what MiniMessage
+     * would have left alone anyway.
+     *
+     * <p>Substituted before the list is parsed rather than after, so a word lands inside a title, a sound
+     * argument or a command exactly as it lands inside a message.
+     */
+    public boolean run(Player player, List<String> lines, Map<String, String> words) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(lines, "lines");
+        Objects.requireNonNull(words, "words");
+        if (words.isEmpty()) {
+            return run(player, lines);
+        }
+        List<String> filled = lines.stream().map(line -> fill(line, words)).toList();
+        return run(player, filled);
+    }
+
+    private static String fill(String line, Map<String, String> words) {
+        String filled = line;
+        for (Map.Entry<String, String> word : words.entrySet()) {
+            filled = filled.replace("<" + word.getKey() + ">", word.getValue());
+        }
+        return filled;
     }
 
     private static ActionContext context(Player player) {

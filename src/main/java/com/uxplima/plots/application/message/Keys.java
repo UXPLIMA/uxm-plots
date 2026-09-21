@@ -511,6 +511,23 @@ public enum Keys implements MessageKey {
     COMMAND_HELP_FILL_HINT("command.help-fill-hint", "<subtext>Click to write this command."),
     COMMAND_HELP_PAGE_HINT("command.help-page-hint", "<subtext>Page <value><page>"),
 
+    // Following a builder. Everything a notice says is an effect list the operator wrote, so the only
+    // lines here are the answers to the four commands.
+    PLOT_FOLLOW_STARTED("plot.follow.started", "<tag:'PLOTS'> <body>You now follow <value><player><body>."),
+    PLOT_FOLLOW_STOPPED("plot.follow.stopped", "<tag:'PLOTS'> <body>You no longer follow <value><player><body>."),
+    PLOT_FOLLOW_ALREADY("plot.follow.already", "<etag:'ERROR'> <body>You already follow <value><player><body>."),
+    PLOT_FOLLOW_NOT_FOLLOWING(
+            "plot.follow.not-following", "<etag:'ERROR'> <body>You do not follow <value><player><body>."),
+    PLOT_FOLLOW_YOURSELF("plot.follow.yourself", "<etag:'ERROR'> <body>You were there when you built it."),
+    PLOT_FOLLOW_TOO_MANY(
+            "plot.follow.too-many", "<etag:'ERROR'> <body>You follow <value><most><body> builders already."),
+    PLOT_FOLLOW_MUTED("plot.follow.muted", "<tag:'PLOTS'> <body>You will hear nothing from <value><player><body>."),
+    PLOT_FOLLOW_UNMUTED("plot.follow.unmuted", "<tag:'PLOTS'> <body>You will hear from <value><player><body> again."),
+    PLOT_FOLLOW_HEADER("plot.follow.header", "<h:'Who you follow'>"),
+    PLOT_FOLLOW_LINE("plot.follow.line", "<body>- <value><player>"),
+    PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
+    PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
+
     // The doctor: one line per thing that can be wrong, and a closing line that says whether anything
     // needs an operator. Every plugin of ours answers this in the same six lines.
     DOCTOR_HEADER("admin.doctor.header", "<h:'How this plugin is'>"),

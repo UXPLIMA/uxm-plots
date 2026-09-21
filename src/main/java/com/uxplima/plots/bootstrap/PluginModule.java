@@ -18,6 +18,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestFreeze;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
+import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
@@ -70,6 +71,7 @@ import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlFollowRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
@@ -89,6 +91,7 @@ import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
+import com.uxplima.plots.application.Following;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.InactivePlots;
@@ -110,6 +113,7 @@ import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.BuildSession;
+import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.uxmlib.bedrock.BedrockDetector;
 import com.uxplima.uxmlib.bedrock.BedrockScreen;
@@ -280,6 +284,18 @@ final class PluginModule {
 
     /** Held so the doctor can say how many reports are waiting. */
     private @Nullable SqlReportRepository reportsHeld;
+
+    /** Who is listening to whom, held so the commands, the notices and the doctor reach one store. */
+    private @Nullable SqlFollowRepository followsHeld;
+
+    /** The notices, held so the settlement, the publish verb and the level watch all speak through one. */
+    private @Nullable FollowNotices notices;
+
+    /** Who is listening to whom, as the commands ask it. */
+    private @Nullable Following following;
+
+    /** The timer that looks at the plots of followed builders to see whether one has levelled up. */
+    private @Nullable TaskHandle followWatch;
 
     /** The timer that takes back what the operator asked to have taken back. */
     private @Nullable TaskHandle releaseSweep;
@@ -512,7 +528,8 @@ final class PluginModule {
                                 Objects.requireNonNull(tips, "tips"),
                                 Objects.requireNonNull(money, "money"),
                                 () -> settings.current().tips()),
-                        Objects.requireNonNull(sessions, "sessions")),
+                        Objects.requireNonNull(sessions, "sessions"),
+                        Objects.requireNonNull(following, "following is built with the stores")),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -542,6 +559,7 @@ final class PluginModule {
                         Objects.requireNonNull(visits, "visits"),
                         Objects.requireNonNull(tips, "tips"),
                         Objects.requireNonNull(chat, "the channel is built with the listeners"),
+                        Objects.requireNonNull(notices, "the notices are built with the stores"),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -894,6 +912,9 @@ final class PluginModule {
         SqlReportRepository filed = new SqlReportRepository(opened, plugin.getSLF4JLogger());
         filed.load();
         this.reportsHeld = filed;
+        SqlFollowRepository listening = new SqlFollowRepository(opened, plugin.getSLF4JLogger());
+        listening.load();
+        this.followsHeld = listening;
         // When somebody was last seen is the server's own record, so nothing here stores it and nothing
         // has to be swept: a plot expires because of a date the server already keeps.
         InactivePlots away = new InactivePlots(
@@ -918,6 +939,22 @@ final class PluginModule {
                 player -> earnedPlotsBy(player, repository, levelling));
 
         PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
+        Following listeners = new Following(listening, Clock.systemUTC());
+        this.following = listeners;
+        FollowNotices telling = new FollowNotices(
+                listeners,
+                repository,
+                levelling,
+                new Effects(plugin.getSLF4JLogger()),
+                plugin.getServer(),
+                directory::of,
+                () -> settings.current().follows().lines());
+        this.notices = telling;
+        // A level is worked out rather than stored, so nothing happens at the moment one changes and
+        // somebody has to look. This looks at the builders people follow and nothing else, so it costs the
+        // size of the social graph rather than the size of the world.
+        Duration watch = settings.current().follows().watchEvery();
+        this.followWatch = scheduler.asyncTimer(watch, watch, handle -> telling.watchLevels());
         PlotLocations locations = new PlotLocations(worlds);
         // Built here rather than with the commands, because the protection layer asks it on every block
         // event and the protection layer is wired first.
@@ -964,6 +1001,7 @@ final class PluginModule {
                 messages,
                 plugin.getServer(),
                 scheduler,
+                (winner, place) -> telling.tell(winner, Milestone.PLACED, place),
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
         PlotRelease releasing = new PlotRelease(
@@ -1079,6 +1117,15 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.follows(
+                        () -> {
+                            SqlFollowRepository listening = followsHeld;
+                            return listening == null ? 0 : listening.size();
+                        },
+                        () -> {
+                            FollowNotices telling = notices;
+                            return telling == null ? 0 : telling.watching();
+                        }),
                 PluginHealth.reports(() -> {
                     SqlReportRepository filed = reportsHeld;
                     return filed == null ? 0 : filed.openCount();
@@ -1148,6 +1195,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (followWatch != null) {
+            followWatch.cancel();
+            followWatch = null;
+        }
         if (boardRefresh != null) {
             boardRefresh.cancel();
             boardRefresh = null;
