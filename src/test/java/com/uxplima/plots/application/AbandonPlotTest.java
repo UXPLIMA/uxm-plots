@@ -20,7 +20,9 @@ final class AbandonPlotTest {
     private final UUID member = UUID.randomUUID();
     private final PlotId id = PlotId.of("creative", 4, 4);
     private final FakePlotRepository plots = new FakePlotRepository();
-    private final AbandonPlot abandon = new AbandonPlot(plots);
+    private final FakeForgetting told = new FakeForgetting();
+    private final FakeGuestbookRepository notes = new FakeGuestbookRepository();
+    private final AbandonPlot abandon = new AbandonPlot(plots, told, told, notes);
 
     @Test
     @DisplayName("the owner gives it back, and the row goes")
@@ -30,6 +32,30 @@ final class AbandonPlotTest {
 
         assertThat(abandon.run(owner, id)).isEqualTo(new AbandonPlot.Outcome.Abandoned(plot));
         assertThat(plots.find(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("everything said about the plot goes with it, or the next owner inherits it")
+    void everythingSaidAboutItGoesWithIt() {
+        // A plot is a square on a grid and the next player to claim it gets the same id. A rating left
+        // behind is somebody inheriting four and a half stars for a build they never saw.
+        plots.given(Plot.claimedBy(id, owner, NOW));
+
+        abandon.run(owner, id);
+
+        assertThat(told.forgotten).containsExactly(id, id);
+        assertThat(notes.forgotten).containsExactly(id);
+    }
+
+    @Test
+    @DisplayName("a refused abandon leaves every store alone")
+    void arefusalForgetsNothing() {
+        plots.given(Plot.claimedBy(id, owner, NOW).withMember(member, TrustGrade.ALL));
+
+        abandon.run(member, id);
+
+        assertThat(told.forgotten).isEmpty();
+        assertThat(notes.forgotten).isEmpty();
     }
 
     @Test

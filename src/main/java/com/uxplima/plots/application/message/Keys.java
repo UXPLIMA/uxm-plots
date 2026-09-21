@@ -148,6 +148,20 @@ public enum Keys implements MessageKey {
     MENU_GALLERY_TAG_DESCRIPTION(
             "menu.gallery.tag.description", "Show only the builds wearing this tag. Copy the button for your own."),
     MENU_GALLERY_TAG_CLICK("menu.gallery.tag.click", "Click to filter, right click to clear it"),
+    MENU_TITLE_GUESTBOOK("menu.guestbook.title", "Guestbook"),
+    MENU_GUESTBOOK_NOTE_TITLE("menu.guestbook.note.title", "<value><note_author>"),
+    MENU_GUESTBOOK_NOTE_CRUMB("menu.guestbook.note.crumb", "<value><note_when>"),
+    MENU_GUESTBOOK_NOTE_TEXT("menu.guestbook.note.text", "Wrote"),
+    MENU_GUESTBOOK_NOTE_CLICK("menu.guestbook.note.click", "Click to pin it, right click to take it out"),
+    MENU_GUESTBOOK_EMPTY_TITLE("menu.guestbook.empty.title", "Nothing written yet"),
+    MENU_GUESTBOOK_EMPTY_CRUMB("menu.guestbook.empty.crumb", "Be the first"),
+    MENU_GUESTBOOK_EMPTY_DESCRIPTION(
+            "menu.guestbook.empty.description", "Leave a line about what you think of this build."),
+    MENU_GUESTBOOK_SIGN_TITLE("menu.guestbook.sign.title", "Leave a note"),
+    MENU_GUESTBOOK_SIGN_CRUMB("menu.guestbook.sign.crumb", "The builder will read it"),
+    MENU_GUESTBOOK_SIGN_DESCRIPTION(
+            "menu.guestbook.sign.description", "Say what you think of this build. Everybody who visits reads it."),
+    MENU_GUESTBOOK_SIGN_CLICK("menu.guestbook.sign.click", "Click to write"),
     MENU_BUTTON_PREVIOUS("menu.button.previous", "<muted>Back"),
     MENU_BUTTON_NEXT("menu.button.next", "<muted>More"),
 
@@ -198,6 +212,23 @@ public enum Keys implements MessageKey {
 
     PLOT_RANDOM_GOING("plot.random.going", "<tag:'PLOTS'> <body>Have a look at what <value><owner><body> built."),
     PLOT_RANDOM_NONE("plot.random.none", "<etag:'ERROR'> <body>There is nothing left you have not already seen."),
+
+    // The guestbook. Nobody signs their own, and the reason a note was refused is read as the operator's
+    // rule rather than as the sentence the domain threw: a player reads why, not what the code called it.
+    PLOT_NOTE_WRITTEN("plot.note.written", "<tag:'PLOTS'> <body>You left a note on this plot."),
+    PLOT_NOTE_REMOVED("plot.note.removed", "<tag:'PLOTS'> <body>That note is gone."),
+    PLOT_NOTE_PINNED("plot.note.pinned", "<tag:'PLOTS'> <body>That note is at the top of the book now."),
+    PLOT_NOTE_YOUR_OWN(
+            "plot.note.your-own", "<etag:'ERROR'> <body>A guestbook is what visitors leave. You build here."),
+    PLOT_NOTE_TOO_SOON(
+            "plot.note.too-soon",
+            "<etag:'ERROR'> <body>You wrote here lately. You may write again in <value><left><body> minutes."),
+    PLOT_NOTE_TOO_LONG(
+            "plot.note.too-long", "<etag:'ERROR'> <body>A note takes <value><limit><body> characters at most."),
+    PLOT_NOTE_NOT_ALLOWED("plot.note.not-allowed", "<etag:'ERROR'> <body>That is not something you may write here."),
+    PLOT_NOTE_NOT_YOURS("plot.note.not-yours", "<etag:'ERROR'> <body>That note is not yours to move."),
+    PLOT_NOTE_NO_SUCH("plot.note.no-such", "<etag:'ERROR'> <body>There is no note there any more."),
+    PLOT_NOTE_HOW("plot.note.how", "<tag:'PLOTS'> <body>Write <value><command> <body>and then what you want to say."),
 
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(

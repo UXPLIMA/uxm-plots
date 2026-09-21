@@ -32,6 +32,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
+import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
@@ -52,6 +53,7 @@ import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
+import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
@@ -67,6 +69,7 @@ import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
+import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
@@ -165,6 +168,9 @@ final class PluginModule {
     /** Held so the doctor can say how many visits are loaded, and so the sweep can be stopped. */
     private @Nullable SqlVisitRepository visits;
 
+    /** Held so the doctor can say how many notes are loaded. */
+    private @Nullable SqlGuestbookRepository notes;
+
     private @Nullable TaskHandle visitSweep;
 
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
@@ -198,6 +204,10 @@ final class PluginModule {
     private @Nullable BrowsePlots browse;
 
     private @Nullable GalleryMenu gallery;
+
+    private @Nullable Guestbook guestbook;
+
+    private @Nullable GuestbookMenu book;
 
     /** The menu engine and what it drew, held so the shutdown can take them down again. */
     private @Nullable Menus menus;
@@ -288,7 +298,11 @@ final class PluginModule {
                 scheduler,
                 new PlotCommand.Verbs(
                         claim,
-                        new AbandonPlot(repository),
+                        new AbandonPlot(
+                                repository,
+                                Objects.requireNonNull(ratings, "ratings"),
+                                Objects.requireNonNull(visits, "visits"),
+                                Objects.requireNonNull(notes, "notes")),
                         free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
@@ -305,7 +319,12 @@ final class PluginModule {
                                 Clock.systemUTC()),
                         new SetListing(repository),
                         holding(new BrowsePlots(holding(new PlotCardSource(
-                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of))))),
+                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)))),
+                        holding(new Guestbook(
+                                repository,
+                                Objects.requireNonNull(notes, "notes"),
+                                () -> settings.current().guestbook(),
+                                Clock.systemUTC()))),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -320,6 +339,7 @@ final class PluginModule {
                         gate,
                         this::openPanel,
                         this::openGallery,
+                        this::openBook,
                         scores,
                         tags,
                         Objects.requireNonNull(visits, "visits"),
@@ -403,6 +423,15 @@ final class PluginModule {
                 this::openPanel,
                 scheduler,
                 () -> settings.current().rating());
+        this.book = new GuestbookMenu(
+                bindings,
+                open,
+                Objects.requireNonNull(guestbook, "the guestbook is built while the commands are"),
+                new PlotReplies(messages, directory),
+                messages,
+                scheduler,
+                directory::of,
+                Clock.systemUTC());
         readWindows();
         for (String unanswered : bindings.validate(open.specs())) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
@@ -421,6 +450,13 @@ final class PluginModule {
      * <p>The same seam as {@link #openPanel}: nothing happens in the window between a command being
      * registered and the menus being installed, and nobody can type a command in it.
      */
+    private void openBook(org.bukkit.entity.Player player, com.uxplima.plots.domain.PlotId plot) {
+        GuestbookMenu open = book;
+        if (open != null) {
+            open.open(player, plot);
+        }
+    }
+
     private void openGallery(org.bukkit.entity.Player player) {
         GalleryMenu open = gallery;
         if (open != null) {
@@ -444,12 +480,18 @@ final class PluginModule {
         return built;
     }
 
+    private Guestbook holding(Guestbook built) {
+        this.guestbook = built;
+        return built;
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
         if (open != null) {
             open.read(PlotPanel.MENU, PlotPanel.ROWS);
             open.read(GalleryMenu.MENU, GalleryMenu.ROWS);
+            open.read(GuestbookMenu.MENU, GuestbookMenu.ROWS);
         }
     }
 
@@ -537,6 +579,9 @@ final class PluginModule {
         SqlVisitRepository seen = new SqlVisitRepository(opened, scheduler, plugin.getSLF4JLogger());
         seen.load();
         this.visits = seen;
+        SqlGuestbookRepository written = new SqlGuestbookRepository(opened, plugin.getSLF4JLogger());
+        written.load();
+        this.notes = written;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -619,6 +664,10 @@ final class PluginModule {
                 PluginHealth.work(() -> {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
+                }),
+                PluginHealth.notes(() -> {
+                    SqlGuestbookRepository written = notes;
+                    return written == null ? 0 : written.size();
                 }),
                 PluginHealth.visits(() -> {
                     SqlVisitRepository seen = visits;

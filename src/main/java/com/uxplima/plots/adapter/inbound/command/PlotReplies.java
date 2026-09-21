@@ -18,6 +18,7 @@ import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.GrantTrust;
+import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
@@ -275,6 +276,37 @@ public final class PlotReplies {
                         Keys.PLOT_TAG_LINE,
                         Text.placeholder("tag", entry.tag().id()));
             }
+        }
+    }
+
+    /**
+     * What came of writing, removing or pinning a note.
+     *
+     * <p>One method for the three verbs. They share five refusals, and a sentence written once cannot be
+     * the one that drifts out of step with the others.
+     *
+     * <p>A refused note reads as the operator's rule and not as the sentence the domain threw. The domain
+     * says "a note takes 120 characters at most" in English, to a log; a player reads a line from their own
+     * catalogue, in their own language, with the number filled in.
+     */
+    public void note(Player player, Guestbook.Outcome outcome) {
+        switch (outcome) {
+            case Guestbook.Outcome.Written written -> messages.send(player, Keys.PLOT_NOTE_WRITTEN);
+            case Guestbook.Outcome.Removed removed -> messages.send(player, Keys.PLOT_NOTE_REMOVED);
+            case Guestbook.Outcome.Pinned pinned -> messages.send(player, Keys.PLOT_NOTE_PINNED);
+            case Guestbook.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case Guestbook.Outcome.NotAVisitor building -> messages.send(player, Keys.PLOT_NOTE_YOUR_OWN);
+            case Guestbook.Outcome.TooSoon soon ->
+                messages.send(
+                        player,
+                        Keys.PLOT_NOTE_TOO_SOON,
+                        Text.placeholder(
+                                "left", String.valueOf(Math.max(1L, soon.left().toMinutes()))));
+            case Guestbook.Outcome.TooLong full ->
+                messages.send(player, Keys.PLOT_NOTE_TOO_LONG, Text.placeholder("limit", String.valueOf(full.limit())));
+            case Guestbook.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOTE_NOT_ALLOWED);
+            case Guestbook.Outcome.NotYours theirs -> messages.send(player, Keys.PLOT_NOTE_NOT_YOURS);
+            case Guestbook.Outcome.NoSuchNote gone -> messages.send(player, Keys.PLOT_NOTE_NO_SUCH);
         }
     }
 

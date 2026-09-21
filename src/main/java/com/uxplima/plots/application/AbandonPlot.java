@@ -3,7 +3,10 @@ package com.uxplima.plots.application;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.uxplima.plots.application.port.GuestbookRepository;
 import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.application.port.RatingRepository;
+import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import org.jspecify.annotations.NullMarked;
@@ -18,14 +21,27 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>Only the owner may do it. A member with every grade still may not, because abandoning destroys what
  * everybody else built and that is the owner's to decide.
+ *
+ * <p>Everything said about the plot goes with it: the ratings, the visits and the guestbook. This is not
+ * tidiness. A plot is a square on a grid and the next player to claim it gets the same id, so a rating left
+ * behind is somebody inheriting four and a half stars for a build they never saw, and a visit count left
+ * behind is a gallery ranking an empty square. The stores all offered a way to forget and nothing called
+ * one of them until this was noticed.
  */
 @NullMarked
 public final class AbandonPlot {
 
     private final PlotRepository plots;
+    private final RatingRepository ratings;
+    private final VisitRepository visits;
+    private final GuestbookRepository notes;
 
-    public AbandonPlot(PlotRepository plots) {
+    public AbandonPlot(
+            PlotRepository plots, RatingRepository ratings, VisitRepository visits, GuestbookRepository notes) {
         this.plots = Objects.requireNonNull(plots, "plots");
+        this.ratings = Objects.requireNonNull(ratings, "ratings");
+        this.visits = Objects.requireNonNull(visits, "visits");
+        this.notes = Objects.requireNonNull(notes, "notes");
     }
 
     /** What happened. */
@@ -55,6 +71,9 @@ public final class AbandonPlot {
             return new Outcome.NotTheOwner(plot);
         }
         plots.delete(id);
+        ratings.forget(id);
+        visits.forget(id);
+        notes.forget(id);
         return new Outcome.Abandoned(plot);
     }
 }

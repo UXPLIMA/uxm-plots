@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.uxplima.plots.application.Guestbook;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
 import org.jspecify.annotations.Nullable;
@@ -49,7 +50,8 @@ public final class PluginSettings {
             Work work,
             SnapshotRules snapshots,
             RatingRules rating,
-            VisitRules visits) {
+            VisitRules visits,
+            Guestbook.Rules guestbook) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -61,6 +63,7 @@ public final class PluginSettings {
             Objects.requireNonNull(snapshots, "snapshots");
             Objects.requireNonNull(rating, "rating");
             Objects.requireNonNull(visits, "visits");
+            Objects.requireNonNull(guestbook, "guestbook");
         }
 
         /** The language every message falls back to. */
@@ -381,7 +384,8 @@ public final class PluginSettings {
                 work(config),
                 snapshots(config),
                 rating(config),
-                visits(config));
+                visits(config),
+                guestbook(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -425,6 +429,21 @@ public final class PluginSettings {
                 Duration.ofSeconds(config.getLong("visits.count-after-seconds", 15L)),
                 Duration.ofSeconds(config.getLong("visits.count-again-after-seconds", 3600L)),
                 Duration.ofSeconds(config.getLong("visits.sweep-every-seconds", 10L)));
+    }
+
+    /**
+     * What an operator has decided about a guestbook.
+     *
+     * <p>The forbidden words are theirs and nothing here ships a list. A plugin that decided which words a
+     * server disallows would be a plugin imposing a culture on people who did not ask for one, and the list
+     * that is right for a server of eight year olds is wrong for one of adults.
+     */
+    private static Guestbook.Rules guestbook(HoconConfig config) {
+        return new Guestbook.Rules(
+                config.getInt("guestbook.max-length", 120),
+                config.getList("guestbook.forbidden-words", String.class),
+                Duration.ofSeconds(config.getLong("guestbook.cooldown-seconds", 3600L)),
+                config.getInt("guestbook.keep-per-plot", 50));
     }
 
     private static RatingRules rating(HoconConfig config) {

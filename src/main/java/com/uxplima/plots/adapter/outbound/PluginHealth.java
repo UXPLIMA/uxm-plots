@@ -145,6 +145,11 @@ public final class PluginHealth {
         });
     }
 
+    /** How many guestbook notes are loaded. */
+    public static HealthCheck notes(IntSupplier loaded) {
+        return check("guestbook", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

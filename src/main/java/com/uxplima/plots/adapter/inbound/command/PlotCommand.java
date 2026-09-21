@@ -16,6 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
 import com.uxplima.plots.adapter.outbound.PlotScores;
@@ -29,6 +30,7 @@ import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
+import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
@@ -114,7 +116,8 @@ public final class PlotCommand {
             RequireOwner owner,
             RatePlot rate,
             SetListing listing,
-            BrowsePlots browse) {
+            BrowsePlots browse,
+            Guestbook guestbook) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -130,6 +133,7 @@ public final class PlotCommand {
             Objects.requireNonNull(rate, "rate");
             Objects.requireNonNull(listing, "listing");
             Objects.requireNonNull(browse, "browse");
+            Objects.requireNonNull(guestbook, "guestbook");
         }
     }
 
@@ -152,6 +156,7 @@ public final class PlotCommand {
             OwnerGate gate,
             PanelOpener panel,
             GalleryOpener gallery,
+            BookOpener book,
             PlotScores scores,
             TagCatalogue tags,
             VisitRepository visits,
@@ -170,6 +175,7 @@ public final class PlotCommand {
             Objects.requireNonNull(gate, "gate");
             Objects.requireNonNull(panel, "panel");
             Objects.requireNonNull(gallery, "gallery");
+            Objects.requireNonNull(book, "book");
             Objects.requireNonNull(scores, "scores");
             Objects.requireNonNull(tags, "tags");
             Objects.requireNonNull(visits, "visits");
@@ -582,6 +588,31 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+    }
+
+    /**
+     * Leave a line on the plot you are standing on.
+     *
+     * <p>Everything after the word is the note, spaces and all, so nobody has to quote it. A visitor who
+     * writes four words should not have to think about a shell they are not using.
+     */
+    @Subcommand("sign")
+    @Permission("uxmplots.guestbook")
+    @PlayerOnly
+    public void sign(Sender sender, @Arg(value = "note", greedy = true) String written) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().note(player, verbs.guestbook().sign(player.getUniqueId(), id, written)));
+    }
+
+    /** Read what visitors wrote here, and tidy it if it is yours. */
+    @Subcommand("guestbook")
+    @Permission("uxmplots.guestbook")
+    @PlayerOnly
+    public void guestbook(Sender sender) {
+        Player player = player(sender);
+        plotUnder(player).ifPresent(plot -> wiring.book().open(player, plot));
     }
 
     /**
