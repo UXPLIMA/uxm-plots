@@ -42,6 +42,13 @@ uxmlib-common     = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-common",      
 uxmlib-command    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-command",      version.ref = "uxmlib" }
 uxmlib-item       = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-item",         version.ref = "uxmlib" }
 uxmlib-gui        = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-gui",          version.ref = "uxmlib" }
+uxmlib-menu       = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-menu",         version.ref = "uxmlib" }
+uxmlib-storage    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-storage",      version.ref = "uxmlib" }
+uxmlib-condition  = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-condition",    version.ref = "uxmlib" }
+uxmlib-integration = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-integration", version.ref = "uxmlib" }
+uxmlib-packet     = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-packet",       version.ref = "uxmlib" }
+uxmlib-hud        = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-hud",          version.ref = "uxmlib" }
+uxmlib-bedrock    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-bedrock",      version.ref = "uxmlib" }
 configurate-hocon = { module = "org.spongepowered:configurate-hocon",            version.ref = "configurate" }
 jspecify          = { module = "org.jspecify:jspecify",                          version.ref = "jspecify" }
 # bstats is here for the plugin that wants metrics. Nothing in the template builds a
@@ -65,7 +72,16 @@ nullaway          = { module = "com.uber.nullaway:nullaway",                    
 testing = ["junit-jupiter", "assertj", "mockito-core", "mockito-jupiter"]
 # The foundation that every plugin takes. Add uxmlib-storage, -hud, -integration,
 # -condition or -update to the build file when the plugin actually needs them.
-uxmlib  = ["uxmlib-common", "uxmlib-command", "uxmlib-item", "uxmlib-gui"]
+# Taken module by module rather than as uxmlib-all, which is the aggregate and would ship
+# classes this plugin never calls. Every one of these is called: storage keeps the plots,
+# menu draws every window, condition runs the reward and requirement lines, integration
+# reaches the economies and the claim plugins, packet and hud paint the plot hologram,
+# and bedrock is what makes a window a native form rather than a chest.
+uxmlib  = [
+    "uxmlib-common", "uxmlib-command", "uxmlib-item", "uxmlib-gui", "uxmlib-menu",
+    "uxmlib-storage", "uxmlib-condition", "uxmlib-integration", "uxmlib-packet",
+    "uxmlib-hud", "uxmlib-bedrock",
+]
 
 [plugins]
 shadow    = { id = "com.gradleup.shadow",   version.ref = "shadow" }

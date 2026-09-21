@@ -1,0 +1,299 @@
+package com.uxplima.plots.adapter.outbound.store;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.uxmlib.storage.sql.Database;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+/**
+ * Keeps claimed plots in SQL, with every one of them held in memory.
+ *
+ * <p>All of them, not just the online players'. A protection check runs on a block place, a block break,
+ * an interaction and a move, which is several times a second per player, and it asks about whichever plot
+ * the player is standing on rather than about their own. A cache of the online players would miss every
+ * one of those, so the whole set is read once at boot and kept. The cost is bounded by what players have
+ * taken rather than by the size of the world: a server with a hundred thousand claimed plots holds a few
+ * megabytes, and a server with none holds nothing.
+ *
+ * <p>A write goes to the database first and to memory afterwards. This is the opposite of the write behind
+ * that a cosmetic preference uses, and deliberately so: losing the last glow colour on a crash costs a
+ * click, and losing the last claim costs an argument about who owns a build. The port says every call is
+ * off a region thread, so the write costs nothing anybody can feel.
+ */
+public final class SqlPlotRepository implements PlotRepository {
+
+    private static final String PLOT = "uxmplots_plot";
+    private static final String MEMBER = "uxmplots_member";
+    private static final String BAN = "uxmplots_ban";
+
+    private static final String SELECT_PLOTS = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + PLOT;
+    private static final String SELECT_MEMBERS = "SELECT world, x, z, player_id, grade FROM " + MEMBER;
+    private static final String SELECT_BANS = "SELECT world, x, z, player_id FROM " + BAN;
+
+    private static final String INSERT_PLOT =
+            "INSERT INTO " + PLOT + " (world, x, z, owner_id, plot_name, claimed_at) VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String UPDATE_PLOT =
+            "UPDATE " + PLOT + " SET owner_id = ?, plot_name = ?, claimed_at = ? WHERE world = ? AND x = ? AND z = ?";
+    private static final String DELETE_PLOT = "DELETE FROM " + PLOT + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String DELETE_MEMBERS = "DELETE FROM " + MEMBER + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String DELETE_BANS = "DELETE FROM " + BAN + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String INSERT_MEMBER =
+            "INSERT INTO " + MEMBER + " (world, x, z, player_id, grade) VALUES (?, ?, ?, ?, ?)";
+    private static final String INSERT_BAN = "INSERT INTO " + BAN + " (world, x, z, player_id) VALUES (?, ?, ?, ?)";
+
+    /** How long a plot name may be in the column, which is what a row that is too long is cut to. */
+    private static final int NAME_COLUMN = 255;
+
+    private final Database database;
+    private final Logger logger;
+    private final Map<PlotId, Plot> loaded = new ConcurrentHashMap<>();
+
+    public SqlPlotRepository(Database database, Logger logger) {
+        this.database = Objects.requireNonNull(database, "database");
+        this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /**
+     * Read every claimed plot into memory.
+     *
+     * <p>Three queries rather than one join: a join would hand back one row per member per plot and the
+     * plot's own columns repeated on each of them, which is more rows and more parsing to build the same
+     * three maps. Called once, at boot, off the main thread.
+     */
+    public void load() {
+        Map<PlotId, UUID> owners = new LinkedHashMap<>();
+        Map<PlotId, String> names = new LinkedHashMap<>();
+        Map<PlotId, Instant> claimed = new LinkedHashMap<>();
+        Map<PlotId, Map<UUID, Set<TrustGrade>>> members = new LinkedHashMap<>();
+        Map<PlotId, Set<UUID>> bans = new LinkedHashMap<>();
+
+        database.inTransaction(sql -> {
+            sql.query(SELECT_PLOTS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                owners.put(id, UUID.fromString(row.getString("owner_id")));
+                String name = row.getString("plot_name");
+                if (name != null && !name.isBlank()) {
+                    names.put(id, name);
+                }
+                claimed.put(id, Instant.ofEpochMilli(row.getLong("claimed_at")));
+                return id;
+            });
+            sql.query(SELECT_MEMBERS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                UUID player = UUID.fromString(row.getString("player_id"));
+                // A grade this version does not have is dropped rather than thrown over: a row written by
+                // a newer release must not stop an older one from starting.
+                TrustGrade.parse(row.getString("grade"))
+                        .ifPresent(grade -> members.computeIfAbsent(id, key -> new LinkedHashMap<>())
+                                .computeIfAbsent(player, key -> new LinkedHashSet<>())
+                                .add(grade));
+                return id;
+            });
+            sql.query(SELECT_BANS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                bans.computeIfAbsent(id, key -> new LinkedHashSet<>()).add(UUID.fromString(row.getString("player_id")));
+                return id;
+            });
+        });
+
+        loaded.clear();
+        for (Map.Entry<PlotId, UUID> entry : owners.entrySet()) {
+            PlotId id = entry.getKey();
+            loaded.put(
+                    id,
+                    new Plot(
+                            id,
+                            entry.getValue(),
+                            nameOf(names.get(id)),
+                            claimed.getOrDefault(id, Instant.EPOCH),
+                            withoutTheOwner(members.getOrDefault(id, Map.of()), entry.getValue()),
+                            without(bans.getOrDefault(id, Set.of()), entry.getValue())));
+        }
+    }
+
+    /** How many plots are held, which is what the doctor reports and what a boot line says. */
+    public int size() {
+        return loaded.size();
+    }
+
+    @Override
+    public Optional<Plot> find(PlotId id) {
+        Objects.requireNonNull(id, "id");
+        return Optional.ofNullable(loaded.get(id));
+    }
+
+    @Override
+    public List<Plot> ownedBy(UUID owner) {
+        Objects.requireNonNull(owner, "owner");
+        List<Plot> found = new ArrayList<>();
+        for (Plot plot : loaded.values()) {
+            if (plot.isOwner(owner)) {
+                found.add(plot);
+            }
+        }
+        found.sort(Comparator.comparing(Plot::claimedAt)
+                .thenComparing(plot -> plot.id().toString()));
+        return List.copyOf(found);
+    }
+
+    @Override
+    public int countIn(UUID owner, String world) {
+        Objects.requireNonNull(owner, "owner");
+        Objects.requireNonNull(world, "world");
+        int count = 0;
+        for (Plot plot : loaded.values()) {
+            if (plot.isOwner(owner) && plot.id().world().equals(world)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public int countEverywhere(UUID owner) {
+        Objects.requireNonNull(owner, "owner");
+        int count = 0;
+        for (Plot plot : loaded.values()) {
+            if (plot.isOwner(owner)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public void save(Plot plot) {
+        Objects.requireNonNull(plot, "plot");
+        boolean existed = loaded.containsKey(plot.id());
+        database.inTransaction(sql -> {
+            if (existed) {
+                sql.update(UPDATE_PLOT, statement -> {
+                    statement.setString(1, plot.owner().toString());
+                    statement.setString(2, writtenName(plot));
+                    statement.setLong(3, plot.claimedAt().toEpochMilli());
+                    statement.setString(4, plot.id().world());
+                    statement.setInt(5, plot.id().x());
+                    statement.setInt(6, plot.id().z());
+                });
+            } else {
+                sql.update(INSERT_PLOT, statement -> {
+                    statement.setString(1, plot.id().world());
+                    statement.setInt(2, plot.id().x());
+                    statement.setInt(3, plot.id().z());
+                    statement.setString(4, plot.owner().toString());
+                    statement.setString(5, writtenName(plot));
+                    statement.setLong(6, plot.claimedAt().toEpochMilli());
+                });
+            }
+            // The member and ban lists are written whole rather than changed row by row. A plot has a
+            // handful of each, and rewriting them is one shape that cannot disagree with the value it came
+            // from; working out which rows moved is three shapes that can.
+            sql.update(DELETE_MEMBERS, statement -> bindId(statement, plot.id()));
+            sql.update(DELETE_BANS, statement -> bindId(statement, plot.id()));
+            for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
+                for (TrustGrade grade : member.getValue()) {
+                    sql.update(INSERT_MEMBER, statement -> {
+                        bindId(statement, plot.id());
+                        statement.setString(4, member.getKey().toString());
+                        statement.setString(5, grade.key());
+                    });
+                }
+            }
+            for (UUID banned : plot.banned()) {
+                sql.update(INSERT_BAN, statement -> {
+                    bindId(statement, plot.id());
+                    statement.setString(4, banned.toString());
+                });
+            }
+        });
+        loaded.put(plot.id(), plot);
+    }
+
+    @Override
+    public void delete(PlotId id) {
+        Objects.requireNonNull(id, "id");
+        database.inTransaction(sql -> {
+            sql.update(DELETE_MEMBERS, statement -> bindId(statement, id));
+            sql.update(DELETE_BANS, statement -> bindId(statement, id));
+            sql.update(DELETE_PLOT, statement -> bindId(statement, id));
+        });
+        loaded.remove(id);
+    }
+
+    private static void bindId(java.sql.PreparedStatement statement, PlotId id) throws SQLException {
+        statement.setString(1, id.world());
+        statement.setInt(2, id.x());
+        statement.setInt(3, id.z());
+    }
+
+    private static PlotId idOf(ResultSet row) throws SQLException {
+        return PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
+    }
+
+    private @Nullable String writtenName(Plot plot) {
+        return plot.displayName().map(PlotName::value).orElse(null);
+    }
+
+    /**
+     * A name read back out of a row.
+     *
+     * <p>The column's own width is the limit here rather than the operator's setting: a name that was
+     * legal when it was written stays legal when it is read, even if the operator has lowered the limit
+     * since. Lowering a limit should stop the next name, not rename everybody's plots.
+     */
+    private @Nullable PlotName nameOf(@Nullable String written) {
+        if (written == null) {
+            return null;
+        }
+        try {
+            return PlotName.of(written, NAME_COLUMN);
+        } catch (IllegalArgumentException unreadable) {
+            logger.warn("A stored plot name could not be read back and was dropped: {}", unreadable.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The member list with the owner taken out of it.
+     *
+     * <p>A plot refuses to hold its owner as a member, and rightly. The rows could still say otherwise
+     * after an owner changed hands on another server of a network, and a plugin that threw at boot over
+     * one bad row would be a plugin that will not start.
+     */
+    private static Map<UUID, Set<TrustGrade>> withoutTheOwner(Map<UUID, Set<TrustGrade>> members, UUID owner) {
+        if (!members.containsKey(owner)) {
+            return members;
+        }
+        Map<UUID, Set<TrustGrade>> copy = new LinkedHashMap<>(members);
+        copy.remove(owner);
+        return copy;
+    }
+
+    private static Set<UUID> without(Set<UUID> banned, UUID owner) {
+        if (!banned.contains(owner)) {
+            return banned;
+        }
+        Set<UUID> copy = new LinkedHashSet<>(banned);
+        copy.remove(owner);
+        return copy;
+    }
+}

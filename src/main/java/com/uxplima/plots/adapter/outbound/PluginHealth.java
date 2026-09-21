@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.outbound;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
@@ -52,6 +53,32 @@ public final class PluginHealth {
                     ? HealthResult.fail("no plot world was read, so every plot command has nowhere to answer about")
                     : HealthResult.ok(count + " read");
         });
+    }
+
+    /**
+     * Whether the database answers at all.
+     *
+     * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and
+     * the window that would have said so is the window that cannot draw. The check opens a connection,
+     * which is why the whole doctor run is on the async lane.
+     */
+    public static HealthCheck storage(BooleanSupplier answers) {
+        return check(
+                "storage",
+                () -> answers.getAsBoolean()
+                        ? HealthResult.ok("the storage answered")
+                        : HealthResult.fail("the storage did not answer, so nothing can be read or written"));
+    }
+
+    /**
+     * How many claimed plots are held in memory.
+     *
+     * <p>None is not a failure: a server that has just installed this has no plots and that is correct. It
+     * is worth reporting because it is the number an operator checks when they suspect the plugin is
+     * pointed at the wrong database, and it is the one number nothing else shows them.
+     */
+    public static HealthCheck plots(IntSupplier loaded) {
+        return check("plots", () -> HealthResult.ok(loaded.getAsInt() + " claimed and loaded"));
     }
 
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {

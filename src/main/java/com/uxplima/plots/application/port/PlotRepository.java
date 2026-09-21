@@ -1,0 +1,40 @@
+package com.uxplima.plots.application.port;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * Where claimed plots are kept.
+ *
+ * <p>An unclaimed plot has no row. Every question below therefore answers about what somebody took, and
+ * "no plot" is an empty answer rather than a row that says nobody owns it.
+ *
+ * <p>Every method here may touch a disk or a network, so nothing calls one from a region thread. The use
+ * cases above it run on the async lane and hand the result back to the lane that needs it.
+ */
+@NullMarked
+public interface PlotRepository {
+
+    /** The plot, or empty when nobody has claimed it. */
+    Optional<Plot> find(PlotId id);
+
+    /** Every plot {@code owner} holds, in every world, oldest claim first. */
+    List<Plot> ownedBy(UUID owner);
+
+    /** How many plots {@code owner} holds in {@code world}, which the world's own limit is measured against. */
+    int countIn(UUID owner, String world);
+
+    /** How many plots {@code owner} holds anywhere, which the limit across every world is measured against. */
+    int countEverywhere(UUID owner);
+
+    /** Write the plot, whether it is new or changed. */
+    void save(Plot plot);
+
+    /** Take the plot's row away, which is what abandoning one does. */
+    void delete(PlotId id);
+}

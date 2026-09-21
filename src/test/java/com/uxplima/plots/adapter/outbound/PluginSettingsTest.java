@@ -57,6 +57,6 @@ final class PluginSettingsTest {
     private static LanguageSettings settingsFrom(Path folder, String body) throws IOException {
         Path file = folder.resolve("config.conf");
         Files.writeString(file, body, StandardCharsets.UTF_8);
-        return new PluginSettings(file).current().language();
+        return new PluginSettings(file, folder).current().language();
     }
 }

@@ -1,0 +1,63 @@
+package com.uxplima.plots.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.TrustGrade;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/** Giving a plot back, and the two people who may not. */
+final class AbandonPlotTest {
+
+    private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
+
+    private final UUID owner = UUID.randomUUID();
+    private final UUID member = UUID.randomUUID();
+    private final PlotId id = PlotId.of("creative", 4, 4);
+    private final FakePlotRepository plots = new FakePlotRepository();
+    private final AbandonPlot abandon = new AbandonPlot(plots);
+
+    @Test
+    @DisplayName("the owner gives it back, and the row goes")
+    void theOwnerGivesItBack() {
+        Plot plot = Plot.claimedBy(id, owner, NOW);
+        plots.given(plot);
+
+        assertThat(abandon.run(owner, id)).isEqualTo(new AbandonPlot.Outcome.Abandoned(plot));
+        assertThat(plots.find(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a member holding every grade still may not, because it is not theirs to destroy")
+    void amemberMayNot() {
+        Plot plot = Plot.claimedBy(id, owner, NOW).withMember(member, TrustGrade.ALL);
+        plots.given(plot);
+
+        assertThat(abandon.run(member, id)).isEqualTo(new AbandonPlot.Outcome.NotTheOwner(plot));
+        assertThat(plots.deletes).isZero();
+        assertThat(plots.find(id)).isPresent();
+    }
+
+    @Test
+    @DisplayName("a plot nobody owns says so rather than pretending it worked")
+    void anUnclaimedPlotSaysSo() {
+        assertThat(abandon.run(owner, id)).isEqualTo(new AbandonPlot.Outcome.NotClaimed(id));
+        assertThat(plots.deletes).isZero();
+    }
+
+    @Test
+    @DisplayName("the answer carries the plot, so the caller can deal with the blocks")
+    void theAnswerCarriesThePlot() {
+        Plot plot = Plot.claimedBy(id, owner, NOW);
+        plots.given(plot);
+
+        AbandonPlot.Outcome outcome = abandon.run(owner, id);
+
+        assertThat(((AbandonPlot.Outcome.Abandoned) outcome).plot().id()).isEqualTo(id);
+    }
+}

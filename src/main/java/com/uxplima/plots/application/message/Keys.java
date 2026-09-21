@@ -15,6 +15,32 @@ public enum Keys implements MessageKey {
     RELOADED("admin.reloaded", "<tag:'PLOTS'> <body>The configuration is loaded again, in <value><ms><body> ms."),
     RELOAD_FAILED("admin.reload-failed", "<etag:'ERROR'> <body>The reload failed. The console holds the reason."),
 
+    PLOT_CLAIMED("plot.claimed", "<tag:'PLOTS'> <body>This plot is yours. It is <value><plot><body>."),
+    PLOT_CLAIM_TAKEN("plot.claim-taken", "<etag:'ERROR'> <body>This plot belongs to <value><owner><body>."),
+    PLOT_CLAIM_WORLD_LIMIT(
+            "plot.claim-world-limit",
+            "<etag:'ERROR'> <body>You hold every plot this world allows you, which is <value><limit><body>."),
+    PLOT_CLAIM_TOTAL_LIMIT(
+            "plot.claim-total-limit",
+            "<etag:'ERROR'> <body>You hold every plot you may hold, which is <value><limit><body>."),
+    PLOT_ABANDONED("plot.abandoned", "<tag:'PLOTS'> <body>You gave <value><plot><body> back."),
+    PLOT_ABANDON_NOT_OWNER(
+            "plot.abandon-not-owner", "<etag:'ERROR'> <body>Only <value><owner><body> can give this plot back."),
+    PLOT_NOT_CLAIMED("plot.not-claimed", "<etag:'ERROR'> <body>Nobody owns this plot yet."),
+    PLOT_NOT_IN_A_PLOT("plot.not-in-a-plot", "<etag:'ERROR'> <body>You are standing on a road. Step onto a plot."),
+    PLOT_NOT_A_PLOT_WORLD("plot.not-a-plot-world", "<etag:'ERROR'> <body>There are no plots in this world."),
+
+    PLOT_INFO_HEADER("plot.info.header", "<h:'This plot'>"),
+    PLOT_INFO_ID("plot.info.id", "<muted>where<body>  <value><plot>"),
+    PLOT_INFO_OWNER("plot.info.owner", "<muted>owner<body>  <value><owner>"),
+    PLOT_INFO_NAME("plot.info.name", "<muted>name<body>  <value><name>"),
+    PLOT_INFO_CLAIMED("plot.info.claimed", "<muted>claimed<body>  <value><when>"),
+    PLOT_INFO_MEMBERS("plot.info.members", "<muted>members<body>  <value><members>"),
+    PLOT_INFO_BANNED("plot.info.banned", "<muted>banned<body>  <value><banned>"),
+    PLOT_INFO_NOBODY("plot.info.nobody", "<dim>nobody"),
+    PLOT_INFO_SEPARATOR("plot.info.separator", "<dim>, "),
+    PLOT_INFO_UNCLAIMED("plot.info.unclaimed", "<tag:'PLOTS'> <body><value><plot><body> is free. Claim it."),
+
     LANGUAGE_CURRENT("language.current", "<tag:'PLOTS'> <body>You read this in <value><language><body>."),
     LANGUAGE_CHOICES("language.choices", "<tag:'PLOTS'> <body>You may read it in <value><languages><body>."),
     LANGUAGE_CHANGED("language.changed", "<tag:'PLOTS'> <body>You now read this in <value><language><body>."),

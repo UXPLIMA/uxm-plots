@@ -61,7 +61,7 @@ final class CommandRenameTest {
     private static PluginSettings settingsIn(Path folder) throws IOException {
         Path config = folder.resolve("config.conf");
         Files.writeString(config, "language { default = \"en\" }\n", StandardCharsets.UTF_8);
-        return new PluginSettings(config);
+        return new PluginSettings(config, folder);
     }
 
     private static Messages messages() {

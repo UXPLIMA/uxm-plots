@@ -26,6 +26,20 @@ permissions:
   uxmplots.language:
     description: Choose the language you read this plugin in
     default: true
+  uxmplots.claim:
+    description: Take the plot you are standing on
+    default: true
+  uxmplots.abandon:
+    description: Give a plot of yours back
+    default: true
+  uxmplots.info:
+    description: Read who owns the plot you are standing on
+    default: true
+
+  # The limit families are not declared, and that is deliberate. How many plots a player may
+  # hold is read off whichever node they hold under the prefix in config.conf, and the
+  # operator names both the prefix and the number. Declaring them here would be this plugin
+  # choosing the ranks a server has, which NoRankInANodeTest fails the build over.
 
   # What an operator does. Off unless the server grants it, and admin.* grants the family
   # in one line.

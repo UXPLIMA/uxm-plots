@@ -39,11 +39,13 @@ public final class PluginSettings {
     }
 
     /** One immutable snapshot of the file. */
-    public record Snapshot(LanguageSettings language, Plots plots) {
+    public record Snapshot(LanguageSettings language, Plots plots, Limits limits, Storage storage) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
             Objects.requireNonNull(plots, "plots");
+            Objects.requireNonNull(limits, "limits");
+            Objects.requireNonNull(storage, "storage");
         }
 
         /** The language every message falls back to. */
@@ -67,15 +69,66 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * Where the plot limits are read from.
+     *
+     * <p>Two prefixes and one default. This plugin never learns a rank name: the operator names the prefix
+     * and grants {@code <prefix>.12} to whichever group they like. The per world default is the world file's
+     * own, so it is not repeated here.
+     *
+     * @param worldNode the prefix a per world limit is granted under
+     * @param totalNode the prefix a limit across every world is granted under
+     * @param defaultTotal how many plots a player with no rung may hold in total, zero for no limit
+     */
+    public record Limits(String worldNode, String totalNode, int defaultTotal) {
+
+        public Limits {
+            Objects.requireNonNull(worldNode, "worldNode");
+            Objects.requireNonNull(totalNode, "totalNode");
+            if (defaultTotal < 0) {
+                throw new IllegalArgumentException("limits.default-total cannot be negative, got: " + defaultTotal);
+            }
+        }
+    }
+
+    /**
+     * Where the plots are kept.
+     *
+     * <p>The URL is handed to the builder exactly as it is written, because the builder reads it and
+     * decides what kind of database it is. A SQLite file opened with the settings of a network backend
+     * takes several connections against a database that allows one writer, with no write ahead journal
+     * and no busy timeout, and it passes every test and then loses data on a server with players on it.
+     *
+     * @param jdbcUrl the URL, or the SQLite file in this plugin's folder when it is left empty
+     * @param username the user, for a database that wants one
+     * @param password the password, for a database that wants one
+     * @param poolSize how many connections the pool may open
+     */
+    public record Storage(String jdbcUrl, String username, String password, int poolSize) {
+
+        public Storage {
+            Objects.requireNonNull(jdbcUrl, "jdbcUrl");
+            Objects.requireNonNull(username, "username");
+            Objects.requireNonNull(password, "password");
+            if (poolSize < 1) {
+                throw new IllegalArgumentException("storage.pool-size must be at least 1, got: " + poolSize);
+            }
+        }
+    }
+
     private final Path file;
+
+    /** Where a SQLite file goes when the operator names no URL. */
+    private final Path dataFolder;
 
     // A volatile reference, not an AtomicReference. A reference assignment is already atomic, and volatile
     // gives the visibility that a reader on another region thread needs. AtomicReference would only add a
     // compare-and-set that nothing here uses, and its get() is nullable, which this field never is.
     private volatile Snapshot current;
 
-    public PluginSettings(Path file) {
+    public PluginSettings(Path file, Path dataFolder) {
         this.file = Objects.requireNonNull(file, "file");
+        this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
         this.current = read();
     }
 
@@ -110,11 +163,28 @@ public final class PluginSettings {
 
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
-        return new Snapshot(language(config), plots(config));
+        return new Snapshot(language(config), plots(config), limits(config), storage(config));
+    }
+
+    private Storage storage(HoconConfig config) {
+        String written = config.getString("storage.jdbc-url", "");
+        String fallback = "jdbc:sqlite:" + dataFolder.resolve("plots.db");
+        return new Storage(
+                written.isBlank() ? fallback : written,
+                config.getString("storage.username", ""),
+                config.getString("storage.password", ""),
+                config.getInt("storage.pool-size", 4));
     }
 
     private static Plots plots(HoconConfig config) {
         return new Plots(config.getInt("plots.name-max-length", 32));
+    }
+
+    private static Limits limits(HoconConfig config) {
+        return new Limits(
+                config.getString("limits.world-node", "uxmplots.limit.world."),
+                config.getString("limits.total-node", "uxmplots.limit.total."),
+                config.getInt("limits.default-total", 0));
     }
 
     /**

@@ -13,17 +13,24 @@ import java.util.Set;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
+import com.uxplima.plots.adapter.inbound.command.PlayerNames;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
+import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
 import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
+import com.uxplima.plots.application.AbandonPlot;
+import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.uxmlib.command.annotation.AnnotatedCommands;
@@ -35,6 +42,7 @@ import com.uxplima.uxmlib.config.ClasspathFiles;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
+import com.uxplima.uxmlib.storage.sql.Database;
 import com.uxplima.uxmlib.text.language.FilePlayerLanguages;
 import com.uxplima.uxmlib.text.language.LanguageChoices;
 import com.uxplima.uxmlib.text.language.LanguageFiles;
@@ -78,6 +86,12 @@ final class PluginModule {
 
     private final PlotWorldFiles worlds;
 
+    /** Held so the shutdown can close it. */
+    private @Nullable Database database;
+
+    /** Held so the doctor can say how many plots are loaded. */
+    private @Nullable SqlPlotRepository plots;
+
     private @Nullable Styler styler;
 
     private @Nullable Messages messages;
@@ -94,7 +108,7 @@ final class PluginModule {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         Path dataFolder = plugin.getDataFolder().toPath();
         extractDefaults(dataFolder);
-        this.settings = new PluginSettings(dataFolder.resolve("config.conf"));
+        this.settings = new PluginSettings(dataFolder.resolve("config.conf"), dataFolder);
         this.languages = readLanguages();
         this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
     }
@@ -164,7 +178,15 @@ final class PluginModule {
         // once more at shutdown, so a busy server never touches the disk on the thread that draws a message.
         this.saveTask = scheduler.asyncTimer(SAVE_PERIOD, SAVE_PERIOD, handle -> saveChoices());
 
-        registerCommands(scheduler, messages, choices);
+        Database opened = openDatabase();
+        this.database = opened;
+        SqlPlotRepository repository = new SqlPlotRepository(opened, plugin.getSLF4JLogger());
+        repository.load();
+        this.plots = repository;
+        PlotLimits limits = new PermissionPlotLimits(
+                plugin.getServer(), worlds, () -> settings.current().limits());
+
+        registerCommands(scheduler, messages, choices, repository, limits);
     }
 
     /**
@@ -176,7 +198,15 @@ final class PluginModule {
     private java.util.List<com.uxplima.uxmlib.health.HealthCheck> healthChecks() {
         return java.util.List.of(
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
-                PluginHealth.worlds(worlds::count));
+                PluginHealth.worlds(worlds::count),
+                PluginHealth.storage(() -> {
+                    Database opened = database;
+                    return opened != null && opened.ping();
+                }),
+                PluginHealth.plots(() -> {
+                    SqlPlotRepository held = plots;
+                    return held == null ? 0 : held.size();
+                }));
     }
 
     /**
@@ -213,7 +243,32 @@ final class PluginModule {
         }
     }
 
-    private void registerCommands(Scheduler scheduler, Messages messages, LanguageChoices choices) {
+    /**
+     * Open the database and bring the schema up to date.
+     *
+     * <p>Through {@code SchemaMigrations} rather than the library's own loader: an empty migration list
+     * reads as a finished run, so a plugin whose schema did not survive the jar enables cleanly, makes no
+     * table and fails at the first player. The guard turns that into a start that says why.
+     */
+    private Database openDatabase() {
+        PluginSettings.Storage storage = settings.current().storage();
+        Database opened = Database.builder()
+                .poolName(plugin.getName())
+                .jdbcUrl(storage.jdbcUrl())
+                .username(storage.username())
+                .password(storage.password())
+                .maxPoolSize(storage.poolSize())
+                .build();
+        SchemaMigrations.apply(opened, getClass().getClassLoader());
+        return opened;
+    }
+
+    private void registerCommands(
+            Scheduler scheduler,
+            Messages messages,
+            LanguageChoices choices,
+            SqlPlotRepository repository,
+            PlotLimits limits) {
         // commands.conf names every command. @FromConfig carries only a key, and this replacer
         // rewrites it into the @Command the DSL expects. A handler must never also declare
         // @Command: uxmLib keeps a declared annotation over a produced one, so the file would be
@@ -226,7 +281,20 @@ final class PluginModule {
                 .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices));
 
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
-            AnnotatedCommands.register(plugin, new PlotCommand(messages, choices, settings), resolvers, scheduler);
+            AnnotatedCommands.register(
+                    plugin,
+                    new PlotCommand(
+                            messages,
+                            choices,
+                            settings,
+                            new PlotLocations(worlds),
+                            repository,
+                            new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC()),
+                            new AbandonPlot(repository),
+                            scheduler,
+                            new PlayerNames(plugin.getServer())),
+                    resolvers,
+                    scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(
