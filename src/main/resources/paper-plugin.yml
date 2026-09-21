@@ -122,6 +122,9 @@ permissions:
   uxmplots.admin.*:
     description: Everything an operator does with this plugin
     default: op
+  uxmplots.admin.inactive:
+    description: Read every plot whose owner has stopped coming
+    default: op
   uxmplots.admin.doctor:
     description: Ask how this plugin is
     default: op

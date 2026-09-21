@@ -24,6 +24,7 @@ import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.PlotRelease;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
@@ -87,6 +88,7 @@ import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.PlotLevels;
@@ -256,6 +258,12 @@ final class PluginModule {
     /** How far a plot has climbed, which the panel, the placeholders and the limits all read. */
     private @Nullable PlotLevels levelling;
 
+    /** Which plots belong to somebody who has stopped coming, which staff read and the release sweeps. */
+    private @Nullable InactivePlots inactive;
+
+    /** The timer that takes back what the operator asked to have taken back. */
+    private @Nullable TaskHandle releaseSweep;
+
     /** Held so the doctor can say how many contest votes are loaded. */
     private @Nullable SqlContestVoteRepository votes;
 
@@ -303,6 +311,14 @@ final class PluginModule {
      * the result is announced. A minute is close enough for something that runs for days.
      */
     private static final Duration SETTLE_SWEEP = Duration.ofMinutes(1L);
+
+    /**
+     * How often the plots of owners who have stopped coming are looked at.
+     *
+     * <p>Not a setting, and long on purpose. Nothing here is urgent: a plot whose owner has been away for
+     * three months can wait another hour, and a server that expires nothing does one map walk and stops.
+     */
+    private static final Duration RELEASE_SWEEP = Duration.ofHours(1L);
 
     private @Nullable Styler styler;
 
@@ -810,6 +826,15 @@ final class PluginModule {
         SqlContestResultRepository placed = new SqlContestResultRepository(opened, plugin.getSLF4JLogger());
         placed.load();
         this.results = placed;
+        // When somebody was last seen is the server's own record, so nothing here stores it and nothing
+        // has to be swept: a plot expires because of a date the server already keeps.
+        InactivePlots away = new InactivePlots(
+                repository,
+                player -> java.time.Instant.ofEpochMilli(
+                        plugin.getServer().getOfflinePlayer(player).getLastSeen()),
+                () -> settings.current().expiry(),
+                Clock.systemUTC());
+        this.inactive = away;
         PlotLevels levelling = new PlotLevels(
                 Objects.requireNonNull(ratings, "ratings"),
                 Objects.requireNonNull(visits, "visits"),
@@ -871,6 +896,19 @@ final class PluginModule {
                 scheduler,
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
+        PlotRelease releasing = new PlotRelease(
+                away,
+                new AbandonPlot(
+                        repository,
+                        Objects.requireNonNull(ratings, "ratings"),
+                        Objects.requireNonNull(visits, "visits"),
+                        Objects.requireNonNull(notes, "notes"),
+                        Objects.requireNonNull(tips, "tips")),
+                Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
+                worlds,
+                () -> settings.current().expiry(),
+                plugin.getSLF4JLogger());
+        this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
         PlotAccess access =
                 new PlotAccess(locations, repository, () -> settings.current().protection(), sessions, frozen);
         Refusals refusals = new Refusals(
@@ -1031,6 +1069,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (releaseSweep != null) {
+            releaseSweep.cancel();
+            releaseSweep = null;
+        }
         if (settleSweep != null) {
             settleSweep.cancel();
             settleSweep = null;
@@ -1146,7 +1188,13 @@ final class PluginModule {
             AnnotatedCommands.register(
                     plugin,
                     new AdminCommand(
-                            settings, messages, plugin.getPluginMeta().getVersion(), scheduler, this::healthChecks),
+                            settings,
+                            messages,
+                            plugin.getPluginMeta().getVersion(),
+                            scheduler,
+                            this::healthChecks,
+                            () -> Objects.requireNonNull(inactive, "the inactive list is built with the stores"),
+                            directory::of),
                     resolvers,
                     scheduler);
         }

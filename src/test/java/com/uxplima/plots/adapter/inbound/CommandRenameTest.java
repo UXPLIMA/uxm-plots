@@ -52,8 +52,20 @@ final class CommandRenameTest {
         ConfiguredCommands commands = ConfiguredCommands.load(file);
         ParamResolvers resolvers = ParamResolvers.withDefaults().replacer(FromConfig.class, commands.replacer());
 
-        AdminCommand handler =
-                new AdminCommand(settingsIn(folder), messages(), "test", new DirectScheduler(), List::of);
+        // The two collaborators the inactive list needs are never reached: this builds the command node
+        // and reads its label, which is the whole of what a rename is.
+        AdminCommand handler = new AdminCommand(
+                settingsIn(folder),
+                messages(),
+                "test",
+                new DirectScheduler(),
+                List::of,
+                () -> new com.uxplima.plots.application.InactivePlots(
+                        new NoPlots(),
+                        player -> java.time.Instant.EPOCH,
+                        () -> com.uxplima.plots.domain.expiry.Dormancy.DEFAULT,
+                        java.time.Clock.systemUTC()),
+                player -> "");
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }
@@ -67,5 +79,44 @@ final class CommandRenameTest {
     private static Messages messages() {
         return new Messages(
                 MessageCatalogLoader.fromNodes(Map.of(), Locale.ENGLISH), LocaleSource.ofDefault(Locale.ENGLISH));
+    }
+
+    /** A server with nothing claimed on it, which is all a rename needs to be true. */
+    private static final class NoPlots implements com.uxplima.plots.application.port.PlotRepository {
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.Plot> find(com.uxplima.plots.domain.PlotId id) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public List<com.uxplima.plots.domain.Plot> all() {
+            return List.of();
+        }
+
+        @Override
+        public List<com.uxplima.plots.domain.Plot> ownedBy(java.util.UUID owner) {
+            return List.of();
+        }
+
+        @Override
+        public int countIn(java.util.UUID owner, String world) {
+            return 0;
+        }
+
+        @Override
+        public int countEverywhere(java.util.UUID owner) {
+            return 0;
+        }
+
+        @Override
+        public void save(com.uxplima.plots.domain.Plot plot) {
+            throw new UnsupportedOperationException("nothing here claims a plot");
+        }
+
+        @Override
+        public void delete(com.uxplima.plots.domain.PlotId id) {
+            throw new UnsupportedOperationException("nothing here abandons a plot");
+        }
     }
 }

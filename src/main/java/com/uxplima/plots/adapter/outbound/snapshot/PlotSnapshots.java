@@ -163,6 +163,40 @@ public final class PlotSnapshots {
         });
     }
 
+    /**
+     * Take a picture of a plot with nobody watching, and say when it is safely written.
+     *
+     * <p>Every other way in here belongs to a player who pressed something and is told what happened.
+     * This one is for the plugin taking a plot back from somebody who has not logged in for three months,
+     * where there is nobody to tell and where the picture has to be on disk before the blocks go.
+     *
+     * <p>{@code then} runs only when the picture was taken and written. A caller that carried on regardless
+     * would be a caller that deletes a build it failed to photograph.
+     */
+    public void takeQuietly(PlotId plot, PlotWorldSpec world, Runnable then) {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(then, "then");
+        operations.snapshot(plot, world, snapshot -> writeThen(plot, snapshot, then), outcome -> {
+            if (!outcome.finished()) {
+                logger.warn("event=snapshot_unfinished plot={} reason=quiet_take", plot);
+            }
+        });
+    }
+
+    /** The same write, with something to run once the file is on the disk. */
+    private void writeThen(PlotId plot, BlockSnapshot snapshot, Runnable then) {
+        scheduler.async(() -> {
+            try {
+                files.write(plot, snapshot, clock.instant(), rules.get().keep());
+                then.run();
+            } catch (IOException unwritable) {
+                // Nothing runs. A build that could not be photographed is a build that is not taken back.
+                logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
+            }
+        });
+    }
+
     /** The same write with nobody to tell, which the automatic one before a reset uses. */
     private void write(PlotId plot, BlockSnapshot snapshot) {
         scheduler.async(() -> {

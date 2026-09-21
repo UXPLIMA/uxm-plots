@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
@@ -29,18 +30,24 @@ public final class AdminCommand {
 
     private final Scheduler scheduler;
     private final Supplier<List<HealthCheck>> health;
+    private final Supplier<InactivePlots> inactive;
+    private final java.util.function.Function<java.util.UUID, String> names;
 
     public AdminCommand(
             PluginSettings settings,
             Messages messages,
             String version,
             Scheduler scheduler,
-            Supplier<List<HealthCheck>> health) {
+            Supplier<List<HealthCheck>> health,
+            Supplier<InactivePlots> inactive,
+            java.util.function.Function<java.util.UUID, String> names) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.health = Objects.requireNonNull(health, "health");
+        this.inactive = Objects.requireNonNull(inactive, "inactive");
+        this.names = Objects.requireNonNull(names, "names");
     }
 
     /**
@@ -76,6 +83,42 @@ public final class AdminCommand {
     public void version(Sender sender) {
         messages.send(sender.bukkit(), Keys.VERSION, Text.placeholder("version", version));
     }
+
+    /**
+     * Every plot whose owner has stopped coming, longest away first.
+     *
+     * <p>Longest first because that is the order somebody works through it: the plot nobody has touched
+     * for a year is the one worth freeing, and the one that expired this morning can wait.
+     */
+    @Subcommand("inactive")
+    @Permission("uxmplots.admin.inactive")
+    public void inactive(Sender sender) {
+        scheduler.async(() -> {
+            java.util.List<InactivePlots.Dormant> expired = inactive.get().expired();
+            messages.send(sender.bukkit(), Keys.ADMIN_INACTIVE_HEADER);
+            if (!settings.current().expiry().isOn()) {
+                messages.send(sender.bukkit(), Keys.ADMIN_INACTIVE_OFF);
+                return;
+            }
+            if (expired.isEmpty()) {
+                messages.send(sender.bukkit(), Keys.ADMIN_INACTIVE_NONE);
+                return;
+            }
+            java.time.Instant now = java.time.Instant.now();
+            for (InactivePlots.Dormant dormant : expired) {
+                messages.send(
+                        sender.bukkit(),
+                        Keys.ADMIN_INACTIVE_LINE,
+                        Text.placeholder("plot", dormant.plot().id().toString()),
+                        Text.placeholder("owner", names.apply(dormant.plot().owner())),
+                        Text.placeholder(
+                                "days",
+                                String.valueOf(java.time.Duration.between(dormant.lastSeen(), now)
+                                        .toDays())));
+            }
+        });
+    }
+
     /**
      * Say how this plugin is, in one line per thing that can be wrong.
      *

@@ -345,6 +345,23 @@ public enum Keys implements MessageKey {
             "contest.standing.line",
             "<value><place><dim>. <value><who><body> <value><score><dim> from <value><votes><dim> votes"),
     CONTEST_STANDING_HIDDEN("contest.standing.hidden", "<dim>the scores are kept back until judging closes"),
+    // What an owner who has been away is told, and what a member of staff reads. Nothing here is stored:
+    // a plot expires because of when its owner was last seen, which the server already knows.
+    PLOT_EXPIRY_WARNING(
+            "plot.expiry.warning",
+            "<etag:'ERROR'> <body>You have <value><days><body> days to come back before <value><count><body>"
+                    + " of your plots are marked as abandoned."),
+    PLOT_EXPIRY_MARKED(
+            "plot.expiry.marked",
+            "<etag:'ERROR'> <body><value><count><body> of your plots are marked as abandoned. Speak to a"
+                    + " member of staff."),
+    ADMIN_INACTIVE_HEADER("admin.inactive.header", "<h:'Plots nobody has come back to'>"),
+    ADMIN_INACTIVE_NONE("admin.inactive.none", "<dim>nothing is marked"),
+    ADMIN_INACTIVE_LINE(
+            "admin.inactive.line", "<value><plot><dim> owned by <muted><owner><dim>, away <value><days><dim> days"),
+    ADMIN_INACTIVE_OFF(
+            "admin.inactive.off",
+            "<etag:'ERROR'> <body>Nothing expires on this server. Set expiry.expire-after-days to turn it on."),
     PLOT_LEVEL_AT(
             "plot.level.at",
             "<tag:'PLOTS'> <body>This plot is at level <value><level><body>, on <value><points><body> points."),

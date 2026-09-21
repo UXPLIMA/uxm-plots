@@ -11,6 +11,7 @@ import java.util.Objects;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.TipBuilder;
+import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
 import org.jspecify.annotations.Nullable;
@@ -55,7 +56,8 @@ public final class PluginSettings {
             VisitRules visits,
             Guestbook.Rules guestbook,
             TipBuilder.Rules tips,
-            BuildSessions.Rules sessions) {
+            BuildSessions.Rules sessions,
+            Dormancy expiry) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -70,6 +72,7 @@ public final class PluginSettings {
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tips, "tips");
             Objects.requireNonNull(sessions, "sessions");
+            Objects.requireNonNull(expiry, "expiry");
         }
 
         /** The language every message falls back to. */
@@ -393,7 +396,8 @@ public final class PluginSettings {
                 visits(config),
                 guestbook(config),
                 tips(config),
-                sessions(config));
+                sessions(config),
+                expiry(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -477,6 +481,20 @@ public final class PluginSettings {
         return new BuildSessions.Rules(
                 Duration.ofMinutes(config.getLong("sessions.longest-minutes", 120L)),
                 config.getInt("sessions.most-guests", 8));
+    }
+
+    /**
+     * How long an owner may be away before their plot is anybody else's business.
+     *
+     * <p>The release is off in the shipped file and that is not timidity. A plugin that deletes a build
+     * because somebody was ill for a month is a plugin that gets uninstalled the first time it happens, and
+     * an operator who wants it can turn it on in one line.
+     */
+    private static Dormancy expiry(HoconConfig config) {
+        return new Dormancy(
+                Duration.ofDays(config.getLong("expiry.warn-after-days", 30L)),
+                Duration.ofDays(config.getLong("expiry.expire-after-days", 90L)),
+                config.getBoolean("expiry.release-automatically", false));
     }
 
     private static RatingRules rating(HoconConfig config) {
