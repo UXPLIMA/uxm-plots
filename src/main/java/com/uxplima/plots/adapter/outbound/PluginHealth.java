@@ -232,6 +232,21 @@ public final class PluginHealth {
         return check("levels", () -> HealthResult.ok(highest.getAsInt() + " on the ladder"));
     }
 
+    /**
+     * How many reports are waiting for somebody.
+     *
+     * <p>A warning past a queue an operator could work through in a sitting, because a report queue nobody
+     * clears is a queue players stop filing into.
+     */
+    public static HealthCheck reports(IntSupplier waiting) {
+        return check("reports", () -> {
+            int open = waiting.getAsInt();
+            return open > 25
+                    ? HealthResult.warn(open + " waiting, which is more than anybody works through in a sitting")
+                    : HealthResult.ok(open + " waiting");
+        });
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

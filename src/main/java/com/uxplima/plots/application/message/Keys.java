@@ -355,6 +355,26 @@ public enum Keys implements MessageKey {
             "plot.expiry.marked",
             "<etag:'ERROR'> <body><value><count><body> of your plots are marked as abandoned. Speak to a"
                     + " member of staff."),
+    PLOT_REPORT_FILED("plot.report.filed", "<tag:'PLOTS'> <body>Thank you. Staff will look at this build."),
+    PLOT_REPORT_YOUR_OWN(
+            "plot.report.your-own", "<etag:'ERROR'> <body>You build here, so this is not yours to report."),
+    PLOT_REPORT_ALREADY_OPEN(
+            "plot.report.already-open",
+            "<etag:'ERROR'> <body>You have already reported this build. Staff have not looked at it yet."),
+    PLOT_REPORT_TOO_LONG(
+            "plot.report.too-long", "<etag:'ERROR'> <body>A reason takes <value><limit><body> characters at most."),
+    PLOT_REPORT_NOT_ALLOWED("plot.report.not-allowed", "<etag:'ERROR'> <body>That is not something you may write."),
+    ADMIN_REPORTS_HEADER("admin.reports.header", "<h:'What is waiting'>"),
+    ADMIN_REPORTS_NONE("admin.reports.none", "<dim>nothing is waiting"),
+    ADMIN_REPORTS_LINE("admin.reports.line", "<value><plot><dim> reported by <muted><who><dim>: <body><reason>"),
+    ADMIN_REPORT_DECIDED("admin.report.decided", "<tag:'PLOTS'> <body>Marked as <value><decision><body>."),
+    ADMIN_REPORT_NO_SUCH("admin.report.no-such", "<etag:'ERROR'> <body>There is no open report on that plot."),
+    ADMIN_REPORT_ALREADY_DECIDED(
+            "admin.report.already-decided", "<etag:'ERROR'> <body>Somebody has already decided that one."),
+    ADMIN_REPORT_UNKNOWN_DECISION(
+            "admin.report.unknown-decision",
+            "<etag:'ERROR'> <body>A decision is <value>valid<body>, <value>cleaned<body> or"
+                    + " <value>unfounded<body>."),
     ADMIN_INACTIVE_HEADER("admin.inactive.header", "<h:'Plots nobody has come back to'>"),
     ADMIN_INACTIVE_NONE("admin.inactive.none", "<dim>nothing is marked"),
     ADMIN_INACTIVE_LINE(

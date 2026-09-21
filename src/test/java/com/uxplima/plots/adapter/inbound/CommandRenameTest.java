@@ -65,7 +65,13 @@ final class CommandRenameTest {
                         player -> java.time.Instant.EPOCH,
                         () -> com.uxplima.plots.domain.expiry.Dormancy.DEFAULT,
                         java.time.Clock.systemUTC()),
-                player -> "");
+                player -> "",
+                () -> new com.uxplima.plots.application.Reports(
+                        new NoPlots(),
+                        new NoReports(),
+                        () -> new com.uxplima.plots.application.Reports.Rules(120, List.of(), java.time.Duration.ZERO),
+                        java.time.Clock.systemUTC()),
+                player -> {});
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }
@@ -117,6 +123,37 @@ final class CommandRenameTest {
         @Override
         public void delete(com.uxplima.plots.domain.PlotId id) {
             throw new UnsupportedOperationException("nothing here abandons a plot");
+        }
+    }
+
+    /** A server nobody has reported anything on, which is all a rename needs to be true. */
+    private static final class NoReports implements com.uxplima.plots.application.port.ReportRepository {
+
+        @Override
+        public List<com.uxplima.plots.domain.report.Report> open() {
+            return List.of();
+        }
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.report.Report> openBy(
+                com.uxplima.plots.domain.PlotId plot, java.util.UUID reporter) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.report.Report> find(
+                com.uxplima.plots.domain.PlotId plot, java.util.UUID reporter, java.time.Instant filedAt) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public void save(com.uxplima.plots.domain.report.Report report) {
+            throw new UnsupportedOperationException("nothing here files a report");
+        }
+
+        @Override
+        public void forget(com.uxplima.plots.domain.PlotId plot) {
+            throw new UnsupportedOperationException("nothing here forgets a report");
         }
     }
 }

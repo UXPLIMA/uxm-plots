@@ -71,6 +71,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlReportRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
@@ -95,6 +96,7 @@ import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
@@ -260,6 +262,12 @@ final class PluginModule {
 
     /** Which plots belong to somebody who has stopped coming, which staff read and the release sweeps. */
     private @Nullable InactivePlots inactive;
+
+    /** The report queue, held so the staff bench and the player command reach the same one. */
+    private @Nullable Reports reporting;
+
+    /** Held so the doctor can say how many reports are waiting. */
+    private @Nullable SqlReportRepository reportsHeld;
 
     /** The timer that takes back what the operator asked to have taken back. */
     private @Nullable TaskHandle releaseSweep;
@@ -457,6 +465,11 @@ final class PluginModule {
                         holding(new BrowsePlots(Objects.requireNonNull(cards, "cards"))),
                         pricing,
                         Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
+                        holding(new Reports(
+                                repository,
+                                Objects.requireNonNull(reportsHeld, "reports"),
+                                () -> settings.current().reports(),
+                                Clock.systemUTC())),
                         holding(new Guestbook(
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
@@ -638,6 +651,11 @@ final class PluginModule {
         return built;
     }
 
+    private Reports holding(Reports built) {
+        this.reporting = built;
+        return built;
+    }
+
     /**
      * Tell everybody who was building on a session that has ended.
      *
@@ -715,6 +733,20 @@ final class PluginModule {
             best = Math.max(best, levelling.of(plot.id()).level());
         }
         return levels.extraPlotsAt(best);
+    }
+
+    /**
+     * Thank a reporter who turned out to have been right.
+     *
+     * <p>An effect list like every other in this plugin, so an operator who wants to pay in money writes a
+     * give-money line and one who wants to say thank you writes a message. Nothing happens when they are
+     * away: a reward that waited would be a second ledger, and a second ledger disagrees with the first.
+     */
+    private void payTheReporter(java.util.UUID reporter) {
+        org.bukkit.entity.Player online = plugin.getServer().getPlayer(reporter);
+        if (online != null) {
+            new Effects(plugin.getSLF4JLogger()).run(online, settings.current().reportReward());
+        }
     }
 
     /** Read every window file again, which a reload does. */
@@ -826,6 +858,9 @@ final class PluginModule {
         SqlContestResultRepository placed = new SqlContestResultRepository(opened, plugin.getSLF4JLogger());
         placed.load();
         this.results = placed;
+        SqlReportRepository filed = new SqlReportRepository(opened, plugin.getSLF4JLogger());
+        filed.load();
+        this.reportsHeld = filed;
         // When somebody was last seen is the server's own record, so nothing here stores it and nothing
         // has to be swept: a plot expires because of a date the server already keeps.
         InactivePlots away = new InactivePlots(
@@ -1004,6 +1039,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.reports(() -> {
+                    SqlReportRepository filed = reportsHeld;
+                    return filed == null ? 0 : filed.openCount();
+                }),
                 PluginHealth.entries(() -> {
                     SqlContestEntryRepository entered = entries;
                     return entered == null ? 0 : entered.size();
@@ -1194,7 +1233,9 @@ final class PluginModule {
                             scheduler,
                             this::healthChecks,
                             () -> Objects.requireNonNull(inactive, "the inactive list is built with the stores"),
-                            directory::of),
+                            directory::of,
+                            () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
+                            this::payTheReporter),
                     resolvers,
                     scheduler);
         }

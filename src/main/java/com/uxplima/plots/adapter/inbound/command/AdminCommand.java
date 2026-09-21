@@ -6,10 +6,13 @@ import java.util.function.Supplier;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.InactivePlots;
+import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.command.Sender;
+import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
 import com.uxplima.uxmlib.command.annotation.annotations.Permission;
+import com.uxplima.uxmlib.command.annotation.annotations.PlayerOnly;
 import com.uxplima.uxmlib.command.annotation.annotations.Subcommand;
 import com.uxplima.uxmlib.health.HealthCheck;
 import com.uxplima.uxmlib.health.HealthReport;
@@ -32,6 +35,8 @@ public final class AdminCommand {
     private final Supplier<List<HealthCheck>> health;
     private final Supplier<InactivePlots> inactive;
     private final java.util.function.Function<java.util.UUID, String> names;
+    private final Supplier<Reports> reports;
+    private final java.util.function.Consumer<java.util.UUID> payTheReporter;
 
     public AdminCommand(
             PluginSettings settings,
@@ -40,7 +45,9 @@ public final class AdminCommand {
             Scheduler scheduler,
             Supplier<List<HealthCheck>> health,
             Supplier<InactivePlots> inactive,
-            java.util.function.Function<java.util.UUID, String> names) {
+            java.util.function.Function<java.util.UUID, String> names,
+            Supplier<Reports> reports,
+            java.util.function.Consumer<java.util.UUID> payTheReporter) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -48,6 +55,8 @@ public final class AdminCommand {
         this.health = Objects.requireNonNull(health, "health");
         this.inactive = Objects.requireNonNull(inactive, "inactive");
         this.names = Objects.requireNonNull(names, "names");
+        this.reports = Objects.requireNonNull(reports, "reports");
+        this.payTheReporter = Objects.requireNonNull(payTheReporter, "payTheReporter");
     }
 
     /**
@@ -82,6 +91,91 @@ public final class AdminCommand {
     @Permission("uxmplots.admin.version")
     public void version(Sender sender) {
         messages.send(sender.bukkit(), Keys.VERSION, Text.placeholder("version", version));
+    }
+
+    /**
+     * The report queue, oldest first.
+     *
+     * <p>Oldest first because a report nobody has looked at for a week is the one a player is still
+     * waiting on, and the one filed this morning can wait its turn.
+     */
+    @Subcommand("reports")
+    @Permission("uxmplots.admin.reports")
+    public void reports(Sender sender) {
+        scheduler.async(() -> {
+            java.util.List<com.uxplima.plots.domain.report.Report> waiting =
+                    reports.get().open();
+            messages.send(sender.bukkit(), Keys.ADMIN_REPORTS_HEADER);
+            if (waiting.isEmpty()) {
+                messages.send(sender.bukkit(), Keys.ADMIN_REPORTS_NONE);
+                return;
+            }
+            for (com.uxplima.plots.domain.report.Report report : waiting) {
+                messages.send(
+                        sender.bukkit(),
+                        Keys.ADMIN_REPORTS_LINE,
+                        Text.placeholder("plot", report.plot().toString()),
+                        Text.placeholder("who", names.apply(report.reporter())),
+                        Text.placeholder("reason", report.reason().value()));
+            }
+        });
+    }
+
+    /**
+     * Decide the oldest open report on a plot.
+     *
+     * <p>The oldest rather than one named by its moment, because a member of staff standing in a build
+     * looking at what is wrong with it does not have a timestamp in front of them. Two people who reported
+     * the same plot are two reports, and the queue shows the second the moment the first is decided.
+     */
+    @Subcommand("report")
+    @Permission("uxmplots.admin.report")
+    @PlayerOnly
+    public void report(Sender sender, @Arg("plot") String written, @Arg("decision") String decision) {
+        org.bukkit.entity.Player staff = sender.player().orElseThrow();
+        java.util.Optional<com.uxplima.plots.domain.PlotId> plot = com.uxplima.plots.domain.PlotId.parse(written);
+        java.util.Optional<com.uxplima.plots.domain.report.ReportState> wanted =
+                com.uxplima.plots.domain.report.ReportState.parse(decision);
+        if (plot.isEmpty()) {
+            messages.send(staff, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
+            return;
+        }
+        if (wanted.isEmpty() || wanted.get().isOpen()) {
+            messages.send(staff, Keys.ADMIN_REPORT_UNKNOWN_DECISION);
+            return;
+        }
+        scheduler.async(() -> decide(staff, plot.get(), wanted.get()));
+    }
+
+    /** Find the oldest open report on the plot and decide it, then pay the reporter if they were right. */
+    private void decide(
+            org.bukkit.entity.Player staff,
+            com.uxplima.plots.domain.PlotId plot,
+            com.uxplima.plots.domain.report.ReportState decision) {
+        java.util.Optional<com.uxplima.plots.domain.report.Report> oldest = reports.get().open().stream()
+                .filter(report -> report.plot().equals(plot))
+                .findFirst();
+        if (oldest.isEmpty()) {
+            messages.send(staff, Keys.ADMIN_REPORT_NO_SUCH);
+            return;
+        }
+        Reports.Outcome outcome = reports.get()
+                .decide(
+                        staff.getUniqueId(),
+                        plot,
+                        oldest.get().reporter(),
+                        oldest.get().filedAt(),
+                        decision);
+        switch (outcome) {
+            case Reports.Outcome.Decided decided -> {
+                messages.send(staff, Keys.ADMIN_REPORT_DECIDED, Text.placeholder("decision", decision.id()));
+                if (decided.paysTheReporter()) {
+                    payTheReporter.accept(decided.report().reporter());
+                }
+            }
+            case Reports.Outcome.AlreadyDecided already -> messages.send(staff, Keys.ADMIN_REPORT_ALREADY_DECIDED);
+            default -> messages.send(staff, Keys.ADMIN_REPORT_NO_SUCH);
+        }
     }
 
     /**

@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.uxmlib.config.HoconConfig;
@@ -57,7 +58,9 @@ public final class PluginSettings {
             Guestbook.Rules guestbook,
             TipBuilder.Rules tips,
             BuildSessions.Rules sessions,
-            Dormancy expiry) {
+            Dormancy expiry,
+            Reports.Rules reports,
+            java.util.List<String> reportReward) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -73,6 +76,8 @@ public final class PluginSettings {
             Objects.requireNonNull(tips, "tips");
             Objects.requireNonNull(sessions, "sessions");
             Objects.requireNonNull(expiry, "expiry");
+            Objects.requireNonNull(reports, "reports");
+            Objects.requireNonNull(reportReward, "reportReward");
         }
 
         /** The language every message falls back to. */
@@ -397,7 +402,9 @@ public final class PluginSettings {
                 guestbook(config),
                 tips(config),
                 sessions(config),
-                expiry(config));
+                expiry(config),
+                reports(config),
+                config.getList("reports.reward", String.class));
     }
 
     private Storage storage(HoconConfig config) {
@@ -495,6 +502,20 @@ public final class PluginSettings {
                 Duration.ofDays(config.getLong("expiry.warn-after-days", 30L)),
                 Duration.ofDays(config.getLong("expiry.expire-after-days", 90L)),
                 config.getBoolean("expiry.release-automatically", false));
+    }
+
+    /**
+     * What the operator has decided about reporting a build.
+     *
+     * <p>The reward for a report that turned out to be right is an effect list like every other, so an
+     * operator who wants to pay in money writes a give-money line and one who wants to say thank you
+     * writes a message. An empty list turns it off.
+     */
+    private static Reports.Rules reports(HoconConfig config) {
+        return new Reports.Rules(
+                config.getInt("reports.max-length", 120),
+                config.getList("reports.forbidden-words", String.class),
+                Duration.ofSeconds(config.getLong("reports.cooldown-seconds", 300L)));
     }
 
     private static RatingRules rating(HoconConfig config) {

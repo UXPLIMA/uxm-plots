@@ -91,6 +91,9 @@ permissions:
   uxmplots.session:
     description: Open a plot of yours for others to build on for a while, or join one
     default: true
+  uxmplots.report:
+    description: Say there is something wrong with somebody else's build
+    default: true
   uxmplots.level:
     description: Read how far a plot has climbed and what raised it
     default: true
@@ -121,6 +124,12 @@ permissions:
   # in one line.
   uxmplots.admin.*:
     description: Everything an operator does with this plugin
+    default: op
+  uxmplots.admin.reports:
+    description: Read the report queue
+    default: op
+  uxmplots.admin.report:
+    description: Decide a report as valid, cleaned or unfounded
     default: op
   uxmplots.admin.inactive:
     description: Read every plot whose owner has stopped coming

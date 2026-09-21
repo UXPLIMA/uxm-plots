@@ -37,6 +37,7 @@ import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
@@ -124,6 +125,7 @@ public final class PlotCommand {
             BrowsePlots browse,
             PriceOfNextPlot price,
             PlotLevels levels,
+            Reports reports,
             Guestbook guestbook,
             TipBuilder tip,
             BuildSessions sessions) {
@@ -144,6 +146,7 @@ public final class PlotCommand {
             Objects.requireNonNull(browse, "browse");
             Objects.requireNonNull(price, "price");
             Objects.requireNonNull(levels, "levels");
+            Objects.requireNonNull(reports, "reports");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
             Objects.requireNonNull(sessions, "sessions");
@@ -680,6 +683,47 @@ public final class PlotCommand {
                 sender,
                 (player, id) ->
                         wiring.replies().sessionRunning(player, verbs.sessions().running(id), java.time.Instant.now()));
+    }
+
+    /**
+     * Say there is something wrong with the build you are standing in.
+     *
+     * <p>Everything after the word is the reason, spaces and all. Nobody reports their own plot and
+     * neither does anybody who builds on it: a report is a stranger saying something is wrong, and an
+     * owner who does not like their own build resets it.
+     */
+    @Subcommand("report")
+    @Permission("uxmplots.report")
+    @PlayerOnly
+    public void report(Sender sender, @Arg(value = "reason", greedy = true) String reason) {
+        onThePlotUnder(sender, (player, id) -> {
+            Reports.Outcome outcome = verbs.reports().file(player.getUniqueId(), id, reason);
+            messages.send(player, reportedAs(outcome), reportPlaceholders(outcome));
+        });
+    }
+
+    /** The one sentence a report reads as. */
+    private static Keys reportedAs(Reports.Outcome outcome) {
+        return switch (outcome) {
+            case Reports.Outcome.Filed filed -> Keys.PLOT_REPORT_FILED;
+            case Reports.Outcome.NotClaimed none -> Keys.PLOT_NOT_CLAIMED;
+            case Reports.Outcome.TheirOwn mine -> Keys.PLOT_REPORT_YOUR_OWN;
+            case Reports.Outcome.AlreadyOpen open -> Keys.PLOT_REPORT_ALREADY_OPEN;
+            case Reports.Outcome.TooLong full -> Keys.PLOT_REPORT_TOO_LONG;
+            case Reports.Outcome.NotAllowed refused -> Keys.PLOT_REPORT_NOT_ALLOWED;
+            // Deciding is the staff bench's, and a player never reaches either of these.
+            case Reports.Outcome.NoSuchReport gone -> Keys.PLOT_REPORT_NOT_ALLOWED;
+            case Reports.Outcome.AlreadyDecided done -> Keys.PLOT_REPORT_NOT_ALLOWED;
+            case Reports.Outcome.Decided decided -> Keys.PLOT_REPORT_FILED;
+        };
+    }
+
+    /** The one number a refusal carries, which only the length has. */
+    private static net.kyori.adventure.text.minimessage.tag.resolver.TagResolver reportPlaceholders(
+            Reports.Outcome outcome) {
+        return outcome instanceof Reports.Outcome.TooLong full
+                ? Text.placeholder("limit", String.valueOf(full.limit()))
+                : Text.placeholder("limit", "");
     }
 
     /**
