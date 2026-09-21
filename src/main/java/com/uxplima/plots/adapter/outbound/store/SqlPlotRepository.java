@@ -196,6 +196,11 @@ public final class SqlPlotRepository implements PlotRepository {
     }
 
     @Override
+    public List<Plot> all() {
+        return List.copyOf(loaded.values());
+    }
+
+    @Override
     public List<Plot> ownedBy(UUID owner) {
         Objects.requireNonNull(owner, "owner");
         List<Plot> found = new ArrayList<>();

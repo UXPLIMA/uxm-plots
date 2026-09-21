@@ -23,6 +23,9 @@ public interface PlotRepository {
     /** The plot, or empty when nobody has claimed it. */
     Optional<Plot> find(PlotId id);
 
+    /** Every claimed plot there is. The order is not promised, so a caller who needs one sorts. */
+    List<Plot> all();
+
     /** Every plot {@code owner} holds, in every world, oldest claim first. */
     List<Plot> ownedBy(UUID owner);
 

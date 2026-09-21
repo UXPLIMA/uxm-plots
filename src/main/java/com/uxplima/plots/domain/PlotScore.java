@@ -50,6 +50,33 @@ public record PlotScore(int votes, long total, double trending) {
     }
 
     /**
+     * The average, pulled towards {@code prior} until enough people have voted.
+     *
+     * <p>This is what a ranking sorts on, and the plain average is not. One friend saying five puts a plot
+     * above every build on the server, and every product in this market ranks that way: the top of the
+     * list is whoever asked a friend most recently. Weighting the average by how many people said it means
+     * a plot has to earn its place, and it costs nothing at the top, where the vote count is large enough
+     * that the prior has no say left.
+     *
+     * <p>Both numbers are the operator's. How many votes it takes to be believed and what an unrated plot
+     * is assumed to be worth are a judgement about a server's own traffic, not a constant.
+     *
+     * @param confidenceVotes how many votes it takes before the plot's own average carries most of the weight
+     * @param prior what a plot with nothing said about it counts as
+     */
+    public double weightedAverage(int confidenceVotes, double prior) {
+        if (confidenceVotes < 0) {
+            throw new IllegalArgumentException("a confidence cannot be " + confidenceVotes + " votes");
+        }
+        if (votes == 0 && confidenceVotes == 0) {
+            // Nothing said and nothing assumed. Zero rather than a division by nothing, and zero is
+            // outside the one to five range on purpose: it reads as unrated wherever it is drawn.
+            return 0.0d;
+        }
+        return (total + confidenceVotes * prior) / (votes + (double) confidenceVotes);
+    }
+
+    /**
      * Work out the score of a set of ratings as of {@code now}.
      *
      * @param halfLife how long it takes a vote to count half as much towards trending

@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.DoubleSupplier;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -23,6 +24,7 @@ import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
@@ -36,6 +38,7 @@ import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
@@ -43,6 +46,8 @@ import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
+import com.uxplima.plots.domain.gallery.GalleryCard;
+import com.uxplima.plots.domain.gallery.GalleryQuery;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.PlayerNames;
@@ -107,7 +112,8 @@ public final class PlotCommand {
             SetFlag flag,
             RequireOwner owner,
             RatePlot rate,
-            SetListing listing) {
+            SetListing listing,
+            BrowsePlots browse) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -122,6 +128,7 @@ public final class PlotCommand {
             Objects.requireNonNull(owner, "owner");
             Objects.requireNonNull(rate, "rate");
             Objects.requireNonNull(listing, "listing");
+            Objects.requireNonNull(browse, "browse");
         }
     }
 
@@ -144,7 +151,9 @@ public final class PlotCommand {
             OwnerGate gate,
             PanelOpener panel,
             PlotScores scores,
-            TagCatalogue tags) {
+            TagCatalogue tags,
+            VisitRepository visits,
+            DoubleSupplier dice) {
 
         public Wiring {
             Objects.requireNonNull(where, "where");
@@ -160,6 +169,8 @@ public final class PlotCommand {
             Objects.requireNonNull(panel, "panel");
             Objects.requireNonNull(scores, "scores");
             Objects.requireNonNull(tags, "tags");
+            Objects.requireNonNull(visits, "visits");
+            Objects.requireNonNull(dice, "dice");
         }
     }
 
@@ -568,6 +579,51 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+    }
+
+    /**
+     * Go and look at a build you have not seen.
+     *
+     * <p>Weighted towards the ones nobody has found yet, which is the whole reason the button exists: a
+     * uniform pick sends the thousandth visitor to the plot that already has a thousand, and the build
+     * nobody has seen stays unseen. Plots this player has already been to, and plots whose gate would turn
+     * them away, are left out of the draw rather than picked and then refused.
+     */
+    @Subcommand("random")
+    @Permission("uxmplots.visit")
+    @PlayerOnly
+    public void random(Sender sender) {
+        Player player = player(sender);
+        scheduler.async(() -> {
+            PluginSettings.RatingRules rules = settings.current().rating();
+            Optional<GalleryCard> found = verbs.browse()
+                    .random(
+                            GalleryQuery.EVERYTHING,
+                            plot -> notWorthSending(player, plot),
+                            wiring.dice(),
+                            rules.confidenceVotes(),
+                            rules.confidenceAverage());
+            if (found.isEmpty()) {
+                messages.send(player, Keys.PLOT_RANDOM_NONE);
+                return;
+            }
+            messages.send(
+                    player,
+                    Keys.PLOT_RANDOM_GOING,
+                    Text.placeholder("owner", wiring.names().of(found.get().owner())));
+            wiring.travel().goToPlot(player, found.get().id());
+        });
+    }
+
+    /** Whether sending this player to this plot would waste the draw: they have been, or it would refuse them. */
+    private boolean notWorthSending(Player player, PlotId plot) {
+        if (wiring.visits().lastVisit(plot, player.getUniqueId()).isPresent()) {
+            return true;
+        }
+        return wiring.plots()
+                .find(plot)
+                .map(held -> !held.admits(player.getUniqueId()))
+                .orElse(true);
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */

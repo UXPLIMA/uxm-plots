@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -42,6 +43,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
+import com.uxplima.plots.adapter.outbound.PlotCardSource;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
@@ -59,6 +61,7 @@ import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
@@ -257,6 +260,10 @@ final class PluginModule {
         this.snapshots = snapshots;
         OwnerGate gate = new OwnerGate(messages, owner, built, worlds);
         this.ownerGate = gate;
+        PlotScores scores = new PlotScores(
+                Objects.requireNonNull(ratings, "ratings"),
+                () -> settings.current().rating(),
+                Clock.systemUTC());
         return new PlotCommand(
                 messages,
                 choices,
@@ -279,7 +286,9 @@ final class PluginModule {
                                 (player, plot) -> Objects.requireNonNull(presence, "presence")
                                         .secondsIn(player, plot),
                                 Clock.systemUTC()),
-                        new SetListing(repository)),
+                        new SetListing(repository),
+                        new BrowsePlots(new PlotCardSource(
+                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of))),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -293,11 +302,12 @@ final class PluginModule {
                                 messages, scheduler, repository, worlds, teleports, settings, free, claim, replies),
                         gate,
                         this::openPanel,
-                        new PlotScores(
-                                Objects.requireNonNull(ratings, "ratings"),
-                                () -> settings.current().rating(),
-                                Clock.systemUTC()),
-                        tags));
+                        scores,
+                        tags,
+                        Objects.requireNonNull(visits, "visits"),
+                        // The draw is the only place this plugin wants a random number, and the thread local
+                        // generator is the one that costs nothing when several regions ask at once.
+                        () -> ThreadLocalRandom.current().nextDouble()));
     }
 
     /**

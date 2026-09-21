@@ -178,6 +178,11 @@ final class VisitCounterTest {
         }
 
         @Override
+        public List<Plot> all() {
+            return List.copyOf(rows.values());
+        }
+
+        @Override
         public List<Plot> ownedBy(UUID ownerId) {
             return List.of();
         }

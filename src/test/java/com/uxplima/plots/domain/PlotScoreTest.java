@@ -2,6 +2,7 @@ package com.uxplima.plots.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -100,6 +101,45 @@ final class PlotScoreTest {
         PlotScore now = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
 
         assertThat(ahead.trending()).isEqualTo(now.trending());
+    }
+
+    @Test
+    @DisplayName("an unrated plot counts as whatever the operator assumes, not as zero")
+    void startsAtThePrior() {
+        assertThat(PlotScore.NONE.weightedAverage(5, 3.0d)).isEqualTo(3.0d);
+    }
+
+    @Test
+    @DisplayName("one five is worth less than forty fours, which the plain average gets backwards")
+    void pullsASingleVoteTowardsThePrior() {
+        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+        PlotScore fortyFours = PlotScore.of(manyFours(40), NOW, WEEK);
+
+        assertThat(oneFive.average()).isGreaterThan(fortyFours.average());
+        assertThat(oneFive.weightedAverage(5, 3.0d)).isLessThan(fortyFours.weightedAverage(5, 3.0d));
+    }
+
+    @Test
+    @DisplayName("stops pulling once enough people have voted")
+    void letsALargeVoteCountSpeakForItself() {
+        PlotScore many = PlotScore.of(manyFours(500), NOW, WEEK);
+
+        assertThat(many.weightedAverage(5, 3.0d)).isCloseTo(many.average(), within(0.01d));
+    }
+
+    @Test
+    @DisplayName("is the plain average when the operator asked for no weighting")
+    void obeysAZeroConfidence() {
+        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+
+        assertThat(oneFive.weightedAverage(0, 3.0d)).isEqualTo(oneFive.average());
+        assertThat(PlotScore.NONE.weightedAverage(0, 3.0d)).isZero();
+    }
+
+    @Test
+    @DisplayName("refuses a confidence that is not a number of votes")
+    void refusesANegativeConfidence() {
+        assertThatThrownBy(() -> PlotScore.NONE.weightedAverage(-1, 3.0d)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static Rating rating(int stars, Instant when) {

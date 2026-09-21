@@ -215,6 +215,11 @@ final class PlotAccessTest {
         }
 
         @Override
+        public List<Plot> all() {
+            return List.copyOf(rows.values());
+        }
+
+        @Override
         public List<Plot> ownedBy(UUID owner) {
             return List.of();
         }

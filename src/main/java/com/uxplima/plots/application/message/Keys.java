@@ -159,6 +159,9 @@ public enum Keys implements MessageKey {
     PLOT_TAG_NONE("plot.tag.none", "<dim>nothing yet"),
     PLOT_TAG_AVAILABLE_HEADER("plot.tag.available-header", "<h:'What it could wear'>"),
 
+    PLOT_RANDOM_GOING("plot.random.going", "<tag:'PLOTS'> <body>Have a look at what <value><owner><body> built."),
+    PLOT_RANDOM_NONE("plot.random.none", "<etag:'ERROR'> <body>There is nothing left you have not already seen."),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

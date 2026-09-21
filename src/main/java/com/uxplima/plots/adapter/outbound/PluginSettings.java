@@ -278,8 +278,17 @@ public final class PluginSettings {
      * @param mustHaveStoodFor how long somebody has to have been standing in a plot before they may rate it
      * @param waitBeforeChanging how long before they may change what they said
      * @param trendingHalfLife how long it takes a vote to count half as much towards what is trending
+     * @param confidenceVotes how many votes a plot needs before its own average carries most of the weight
+     *     in the gallery's rating order. Below it the average is pulled towards {@code confidenceAverage},
+     *     so one friend saying five does not put a plot above every build on the server.
+     * @param confidenceAverage what a plot with nothing said about it is assumed to be worth
      */
-    public record RatingRules(Duration mustHaveStoodFor, Duration waitBeforeChanging, Duration trendingHalfLife) {
+    public record RatingRules(
+            Duration mustHaveStoodFor,
+            Duration waitBeforeChanging,
+            Duration trendingHalfLife,
+            int confidenceVotes,
+            double confidenceAverage) {
 
         public RatingRules {
             Objects.requireNonNull(mustHaveStoodFor, "mustHaveStoodFor");
@@ -287,6 +296,9 @@ public final class PluginSettings {
             Objects.requireNonNull(trendingHalfLife, "trendingHalfLife");
             if (trendingHalfLife.isZero() || trendingHalfLife.isNegative()) {
                 throw new IllegalArgumentException("rating.trending-half-life-days has to be a length of time");
+            }
+            if (confidenceVotes < 0) {
+                throw new IllegalArgumentException("rating.confidence-votes cannot be " + confidenceVotes);
             }
         }
     }
@@ -419,7 +431,9 @@ public final class PluginSettings {
         return new RatingRules(
                 Duration.ofSeconds(config.getLong("rating.must-have-stood-for-seconds", 30L)),
                 Duration.ofSeconds(config.getLong("rating.wait-before-changing-seconds", 3600L)),
-                Duration.ofDays(config.getLong("rating.trending-half-life-days", 7L)));
+                Duration.ofDays(config.getLong("rating.trending-half-life-days", 7L)),
+                config.getInt("rating.confidence-votes", 5),
+                config.getDouble("rating.confidence-average", 3.0d));
     }
 
     private static SnapshotRules snapshots(HoconConfig config) {

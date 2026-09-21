@@ -34,6 +34,11 @@ final class FakePlotRepository implements PlotRepository {
     }
 
     @Override
+    public List<Plot> all() {
+        return List.copyOf(rows.values());
+    }
+
+    @Override
     public List<Plot> ownedBy(UUID owner) {
         List<Plot> found = new ArrayList<>();
         for (Plot plot : rows.values()) {
