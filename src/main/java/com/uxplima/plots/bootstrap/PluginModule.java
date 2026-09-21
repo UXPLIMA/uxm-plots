@@ -13,14 +13,18 @@ import java.util.Set;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
+import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
+import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
+import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
@@ -143,13 +147,14 @@ final class PluginModule {
             Messages messages,
             LanguageChoices choices,
             SqlPlotRepository repository,
-            PlotLimits limits) {
-        PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
+            PlotLimits limits,
+            PlayerDirectory directory,
+            PlotLocations locations) {
         return new PlotCommand(
                 messages,
                 choices,
                 settings,
-                new PlotLocations(worlds),
+                locations,
                 repository,
                 new PlotReplies(messages, directory),
                 scheduler,
@@ -229,7 +234,18 @@ final class PluginModule {
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
-        registerCommands(scheduler, messages, choices, repository, limits);
+        PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
+        PlotLocations locations = new PlotLocations(worlds);
+        PlotAccess access =
+                new PlotAccess(locations, repository, () -> settings.current().protection());
+        Refusals refusals = new Refusals(
+                messages,
+                new Effects(plugin.getSLF4JLogger()),
+                directory::of,
+                () -> settings.current().protection());
+        plugin.getServer().getPluginManager().registerEvents(new PlotProtectionListener(access, refusals), plugin);
+
+        registerCommands(scheduler, messages, choices, repository, limits, directory, locations);
     }
 
     /**
@@ -311,7 +327,9 @@ final class PluginModule {
             Messages messages,
             LanguageChoices choices,
             SqlPlotRepository repository,
-            PlotLimits limits) {
+            PlotLimits limits,
+            PlayerDirectory directory,
+            PlotLocations locations) {
         // commands.conf names every command. @FromConfig carries only a key, and this replacer
         // rewrites it into the @Command the DSL expects. A handler must never also declare
         // @Command: uxmLib keeps a declared annotation over a produced one, so the file would be
@@ -325,7 +343,10 @@ final class PluginModule {
 
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
             AnnotatedCommands.register(
-                    plugin, plotCommand(scheduler, messages, choices, repository, limits), resolvers, scheduler);
+                    plugin,
+                    plotCommand(scheduler, messages, choices, repository, limits, directory, locations),
+                    resolvers,
+                    scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(

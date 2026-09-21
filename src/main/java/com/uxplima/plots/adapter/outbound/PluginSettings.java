@@ -2,6 +2,7 @@ package com.uxplima.plots.adapter.outbound;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,13 +40,15 @@ public final class PluginSettings {
     }
 
     /** One immutable snapshot of the file. */
-    public record Snapshot(LanguageSettings language, Plots plots, Limits limits, Storage storage) {
+    public record Snapshot(
+            LanguageSettings language, Plots plots, Limits limits, Storage storage, Protection protection) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
             Objects.requireNonNull(plots, "plots");
             Objects.requireNonNull(limits, "limits");
             Objects.requireNonNull(storage, "storage");
+            Objects.requireNonNull(protection, "protection");
         }
 
         /** The language every message falls back to. */
@@ -120,6 +123,44 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * What a player who is not trusted may do, and what they are told when they may not.
+     *
+     * <p>Every refusal is a list of effects rather than a line, which is the family rule and not this
+     * plugin's choice. An empty list is not an omission: it means the operator wants the line out of the
+     * message catalogue, which is the only one that reaches a player in their own language. A list written
+     * here is written once, in one language, and that is the trade an operator makes when they take the
+     * wording over.
+     *
+     * @param buildOnRoads whether anybody may build on the road between plots
+     * @param buildOnUnclaimed whether anybody may build on a plot nobody has taken
+     * @param refusalCooldown how long to wait before telling the same player the same thing again
+     * @param onRoad what a player is told when they touch a road
+     * @param onUnclaimed what a player is told when they touch an unclaimed plot
+     * @param onNotTrusted what a player is told when they touch somebody else's plot
+     * @param onBanned what a player is told when they touch a plot that has banned them
+     */
+    public record Protection(
+            boolean buildOnRoads,
+            boolean buildOnUnclaimed,
+            Duration refusalCooldown,
+            List<String> onRoad,
+            List<String> onUnclaimed,
+            List<String> onNotTrusted,
+            List<String> onBanned) {
+
+        public Protection {
+            Objects.requireNonNull(refusalCooldown, "refusalCooldown");
+            if (refusalCooldown.isNegative()) {
+                throw new IllegalArgumentException("protection.refusal-cooldown cannot be negative");
+            }
+            onRoad = List.copyOf(onRoad);
+            onUnclaimed = List.copyOf(onUnclaimed);
+            onNotTrusted = List.copyOf(onNotTrusted);
+            onBanned = List.copyOf(onBanned);
+        }
+    }
+
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
@@ -167,7 +208,7 @@ public final class PluginSettings {
 
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
-        return new Snapshot(language(config), plots(config), limits(config), storage(config));
+        return new Snapshot(language(config), plots(config), limits(config), storage(config), protection(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -178,6 +219,17 @@ public final class PluginSettings {
                 config.getString("storage.username", ""),
                 config.getString("storage.password", ""),
                 config.getInt("storage.pool-size", 4));
+    }
+
+    private static Protection protection(HoconConfig config) {
+        return new Protection(
+                config.getBoolean("protection.build-on-roads", false),
+                config.getBoolean("protection.build-on-unclaimed", false),
+                Duration.ofMillis(config.getLong("protection.refusal-cooldown-ms", 2000L)),
+                config.getList("protection.refusals.road", String.class),
+                config.getList("protection.refusals.unclaimed", String.class),
+                config.getList("protection.refusals.not-trusted", String.class),
+                config.getList("protection.refusals.banned", String.class));
     }
 
     private static Plots plots(HoconConfig config) {

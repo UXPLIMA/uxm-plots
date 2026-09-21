@@ -78,6 +78,11 @@ public enum Keys implements MessageKey {
     PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
     PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    REFUSED_ON_ROAD("refused.road", "<etag:'ERROR'> <body>This is a road. Nobody builds here."),
+    REFUSED_UNCLAIMED("refused.unclaimed", "<etag:'ERROR'> <body>Nobody owns this plot. Claim it first."),
+    REFUSED_NOT_TRUSTED("refused.not-trusted", "<etag:'ERROR'> <body>This plot belongs to <value><owner><body>."),
+    REFUSED_BANNED("refused.banned", "<etag:'ERROR'> <body>You are not welcome on this plot."),
+
     PLOT_UNKNOWN_GRADE(
             "plot.unknown-grade",
             "<etag:'ERROR'> <body><value><input><body> is not a grade. Try <value><allowed><body>."),
