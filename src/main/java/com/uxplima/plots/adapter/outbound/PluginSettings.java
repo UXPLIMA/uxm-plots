@@ -41,7 +41,7 @@ public final class PluginSettings {
 
     /** One immutable snapshot of the file. */
     public record Snapshot(
-            LanguageSettings language, Plots plots, Limits limits, Storage storage, Protection protection) {
+            LanguageSettings language, Plots plots, Limits limits, Storage storage, Protection protection, Work work) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -49,6 +49,7 @@ public final class PluginSettings {
             Objects.requireNonNull(limits, "limits");
             Objects.requireNonNull(storage, "storage");
             Objects.requireNonNull(protection, "protection");
+            Objects.requireNonNull(work, "work");
         }
 
         /** The language every message falls back to. */
@@ -219,6 +220,24 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * How fast this plugin rewrites blocks.
+     *
+     * <p>A reset of a sixty four block plot is about half a million blocks. Doing that in one go is a
+     * server that stops for a second, so it goes a batch at a time and this is the batch. Raise it on a
+     * server with nobody on it and lower it on one that is full.
+     *
+     * @param blocksPerBatch how many blocks one batch looks at
+     */
+    public record Work(int blocksPerBatch) {
+
+        public Work {
+            if (blocksPerBatch < 1) {
+                throw new IllegalArgumentException("work.blocks-per-batch must be at least 1, got: " + blocksPerBatch);
+            }
+        }
+    }
+
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
@@ -266,7 +285,8 @@ public final class PluginSettings {
 
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
-        return new Snapshot(language(config), plots(config), limits(config), storage(config), protection(config));
+        return new Snapshot(
+                language(config), plots(config), limits(config), storage(config), protection(config), work(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -303,6 +323,10 @@ public final class PluginSettings {
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
+    }
+
+    private static Work work(HoconConfig config) {
+        return new Work(config.getInt("work.blocks-per-batch", 20000));
     }
 
     private static Redstone redstone(HoconConfig config) {

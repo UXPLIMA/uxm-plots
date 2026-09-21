@@ -92,6 +92,16 @@ public final class PluginHealth {
         return check("redstone", () -> HealthResult.ok(watching.getAsInt() + " plots being counted"));
     }
 
+    /**
+     * How many plots are having their blocks rewritten right now.
+     *
+     * <p>Zero is the usual answer and is not a fault. It is reported because a reset that never finishes is
+     * otherwise invisible: the plot looks half done and nothing anywhere says a job is still running.
+     */
+    public static HealthCheck work(IntSupplier busy) {
+        return check("work", () -> HealthResult.ok(busy.getAsInt() + " plots being worked on"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

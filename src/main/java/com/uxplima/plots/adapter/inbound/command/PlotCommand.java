@@ -14,9 +14,11 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
+import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.ClaimPlot;
@@ -24,6 +26,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.ResetPlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
@@ -83,6 +86,8 @@ public final class PlotCommand {
     private final PlotTeleports teleports;
     private final PlotWorlds worlds;
     private final Verbs verbs;
+    private final PlotOperations operations;
+    private final Confirmations confirmations;
 
     /**
      * The use cases this command drives.
@@ -100,7 +105,8 @@ public final class PlotCommand {
             BanFromPlot ban,
             LiftBan lift,
             RenamePlot rename,
-            SetFlag flag) {
+            SetFlag flag,
+            ResetPlot reset) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -112,6 +118,7 @@ public final class PlotCommand {
             Objects.requireNonNull(lift, "lift");
             Objects.requireNonNull(rename, "rename");
             Objects.requireNonNull(flag, "flag");
+            Objects.requireNonNull(reset, "reset");
         }
     }
 
@@ -126,7 +133,9 @@ public final class PlotCommand {
             PlayerDirectory names,
             PlotTeleports teleports,
             PlotWorlds worlds,
-            Verbs verbs) {
+            Verbs verbs,
+            PlotOperations operations,
+            Confirmations confirmations) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -138,6 +147,8 @@ public final class PlotCommand {
         this.teleports = Objects.requireNonNull(teleports, "teleports");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
+        this.operations = Objects.requireNonNull(operations, "operations");
+        this.confirmations = Objects.requireNonNull(confirmations, "confirmations");
     }
 
     /**
@@ -272,6 +283,40 @@ public final class PlotCommand {
         }
         onThePlotUnder(
                 sender, (player, id) -> replies.renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
+    }
+
+    /**
+     * Put the plot you are standing on back as the generator made it.
+     *
+     * <p>It asks first. A reset is the one verb here that cannot be undone, and a player who typed it by
+     * accident has lost a month of building. Typing it again inside the window goes ahead, which is one
+     * keystroke for somebody who meant it and a stop for somebody who did not.
+     */
+    @Subcommand("reset")
+    @Permission("uxmplots.reset")
+    @PlayerOnly
+    public void reset(Sender sender) {
+        Player asking = player(sender);
+        onThePlotUnderInWorld(sender, (player, id, world) -> {
+            if (operations.isBusy(id)) {
+                messages.send(player, Keys.PLOT_BUSY);
+                return;
+            }
+            switch (verbs.reset().run(player.getUniqueId(), id)) {
+                case ResetPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+                case ResetPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
+                case ResetPlot.Outcome.Allowed allowed -> {
+                    if (!confirmations.confirmed(player.getUniqueId(), "reset:" + id)) {
+                        messages.send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
+                        return;
+                    }
+                    messages.send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", id.toString()));
+                    operations.reset(id, world, true, outcome -> replies.workFinished(player, outcome));
+                }
+            }
+        });
+        // The player object is read on this thread rather than inside the lane, which is where it belongs.
+        Objects.requireNonNull(asking, "asking");
     }
 
     /**

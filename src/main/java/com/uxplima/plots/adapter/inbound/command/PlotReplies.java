@@ -223,6 +223,19 @@ public final class PlotReplies {
                 .serialize(messages.render(reader, value ? Keys.PLOT_FLAG_ON_WORD : Keys.PLOT_FLAG_OFF_WORD));
     }
 
+    /** What a piece of block work ended as. */
+    public void workFinished(Player player, com.uxplima.plots.adapter.outbound.work.PlotWorkQueue.Outcome outcome) {
+        if (!outcome.finished()) {
+            messages.send(player, Keys.PLOT_RESET_FAILED);
+            return;
+        }
+        messages.send(
+                player,
+                Keys.PLOT_RESET_DONE,
+                Text.placeholder("plot", outcome.plot().toString()),
+                Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
+    }
+
     /** The info page: one key per line, so a translator can reword any of them on its own. */
     public void info(Player player, Plot plot) {
         messages.send(player, Keys.PLOT_INFO_HEADER);

@@ -78,6 +78,17 @@ public enum Keys implements MessageKey {
     PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
     PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    PLOT_RESET_ASK(
+            "plot.reset.ask",
+            "<warn>This takes everything on this plot down and cannot be undone. Type <value><command><warn> again to go ahead."),
+    PLOT_RESET_STARTED(
+            "plot.reset.started", "<tag:'PLOTS'> <body>Putting <value><plot><body> back. This takes a moment."),
+    PLOT_RESET_DONE(
+            "plot.reset.done", "<tag:'PLOTS'> <body><value><plot><body> is back as it was. <muted><changed> blocks."),
+    PLOT_RESET_FAILED(
+            "plot.reset.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    PLOT_BUSY("plot.busy", "<etag:'ERROR'> <body>This plot is already being worked on. Wait for it to finish."),
+
     PLOT_FLAG_SET("plot.flag.set", "<tag:'PLOTS'> <body><value><flag><body> is now <value><value><body> here."),
     PLOT_FLAG_CLEARED(
             "plot.flag.cleared",

@@ -13,6 +13,7 @@ import java.util.Set;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
@@ -37,6 +38,8 @@ import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
+import com.uxplima.plots.adapter.outbound.work.PlotOperations;
+import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
 import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
@@ -48,6 +51,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.ResetPlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
@@ -115,6 +119,15 @@ final class PluginModule {
 
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
     private @Nullable RedstoneLimiter redstone;
+
+    /** Built once, because the queue behind it is what makes one job per plot true. */
+    private @Nullable PlotOperations operations;
+
+    /** Held so the doctor can say how many plots are being worked on. */
+    private @Nullable PlotWorkQueue workQueue;
+
+    /** Held so a quit can forget what somebody was about to confirm. */
+    private final Confirmations confirmations = new Confirmations();
 
     private com.uxplima.uxmlib.scheduler.@Nullable TaskHandle redstoneSweep;
 
@@ -187,7 +200,29 @@ final class PluginModule {
                         new BanFromPlot(repository),
                         new LiftBan(repository),
                         new RenamePlot(repository),
-                        new SetFlag(repository, worlds)));
+                        new SetFlag(repository, worlds),
+                        new ResetPlot(repository)),
+                operations(scheduler),
+                confirmations);
+    }
+
+    /**
+     * The block operations, built once and shared.
+     *
+     * <p>The queue holds what is running, so two of them would be two queues over one plot and the whole
+     * point of a queue is that there is one.
+     */
+    private PlotOperations operations(Scheduler scheduler) {
+        PlotOperations built = this.operations;
+        if (built != null) {
+            return built;
+        }
+        PlotWorkQueue queue =
+                new PlotWorkQueue(scheduler, () -> settings.current().work().blocksPerBatch(), plugin.getSLF4JLogger());
+        this.workQueue = queue;
+        PlotOperations made = new PlotOperations(plugin.getServer(), queue);
+        this.operations = made;
+        return made;
     }
 
     /** The plot worlds this server runs, read from the folder beside the configuration. */
@@ -318,6 +353,10 @@ final class PluginModule {
                 PluginHealth.redstone(() -> {
                     RedstoneLimiter counting = redstone;
                     return counting == null ? 0 : counting.watching();
+                }),
+                PluginHealth.work(() -> {
+                    PlotWorkQueue queue = workQueue;
+                    return queue == null ? 0 : queue.busyPlots();
                 }));
     }
 

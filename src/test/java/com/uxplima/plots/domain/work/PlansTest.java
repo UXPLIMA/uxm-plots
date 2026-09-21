@@ -1,0 +1,147 @@
+package com.uxplima.plots.domain.work;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.uxplima.plots.domain.PlotBounds;
+import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.world.PlotTerrain;
+import com.uxplima.plots.testing.Worlds;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/** What each operation says the world should look like when it is done. */
+final class PlansTest {
+
+    private final PlotTerrain terrain = new PlotTerrain(Worlds.small("creative"));
+
+    /** Plot (0, 0) of a world of eight with a road of two. */
+    private final PlotBounds plot = PlotGrid.of(8, 2).bounds(new com.uxplima.plots.domain.PlotCoordinates(0, 0));
+
+    @Nested
+    @DisplayName("a reset")
+    final class Reset {
+
+        private final ResetPlan plan = new ResetPlan(terrain, true, 100);
+
+        @Test
+        @DisplayName("says air above the plot, so a tower comes down")
+        void atowerComesDown() {
+            assertThat(plan.materialAt(3, 50, 3)).contains("AIR");
+            assertThat(plan.materialAt(3, 100, 3)).contains("AIR");
+        }
+
+        @Test
+        @DisplayName("says the ground the generator laid, so a mine is filled in")
+        void aminIsFilledIn() {
+            assertThat(plan.materialAt(3, -62, 3)).contains("DIRT");
+            assertThat(plan.materialAt(3, -64, 3)).contains("BEDROCK");
+            assertThat(plan.materialAt(3, -61, 3)).contains("GRASS_BLOCK");
+        }
+
+        @Test
+        @DisplayName("keeps the wall, and keeps it wearing the claimed block")
+        void thewallComesBackClaimed() {
+            assertThat(plan.materialAt(0, -61, 3)).contains("SMOOTH_STONE");
+            assertThat(plan.materialAt(0, -60, 3)).contains("BRICK_SLAB");
+            assertThat(new ResetPlan(terrain, false, 100).materialAt(0, -60, 3)).contains("STONE_SLAB");
+        }
+
+        @Test
+        @DisplayName("reaches from the bottom of the world to the ceiling it was given")
+        void itreachesTheWholeColumn() {
+            assertThat(plan.lowestY()).isEqualTo(-64);
+            assertThat(plan.highestY()).isEqualTo(100);
+        }
+    }
+
+    @Nested
+    @DisplayName("a floor")
+    final class Floor {
+
+        private final FloorPlan plan = new FloorPlan(plot, -61, List.of("STONE", "OAK_PLANKS"), 1);
+
+        @Test
+        @DisplayName("touches one layer and leaves everything else alone")
+        void ittouchesOneLayer() {
+            assertThat(plan.materialAt(3, -61, 3)).isPresent();
+            assertThat(plan.materialAt(3, -60, 3)).isEmpty();
+            assertThat(plan.materialAt(3, -62, 3)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("leaves the ring to the wall")
+        void itleavesTheRingAlone() {
+            assertThat(plan.materialAt(0, -61, 3)).isEmpty();
+            assertThat(plan.materialAt(7, -61, 3)).isEmpty();
+            assertThat(plan.materialAt(1, -61, 1)).isPresent();
+        }
+
+        @Test
+        @DisplayName("repeats, so a checkerboard is a checkerboard")
+        void itcheckers() {
+            assertThat(plan.materialAt(1, -61, 1)).contains("STONE");
+            assertThat(plan.materialAt(2, -61, 1)).contains("OAK_PLANKS");
+            assertThat(plan.materialAt(1, -61, 2)).contains("OAK_PLANKS");
+            assertThat(plan.materialAt(2, -61, 2)).contains("STONE");
+        }
+
+        @Test
+        @DisplayName("a wider square repeats more slowly, and the squares start at the plot's corner")
+        void awiderSquareRepeatsSlowly() {
+            FloorPlan wide = new FloorPlan(plot, -61, List.of("STONE", "OAK_PLANKS"), 2);
+
+            // With a square of two the columns are 0 and 1, then 2 and 3, counted from the plot's own
+            // corner. So x 1 is still the first square and x 2 opens the second.
+            assertThat(wide.materialAt(1, -61, 1)).contains("STONE");
+            assertThat(wide.materialAt(2, -61, 1)).contains("OAK_PLANKS");
+            assertThat(wide.materialAt(3, -61, 1)).contains("OAK_PLANKS");
+            assertThat(wide.materialAt(4, -61, 1)).contains("STONE");
+        }
+
+        @Test
+        @DisplayName("a pattern of nothing and a square of nothing are both refused")
+        void anemptyPatternIsRefused() {
+            assertThatThrownBy(() -> new FloorPlan(plot, 0, List.of(), 1)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new FloorPlan(plot, 0, List.of("STONE"), 0))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("a wall")
+    final class Wall {
+
+        @Test
+        @DisplayName("touches the ring and nothing inside it")
+        void ittouchesTheRing() {
+            WallPlan plan = new WallPlan(plot, -61, Optional.of("STONE"), Optional.of("STONE_SLAB"));
+
+            assertThat(plan.materialAt(0, -61, 3)).contains("STONE");
+            assertThat(plan.materialAt(0, -60, 3)).contains("STONE_SLAB");
+            assertThat(plan.materialAt(3, -61, 3)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("the claim repaints one block, which is what keeps it from being a chunk rewrite")
+        void aclaimRepaintsOneBlock() {
+            WallPlan plan = WallPlan.justTheTop(plot, -61, "BRICK_SLAB");
+
+            assertThat(plan.materialAt(0, -60, 3)).contains("BRICK_SLAB");
+            assertThat(plan.materialAt(0, -61, 3)).isEmpty();
+            assertThat(plan.lowestY()).isEqualTo(-61);
+            assertThat(plan.highestY()).isEqualTo(-60);
+        }
+
+        @Test
+        @DisplayName("a wall plan that changes nothing is refused")
+        void anemptyWallIsRefused() {
+            assertThatThrownBy(() -> new WallPlan(plot, 0, Optional.empty(), Optional.empty()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+}
