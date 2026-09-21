@@ -248,6 +248,31 @@ public final class PluginHealth {
     }
 
     /**
+     * How many of the set-aside viewing plots this plugin will use.
+     *
+     * <p>Two zeros, and they mean opposite things. An operator who named none is an operator who decided
+     * not to have this, which is the default. An operator who named ten and has none usable has named plots
+     * somebody owns or plots in a world this server does not run, and nothing else will ever tell them: the
+     * hall of fame keeps working and quietly stops showing anything. Only the second is a warning.
+     *
+     * @param named how many the operator wrote down
+     * @param usable how many of those this plugin will actually write over
+     */
+    public static HealthCheck viewing(IntSupplier named, IntSupplier usable) {
+        return check("viewing", () -> {
+            int wrote = named.getAsInt();
+            int free = usable.getAsInt();
+            if (wrote == 0) {
+                return HealthResult.ok("none set aside, so a kept build is not put up in place");
+            }
+            return free == 0
+                    ? HealthResult.warn(wrote + " set aside and none usable: somebody owns them, or their"
+                            + " world is not a plot world")
+                    : HealthResult.ok(free + " of " + wrote + " set aside");
+        });
+    }
+
+    /**
      * How many builds are kept for good.
      *
      * <p>Only ever climbs, because nothing here deletes one. An operator watching it stay at zero after a

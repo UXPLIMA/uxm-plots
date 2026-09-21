@@ -531,6 +531,17 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // Looking at a build that was kept. The ground is set aside by the operator, so every refusal here
+    // is about the ground rather than about the build: the build is always there.
+    PLOT_VIEWING_NONE_FREE(
+            "plot.viewing.none-free",
+            "<etag:'ERROR'> <body>There is nowhere to show it right now. Try again in a minute."),
+    PLOT_VIEWING_BUILDING("plot.viewing.building", "<tag:'PLOTS'> <body>Putting it up for you."),
+    PLOT_VIEWING_READY(
+            "plot.viewing.ready",
+            "<tag:'PLOTS'> <body>This won <value><contest><body>. It stands for <value><minutes><body>" + " minutes."),
+    PLOT_VIEWING_GONE("plot.viewing.gone", "<etag:'ERROR'> <body>That build could not be put up. Tell an operator."),
+
     // The doctor: one line per thing that can be wrong, and a closing line that says whether anything
     // needs an operator. Every plugin of ours answers this in the same six lines.
     DOCTOR_HEADER("admin.doctor.header", "<h:'How this plugin is'>"),

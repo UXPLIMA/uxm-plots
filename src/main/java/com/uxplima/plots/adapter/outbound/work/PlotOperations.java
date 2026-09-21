@@ -81,6 +81,26 @@ public final class PlotOperations {
         return submit(plot, world, from -> snapshot, whenDone);
     }
 
+    /**
+     * Put a build that was made somewhere else down on a plot.
+     *
+     * <p>The same machinery as a restore, with the snapshot shifted onto this plot's square and this
+     * world's floor. Everything about the shifting is in the plan, which is why it can be argued about in a
+     * test rather than on a server.
+     */
+    public Optional<Integer> show(
+            PlotId plot,
+            PlotWorldSpec world,
+            com.uxplima.plots.domain.snapshot.BlockSnapshot snapshot,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        return submit(
+                plot,
+                world,
+                from -> new com.uxplima.plots.domain.snapshot.MovedSnapshot(
+                        snapshot, boundsOf(plot, world), world.layers().walkableY(), from.getMaxHeight() - 1),
+                whenDone);
+    }
+
     /** Whether this plot is already being worked on. */
     public boolean isBusy(PlotId plot) {
         return queue.isBusy(plot);

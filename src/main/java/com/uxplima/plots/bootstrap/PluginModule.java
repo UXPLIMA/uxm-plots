@@ -32,6 +32,7 @@ import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.Standing;
+import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
@@ -193,6 +194,14 @@ final class PluginModule {
     private static final String ARCHIVE = "archive";
 
     /**
+     * How often a viewing plot whose time is up is put back.
+     *
+     * <p>Half a minute. The hold itself is minutes long, so this only decides how late the ground goes
+     * back, and a sweep that reads a map of at most a handful of entries costs nothing.
+     */
+    private static final Duration VIEWING_SWEEP = Duration.ofSeconds(30);
+
+    /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
      * business.
@@ -334,6 +343,12 @@ final class PluginModule {
     private @Nullable GalleryMenu gallery;
 
     private @Nullable HallOfFameMenu hall;
+
+    /** The ground set aside for looking at a kept build, held so the doctor can say how much is usable. */
+    private @Nullable ViewingPlots viewingPlots;
+
+    /** The timer that puts a viewing plot back when the time is up. */
+    private @Nullable TaskHandle viewingSweep;
 
     private @Nullable Guestbook guestbook;
 
@@ -661,12 +676,26 @@ final class PluginModule {
                 this::openPanel,
                 scheduler,
                 () -> settings.current().rating());
+        ViewingPlots showing = new ViewingPlots(
+                new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
+                operations(scheduler),
+                repository,
+                worlds,
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                messages,
+                scheduler,
+                () -> settings.current().viewing(),
+                Clock.systemUTC(),
+                plugin.getSLF4JLogger());
+        this.viewingPlots = showing;
+        this.viewingSweep = scheduler.asyncTimer(VIEWING_SWEEP, VIEWING_SWEEP, handle -> showing.sweep());
         this.hall = new HallOfFameMenu(
                 bindings,
                 open,
                 new BrowseArchive(Objects.requireNonNull(archive, "the archive is built with the stores")),
                 new HallWords(repository, directory::of, Clock.systemUTC()),
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
+                showing,
                 messages,
                 scheduler);
         this.book = new GuestbookMenu(
@@ -1171,6 +1200,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.viewing(() -> settings.current().viewing().plots().size(), () -> {
+                    ViewingPlots showing = viewingPlots;
+                    return showing == null ? 0 : showing.usable();
+                }),
                 PluginHealth.archive(() -> {
                     SqlArchiveRepository kept = archive;
                     return kept == null ? 0 : kept.size();
@@ -1253,6 +1286,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (viewingSweep != null) {
+            viewingSweep.cancel();
+            viewingSweep = null;
+        }
         if (followWatch != null) {
             followWatch.cancel();
             followWatch = null;

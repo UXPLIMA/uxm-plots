@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.application.BrowseArchive;
@@ -49,6 +50,7 @@ public final class HallOfFameMenu {
     /** The list a file pages through, and the one every sort and filter button names. */
     public static final String LIST = "plots:hall";
 
+    private static final String ACTION_VIEW = "plots:hall-view";
     private static final String ACTION_VISIT = "plots:hall-visit";
 
     private static final String CONDITION_EMPTY = "plots:hall-empty";
@@ -70,6 +72,7 @@ public final class HallOfFameMenu {
     private final BrowseArchive archive;
     private final HallWords words;
     private final PlotTravel travel;
+    private final ViewingPlots viewing;
     private final Messages messages;
     private final Scheduler scheduler;
 
@@ -79,12 +82,14 @@ public final class HallOfFameMenu {
             BrowseArchive archive,
             HallWords words,
             PlotTravel travel,
+            ViewingPlots viewing,
             Messages messages,
             Scheduler scheduler) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.archive = Objects.requireNonNull(archive, "archive");
         this.words = Objects.requireNonNull(words, "words");
         this.travel = Objects.requireNonNull(travel, "travel");
+        this.viewing = Objects.requireNonNull(viewing, "viewing");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         Objects.requireNonNull(bindings, "bindings");
@@ -96,6 +101,7 @@ public final class HallOfFameMenu {
                             buildOf(context).map(build -> words.of(build, name)).orElse(""));
         }
         bindings.pagedList(LIST, this::page);
+        bindings.action(ACTION_VIEW, this::view);
         bindings.action(ACTION_VISIT, this::visit);
         bindings.condition(
                 CONDITION_EMPTY,
@@ -183,6 +189,20 @@ public final class HallOfFameMenu {
             return;
         }
         scheduler.async(() -> travel.goToPlot(viewer, build.plot()));
+    }
+
+    /**
+     * Put the build up and walk into it.
+     *
+     * <p>This is the one that shows what actually won. It reads a file and pastes a plot's worth of blocks,
+     * so everything about it is off the region threads, and the player is told it is being put up rather
+     * than left looking at a closed window wondering whether the click landed.
+     */
+    private void view(MenuActionContext context) {
+        Player viewer = context.viewer();
+        ArchivedBuild build = context.entry(ArchivedBuild.class);
+        viewer.closeInventory();
+        scheduler.async(() -> viewing.show(viewer, build));
     }
 
     private static Optional<ArchivedBuild> buildOf(MenuContext context) {

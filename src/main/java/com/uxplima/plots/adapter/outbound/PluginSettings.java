@@ -13,6 +13,7 @@ import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.VoteRewards;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
@@ -65,6 +66,7 @@ public final class PluginSettings {
             java.util.List<String> reportReward,
             Boards boards,
             Follows follows,
+            Viewing viewing,
             VoteRewards.Rules voteReward,
             java.util.List<String> votePaid,
             java.util.List<String> voteCapped) {
@@ -87,6 +89,7 @@ public final class PluginSettings {
             Objects.requireNonNull(reportReward, "reportReward");
             Objects.requireNonNull(boards, "boards");
             Objects.requireNonNull(follows, "follows");
+            Objects.requireNonNull(viewing, "viewing");
             Objects.requireNonNull(voteReward, "voteReward");
             Objects.requireNonNull(votePaid, "votePaid");
             Objects.requireNonNull(voteCapped, "voteCapped");
@@ -419,6 +422,7 @@ public final class PluginSettings {
                 config.getList("reports.reward", String.class),
                 boards(config),
                 follows(config),
+                viewing(config),
                 voteReward(config),
                 config.getList("contests.vote-reward.effects", String.class),
                 config.getList("contests.vote-reward.when-capped", String.class));
@@ -596,6 +600,45 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * The ground set aside for looking at a build that was kept.
+     *
+     * <p>Named plot by plot rather than by an area, because a plugin that carved out its own area would be
+     * a plugin deciding where a builder's world starts. An operator who wants ten viewing plots writes ten
+     * ids, and they are ids they can walk to and check.
+     *
+     * @param plots the plots this plugin may write a viewing copy over. A plot somebody owns is refused,
+     *     whatever this list says: a viewing copy pasted over a house is the worst thing this plugin could
+     *     do to anybody.
+     * @param hold how long one stays with the viewer before the ground goes back
+     */
+    public record Viewing(java.util.List<PlotId> plots, Duration hold) {
+
+        public Viewing {
+            Objects.requireNonNull(plots, "plots");
+            Objects.requireNonNull(hold, "hold");
+            plots = java.util.List.copyOf(plots);
+            if (hold.isZero() || hold.isNegative()) {
+                throw new IllegalArgumentException("archive.viewing.minutes has to be a length of time");
+            }
+        }
+    }
+
+    /**
+     * Read the viewing plots, dropping anything that is not a plot id.
+     *
+     * <p>Dropped rather than thrown over. One mistyped id in a list of ten must cost that one plot and not
+     * the plugin's boot, and the doctor counts what is usable, so an operator finds out from the line that
+     * exists to tell them.
+     */
+    private Viewing viewing(HoconConfig config) {
+        java.util.List<PlotId> found = new java.util.ArrayList<>();
+        for (String written : config.getList("archive.viewing.plots", String.class)) {
+            PlotId.parse(written).ifPresent(found::add);
+        }
+        return new Viewing(found, Duration.ofMinutes(config.getLong("archive.viewing.minutes", 10L)));
     }
 
     /**
