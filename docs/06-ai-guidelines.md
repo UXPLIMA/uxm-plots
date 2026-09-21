@@ -41,7 +41,7 @@ conversation is lost.
 ## 6.5 Do not guess
 
 - Do not guess a version. Read `gradle/libs.versions.toml`.
-- Do not guess a uxmLib signature. Read the source in `/home/uxmLib/`.
+- Do not guess a uxmLib signature. Read the source in the library repository, `uxm-lib/` in the workspace.
 - Do not guess what the user wants when two readings lead to different work. Ask.
 
 Guess nothing that a command can answer.

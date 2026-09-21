@@ -50,6 +50,61 @@ public final class Shop {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
     }
 
+    /**
+     * One row of a shop: something on offer and how this player stands to it.
+     *
+     * <p>Worked out when the row is drawn rather than stored, like everything else here. What somebody
+     * owns changes the moment they buy, and a row built at the moment the window opened would say "not
+     * yours" on the thing they have just bought.
+     */
+    @NullMarked
+    public record Row(Kind kind, PersonalityCatalogue.Entry entry, boolean owned, boolean granted) {
+
+        public Row {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(entry, "entry");
+        }
+
+        /** Whether this player may use it, by any of the three ways. */
+        public boolean usable() {
+            return owned || granted || entry.freeToAll();
+        }
+
+        /** Whether there is anything to buy here: it is for sale and they have not got it. */
+        public boolean buyable() {
+            return !owned && entry.costs().isPresent();
+        }
+
+        /** One word for how they stand to it, which is what a window draws differently. */
+        public String state() {
+            if (owned) {
+                return "owned";
+            }
+            if (granted) {
+                return "granted";
+            }
+            if (entry.freeToAll()) {
+                return "free";
+            }
+            return entry.costs().isPresent() ? "for-sale" : "locked";
+        }
+    }
+
+    /** Every row of one kind, as this player stands to them right now. */
+    public List<Row> rows(Player shopper, Kind kind) {
+        Objects.requireNonNull(shopper, "shopper");
+        Objects.requireNonNull(kind, "kind");
+        List<Row> found = new java.util.ArrayList<>();
+        for (PersonalityCatalogue.Entry entry : catalogue.of(kind)) {
+            found.add(new Row(
+                    kind,
+                    entry,
+                    owning.owns(shopper.getUniqueId(), kind.id(), entry.id()),
+                    !entry.permission().isBlank() && shopper.hasPermission(entry.permission())));
+        }
+        return List.copyOf(found);
+    }
+
     /** What the operator sells of one kind, with what each costs and whether this player has it. */
     public void show(Player shopper, Kind kind) {
         Objects.requireNonNull(shopper, "shopper");

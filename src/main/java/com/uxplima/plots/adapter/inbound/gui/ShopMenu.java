@@ -1,0 +1,235 @@
+package com.uxplima.plots.adapter.inbound.gui;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.inbound.Shop;
+import com.uxplima.plots.adapter.outbound.ShopWords;
+import com.uxplima.plots.application.SetPersonality;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.personality.Kind;
+import com.uxplima.uxmlib.menu.binding.MenuBindings;
+import com.uxplima.uxmlib.menu.eval.PageRequest;
+import com.uxplima.uxmlib.menu.eval.PagedResult;
+import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
+import com.uxplima.uxmlib.menu.runtime.MenuContext;
+import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The shop, which is {@code menus/shop.conf}.
+ *
+ * <p><b>It takes no money.</b> A click here calls the same till the command calls, and the till is the one
+ * place the ordering lives: the money moves, and only then is the unlock written. A window that charged a
+ * wallet itself would be a second copy of that ordering, and the copy that drifts is the one that gives
+ * stock away.
+ *
+ * <p>The rows are worked out when the window is drawn rather than when it opens, so the thing somebody has
+ * just bought reads as theirs on the very next draw without anybody reopening anything.
+ *
+ * <p>A window opened while standing on a plot carries that plot, and the use button puts what was clicked
+ * on it. Opened anywhere else it is a catalogue to read and buy from, and the use button is not drawn.
+ */
+@NullMarked
+public final class ShopMenu {
+
+    /** The window this is, which is the name of its file under {@code menus/}. */
+    public static final String MENU = "shop";
+
+    /** The rows the shop falls back to when its file names none. */
+    public static final int ROWS = 6;
+
+    /** The list a file pages through, and the one every filter button names. */
+    public static final String LIST = "plots:shop";
+
+    private static final String ACTION_BUY = "plots:shop-buy";
+    private static final String ACTION_USE = "plots:shop-use";
+
+    private static final String CONDITION_EMPTY = "plots:shop-empty";
+    private static final String CONDITION_BUYABLE = "plots:shop-buyable";
+    private static final String CONDITION_USABLE = "plots:shop-usable";
+    private static final String CONDITION_ON_A_PLOT = "plots:shop-on-a-plot";
+
+    private static final String PLACEHOLDER_KIND = "shop_showing";
+
+    /** The filter a file sets to say which catalogue it is showing. */
+    private static final String FILTER_KIND = "kind";
+
+    private final Windows windows;
+    private final Shop shop;
+    private final SetPersonality feel;
+    private final Messages messages;
+    private final Scheduler scheduler;
+
+    public ShopMenu(
+            MenuBindings bindings,
+            Windows windows,
+            Shop shop,
+            ShopWords words,
+            SetPersonality feel,
+            Messages messages,
+            Scheduler scheduler) {
+        this.windows = Objects.requireNonNull(windows, "windows");
+        this.shop = Objects.requireNonNull(shop, "shop");
+        Objects.requireNonNull(words, "words");
+        this.feel = Objects.requireNonNull(feel, "feel");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        Objects.requireNonNull(bindings, "bindings");
+
+        for (String name : words.names()) {
+            bindings.placeholder(
+                    name,
+                    context -> rowOf(context).map(row -> words.of(row, name)).orElse(""));
+        }
+        bindings.pagedList(LIST, this::page);
+        bindings.action(ACTION_BUY, this::buy);
+        bindings.action(ACTION_USE, this::use);
+        bindings.condition(
+                CONDITION_EMPTY,
+                (context, arguments) ->
+                        shopping(context).map(state -> state.found() == 0).orElse(true));
+        bindings.condition(
+                CONDITION_BUYABLE,
+                (context, arguments) -> rowOf(context).map(Shop.Row::buyable).orElse(false));
+        bindings.condition(
+                CONDITION_USABLE,
+                (context, arguments) -> rowOf(context).map(Shop.Row::usable).orElse(false));
+        bindings.condition(CONDITION_ON_A_PLOT, (context, arguments) -> plotOf(context) != null);
+        bindings.placeholder(
+                PLACEHOLDER_KIND,
+                context -> shopping(context).map(state -> state.kind().id()).orElse(""));
+    }
+
+    /**
+     * What the viewer is looking at, which the engine carries between draws.
+     *
+     * <p>The same shape the gallery uses. The engine holds which page and which filters; this holds the
+     * two things a file wants to write about and the engine has no opinion on: the plot the window was
+     * opened over, and what the last draw found.
+     */
+    static final class Shopping {
+
+        private final @Nullable PlotId plot;
+        private Kind kind = Kind.MUSIC;
+        private int found;
+
+        Shopping(@Nullable PlotId plot) {
+            this.plot = plot;
+        }
+
+        void answered(Kind showing, int rows) {
+            this.kind = showing;
+            this.found = rows;
+        }
+
+        @Nullable PlotId plot() {
+            return plot;
+        }
+
+        Kind kind() {
+            return kind;
+        }
+
+        int found() {
+            return found;
+        }
+    }
+
+    /**
+     * Show the shop, about the plot they are standing on when they are standing on one.
+     *
+     * @param plot where they are, or null when they are not on a plot of their own
+     */
+    public void open(Player player, @Nullable PlotId plot) {
+        Objects.requireNonNull(player, "player");
+        windows.open(player, MENU, new Shopping(plot));
+    }
+
+    /** One page of one catalogue, as this viewer stands to it right now. */
+    private PagedResult<Shop.Row> page(MenuContext context, PageRequest request) {
+        Kind kind = kindOf(request);
+        List<Shop.Row> rows = shop.rows(context.viewer(), kind);
+        shopping(context).ifPresent(state -> state.answered(kind, rows.size()));
+
+        int from = Math.min(request.page() * request.size(), rows.size());
+        int to = Math.min(from + request.size(), rows.size());
+        return PagedResult.of(rows.subList(from, to), rows.size());
+    }
+
+    /**
+     * Buy what was clicked, through the till.
+     *
+     * <p>Nothing about money happens here. The till reads the price, asks the wallet and writes the unlock
+     * in that order, and it is the same till the command uses, so there is one ordering on the server and
+     * not two.
+     */
+    private void buy(MenuActionContext context) {
+        Player shopper = context.viewer();
+        Shop.Row row = context.entry(Shop.Row.class);
+        scheduler.async(() -> shop.buy(shopper, row.kind(), row.entry().id()));
+    }
+
+    /** Put what was clicked on the plot the window was opened on. */
+    private void use(MenuActionContext context) {
+        Player shopper = context.viewer();
+        Shop.Row row = context.entry(Shop.Row.class);
+        PlotId plot = plotOf(context.context());
+        if (plot == null) {
+            messages.send(shopper, Keys.SHOP_NOT_ON_A_PLOT);
+            return;
+        }
+        scheduler.async(() -> {
+            SetPersonality.Outcome outcome = feel.set(
+                    shopper.getUniqueId(), plot, row.kind(), row.entry().id());
+            if (outcome instanceof SetPersonality.Outcome.Changed) {
+                messages.send(
+                        shopper,
+                        Keys.PLOT_FEEL_SET,
+                        com.uxplima.uxmlib.text.Text.placeholder(
+                                "kind", row.kind().id()),
+                        com.uxplima.uxmlib.text.Text.placeholder(
+                                "choice", row.entry().id()));
+            } else if (outcome instanceof SetPersonality.Outcome.NotAllowed) {
+                messages.send(shopper, Keys.PLOT_NOT_YOURS_TO_SET);
+            } else if (outcome instanceof SetPersonality.Outcome.NotOnOffer) {
+                messages.send(
+                        shopper,
+                        Keys.PLOT_FEEL_NOT_ON_OFFER,
+                        com.uxplima.uxmlib.text.Text.placeholder(
+                                "kind", row.kind().id()),
+                        com.uxplima.uxmlib.text.Text.placeholder(
+                                "input", row.entry().id()));
+            }
+        });
+    }
+
+    /**
+     * Which catalogue a file is showing, which it says with a filter.
+     *
+     * <p>A kind this plugin does not know shows the discs rather than nothing, the same way a sort it does
+     * not know leaves the order alone: one word in one file must never empty a window.
+     */
+    static Kind kindOf(PageRequest request) {
+        return Kind.parse(request.filters().getOrDefault(FILTER_KIND, "")).orElse(Kind.MUSIC);
+    }
+
+    private static Optional<Shopping> shopping(MenuContext context) {
+        return context.subjectRaw().filter(Shopping.class::isInstance).map(Shopping.class::cast);
+    }
+
+    private static Optional<Shop.Row> rowOf(MenuContext context) {
+        Object entry = context.entry().orElse(null);
+        return entry instanceof Shop.Row row ? Optional.of(row) : Optional.empty();
+    }
+
+    private static @Nullable PlotId plotOf(MenuContext context) {
+        return shopping(context).map(Shopping::plot).orElse(null);
+    }
+}

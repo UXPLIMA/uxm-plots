@@ -24,6 +24,7 @@ import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
+import com.uxplima.plots.adapter.inbound.gui.ShopOpener;
 import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
@@ -201,6 +202,7 @@ public final class PlotCommand {
             PersonalityCatalogue feelings,
             PlotOutline outline,
             Shop shop,
+            ShopOpener shopWindow,
             WhatTheyOwn owning,
             DoubleSupplier dice) {
 
@@ -228,6 +230,7 @@ public final class PlotCommand {
             Objects.requireNonNull(feelings, "feelings");
             Objects.requireNonNull(outline, "outline");
             Objects.requireNonNull(shop, "shop");
+            Objects.requireNonNull(shopWindow, "shopWindow");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -426,8 +429,14 @@ public final class PlotCommand {
     @Subcommand("shop")
     @Permission("uxmplots.shop")
     @PlayerOnly
-    public void shop(Sender sender, @Arg("kind") String written) {
+    public void shop(Sender sender, @Arg(value = "kind", optional = true, def = "") String written) {
         Player asking = player(sender);
+        if (written.isBlank()) {
+            // The window, carrying the plot they are standing on so its use button has somewhere to put
+            // things. Standing anywhere else is fine: the shop is a catalogue, not a plot.
+            wiring.shopWindow().open(asking, plotUnder(asking).orElse(null));
+            return;
+        }
         Optional<Kind> kind = Kind.parse(written);
         if (kind.isEmpty()) {
             messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);

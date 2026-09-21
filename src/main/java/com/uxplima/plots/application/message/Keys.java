@@ -551,6 +551,7 @@ public enum Keys implements MessageKey {
     SHOP_CANNOT_BE_PAID(
             "shop.cannot-be-paid",
             "<etag:'ERROR'> <body>This server cannot take <value><currency><body> yet. Tell an operator."),
+    SHOP_NOT_ON_A_PLOT("shop.not-on-a-plot", "<etag:'ERROR'> <body>Stand on a plot of yours to put that on it."),
     SHOP_OWNED_HEADER("shop.owned.header", "<h:'What you own'>"),
     SHOP_OWNED_LINE("shop.owned.line", "<body>- <value><kind><dim> <value><id>"),
     SHOP_OWNED_NONE("shop.owned.none", "<dim>nothing yet"),

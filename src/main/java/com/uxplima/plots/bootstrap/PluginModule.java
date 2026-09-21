@@ -55,6 +55,7 @@ import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
+import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
@@ -76,6 +77,7 @@ import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PlotWords;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.ShopWords;
 import com.uxplima.plots.adapter.outbound.SignFile;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
@@ -390,6 +392,8 @@ final class PluginModule {
 
     private @Nullable HallOfFameMenu hall;
 
+    private @Nullable ShopMenu shopWindow;
+
     /** The ground set aside for looking at a kept build, held so the doctor can say how much is usable. */
     private @Nullable ViewingPlots viewingPlots;
 
@@ -675,6 +679,7 @@ final class PluginModule {
                                 Objects.requireNonNull(money, "money"),
                                 messages,
                                 scheduler),
+                        this::openShop,
                         Objects.requireNonNull(owning, "the shop is built with the stores"),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
@@ -778,6 +783,19 @@ final class PluginModule {
                 showing,
                 messages,
                 scheduler);
+        this.shopWindow = new ShopMenu(
+                bindings,
+                open,
+                new Shop(
+                        feelings,
+                        Objects.requireNonNull(owning, "the shop is built with the stores"),
+                        Objects.requireNonNull(money, "money"),
+                        messages,
+                        scheduler),
+                new ShopWords(),
+                new SetPersonality(repository, this::mayUse),
+                messages,
+                scheduler);
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -796,6 +814,19 @@ final class PluginModule {
                 plugin.getSLF4JLogger()
                         .warn("'{}' sits in a slot the list is paged through, so a page turn writes over it.", button);
             }
+        }
+    }
+
+    /**
+     * Show the shop, once the windows exist.
+     *
+     * <p>The same seam as the panel: nothing happens in the window between a command being registered and
+     * the menus being installed, and nobody can type a command in it.
+     */
+    private void openShop(org.bukkit.entity.Player player, com.uxplima.plots.domain.@Nullable PlotId plot) {
+        ShopMenu open = shopWindow;
+        if (open != null) {
+            open.open(player, plot);
         }
     }
 
@@ -991,6 +1022,7 @@ final class PluginModule {
             open.read(GalleryMenu.MENU, GalleryMenu.ROWS);
             open.read(GuestbookMenu.MENU, GuestbookMenu.ROWS);
             open.read(HallOfFameMenu.MENU, HallOfFameMenu.ROWS);
+            open.read(ShopMenu.MENU, ShopMenu.ROWS);
         }
     }
 

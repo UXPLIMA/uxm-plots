@@ -49,7 +49,8 @@ final class EveryWordAWindowWritesIsAnsweredTest {
 
     private static final List<Path> VOCABULARIES = List.of(
             MAIN.resolve(Path.of("adapter", "outbound", "PlotWords.java")),
-            MAIN.resolve(Path.of("adapter", "outbound", "HallWords.java")));
+            MAIN.resolve(Path.of("adapter", "outbound", "HallWords.java")),
+            MAIN.resolve(Path.of("adapter", "outbound", "ShopWords.java")));
 
     /** What a window file writes: {@code %plot_rating%}. */
     private static final Pattern IN_A_WINDOW = Pattern.compile("%([a-z0-9]+_[a-z0-9_]+)%");
@@ -121,7 +122,7 @@ final class EveryWordAWindowWritesIsAnsweredTest {
         assertThat(answered())
                 .describedAs("if the scan stopped finding registrations, both tests above would pass by"
                         + " having nothing to compare against, which is the way a guard dies quietly")
-                .contains("plot_rating", "hall_contest", "note_author", "hall_found");
+                .contains("plot_rating", "hall_contest", "shop_word", "note_author", "hall_found");
     }
 
     /** Every token name anything in this plugin registers. */
