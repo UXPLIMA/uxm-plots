@@ -78,10 +78,27 @@ public enum Keys implements MessageKey {
     PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
     PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    PLOT_FLAG_SET("plot.flag.set", "<tag:'PLOTS'> <body><value><flag><body> is now <value><value><body> here."),
+    PLOT_FLAG_CLEARED(
+            "plot.flag.cleared",
+            "<tag:'PLOTS'> <body><value><flag><body> follows this world again, which is <value><value><body>."),
+    PLOT_FLAG_LOCKED(
+            "plot.flag.locked", "<etag:'ERROR'> <body>This world does not let a plot change <value><flag><body>."),
+    PLOT_FLAG_UNKNOWN("plot.flag.unknown", "<etag:'ERROR'> <body><value><input><body> is not a flag."),
+    PLOT_FLAG_HEADER("plot.flag.header", "<h:'The flags here'>"),
+    PLOT_FLAG_ON("plot.flag.on", "<good>on <body> <value><flag><dim> <source>"),
+    PLOT_FLAG_OFF("plot.flag.off", "<bad>off<body> <value><flag><dim> <source>"),
+    PLOT_FLAG_ON_WORD("plot.flag.on-word", "on"),
+    PLOT_FLAG_OFF_WORD("plot.flag.off-word", "off"),
+    PLOT_FLAG_FROM_PLOT("plot.flag.from-plot", "set here"),
+    PLOT_FLAG_FROM_WORLD("plot.flag.from-world", "from the world"),
+    PLOT_FLAG_FROM_LOCK("plot.flag.from-lock", "locked by the world"),
+
     REFUSED_ON_ROAD("refused.road", "<etag:'ERROR'> <body>This is a road. Nobody builds here."),
     REFUSED_UNCLAIMED("refused.unclaimed", "<etag:'ERROR'> <body>Nobody owns this plot. Claim it first."),
     REFUSED_NOT_TRUSTED("refused.not-trusted", "<etag:'ERROR'> <body>This plot belongs to <value><owner><body>."),
     REFUSED_BANNED("refused.banned", "<etag:'ERROR'> <body>You are not welcome on this plot."),
+    REFUSED_FLAG_OFF("refused.flag-off", "<etag:'ERROR'> <body><value><flag><body> is off on this plot."),
 
     PLOT_UNKNOWN_GRADE(
             "plot.unknown-grade",

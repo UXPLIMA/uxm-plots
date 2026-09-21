@@ -1,7 +1,10 @@
 package com.uxplima.plots.domain.world;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import org.jspecify.annotations.NullMarked;
 
@@ -25,6 +28,10 @@ import org.jspecify.annotations.NullMarked;
  * @param roadMaterial the surface of the road between plots
  * @param biome the biome the generator paints, as the server names it
  * @param maxPlotsPerPlayer how many plots one player may hold in this world, zero for no limit of its own
+ * @param flagDefaults what a flag is here when a plot has not said otherwise, holding only what this world
+ *     disagrees with
+ * @param lockedFlags the flags a plot may not change in this world, which is how an operator keeps a rule
+ *     the whole world has to follow
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -34,9 +41,15 @@ public record PlotWorldSpec(
         PlotWalls walls,
         String roadMaterial,
         String biome,
-        int maxPlotsPerPlayer) {
+        int maxPlotsPerPlayer,
+        Map<PlotFlag, Boolean> flagDefaults,
+        Set<PlotFlag> lockedFlags) {
 
     public PlotWorldSpec {
+        Objects.requireNonNull(flagDefaults, "flagDefaults");
+        Objects.requireNonNull(lockedFlags, "lockedFlags");
+        flagDefaults = Map.copyOf(flagDefaults);
+        lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(grid, "grid");
         Objects.requireNonNull(layers, "layers");
@@ -55,6 +68,23 @@ public record PlotWorldSpec(
         if (maxPlotsPerPlayer < 0) {
             throw new IllegalArgumentException("a plot limit cannot be negative, got " + maxPlotsPerPlayer);
         }
+    }
+
+    /**
+     * What {@code flag} is on a plot of this world that has not said otherwise.
+     *
+     * <p>The world's own value when it has one, and the flag's shipped value when it does not. So an
+     * operator writes only what they disagree with, and a flag added in a later release arrives with a
+     * sensible value rather than with nothing.
+     */
+    public boolean defaultFor(PlotFlag flag) {
+        Objects.requireNonNull(flag, "flag");
+        return flagDefaults.getOrDefault(flag, flag.shippedDefault());
+    }
+
+    /** Whether a plot in this world may change {@code flag} at all. */
+    public boolean isLocked(PlotFlag flag) {
+        return lockedFlags.contains(Objects.requireNonNull(flag, "flag"));
     }
 
     /** Whether this world caps how many plots one player may hold here. */

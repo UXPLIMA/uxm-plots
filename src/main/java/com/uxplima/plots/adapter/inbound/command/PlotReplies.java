@@ -20,10 +20,14 @@ import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.PlotFlags;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 
@@ -162,6 +166,61 @@ public final class PlotReplies {
             case RenamePlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case RenamePlot.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
         }
+    }
+
+    /** What setting a flag ended as. */
+    public void flagSet(Player player, SetFlag.Outcome outcome, PlotWorldSpec world) {
+        switch (outcome) {
+            case SetFlag.Outcome.Set set -> {
+                boolean now = PlotFlags.valueOf(set.flag(), java.util.Optional.of(set.plot()), world);
+                messages.send(
+                        player,
+                        set.value() == null ? Keys.PLOT_FLAG_CLEARED : Keys.PLOT_FLAG_SET,
+                        Text.placeholder("flag", set.flag().key()),
+                        Text.placeholder("value", onOrOff(player, now)));
+            }
+            case SetFlag.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case SetFlag.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+            case SetFlag.Outcome.Locked locked ->
+                messages.send(
+                        player,
+                        Keys.PLOT_FLAG_LOCKED,
+                        Text.placeholder("flag", locked.flag().key()));
+        }
+    }
+
+    /**
+     * Every flag and where its value came from.
+     *
+     * <p>Where it came from matters as much as the value. An owner who turned a flag off and sees it on
+     * needs to know whether they are looking at the world's default or at a lock, because one of those they
+     * can change and the other they cannot.
+     */
+    public void flags(Player player, java.util.Optional<Plot> plot, PlotWorldSpec world) {
+        messages.send(player, Keys.PLOT_FLAG_HEADER);
+        for (PlotFlag flag : PlotFlag.values()) {
+            boolean value = PlotFlags.valueOf(flag, plot, world);
+            messages.send(
+                    player,
+                    value ? Keys.PLOT_FLAG_ON : Keys.PLOT_FLAG_OFF,
+                    Text.placeholder("flag", flag.key()),
+                    Text.component("source", sourceOf(player, flag, plot, world)));
+        }
+    }
+
+    private net.kyori.adventure.text.Component sourceOf(
+            Player reader, PlotFlag flag, java.util.Optional<Plot> plot, PlotWorldSpec world) {
+        if (world.isLocked(flag)) {
+            return messages.render(reader, Keys.PLOT_FLAG_FROM_LOCK);
+        }
+        boolean setHere = plot.flatMap(held -> held.flag(flag)).isPresent();
+        return messages.render(reader, setHere ? Keys.PLOT_FLAG_FROM_PLOT : Keys.PLOT_FLAG_FROM_WORLD);
+    }
+
+    /** The word for a flag's value, out of the catalogue rather than written here. */
+    private String onOrOff(Player reader, boolean value) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(reader, value ? Keys.PLOT_FLAG_ON_WORD : Keys.PLOT_FLAG_OFF_WORD));
     }
 
     /** The info page: one key per line, so a translator can reword any of them on its own. */

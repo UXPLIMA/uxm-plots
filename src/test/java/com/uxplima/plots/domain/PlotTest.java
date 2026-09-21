@@ -98,14 +98,14 @@ final class PlotTest {
         void theOwnerCannotBeAMember() {
             assertThatThrownBy(() -> plot.withMember(owner, Set.of(TrustGrade.BUILD)))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(owner, TrustGrade.ALL), Set.of()))
+            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(owner, TrustGrade.ALL), Set.of(), Map.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
         @DisplayName("a member holding no grade at all is refused rather than stored as a row saying nothing")
         void anEmptyGrantIsNotARow() {
-            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(friend, Set.of()), Set.of()))
+            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(friend, Set.of()), Set.of(), Map.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -140,7 +140,7 @@ final class PlotTest {
         @DisplayName("cannot be put on the owner")
         void theOwnerCannotBeBanned() {
             assertThatThrownBy(() -> plot.withBan(owner)).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(), Set.of(owner)))
+            assertThatThrownBy(() -> new Plot(id, owner, null, NOW, Map.of(), Set.of(owner), Map.of()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

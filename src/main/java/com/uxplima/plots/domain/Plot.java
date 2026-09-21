@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
  * @param claimedAt when it was claimed, which the expiry and the gallery both read
  * @param members who may do what, each grade granted on its own
  * @param banned who may not come in, whatever else they hold
+ * @param flags the switches the owner has thrown, holding only the ones they changed
  */
 @NullMarked
 public record Plot(
@@ -37,7 +38,8 @@ public record Plot(
         @Nullable PlotName name,
         Instant claimedAt,
         Map<UUID, Set<TrustGrade>> members,
-        Set<UUID> banned) {
+        Set<UUID> banned,
+        Map<PlotFlag, Boolean> flags) {
 
     public Plot {
         Objects.requireNonNull(id, "id");
@@ -45,8 +47,10 @@ public record Plot(
         Objects.requireNonNull(claimedAt, "claimedAt");
         Objects.requireNonNull(members, "members");
         Objects.requireNonNull(banned, "banned");
+        Objects.requireNonNull(flags, "flags");
         members = copyOfGrades(members);
         banned = Set.copyOf(banned);
+        flags = Map.copyOf(flags);
         if (members.containsKey(owner)) {
             throw new IllegalArgumentException("the owner of " + id + " is also listed as a member of it");
         }
@@ -57,7 +61,30 @@ public record Plot(
 
     /** A plot the moment it is claimed: an owner, no name, nobody trusted and nobody banned. */
     public static Plot claimedBy(PlotId id, UUID owner, Instant when) {
-        return new Plot(id, owner, null, when, Map.of(), Set.of());
+        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of());
+    }
+
+    /**
+     * What this plot says about {@code flag}, when it says anything.
+     *
+     * <p>Empty means the owner has not touched it, and the world's own default answers instead. Storing
+     * only what was changed is what lets an operator change a world default and have it reach every plot
+     * that never disagreed with it.
+     */
+    public Optional<Boolean> flag(PlotFlag flag) {
+        return Optional.ofNullable(flags.get(Objects.requireNonNull(flag, "flag")));
+    }
+
+    /** The same plot with {@code flag} set, or back to the world's default when {@code value} is null. */
+    public Plot withFlag(PlotFlag flag, @Nullable Boolean value) {
+        Objects.requireNonNull(flag, "flag");
+        Map<PlotFlag, Boolean> changed = new java.util.LinkedHashMap<>(flags);
+        if (value == null) {
+            changed.remove(flag);
+        } else {
+            changed.put(flag, value);
+        }
+        return new Plot(id, owner, name, claimedAt, members, banned, changed);
     }
 
     /** What the owner called it, when they called it anything. */
@@ -109,7 +136,7 @@ public record Plot(
 
     /** The same plot under a new name, or with its name taken off when {@code renamed} is null. */
     public Plot renamedTo(@Nullable PlotName renamed) {
-        return new Plot(id, owner, renamed, claimedAt, members, banned);
+        return new Plot(id, owner, renamed, claimedAt, members, banned, flags);
     }
 
     /**
@@ -131,7 +158,7 @@ public record Plot(
         } else {
             changed.put(player, Set.copyOf(grades));
         }
-        return new Plot(id, owner, name, claimedAt, changed, banned);
+        return new Plot(id, owner, name, claimedAt, changed, banned, flags);
     }
 
     /**
@@ -149,7 +176,7 @@ public record Plot(
         changed.remove(player);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.add(player);
-        return new Plot(id, owner, name, claimedAt, changed, bans);
+        return new Plot(id, owner, name, claimedAt, changed, bans, flags);
     }
 
     /** The same plot with {@code player} allowed in again. It gives back no grade they used to hold. */
@@ -157,7 +184,7 @@ public record Plot(
         Objects.requireNonNull(player, "player");
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(player);
-        return new Plot(id, owner, name, claimedAt, members, bans);
+        return new Plot(id, owner, name, claimedAt, members, bans, flags);
     }
 
     /**
@@ -175,7 +202,7 @@ public record Plot(
         changed.remove(newOwner);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(newOwner);
-        return new Plot(id, newOwner, name, when, changed, bans);
+        return new Plot(id, newOwner, name, when, changed, bans, flags);
     }
 
     private static Map<UUID, Set<TrustGrade>> copyOfGrades(Map<UUID, Set<TrustGrade>> grades) {

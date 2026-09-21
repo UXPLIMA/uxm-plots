@@ -25,11 +25,13 @@ import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotCoordinates;
+import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.TrustGrade;
@@ -97,7 +99,8 @@ public final class PlotCommand {
             RevokeTrust revoke,
             BanFromPlot ban,
             LiftBan lift,
-            RenamePlot rename) {
+            RenamePlot rename,
+            SetFlag flag) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -108,6 +111,7 @@ public final class PlotCommand {
             Objects.requireNonNull(ban, "ban");
             Objects.requireNonNull(lift, "lift");
             Objects.requireNonNull(rename, "rename");
+            Objects.requireNonNull(flag, "flag");
         }
     }
 
@@ -270,6 +274,38 @@ public final class PlotCommand {
                 sender, (player, id) -> replies.renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
     }
 
+    /**
+     * Throw a switch on the plot you are standing on.
+     *
+     * <p>Without a value it says what the flag is; with {@code default} it goes back to following the
+     * world, which is a first class answer rather than a second command.
+     */
+    @Subcommand("flag")
+    @Permission("uxmplots.flag")
+    @PlayerOnly
+    public void flag(
+            Sender sender, @Arg("flag") String written, @Arg(value = "value", optional = true, def = "") String value) {
+        Player asking = player(sender);
+        Optional<PlotFlag> flag = PlotFlag.parse(written);
+        if (flag.isEmpty()) {
+            messages.send(asking, Keys.PLOT_FLAG_UNKNOWN, Text.placeholder("input", written));
+            return;
+        }
+        @Nullable Boolean wanted = readValue(value);
+        onThePlotUnderInWorld(
+                sender,
+                (player, id, world) ->
+                        replies.flagSet(player, verbs.flag().run(player.getUniqueId(), id, flag.get(), wanted), world));
+    }
+
+    /** Read every flag here, and where each value came from. */
+    @Subcommand("flags")
+    @Permission("uxmplots.flag")
+    @PlayerOnly
+    public void flags(Sender sender) {
+        onThePlotUnderInWorld(sender, (player, id, world) -> replies.flags(player, plots.find(id), world));
+    }
+
     /** Go to one of your own plots. Without a number, the first one you claimed. */
     @Subcommand("home")
     @Permission("uxmplots.home")
@@ -398,6 +434,12 @@ public final class PlotCommand {
         void run(Player player, PlotId plot);
     }
 
+    /** What a verb does once it knows the plot and the world it is in. */
+    @FunctionalInterface
+    private interface OnPlotInWorld {
+        void run(Player player, PlotId plot, PlotWorldSpec world);
+    }
+
     /** What a verb does once it also knows who it is about. */
     @FunctionalInterface
     private interface OnPlotAbout {
@@ -415,6 +457,29 @@ public final class PlotCommand {
         Player player = player(sender);
         Optional<PlotId> id = plotUnder(player);
         id.ifPresent(plot -> scheduler.async(() -> verb.run(player, plot)));
+    }
+
+    /** The same, for a verb that also needs the world the plot is in. */
+    private void onThePlotUnderInWorld(Sender sender, OnPlotInWorld verb) {
+        Player player = player(sender);
+        Optional<PlotId> id = plotUnder(player);
+        id.ifPresent(plot ->
+                worlds.find(plot.world()).ifPresent(world -> scheduler.async(() -> verb.run(player, plot, world))));
+    }
+
+    /**
+     * What a player wrote as a flag's value: on, off, or back to the world's own.
+     *
+     * <p>An empty word and the word {@code default} both mean "follow the world", because a player who
+     * types neither a true nor a false usually means they want to stop deciding.
+     */
+    private static @Nullable Boolean readValue(String written) {
+        String word = written.trim().toLowerCase(Locale.ROOT);
+        return switch (word) {
+            case "true", "on", "yes", "allow" -> Boolean.TRUE;
+            case "false", "off", "no", "deny" -> Boolean.FALSE;
+            default -> null;
+        };
     }
 
     /** The same, for a verb that also names another player. */

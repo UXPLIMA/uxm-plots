@@ -24,7 +24,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.InventoryHolder;
 
 import com.uxplima.plots.adapter.inbound.PlotAccess;
+import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.TrustGrade;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -45,22 +48,36 @@ public final class PlotProtectionListener implements Listener {
 
     private final PlotAccess access;
     private final Refusals refusals;
+    private final PlotFlagLookup flags;
 
-    public PlotProtectionListener(PlotAccess access, Refusals refusals) {
+    public PlotProtectionListener(PlotAccess access, Refusals refusals, PlotFlagLookup flags) {
         this.access = Objects.requireNonNull(access, "access");
         this.refusals = Objects.requireNonNull(refusals, "refusals");
+        this.flags = Objects.requireNonNull(flags, "flags");
     }
 
+    /**
+     * Breaking a block: trusted first, and then the switch.
+     *
+     * <p>The switch refuses the owner too. An owner who turned breaking off on their own plot meant it, and
+     * the line they read names the flag rather than telling them they are not trusted on their own land.
+     */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
-        event.setCancelled(
-                refuse(event.getPlayer(), event.getBlock().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        Location where = event.getBlock().getLocation();
+        if (refuse(event.getPlayer(), where, TrustGrade.BUILD)
+                || stoppedByFlag(event.getPlayer(), where, PlotFlag.BREAK)) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
-        event.setCancelled(refuse(
-                event.getPlayer(), event.getBlockPlaced().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        Location where = event.getBlockPlaced().getLocation();
+        if (refuse(event.getPlayer(), where, TrustGrade.BUILD)
+                || stoppedByFlag(event.getPlayer(), where, PlotFlag.PLACE)) {
+            event.setCancelled(true);
+        }
     }
 
     /**
@@ -79,9 +96,7 @@ public final class PlotProtectionListener implements Listener {
         if (block == null) {
             return;
         }
-        com.uxplima.plots.domain.TrustGrade needed = holdsItems(block)
-                ? com.uxplima.plots.domain.TrustGrade.CONTAINER
-                : com.uxplima.plots.domain.TrustGrade.INTERACT;
+        TrustGrade needed = holdsItems(block) ? TrustGrade.CONTAINER : TrustGrade.INTERACT;
         if (refuse(event.getPlayer(), block.getLocation(), needed)) {
             event.setCancelled(true);
         }
@@ -90,30 +105,23 @@ public final class PlotProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         Entity clicked = event.getRightClicked();
-        com.uxplima.plots.domain.TrustGrade needed = clicked instanceof InventoryHolder
-                ? com.uxplima.plots.domain.TrustGrade.CONTAINER
-                : com.uxplima.plots.domain.TrustGrade.INTERACT;
+        TrustGrade needed = clicked instanceof InventoryHolder ? TrustGrade.CONTAINER : TrustGrade.INTERACT;
         event.setCancelled(refuse(event.getPlayer(), clicked.getLocation(), needed));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onArmourStand(PlayerArmorStandManipulateEvent event) {
-        event.setCancelled(refuse(
-                event.getPlayer(),
-                event.getRightClicked().getLocation(),
-                com.uxplima.plots.domain.TrustGrade.CONTAINER));
+        event.setCancelled(refuse(event.getPlayer(), event.getRightClicked().getLocation(), TrustGrade.CONTAINER));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBucketEmpty(PlayerBucketEmptyEvent event) {
-        event.setCancelled(
-                refuse(event.getPlayer(), event.getBlock().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        event.setCancelled(refuse(event.getPlayer(), event.getBlock().getLocation(), TrustGrade.BUILD));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBucketFill(PlayerBucketFillEvent event) {
-        event.setCancelled(
-                refuse(event.getPlayer(), event.getBlock().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        event.setCancelled(refuse(event.getPlayer(), event.getBlock().getLocation(), TrustGrade.BUILD));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -122,7 +130,7 @@ public final class PlotProtectionListener implements Listener {
         if (player == null) {
             return;
         }
-        event.setCancelled(refuse(player, event.getEntity().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        event.setCancelled(refuse(player, event.getEntity().getLocation(), TrustGrade.BUILD));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -130,7 +138,7 @@ public final class PlotProtectionListener implements Listener {
         if (!(event.getRemover() instanceof Player player)) {
             return;
         }
-        event.setCancelled(refuse(player, event.getEntity().getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        event.setCancelled(refuse(player, event.getEntity().getLocation(), TrustGrade.BUILD));
     }
 
     /**
@@ -149,7 +157,7 @@ public final class PlotProtectionListener implements Listener {
         if (hit instanceof Player) {
             return;
         }
-        event.setCancelled(refuse(player, hit.getLocation(), com.uxplima.plots.domain.TrustGrade.BUILD));
+        event.setCancelled(refuse(player, hit.getLocation(), TrustGrade.BUILD));
     }
 
     /** Let go of what was remembered about a player who has left. */
@@ -163,12 +171,26 @@ public final class PlotProtectionListener implements Listener {
      *
      * <p>One place, so the telling can never be forgotten by one handler and not another.
      */
-    private boolean refuse(Player player, Location where, com.uxplima.plots.domain.TrustGrade grade) {
+    private boolean refuse(Player player, Location where, TrustGrade grade) {
         PlotAccess.Decision decision = access.decide(player, where, grade);
         if (decision.allowed()) {
             return false;
         }
         refusals.say(player, decision);
+        return true;
+    }
+
+    /**
+     * Whether a switch stops this, and tell them so when it does.
+     *
+     * <p>A player who holds the bypass is past this as well: a member of staff repairing a build cannot be
+     * stopped by the switch the owner threw, or the repair needs the owner to be online.
+     */
+    private boolean stoppedByFlag(Player player, Location where, PlotFlag flag) {
+        if (player.hasPermission(PlotAccess.BYPASS) || flags.isOn(where, flag)) {
+            return false;
+        }
+        refusals.sayFlagOff(player, flag);
         return true;
     }
 

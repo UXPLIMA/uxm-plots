@@ -50,7 +50,9 @@ final class PlotAccessTest {
             new PlotWalls("SMOOTH_STONE", "STONE_SLAB", "BRICK_SLAB"),
             "SMOOTH_STONE_SLAB",
             "PLAINS",
-            0);
+            0,
+            java.util.Map.of(),
+            java.util.Set.of());
 
     private ServerMock server;
     private World creative;

@@ -5,15 +5,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -116,7 +119,9 @@ public final class PlotWorldFiles implements PlotWorlds {
                     walls(root.node("walls")),
                     root.node("road-material").getString("SMOOTH_STONE_SLAB"),
                     root.node("biome").getString("PLAINS"),
-                    root.node("max-plots-per-player").getInt(0)));
+                    root.node("max-plots-per-player").getInt(0),
+                    flagDefaults(root),
+                    lockedFlags(root)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
@@ -164,6 +169,36 @@ public final class PlotWorldFiles implements PlotWorlds {
         } catch (NumberFormatException notANumber) {
             throw new IllegalArgumentException("the depth of the layer \"" + line + "\" is not a number");
         }
+    }
+
+    /**
+     * The flags this world disagrees with, which is all a world file needs to write.
+     *
+     * <p>A name that is not a flag costs that line and a console note rather than the whole world: an
+     * operator who mistypes one flag should not lose the world it was in.
+     */
+    private Map<PlotFlag, Boolean> flagDefaults(ConfigurationNode root) {
+        Map<PlotFlag, Boolean> defaults = new LinkedHashMap<>();
+        for (Map.Entry<Object, ? extends ConfigurationNode> written :
+                root.node("flags").childrenMap().entrySet()) {
+            String name = String.valueOf(written.getKey());
+            PlotFlag.parse(name)
+                    .ifPresentOrElse(
+                            flag -> defaults.put(flag, written.getValue().getBoolean(flag.shippedDefault())),
+                            () -> problems.accept("there is no flag called \"" + name + "\""));
+        }
+        return defaults;
+    }
+
+    /** The flags a plot in this world may not change. */
+    private Set<PlotFlag> lockedFlags(ConfigurationNode root) {
+        Set<PlotFlag> locked = new LinkedHashSet<>();
+        for (ConfigurationNode written : root.node("locked-flags").childrenList()) {
+            String name = written.getString("");
+            PlotFlag.parse(name)
+                    .ifPresentOrElse(locked::add, () -> problems.accept("there is no flag called \"" + name + "\""));
+        }
+        return locked;
     }
 
     private static PlotWalls walls(ConfigurationNode node) {

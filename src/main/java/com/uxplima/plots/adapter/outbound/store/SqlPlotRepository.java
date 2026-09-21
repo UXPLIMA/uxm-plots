@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.TrustGrade;
@@ -44,10 +45,12 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String PLOT = "uxmplots_plot";
     private static final String MEMBER = "uxmplots_member";
     private static final String BAN = "uxmplots_ban";
+    private static final String FLAG = "uxmplots_flag";
 
     private static final String SELECT_PLOTS = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + PLOT;
     private static final String SELECT_MEMBERS = "SELECT world, x, z, player_id, grade FROM " + MEMBER;
     private static final String SELECT_BANS = "SELECT world, x, z, player_id FROM " + BAN;
+    private static final String SELECT_FLAGS = "SELECT world, x, z, flag, value FROM " + FLAG;
 
     private static final String INSERT_PLOT =
             "INSERT INTO " + PLOT + " (world, x, z, owner_id, plot_name, claimed_at) VALUES (?, ?, ?, ?, ?, ?)";
@@ -59,6 +62,9 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String INSERT_MEMBER =
             "INSERT INTO " + MEMBER + " (world, x, z, player_id, grade) VALUES (?, ?, ?, ?, ?)";
     private static final String INSERT_BAN = "INSERT INTO " + BAN + " (world, x, z, player_id) VALUES (?, ?, ?, ?)";
+    private static final String DELETE_FLAGS = "DELETE FROM " + FLAG + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String INSERT_FLAG =
+            "INSERT INTO " + FLAG + " (world, x, z, flag, value) VALUES (?, ?, ?, ?, ?)";
 
     /** How long a plot name may be in the column, which is what a row that is too long is cut to. */
     private static final int NAME_COLUMN = 255;
@@ -85,6 +91,7 @@ public final class SqlPlotRepository implements PlotRepository {
         Map<PlotId, Instant> claimed = new LinkedHashMap<>();
         Map<PlotId, Map<UUID, Set<TrustGrade>>> members = new LinkedHashMap<>();
         Map<PlotId, Set<UUID>> bans = new LinkedHashMap<>();
+        Map<PlotId, Map<PlotFlag, Boolean>> flags = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
             sql.query(SELECT_PLOTS, statement -> {}, row -> {
@@ -113,6 +120,16 @@ public final class SqlPlotRepository implements PlotRepository {
                 bans.computeIfAbsent(id, key -> new LinkedHashSet<>()).add(UUID.fromString(row.getString("player_id")));
                 return id;
             });
+            sql.query(SELECT_FLAGS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                boolean value = row.getInt("value") != 0;
+                // A flag this version does not have is dropped rather than thrown over: a row written by
+                // a newer release must not stop an older one from starting.
+                PlotFlag.parse(row.getString("flag"))
+                        .ifPresent(flag -> flags.computeIfAbsent(id, key -> new LinkedHashMap<>())
+                                .put(flag, value));
+                return id;
+            });
         });
 
         loaded.clear();
@@ -126,7 +143,8 @@ public final class SqlPlotRepository implements PlotRepository {
                             nameOf(names.get(id)),
                             claimed.getOrDefault(id, Instant.EPOCH),
                             withoutTheOwner(members.getOrDefault(id, Map.of()), entry.getValue()),
-                            without(bans.getOrDefault(id, Set.of()), entry.getValue())));
+                            without(bans.getOrDefault(id, Set.of()), entry.getValue()),
+                            flags.getOrDefault(id, Map.of())));
         }
     }
 
@@ -209,6 +227,7 @@ public final class SqlPlotRepository implements PlotRepository {
             // from; working out which rows moved is three shapes that can.
             sql.update(DELETE_MEMBERS, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_BANS, statement -> bindId(statement, plot.id()));
+            sql.update(DELETE_FLAGS, statement -> bindId(statement, plot.id()));
             for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
                 for (TrustGrade grade : member.getValue()) {
                     sql.update(INSERT_MEMBER, statement -> {
@@ -224,6 +243,13 @@ public final class SqlPlotRepository implements PlotRepository {
                     statement.setString(4, banned.toString());
                 });
             }
+            for (Map.Entry<PlotFlag, Boolean> flag : plot.flags().entrySet()) {
+                sql.update(INSERT_FLAG, statement -> {
+                    bindId(statement, plot.id());
+                    statement.setString(4, flag.getKey().key());
+                    statement.setInt(5, Boolean.TRUE.equals(flag.getValue()) ? 1 : 0);
+                });
+            }
         });
         loaded.put(plot.id(), plot);
     }
@@ -234,6 +260,7 @@ public final class SqlPlotRepository implements PlotRepository {
         database.inTransaction(sql -> {
             sql.update(DELETE_MEMBERS, statement -> bindId(statement, id));
             sql.update(DELETE_BANS, statement -> bindId(statement, id));
+            sql.update(DELETE_FLAGS, statement -> bindId(statement, id));
             sql.update(DELETE_PLOT, statement -> bindId(statement, id));
         });
         loaded.remove(id);

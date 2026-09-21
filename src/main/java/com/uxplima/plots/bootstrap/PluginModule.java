@@ -14,6 +14,8 @@ import java.util.Set;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.PlotAccess;
+import com.uxplima.plots.adapter.inbound.PlotBoundaries;
+import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.Refusals;
@@ -22,8 +24,11 @@ import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
+import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
+import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
+import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
@@ -41,6 +46,7 @@ import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -169,7 +175,8 @@ final class PluginModule {
                         new RevokeTrust(repository),
                         new BanFromPlot(repository),
                         new LiftBan(repository),
-                        new RenamePlot(repository)));
+                        new RenamePlot(repository),
+                        new SetFlag(repository, worlds)));
     }
 
     /** The plot worlds this server runs, read from the folder beside the configuration. */
@@ -243,7 +250,19 @@ final class PluginModule {
                 new Effects(plugin.getSLF4JLogger()),
                 directory::of,
                 () -> settings.current().protection());
-        plugin.getServer().getPluginManager().registerEvents(new PlotProtectionListener(access, refusals), plugin);
+        PlotFlagLookup flagLookup = new PlotFlagLookup(locations, repository);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
+        plugin.getServer().getPluginManager().registerEvents(new WorldFlagListener(flagLookup), plugin);
+        plugin.getServer().getPluginManager().registerEvents(new PlayerFlagListener(flagLookup), plugin);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new BoundaryListener(
+                                new PlotBoundaries(locations),
+                                () -> settings.current().protection().crossBoundary()),
+                        plugin);
 
         registerCommands(scheduler, messages, choices, repository, limits, directory, locations);
     }

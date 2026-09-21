@@ -1,0 +1,166 @@
+package com.uxplima.plots.adapter.inbound.listener;
+
+import java.util.Objects;
+
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockGrowEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockRedstoneEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.LeavesDecayEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+
+import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
+import com.uxplima.plots.domain.PlotFlag;
+
+/**
+ * The flags that are about the world rather than about a player.
+ *
+ * <p>None of these asks who did it, because nobody did: a crop grows, ice forms, fire spreads and a mob
+ * appears. Each one is a switch an owner threw on their own plot, and the answer is the same whoever is
+ * standing there.
+ *
+ * <p>Every handler is {@code ignoreCancelled} and runs at {@code LOW}, so it refuses before anything else
+ * spends work on the event and says nothing about one another plugin has already stopped.
+ *
+ * <p>Nothing here sends a message. A flag is not a refusal: an owner who turned crops off is not being
+ * told they may not farm, they decided crops do not grow here, and a line about it every time a wheat
+ * block ticks would be unreadable.
+ */
+public final class WorldFlagListener implements Listener {
+
+    private final PlotFlagLookup flags;
+
+    public WorldFlagListener(PlotFlagLookup flags) {
+        this.flags = Objects.requireNonNull(flags, "flags");
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onRedstone(BlockRedstoneEvent event) {
+        if (flags.isOff(event.getBlock().getLocation(), PlotFlag.REDSTONE)) {
+            // A redstone event cannot be cancelled: it is told what the new current is, so the way to
+            // switch redstone off is to answer that nothing changed.
+            event.setNewCurrent(event.getOldCurrent());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent event) {
+        Block from = event.getBlock();
+        PlotFlag needed = from.getType() == Material.LAVA ? PlotFlag.LAVA_FLOW : PlotFlag.WATER_FLOW;
+        if (flags.isOff(event.getToBlock().getLocation(), needed)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Anything that spreads from one block to the next: fire, grass, vines and mushrooms.
+     *
+     * <p>The source decides which flag is asked for, because the three of them are different switches and
+     * an owner who turned fire off did not thereby stop their grass growing.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSpread(BlockSpreadEvent event) {
+        PlotFlag needed = spreadFlagOf(event.getSource());
+        if (flags.isOff(event.getBlock().getLocation(), needed)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onIgnite(BlockIgniteEvent event) {
+        boolean spreading = event.getCause() == BlockIgniteEvent.IgniteCause.SPREAD
+                || event.getCause() == BlockIgniteEvent.IgniteCause.LAVA;
+        if (spreading && flags.isOff(event.getBlock().getLocation(), PlotFlag.FIRE_SPREAD)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onGrow(BlockGrowEvent event) {
+        if (flags.isOff(event.getBlock().getLocation(), PlotFlag.CROP_GROW)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onLeafDecay(LeavesDecayEvent event) {
+        if (flags.isOff(event.getBlock().getLocation(), PlotFlag.LEAF_DECAY)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Ice and snow settling, which are two switches wearing one event. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onForm(BlockFormEvent event) {
+        Material becoming = event.getNewState().getType();
+        PlotFlag needed =
+                becoming == Material.SNOW || becoming == Material.SNOW_BLOCK ? PlotFlag.SNOW_FORM : PlotFlag.ICE_FORM;
+        if (flags.isOff(event.getBlock().getLocation(), needed)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent event) {
+        if (event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM
+                || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG) {
+            // A mob a player asked for is a player's business and is answered by the trust check, not by
+            // the switch that says whether mobs appear on their own.
+            return;
+        }
+        if (flags.isOff(event.getLocation(), PlotFlag.MOB_SPAWNING)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onTntPlace(BlockPlaceEvent event) {
+        if (event.getBlockPlaced().getType() == Material.TNT
+                && flags.isOff(event.getBlockPlaced().getLocation(), PlotFlag.TNT_PLACING)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * An explosion, trimmed rather than cancelled.
+     *
+     * <p>The flag is read per block rather than once for the whole blast, because a blast reaches across
+     * plots and each of them has its own answer. An owner who turned explosions off keeps their blocks
+     * whoever set the charge off next door.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent event) {
+        event.blockList().removeIf(block -> flags.isOff(block.getLocation(), PlotFlag.EXPLOSIONS));
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent event) {
+        event.blockList().removeIf(block -> flags.isOff(block.getLocation(), PlotFlag.EXPLOSIONS));
+    }
+
+    /** Which switch a spreading block belongs to. */
+    private static PlotFlag spreadFlagOf(Block source) {
+        Material type = source.getType();
+        if (type == Material.FIRE || type == Material.SOUL_FIRE) {
+            return PlotFlag.FIRE_SPREAD;
+        }
+        if (type == Material.VINE || Tag.CAVE_VINES.isTagged(type)) {
+            return PlotFlag.VINE_GROW;
+        }
+        if (type == Material.GRASS_BLOCK || type == Material.MYCELIUM) {
+            return PlotFlag.GRASS_GROW;
+        }
+        return PlotFlag.CROP_GROW;
+    }
+}

@@ -14,6 +14,7 @@ import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
@@ -40,6 +41,9 @@ public final class Refusals {
 
     /** When each player was last told each thing. Bounded by who is online, and cleared as they leave. */
     private final Map<UUID, Map<PlotAccess.Reason, Instant>> told = new ConcurrentHashMap<>();
+
+    /** The same, for the flags, which are their own piece of news and do not silence a refusal. */
+    private final Map<UUID, Map<PlotFlag, Instant>> toldAboutFlags = new ConcurrentHashMap<>();
 
     /** What turns a plot's owner id into a name, which the "this belongs to" line needs. */
     @FunctionalInterface
@@ -84,9 +88,26 @@ public final class Refusals {
         }
     }
 
-    /** Forget a player, which a quit does, so the map never outgrows who is online. */
+    /**
+     * Say that a flag stops this, which is a different sentence from "you may not".
+     *
+     * <p>A flag refuses the owner as well, so the line names the flag rather than the plot: an owner who
+     * turned their own doors off meant it, usually because their build is a museum, and telling them they
+     * are not trusted on their own plot would be nonsense.
+     */
+    public void sayFlagOff(Player player, PlotFlag flag) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(flag, "flag");
+        if (!dueATellingAbout(player.getUniqueId(), flag)) {
+            return;
+        }
+        messages.send(player, Keys.REFUSED_FLAG_OFF, Text.placeholder("flag", flag.key()));
+    }
+
+    /** Forget a player, which a quit does, so the maps never outgrow who is online. */
     public void forget(UUID player) {
         told.remove(player);
+        toldAboutFlags.remove(player);
     }
 
     private void sendOwnLine(Player player, PlotAccess.Decision decision) {
@@ -114,17 +135,25 @@ public final class Refusals {
      * the block and a tick there is not a tick anywhere else.
      */
     private boolean dueATelling(UUID player, PlotAccess.Reason reason) {
+        return due(told.computeIfAbsent(player, key -> new ConcurrentHashMap<>()), reason);
+    }
+
+    private boolean dueATellingAbout(UUID player, PlotFlag flag) {
+        return due(toldAboutFlags.computeIfAbsent(player, key -> new ConcurrentHashMap<>()), flag);
+    }
+
+    /** One cooldown, over whatever the news is keyed by. */
+    private <K> boolean due(Map<K, Instant> theirs, K about) {
         Duration wait = settings.get().refusalCooldown();
         if (wait.isZero()) {
             return true;
         }
         Instant now = Instant.now();
-        Map<PlotAccess.Reason, Instant> theirs = told.computeIfAbsent(player, key -> new ConcurrentHashMap<>());
-        Instant last = theirs.get(reason);
+        Instant last = theirs.get(about);
         if (last != null && last.plus(wait).isAfter(now)) {
             return false;
         }
-        theirs.put(reason, now);
+        theirs.put(about, now);
         return true;
     }
 }
