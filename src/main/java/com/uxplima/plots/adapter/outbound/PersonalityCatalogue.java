@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.personality.Kind;
 import org.jspecify.annotations.NullMarked;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -44,8 +46,16 @@ public final class PersonalityCatalogue {
      * @param value what it means to the server: a sound name, a particle name, a number of ticks, or one
      *     of clear, rain and storm. Read by whatever sends it and never by this class
      * @param permission who may use it, empty when everybody may
+     * @param price what it costs to unlock, or nothing when it is not for sale. Bought once and used on
+     *     every plot the buyer will ever hold
      */
-    public record Entry(String id, String word, String icon, String value, String permission) {
+    public record Entry(
+            String id,
+            String word,
+            String icon,
+            String value,
+            String permission,
+            @org.jspecify.annotations.Nullable Money price) {
 
         public Entry {
             Objects.requireNonNull(id, "id");
@@ -58,9 +68,20 @@ public final class PersonalityCatalogue {
             }
         }
 
-        /** Whether this entry is free to everybody, which is a file that named no node. */
+        /**
+         * Whether this entry is free to everybody.
+         *
+         * <p>A file that named no node and no price. Either of them makes it something a player has to
+         * come by, and the two are different ways of coming by it rather than two halves of one gate: an
+         * operator may grant a disc to a rank and also sell it to everybody else.
+         */
         public boolean freeToAll() {
-            return permission.isBlank();
+            return permission.isBlank() && price == null;
+        }
+
+        /** What it costs, when it is for sale at all. */
+        public java.util.Optional<Money> costs() {
+            return java.util.Optional.ofNullable(price);
         }
     }
 
@@ -143,9 +164,33 @@ public final class PersonalityCatalogue {
                     node.node("word").getString(id),
                     node.node("icon").getString("PAPER"),
                     value,
-                    node.node("permission").getString("")));
+                    node.node("permission").getString(""),
+                    priceOf(node, kind, id)));
         }
         return List.copyOf(found);
+    }
+
+    /**
+     * What an entry costs, or nothing when it is not for sale.
+     *
+     * <p>A price naming a currency this server does not have is read as written. Whether it can be paid is
+     * the currency's own question and it is asked at the till, where there is somebody to tell.
+     */
+    private @org.jspecify.annotations.Nullable Money priceOf(ConfigurationNode node, Kind kind, String id) {
+        ConfigurationNode written = node.node("price");
+        if (written.virtual()) {
+            return null;
+        }
+        String currency = written.node("currency").getString("");
+        double amount = written.node("amount").getDouble(0.0d);
+        if (currency.isBlank() || amount <= 0.0d) {
+            problems.accept(FILE + " puts a price on " + kind.id() + " '" + id + "' with no currency or no"
+                    + " amount, so it is not for sale");
+            return null;
+        }
+        return CurrencyId.parse(currency)
+                .map(named -> new Money(named, java.math.BigDecimal.valueOf(amount)))
+                .orElse(null);
     }
 
     private static Map<Kind, List<Entry>> emptyLists() {

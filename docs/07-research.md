@@ -41,7 +41,7 @@ scripts/fetch-reference.sh https://github.com/<owner>/<repo>
 ```
 
 The script clones at depth 1, records the commit, and writes the licence into the index at
-`/home/references/INDEX.md`. Read that index before you clone, because the plugin may
+`references/INDEX.md` in the workspace. Read that index before you clone, because the plugin may
 already be there.
 
 `.gitignore` blocks the usual names (`references/`, `rakipler/`, `competitors/`) so that a

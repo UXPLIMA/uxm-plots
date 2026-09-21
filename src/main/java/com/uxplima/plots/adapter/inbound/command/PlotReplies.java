@@ -634,6 +634,22 @@ public final class PlotReplies {
         }
     }
 
+    /** Everything this player has bought, which is theirs on every plot they will ever hold. */
+    public void owned(Player player, List<com.uxplima.plots.domain.shop.Unlock> owned) {
+        messages.send(player, Keys.SHOP_OWNED_HEADER);
+        if (owned.isEmpty()) {
+            messages.send(player, Keys.SHOP_OWNED_NONE);
+            return;
+        }
+        for (com.uxplima.plots.domain.shop.Unlock one : owned) {
+            messages.send(
+                    player,
+                    Keys.SHOP_OWNED_LINE,
+                    Text.placeholder("kind", one.kind()),
+                    Text.placeholder("id", one.entry()));
+        }
+    }
+
     /** The info page: one key per line, so a translator can reword any of them on its own. */
     public void info(Player player, Plot plot, PlotScore score) {
         messages.send(player, Keys.PLOT_INFO_HEADER);

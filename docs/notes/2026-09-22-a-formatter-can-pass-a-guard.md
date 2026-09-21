@@ -58,3 +58,28 @@ is called and whatever it is wrapped in.
 Both halves of the lesson are the same sentence: **a clean pass is not evidence. Predict which of a
 guard's tests will fail before you break it, and check that the ones that failed are the ones you
 predicted.** Both times the count was the only thing that showed the hole.
+
+
+## And a third time: reading the wrong line
+
+2026-09-22, proving `NothingBoughtIsEverTakenBackTest`.
+
+The guard said "buying something already owned is asked before anything is charged", and said so by
+comparing two `indexOf` results over the whole file:
+
+    code.indexOf("unlocks.has(player, offer.kind(), offer.entry())") < code.indexOf("pay.test(price)")
+
+I broke it by moving the already-owned check to after the payment. The guard passed.
+
+`mayUse` also calls `unlocks.has(player, offer.kind(), offer.entry())`, and it sits earlier in the file.
+`indexOf` found that one. The guard was comparing a line in one method against a line in another and
+reporting on neither.
+
+## The one sentence all three share
+
+**Search the smallest thing that can hold the answer.** A method body, not a file. Whitespace-free, not
+as formatted. A list of what is allowed, not a list of what is not.
+
+And under that, the thing that actually caught all three: **predict how many of a guard's tests will
+fail before you break it, and count the ones that did.** Every one of these guards passed its own suite
+cleanly. The only signal that anything was wrong was a number being smaller than expected.

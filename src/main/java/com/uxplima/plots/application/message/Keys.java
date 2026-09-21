@@ -531,6 +531,30 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // The shop. Everything in it is bought once and used anywhere, on every plot the buyer will ever
+    // hold, so nothing here says anything about a plot.
+    SHOP_HEADER("shop.header", "<h:'What you may put on a plot'>"),
+    SHOP_NONE("shop.none", "<dim>the operator sells none of these"),
+    SHOP_LINE_FREE("shop.line.free", "<body>- <value><id><dim> <word>"),
+    SHOP_LINE_OWNED("shop.line.owned", "<good>- <value><id><dim> <word> (yours)"),
+    SHOP_LINE_GRANTED("shop.line.granted", "<good>- <value><id><dim> <word> (granted)"),
+    SHOP_LINE_FOR_SALE("shop.line.for-sale", "<body>- <value><id><dim> <word> for <value><price>"),
+    SHOP_LINE_LOCKED("shop.line.locked", "<dim>- <id> <word> (not yours)"),
+    SHOP_NO_SUCH("shop.no-such", "<etag:'ERROR'> <body>There is nothing called <value><input><body> here."),
+    SHOP_NOT_FOR_SALE("shop.not-for-sale", "<etag:'ERROR'> <body><value><word><body> is not something you can buy."),
+    SHOP_BOUGHT(
+            "shop.bought",
+            "<tag:'PLOTS'> <body><value><word><body> is yours for good, on every plot you hold. It cost"
+                    + " <value><price><body>."),
+    SHOP_ALREADY_YOURS("shop.already-yours", "<dim><word> is already yours. Nothing was taken."),
+    SHOP_NOT_ENOUGH("shop.not-enough", "<etag:'ERROR'> <body>That costs <value><price><body>. Nothing was taken."),
+    SHOP_CANNOT_BE_PAID(
+            "shop.cannot-be-paid",
+            "<etag:'ERROR'> <body>This server cannot take <value><currency><body> yet. Tell an operator."),
+    SHOP_OWNED_HEADER("shop.owned.header", "<h:'What you own'>"),
+    SHOP_OWNED_LINE("shop.owned.line", "<body>- <value><kind><dim> <value><id>"),
+    SHOP_OWNED_NONE("shop.owned.none", "<dim>nothing yet"),
+
     // What a plot feels like to stand in. Every one of these is sent to the people inside it: the world's
     // own hour, sky and sound go on exactly as they were.
     PLOT_FEEL_SET("plot.feel.set", "<tag:'PLOTS'> <body>This plot's <value><kind><body> is <value><choice><body>."),

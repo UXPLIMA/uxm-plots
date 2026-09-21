@@ -37,6 +37,7 @@ import com.uxplima.plots.adapter.inbound.PlotSigns;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
@@ -92,6 +93,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlReportRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlUnlockRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
@@ -128,6 +130,7 @@ import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.SettleContest;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.VoteRewards;
+import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -355,6 +358,12 @@ final class PluginModule {
 
     /** Who is listening to whom, as the commands ask it. */
     private @Nullable Following following;
+
+    /** What each player owns, held so the doctor can count it and every gate can ask it. */
+    private @Nullable SqlUnlockRepository unlocks;
+
+    /** The three ways of being allowed to use something, held so the commands and the gates agree. */
+    private @Nullable WhatTheyOwn owning;
 
     /** Every build that ever won something, held so the doctor and the hall of fame reach one archive. */
     private @Nullable SqlArchiveRepository archive;
@@ -626,11 +635,7 @@ final class PluginModule {
                                 () -> settings.current().tips()),
                         Objects.requireNonNull(sessions, "sessions"),
                         Objects.requireNonNull(following, "following is built with the stores"),
-                        new SetPersonality(
-                                repository,
-                                (player, kind, id) -> feelings.find(kind, id)
-                                        .filter(entry -> entry.freeToAll() || holds(player, entry.permission()))
-                                        .isPresent())),
+                        new SetPersonality(repository, this::mayUse)),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -664,6 +669,13 @@ final class PluginModule {
                         feelings,
                         new PlotOutline(
                                 worlds, scheduler, () -> settings.current().outline()),
+                        new Shop(
+                                feelings,
+                                Objects.requireNonNull(owning, "the shop is built with the stores"),
+                                Objects.requireNonNull(money, "money"),
+                                messages,
+                                scheduler),
+                        Objects.requireNonNull(owning, "the shop is built with the stores"),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -939,6 +951,22 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Whether a player may use one entry of one catalogue.
+     *
+     * <p>The one place the three ways of being allowed are put together, so the command, the shop's list
+     * and the gate all read the same answer. An entry the catalogue no longer holds is not usable by
+     * anybody, which is how an operator takes something off the list.
+     */
+    private boolean mayUse(java.util.UUID player, com.uxplima.plots.domain.personality.Kind kind, String id) {
+        return feelings.find(kind, id)
+                .map(entry -> Objects.requireNonNull(owning, "the shop is built with the stores")
+                        .mayUse(
+                                player,
+                                new WhatTheyOwn.OnOffer(kind.id(), entry.id(), entry.permission(), entry.price())))
+                .orElse(false);
+    }
+
     /** The sign's file, which the sweep and the doctor both read. */
     private SignFile signs() {
         return signWriting;
@@ -1071,6 +1099,12 @@ final class PluginModule {
         SqlFollowRepository listening = new SqlFollowRepository(opened, plugin.getSLF4JLogger());
         listening.load();
         this.followsHeld = listening;
+        SqlUnlockRepository bought = new SqlUnlockRepository(opened, plugin.getSLF4JLogger());
+        bought.load();
+        this.unlocks = bought;
+        // One of these, shared by the shop's till, the shop's list and every gate that asks whether
+        // somebody may use a thing. Two would be two answers to one question.
+        this.owning = new WhatTheyOwn(bought, this::holds, Clock.systemUTC());
         SqlArchiveRepository kept = new SqlArchiveRepository(opened, plugin.getSLF4JLogger());
         kept.load();
         this.archive = kept;
@@ -1335,6 +1369,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.shop(feelings::size, () -> {
+                    SqlUnlockRepository bought = unlocks;
+                    return bought == null ? 0 : bought.size();
+                }),
                 PluginHealth.signs(
                         () -> signs().lineCount(),
                         () -> {

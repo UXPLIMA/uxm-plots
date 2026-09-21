@@ -20,6 +20,7 @@ import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
+import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
@@ -51,6 +52,7 @@ import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.TipBuilder;
+import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -198,6 +200,8 @@ public final class PlotCommand {
             FollowNotices notices,
             PersonalityCatalogue feelings,
             PlotOutline outline,
+            Shop shop,
+            WhatTheyOwn owning,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -223,6 +227,8 @@ public final class PlotCommand {
             Objects.requireNonNull(notices, "notices");
             Objects.requireNonNull(feelings, "feelings");
             Objects.requireNonNull(outline, "outline");
+            Objects.requireNonNull(shop, "shop");
+            Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
     }
@@ -408,6 +414,49 @@ public final class PlotCommand {
                                                 choice.isBlank() ? null : choice.trim()),
                                 kind.get(),
                                 choice.trim()));
+    }
+
+    /**
+     * Read what the operator sells of one kind.
+     *
+     * <p>Not on a plot, because nothing in the shop is about a plot: everything in it is bought once and
+     * used on every plot the buyer will ever hold. Asking them to stand somewhere to read a shop would be
+     * asking them to stand somewhere for no reason.
+     */
+    @Subcommand("shop")
+    @Permission("uxmplots.shop")
+    @PlayerOnly
+    public void shop(Sender sender, @Arg("kind") String written) {
+        Player asking = player(sender);
+        Optional<Kind> kind = Kind.parse(written);
+        if (kind.isEmpty()) {
+            messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
+            return;
+        }
+        scheduler.async(() -> wiring.shop().show(asking, kind.get()));
+    }
+
+    /** Buy one thing. It is yours for good, on every plot you will ever hold. */
+    @Subcommand("buy")
+    @Permission("uxmplots.shop")
+    @PlayerOnly
+    public void buy(Sender sender, @Arg("kind") String written, @Arg("entry") String id) {
+        Player asking = player(sender);
+        Optional<Kind> kind = Kind.parse(written);
+        if (kind.isEmpty()) {
+            messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
+            return;
+        }
+        scheduler.async(() -> wiring.shop().buy(asking, kind.get(), id));
+    }
+
+    /** Read what you own, which is everything you have bought, on every plot you hold. */
+    @Subcommand("owned")
+    @Permission("uxmplots.shop")
+    @PlayerOnly
+    public void owned(Sender sender) {
+        Player asking = player(sender);
+        scheduler.async(() -> wiring.replies().owned(asking, wiring.owning().everything(asking.getUniqueId())));
     }
 
     /** Draw this plot's edge in the air for a few seconds. No block is placed. */

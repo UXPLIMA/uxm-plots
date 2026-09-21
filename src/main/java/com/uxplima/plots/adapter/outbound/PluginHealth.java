@@ -248,6 +248,18 @@ public final class PluginHealth {
     }
 
     /**
+     * How much the shop offers and how much players have bought.
+     *
+     * <p>Both numbers only ever climb, because nothing deletes an unlock and an operator who takes an
+     * entry off the catalogue leaves every row that paid for it. An operator who reads a large second
+     * number and a small first one has taken something off the list that people had bought, which is worth
+     * knowing before somebody asks why their disc has gone.
+     */
+    public static HealthCheck shop(IntSupplier offered, IntSupplier owned) {
+        return check("shop", () -> HealthResult.ok(offered.getAsInt() + " on offer, " + owned.getAsInt() + " owned"));
+    }
+
+    /**
      * How many lines the sign says, and how many signs are in the air.
      *
      * <p>The second number is the one worth reading, and what makes it worth reading is that it is bounded
