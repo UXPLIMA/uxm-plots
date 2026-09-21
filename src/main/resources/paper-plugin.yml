@@ -91,6 +91,9 @@ permissions:
   uxmplots.session:
     description: Open a plot of yours for others to build on for a while, or join one
     default: true
+  uxmplots.level:
+    description: Read how far a plot has climbed and what raised it
+    default: true
   uxmplots.tip:
     description: Tip the builder of a plot you are standing in
     default: true

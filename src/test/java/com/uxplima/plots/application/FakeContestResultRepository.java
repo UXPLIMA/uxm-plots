@@ -30,6 +30,14 @@ final class FakeContestResultRepository implements ContestResultRepository {
     }
 
     @Override
+    public List<ContestResult> placesOf(PlotId plot) {
+        return rows.values().stream()
+                .flatMap(List::stream)
+                .filter(result -> result.plot().equals(plot))
+                .toList();
+    }
+
+    @Override
     public Optional<ContestResult> honourOf(PlotId plot) {
         return rows.values().stream()
                 .flatMap(List::stream)

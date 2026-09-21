@@ -42,6 +42,9 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_plot_visits%}</td><td>how many different people have been there</td></tr>
  *   <tr><td>{@code %uxmplots_plot_tags%}</td><td>the words it wears, separated by commas</td></tr>
  *   <tr><td>{@code %uxmplots_plot_age_days%}</td><td>how many days ago it was claimed</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_level%}</td><td>how far the plot has climbed</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_level_points%}</td><td>what it has earned altogether</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_level_next%}</td><td>points to the next level, or empty at the top</td></tr>
  *   <tr><td>{@code %uxmplots_owned%}</td><td>how many plots this player holds anywhere</td></tr>
  *   <tr><td>{@code %uxmplots_owned_here%}</td><td>how many they hold in the world they are standing in</td></tr>
  *   <tr><td>{@code %uxmplots_limit%}</td><td>how many they may hold anywhere, or empty when uncapped</td></tr>

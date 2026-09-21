@@ -141,6 +141,20 @@ public final class SqlContestResultRepository implements ContestResultRepository
     }
 
     @Override
+    public List<ContestResult> placesOf(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        List<ContestResult> found = new ArrayList<>();
+        for (List<ContestResult> places : loaded.values()) {
+            for (ContestResult result : places) {
+                if (result.plot().equals(plot)) {
+                    found.add(result);
+                }
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    @Override
     public Optional<ContestResult> honourOf(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
         ContestResult best = null;

@@ -345,6 +345,13 @@ public enum Keys implements MessageKey {
             "contest.standing.line",
             "<value><place><dim>. <value><who><body> <value><score><dim> from <value><votes><dim> votes"),
     CONTEST_STANDING_HIDDEN("contest.standing.hidden", "<dim>the scores are kept back until judging closes"),
+    PLOT_LEVEL_AT(
+            "plot.level.at",
+            "<tag:'PLOTS'> <body>This plot is at level <value><level><body>, on <value><points><body> points."),
+    PLOT_LEVEL_NEXT("plot.level.next", "<muted>next<body>  <value><left><body> more points for level <value><next>"),
+    PLOT_LEVEL_HIGHEST("plot.level.highest", "<muted>next<body>  <dim>this plot is as high as it goes"),
+    PLOT_LEVEL_EARNED(
+            "plot.level.earned", "<muted>earned<body>  <value><plots><body> extra plots from your best build"),
     CONTEST_RESULT_ANNOUNCED(
             "contest.result.announced", "<tag:'PLOTS'> <body><value><who><body> won <value><contest><body>."),
     CONTEST_RESULT_PLACED(

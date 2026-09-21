@@ -59,6 +59,13 @@ final class PlotWordsTest {
                     visits,
                     who -> who.equals(owner) ? "Ayse" : "Somebody"),
             plots,
+            new com.uxplima.plots.application.PlotLevels(
+                    ratings,
+                    visits,
+                    new NoTips(),
+                    new NoResults(),
+                    () -> com.uxplima.plots.domain.level.LevelCurve.DEFAULT,
+                    () -> com.uxplima.plots.domain.level.LevelWeights.DEFAULT),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Nested
@@ -243,6 +250,53 @@ final class PlotWordsTest {
         @Override
         public void forget(PlotId plot) {
             rows.remove(plot);
+        }
+    }
+
+    /** Nothing has been tipped and nothing has placed: the level is not what this class is about. */
+    private static final class NoTips implements com.uxplima.plots.application.port.TipRepository {
+
+        @Override
+        public List<com.uxplima.plots.domain.Money> of(PlotId plot) {
+            return List.of();
+        }
+
+        @Override
+        public void add(PlotId plot, com.uxplima.plots.domain.Money amount) {
+            throw new UnsupportedOperationException("nothing here tips");
+        }
+
+        @Override
+        public void forget(PlotId plot) {
+            throw new UnsupportedOperationException("nothing here forgets");
+        }
+    }
+
+    private static final class NoResults implements com.uxplima.plots.application.port.ContestResultRepository {
+
+        @Override
+        public List<com.uxplima.plots.domain.contest.ContestResult> of(String contest) {
+            return List.of();
+        }
+
+        @Override
+        public boolean settled(String contest) {
+            return false;
+        }
+
+        @Override
+        public Optional<com.uxplima.plots.domain.contest.ContestResult> honourOf(PlotId plot) {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<com.uxplima.plots.domain.contest.ContestResult> placesOf(PlotId plot) {
+            return List.of();
+        }
+
+        @Override
+        public void save(List<com.uxplima.plots.domain.contest.ContestResult> places) {
+            throw new UnsupportedOperationException("nothing here settles a contest");
         }
     }
 }

@@ -51,6 +51,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
+import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
 import com.uxplima.plots.adapter.outbound.PlotPlaceholders;
@@ -88,6 +89,7 @@ import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
@@ -179,6 +181,7 @@ final class PluginModule {
     private final PlotWorldFiles worlds;
     private final TagCatalogue tags;
     private final ContestFiles contests;
+    private final LevelFile levels;
 
     /** Held so the shutdown can close it. */
     private @Nullable Database database;
@@ -250,6 +253,9 @@ final class PluginModule {
     /** Whether a plot may not be touched because it is being judged. */
     private @Nullable ContestFreeze freeze;
 
+    /** How far a plot has climbed, which the panel, the placeholders and the limits all read. */
+    private @Nullable PlotLevels levelling;
+
     /** Held so the doctor can say how many contest votes are loaded. */
     private @Nullable SqlContestVoteRepository votes;
 
@@ -320,6 +326,7 @@ final class PluginModule {
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         // The economy is resolved once, here, and a server with none gets a bridge that says so rather
         // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
+        this.levels = new LevelFile(dataFolder.resolve(LevelFile.FILE), this::sayOnce);
         this.contests = new ContestFiles(
                 dataFolder.resolve(ContestFiles.FOLDER), java.time.ZoneId.systemDefault(), this::sayOnce);
         this.money = new CurrencyFiles(
@@ -401,6 +408,7 @@ final class PluginModule {
                 holding(new PlotCardSource(
                         repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)),
                 repository,
+                Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                 Clock.systemUTC());
         PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
         // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places
@@ -432,6 +440,7 @@ final class PluginModule {
                         new SetListing(repository),
                         holding(new BrowsePlots(Objects.requireNonNull(cards, "cards"))),
                         pricing,
+                        Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                         holding(new Guestbook(
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
@@ -677,6 +686,21 @@ final class PluginModule {
         return pot;
     }
 
+    /**
+     * How many extra plots this player has earned by levelling a build up.
+     *
+     * <p>Counted off the best plot they own rather than added up across all of them. Somebody with one
+     * level five plot and nine level one plots earns the level five unlock once: a ladder that added them
+     * would pay a hoarder for hoarding, which is the opposite of what a plot limit is for.
+     */
+    private int earnedPlotsBy(java.util.UUID player, SqlPlotRepository repository, PlotLevels levelling) {
+        int best = 1;
+        for (com.uxplima.plots.domain.Plot plot : repository.ownedBy(player)) {
+            best = Math.max(best, levelling.of(plot.id()).level());
+        }
+        return levels.extraPlotsAt(best);
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -786,8 +810,19 @@ final class PluginModule {
         SqlContestResultRepository placed = new SqlContestResultRepository(opened, plugin.getSLF4JLogger());
         placed.load();
         this.results = placed;
+        PlotLevels levelling = new PlotLevels(
+                Objects.requireNonNull(ratings, "ratings"),
+                Objects.requireNonNull(visits, "visits"),
+                Objects.requireNonNull(tips, "tips"),
+                Objects.requireNonNull(results, "results"),
+                levels::curve,
+                levels::weights);
+        this.levelling = levelling;
         PlotLimits limits = new PermissionPlotLimits(
-                plugin.getServer(), worlds, () -> settings.current().limits());
+                plugin.getServer(),
+                worlds,
+                () -> settings.current().limits(),
+                player -> earnedPlotsBy(player, repository, levelling));
 
         PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
         PlotLocations locations = new PlotLocations(worlds);
@@ -930,6 +965,7 @@ final class PluginModule {
                     return queue == null ? 0 : queue.busyPlots();
                 }),
                 PluginHealth.contests(contests::count),
+                PluginHealth.levels(levels::levels),
                 PluginHealth.entries(() -> {
                     SqlContestEntryRepository entered = entries;
                     return entered == null ? 0 : entered.size();
@@ -1237,6 +1273,7 @@ final class PluginModule {
         mergeShippedConfig(dataFolder);
         saveIfAbsent(dataFolder, "commands.conf");
         saveIfAbsent(dataFolder, CurrencyFiles.FILE);
+        saveIfAbsent(dataFolder, LevelFile.FILE);
         saveSharedTheme(dataFolder);
         // One shipped world, so that a first install has something to generate rather than a folder an
         // operator has to guess the grammar of.

@@ -227,6 +227,11 @@ public final class PluginHealth {
         return check("contest results", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
     }
 
+    /** How many levels a plot may climb, which is what the ladder file says. */
+    public static HealthCheck levels(IntSupplier highest) {
+        return check("levels", () -> HealthResult.ok(highest.getAsInt() + " on the ladder"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

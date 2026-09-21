@@ -25,6 +25,11 @@ import com.uxplima.plots.application.port.PlotWorlds;
  * <p>A player who holds no rung at all falls back to the default: the world's own
  * {@code max-plots-per-player} for a world, and {@code config.conf} for the total. So an operator who wants
  * one number for everybody writes it in one place and grants nothing.
+ *
+ * <p>What a plot's level has earned is added on top of the total. That is the one place a number here is
+ * not read off a node, and it is deliberate: a builder whose work people vote for earns room to build more,
+ * and an operator tunes the node and the ladder separately. Nothing is ever added to an uncapped limit,
+ * because more than everything is still everything.
  */
 public final class PermissionPlotLimits implements PlotLimits {
 
@@ -37,11 +42,21 @@ public final class PermissionPlotLimits implements PlotLimits {
     private final Server server;
     private final PlotWorlds worlds;
     private final Supplier<PluginSettings.Limits> settings;
+    private final java.util.function.ToIntFunction<UUID> earned;
 
-    public PermissionPlotLimits(Server server, PlotWorlds worlds, Supplier<PluginSettings.Limits> settings) {
+    /**
+     * @param earned how many extra plots this player has earned by levelling a build up, which is a
+     *     question only the level ladder can answer
+     */
+    public PermissionPlotLimits(
+            Server server,
+            PlotWorlds worlds,
+            Supplier<PluginSettings.Limits> settings,
+            java.util.function.ToIntFunction<UUID> earned) {
         this.server = Objects.requireNonNull(server, "server");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.earned = Objects.requireNonNull(earned, "earned");
     }
 
     @Override
@@ -57,7 +72,12 @@ public final class PermissionPlotLimits implements PlotLimits {
     @Override
     public int everywhere(UUID player) {
         Objects.requireNonNull(player, "player");
-        return highest(player, settings.get().totalNode(), settings.get().defaultTotal());
+        int fromNode =
+                highest(player, settings.get().totalNode(), settings.get().defaultTotal());
+        // A builder whose work people vote for earns room to build more. Added to whatever their node
+        // already gives rather than replacing it, so an operator tunes the two separately; and never added
+        // to an uncapped limit, because more than everything is still everything.
+        return fromNode <= NO_LIMIT ? fromNode : fromNode + earned.applyAsInt(player);
     }
 
     /**

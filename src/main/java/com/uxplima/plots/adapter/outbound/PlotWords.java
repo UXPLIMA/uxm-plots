@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
@@ -47,12 +48,14 @@ public final class PlotWords {
 
     private final PlotCardSource cards;
     private final PlotRepository plots;
+    private final PlotLevels levels;
     private final Clock clock;
     private final Map<String, Function<GalleryCard, String>> answers;
 
-    public PlotWords(PlotCardSource cards, PlotRepository plots, Clock clock) {
+    public PlotWords(PlotCardSource cards, PlotRepository plots, PlotLevels levels, Clock clock) {
         this.cards = Objects.requireNonNull(cards, "cards");
         this.plots = Objects.requireNonNull(plots, "plots");
+        this.levels = Objects.requireNonNull(levels, "levels");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.answers = built();
     }
@@ -106,6 +109,14 @@ public final class PlotWords {
                 "plot_age_days",
                 card -> String.valueOf(
                         Duration.between(card.claimedAt(), clock.instant()).toDays()));
+        map.put("plot_level", card -> String.valueOf(levels.of(card.id()).level()));
+        map.put("plot_level_points", card -> String.valueOf(levels.of(card.id()).points()));
+        map.put("plot_level_next", card -> {
+            java.util.OptionalLong left = levels.of(card.id()).toGo();
+            // Empty at the top rather than a zero, which would read as a plot one point from levelling up
+            // for ever. Whatever draws it decides what to say instead.
+            return left.isPresent() ? String.valueOf(left.getAsLong()) : "";
+        });
         // Kept in the order it was written rather than copied into an immutable map, because Map.copyOf
         // salts its walk order per run and this list is what a window and a set of docs are read in.
         return java.util.Collections.unmodifiableMap(map);

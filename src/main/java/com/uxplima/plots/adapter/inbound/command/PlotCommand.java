@@ -33,6 +33,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
@@ -122,6 +123,7 @@ public final class PlotCommand {
             SetListing listing,
             BrowsePlots browse,
             PriceOfNextPlot price,
+            PlotLevels levels,
             Guestbook guestbook,
             TipBuilder tip,
             BuildSessions sessions) {
@@ -141,6 +143,7 @@ public final class PlotCommand {
             Objects.requireNonNull(listing, "listing");
             Objects.requireNonNull(browse, "browse");
             Objects.requireNonNull(price, "price");
+            Objects.requireNonNull(levels, "levels");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
             Objects.requireNonNull(sessions, "sessions");
@@ -677,6 +680,35 @@ public final class PlotCommand {
                 sender,
                 (player, id) ->
                         wiring.replies().sessionRunning(player, verbs.sessions().running(id), java.time.Instant.now()));
+    }
+
+    /**
+     * Read how far this plot has climbed.
+     *
+     * <p>Everything that raises a level is something somebody else did: a vote, a visit, a tip, a place in
+     * a contest. Nothing the owner does earns a point, which is why a level says something about the build.
+     */
+    @Subcommand("level")
+    @Permission("uxmplots.level")
+    @PlayerOnly
+    public void level(Sender sender) {
+        onThePlotUnder(sender, (player, id) -> {
+            com.uxplima.plots.domain.level.PlotLevel level = verbs.levels().of(id);
+            messages.send(
+                    player,
+                    Keys.PLOT_LEVEL_AT,
+                    Text.placeholder("level", String.valueOf(level.level())),
+                    Text.placeholder("points", String.valueOf(level.points())));
+            if (level.isHighest()) {
+                messages.send(player, Keys.PLOT_LEVEL_HIGHEST);
+                return;
+            }
+            messages.send(
+                    player,
+                    Keys.PLOT_LEVEL_NEXT,
+                    Text.placeholder("left", String.valueOf(level.toGo().orElse(0L))),
+                    Text.placeholder("next", String.valueOf(level.level() + 1)));
+        });
     }
 
     /**
