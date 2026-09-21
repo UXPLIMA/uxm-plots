@@ -16,6 +16,7 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
+import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
@@ -25,6 +26,7 @@ import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
@@ -35,6 +37,7 @@ import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
@@ -98,7 +101,8 @@ public final class PlotCommand {
             LiftBan lift,
             RenamePlot rename,
             SetFlag flag,
-            RequireOwner owner) {
+            RequireOwner owner,
+            RatePlot rate) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -111,6 +115,7 @@ public final class PlotCommand {
             Objects.requireNonNull(rename, "rename");
             Objects.requireNonNull(flag, "flag");
             Objects.requireNonNull(owner, "owner");
+            Objects.requireNonNull(rate, "rate");
         }
     }
 
@@ -131,7 +136,8 @@ public final class PlotCommand {
             PlotSnapshots snapshots,
             PlotTravel travel,
             OwnerGate gate,
-            PanelOpener panel) {
+            PanelOpener panel,
+            PlotScores scores) {
 
         public Wiring {
             Objects.requireNonNull(where, "where");
@@ -145,6 +151,7 @@ public final class PlotCommand {
             Objects.requireNonNull(travel, "travel");
             Objects.requireNonNull(gate, "gate");
             Objects.requireNonNull(panel, "panel");
+            Objects.requireNonNull(scores, "scores");
         }
     }
 
@@ -237,9 +244,45 @@ public final class PlotCommand {
                 (player, id) -> wiring.plots()
                         .find(id)
                         .ifPresentOrElse(
-                                plot -> wiring.replies().info(player, plot),
+                                plot -> wiring.replies()
+                                        .info(player, plot, wiring.scores().of(id)),
                                 () -> messages.send(
                                         player, Keys.PLOT_INFO_UNCLAIMED, Text.placeholder("plot", id.toString()))));
+    }
+
+    /**
+     * Say what you think of the plot you are standing on.
+     *
+     * <p>Five refusals stand between a player and a rating, and every one of them is a way the market's
+     * version is gamed. The most important is the one that asks whether they have actually looked at it.
+     */
+    @Subcommand("rate")
+    @Permission("uxmplots.rate")
+    @PlayerOnly
+    public void rate(Sender sender, @Arg(value = "stars", min = 1, max = 5) int stars) {
+        Player asking = player(sender);
+        Optional<Stars> given = Stars.parse(stars);
+        if (given.isEmpty()) {
+            messages.send(asking, Keys.PLOT_RATE_OUT_OF_RANGE);
+            return;
+        }
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies()
+                        .rated(
+                                player,
+                                verbs.rate()
+                                        .run(
+                                                player.getUniqueId(),
+                                                id,
+                                                given.get(),
+                                                new RatePlot.Rules(
+                                                        settings.current()
+                                                                .rating()
+                                                                .mustHaveStoodFor(),
+                                                        settings.current()
+                                                                .rating()
+                                                                .waitBeforeChanging()))));
     }
 
     /** Let somebody build here. Without a grade, they may build and interact and nothing else. */

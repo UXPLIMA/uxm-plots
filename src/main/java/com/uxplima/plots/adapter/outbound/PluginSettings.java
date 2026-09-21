@@ -47,7 +47,8 @@ public final class PluginSettings {
             Storage storage,
             Protection protection,
             Work work,
-            SnapshotRules snapshots) {
+            SnapshotRules snapshots,
+            RatingRules rating) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -57,6 +58,7 @@ public final class PluginSettings {
             Objects.requireNonNull(protection, "protection");
             Objects.requireNonNull(work, "work");
             Objects.requireNonNull(snapshots, "snapshots");
+            Objects.requireNonNull(rating, "rating");
         }
 
         /** The language every message falls back to. */
@@ -264,6 +266,29 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * What makes a rating worth anything.
+     *
+     * <p>Every product in this market stores a rating and none of them checks that the voter ever stood in
+     * the build. A plot rated five by one friend from a spawn point then outranks a plot rated four by
+     * forty players who walked round it, and the front page becomes a list of who has friends.
+     *
+     * @param mustHaveStoodFor how long somebody has to have been standing in a plot before they may rate it
+     * @param waitBeforeChanging how long before they may change what they said
+     * @param trendingHalfLife how long it takes a vote to count half as much towards what is trending
+     */
+    public record RatingRules(Duration mustHaveStoodFor, Duration waitBeforeChanging, Duration trendingHalfLife) {
+
+        public RatingRules {
+            Objects.requireNonNull(mustHaveStoodFor, "mustHaveStoodFor");
+            Objects.requireNonNull(waitBeforeChanging, "waitBeforeChanging");
+            Objects.requireNonNull(trendingHalfLife, "trendingHalfLife");
+            if (trendingHalfLife.isZero() || trendingHalfLife.isNegative()) {
+                throw new IllegalArgumentException("rating.trending-half-life-days has to be a length of time");
+            }
+        }
+    }
+
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
@@ -318,7 +343,8 @@ public final class PluginSettings {
                 storage(config),
                 protection(config),
                 work(config),
-                snapshots(config));
+                snapshots(config),
+                rating(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -355,6 +381,13 @@ public final class PluginSettings {
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
+    }
+
+    private static RatingRules rating(HoconConfig config) {
+        return new RatingRules(
+                Duration.ofSeconds(config.getLong("rating.must-have-stood-for-seconds", 30L)),
+                Duration.ofSeconds(config.getLong("rating.wait-before-changing-seconds", 3600L)),
+                Duration.ofDays(config.getLong("rating.trending-half-life-days", 7L)));
     }
 
     private static SnapshotRules snapshots(HoconConfig config) {

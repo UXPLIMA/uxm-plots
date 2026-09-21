@@ -114,6 +114,22 @@ public enum Keys implements MessageKey {
     MENU_PANEL_RESET_DESCRIPTION("menu.panel.reset.description", "Take the whole plot back to how it was made."),
     MENU_PANEL_RESET_CLICK("menu.panel.reset.click", "Click to be asked twice"),
 
+    PLOT_RATED("plot.rate.rated", "<tag:'PLOTS'> <body>You gave this plot <value><stars><body> out of five."),
+    PLOT_RATE_CHANGED(
+            "plot.rate.changed", "<tag:'PLOTS'> <body>You changed your rating to <value><stars><body> out of five."),
+    PLOT_RATE_YOUR_OWN("plot.rate.your-own", "<etag:'ERROR'> <body>You cannot rate your own plot."),
+    PLOT_RATE_YOU_BUILD_HERE(
+            "plot.rate.you-build-here", "<etag:'ERROR'> <body>You build here, so you are not an audience."),
+    PLOT_RATE_STAY_LONGER(
+            "plot.rate.stay-longer",
+            "<etag:'ERROR'> <body>Look around first. Stay <value><needed><body> seconds, and you have stayed <value><stood><body>."),
+    PLOT_RATE_WAIT(
+            "plot.rate.wait",
+            "<etag:'ERROR'> <body>You rated this lately. You may change it in <value><left><body> minutes."),
+    PLOT_RATE_OUT_OF_RANGE("plot.rate.out-of-range", "<etag:'ERROR'> <body>A rating is one to five."),
+    PLOT_INFO_RATING("plot.info.rating", "<muted>rating<body>  <value><average><body> out of five <muted>(<votes>)"),
+    PLOT_INFO_UNRATED("plot.info.unrated", "<muted>rating<body>  <dim>nobody has said"),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

@@ -1,0 +1,124 @@
+package com.uxplima.plots.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Three numbers, each answering a different question: how good people think it is, how much that is
+ * worth, and how much anybody has thought about it lately.
+ */
+final class PlotScoreTest {
+
+    private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
+    private static final PlotId PLOT = PlotId.of("creative", 0, 0);
+    private static final Duration WEEK = Duration.ofDays(7L);
+
+    @Test
+    @DisplayName("the average is what people said, and the count is what it is worth")
+    void theAverageAndTheCount() {
+        PlotScore score = PlotScore.of(List.of(rating(5, NOW), rating(3, NOW)), NOW, WEEK);
+
+        assertThat(score.votes()).isEqualTo(2);
+        assertThat(score.average()).isEqualTo(4.0d);
+        assertThat(score.rated()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a plot nobody has rated has no average rather than a bad one")
+    void nothingIsNotZeroStars() {
+        PlotScore score = PlotScore.of(List.of(), NOW, WEEK);
+
+        assertThat(score.votes()).isZero();
+        assertThat(score.rated()).isFalse();
+        assertThat(score.trending()).isZero();
+        assertThat(PlotScore.NONE.rated()).isFalse();
+    }
+
+    @Test
+    @DisplayName("one five does not beat forty fours, because the count is shown beside the average")
+    void onefiveIsNotARank() {
+        PlotScore lonely = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+        PlotScore loved = PlotScore.of(manyFours(40), NOW, WEEK);
+
+        assertThat(lonely.average()).isGreaterThan(loved.average());
+        assertThat(lonely.votes()).isLessThan(loved.votes());
+        assertThat(lonely.trending())
+                .describedAs("trending is what the front page reads, and forty people beat one")
+                .isLessThan(loved.trending());
+    }
+
+    @Test
+    @DisplayName("a vote halves in weight over one half life")
+    void avoteHalvesWithAge() {
+        PlotScore fresh = PlotScore.of(List.of(rating(4, NOW)), NOW, WEEK);
+        PlotScore week = PlotScore.of(List.of(rating(4, NOW.minus(WEEK))), NOW, WEEK);
+        PlotScore fortnight = PlotScore.of(List.of(rating(4, NOW.minus(WEEK.multipliedBy(2L)))), NOW, WEEK);
+
+        assertThat(week.trending()).isCloseTo(fresh.trending() / 2.0d, org.assertj.core.data.Offset.offset(0.001d));
+        assertThat(fortnight.trending())
+                .isCloseTo(fresh.trending() / 4.0d, org.assertj.core.data.Offset.offset(0.001d));
+    }
+
+    @Test
+    @DisplayName("five people yesterday beat fifty people two years ago")
+    void recentBeatsOld() {
+        PlotScore recent = PlotScore.of(manyFives(5, NOW.minusSeconds(86_400L)), NOW, WEEK);
+        PlotScore ancient = PlotScore.of(manyFives(50, NOW.minus(Duration.ofDays(730L))), NOW, WEEK);
+
+        assertThat(ancient.votes()).isGreaterThan(recent.votes());
+        assertThat(recent.trending()).isGreaterThan(ancient.trending());
+    }
+
+    @Test
+    @DisplayName("the average never drifts, because the total is kept rather than a running mean")
+    void theaverageNeverDrifts() {
+        PlotScore score = PlotScore.of(List.of(rating(1, NOW), rating(2, NOW), rating(2, NOW)), NOW, WEEK);
+
+        assertThat(score.total()).isEqualTo(5L);
+        assertThat(score.average()).isEqualTo(5.0d / 3.0d);
+    }
+
+    @Test
+    @DisplayName("a half life of nothing is refused rather than dividing by zero")
+    void ahalfLifeOfNothingIsRefused() {
+        assertThatThrownBy(() -> PlotScore.of(List.of(rating(5, NOW)), NOW, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("a rating from the future counts as new rather than as more than new")
+    void afutureRatingIsNotWorthMore() {
+        PlotScore ahead = PlotScore.of(List.of(rating(5, NOW.plusSeconds(600L))), NOW, WEEK);
+        PlotScore now = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+
+        assertThat(ahead.trending()).isEqualTo(now.trending());
+    }
+
+    private static Rating rating(int stars, Instant when) {
+        return new Rating(PLOT, UUID.randomUUID(), new Stars(stars), when);
+    }
+
+    private static List<Rating> manyFours(int count) {
+        List<Rating> found = new java.util.ArrayList<>();
+        for (int index = 0; index < count; index++) {
+            found.add(rating(4, NOW));
+        }
+        return List.copyOf(found);
+    }
+
+    private static List<Rating> manyFives(int count, Instant when) {
+        List<Rating> found = new java.util.ArrayList<>();
+        for (int index = 0; index < count; index++) {
+            found.add(rating(5, when));
+        }
+        return List.copyOf(found);
+    }
+}

@@ -35,15 +35,18 @@ import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
+import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
+import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
@@ -56,6 +59,7 @@ import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
@@ -138,6 +142,11 @@ final class PluginModule {
 
     /** Held so the doctor can say how many plots are loaded. */
     private @Nullable SqlPlotRepository plots;
+
+    /** Held so the rating rules can read how long somebody has been standing somewhere. */
+    private @Nullable SqlRatingRepository ratings;
+
+    private @Nullable PlotPresence presence;
 
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
     private @Nullable RedstoneLimiter redstone;
@@ -248,7 +257,13 @@ final class PluginModule {
                         new LiftBan(repository),
                         new RenamePlot(repository),
                         new SetFlag(repository, worlds),
-                        owner),
+                        owner,
+                        new RatePlot(
+                                repository,
+                                Objects.requireNonNull(ratings, "ratings"),
+                                (player, plot) -> Objects.requireNonNull(presence, "presence")
+                                        .secondsIn(player, plot),
+                                java.time.Clock.systemUTC())),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -261,7 +276,11 @@ final class PluginModule {
                         new PlotTravel(
                                 messages, scheduler, repository, worlds, teleports, settings, free, claim, replies),
                         gate,
-                        this::openPanel));
+                        this::openPanel,
+                        new PlotScores(
+                                Objects.requireNonNull(ratings, "ratings"),
+                                () -> settings.current().rating(),
+                                java.time.Clock.systemUTC())));
     }
 
     /**
@@ -425,11 +444,17 @@ final class PluginModule {
         SqlPlotRepository repository = new SqlPlotRepository(opened, plugin.getSLF4JLogger());
         repository.load();
         this.plots = repository;
+        SqlRatingRepository rated = new SqlRatingRepository(opened, plugin.getSLF4JLogger());
+        rated.load();
+        this.ratings = rated;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
         PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
         PlotLocations locations = new PlotLocations(worlds);
+        PlotPresence standing = new PlotPresence(locations);
+        this.presence = standing;
+        plugin.getServer().getPluginManager().registerEvents(standing, plugin);
         PlotAccess access =
                 new PlotAccess(locations, repository, () -> settings.current().protection());
         Refusals refusals = new Refusals(

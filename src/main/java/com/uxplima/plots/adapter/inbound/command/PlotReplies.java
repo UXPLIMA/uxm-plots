@@ -18,6 +18,7 @@ import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
@@ -26,6 +27,7 @@ import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotFlags;
 import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.PlotScore;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.text.Text;
@@ -236,8 +238,34 @@ public final class PlotReplies {
                 Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
     }
 
+    /** What a rating ended as. */
+    public void rated(Player player, RatePlot.Outcome outcome) {
+        switch (outcome) {
+            case RatePlot.Outcome.Rated done ->
+                messages.send(
+                        player,
+                        done.changed() ? Keys.PLOT_RATE_CHANGED : Keys.PLOT_RATED,
+                        Text.placeholder("stars", done.rating().stars().toString()));
+            case RatePlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case RatePlot.Outcome.YourOwn own -> messages.send(player, Keys.PLOT_RATE_YOUR_OWN);
+            case RatePlot.Outcome.YouBuildHere member -> messages.send(player, Keys.PLOT_RATE_YOU_BUILD_HERE);
+            case RatePlot.Outcome.StayLonger stay ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RATE_STAY_LONGER,
+                        Text.placeholder("needed", String.valueOf(stay.needed().toSeconds())),
+                        Text.placeholder("stood", String.valueOf(stay.stood().toSeconds())));
+            case RatePlot.Outcome.WaitToChange wait ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RATE_WAIT,
+                        Text.placeholder(
+                                "left", String.valueOf(Math.max(1L, wait.left().toMinutes()))));
+        }
+    }
+
     /** The info page: one key per line, so a translator can reword any of them on its own. */
-    public void info(Player player, Plot plot) {
+    public void info(Player player, Plot plot, PlotScore score) {
         messages.send(player, Keys.PLOT_INFO_HEADER);
         messages.send(
                 player, Keys.PLOT_INFO_ID, Text.placeholder("plot", plot.id().toString()));
@@ -251,6 +279,20 @@ public final class PlotReplies {
                 Text.placeholder("when", plot.claimedAt().toString()));
         messages.send(player, Keys.PLOT_INFO_MEMBERS, Text.component("members", membersOf(player, plot)));
         messages.send(player, Keys.PLOT_INFO_BANNED, Text.component("banned", namesOf(player, plot.banned())));
+        sendScore(player, score);
+    }
+
+    /** The one line that says what people think of it, or that nobody has said. */
+    private void sendScore(Player player, PlotScore score) {
+        if (!score.rated()) {
+            messages.send(player, Keys.PLOT_INFO_UNRATED);
+            return;
+        }
+        messages.send(
+                player,
+                Keys.PLOT_INFO_RATING,
+                Text.placeholder("average", String.format(java.util.Locale.ROOT, "%.1f", score.average())),
+                Text.placeholder("votes", String.valueOf(score.votes())));
     }
 
     private Component membersOf(Player reader, Plot plot) {
