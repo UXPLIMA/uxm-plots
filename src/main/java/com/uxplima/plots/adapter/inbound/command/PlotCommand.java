@@ -18,6 +18,7 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
@@ -26,7 +27,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
-import com.uxplima.plots.application.ResetPlot;
+import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
@@ -88,6 +89,7 @@ public final class PlotCommand {
     private final Verbs verbs;
     private final PlotOperations operations;
     private final Confirmations confirmations;
+    private final PlotSnapshots snapshots;
 
     /**
      * The use cases this command drives.
@@ -106,7 +108,7 @@ public final class PlotCommand {
             LiftBan lift,
             RenamePlot rename,
             SetFlag flag,
-            ResetPlot reset) {
+            RequireOwner owner) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -118,7 +120,7 @@ public final class PlotCommand {
             Objects.requireNonNull(lift, "lift");
             Objects.requireNonNull(rename, "rename");
             Objects.requireNonNull(flag, "flag");
-            Objects.requireNonNull(reset, "reset");
+            Objects.requireNonNull(owner, "owner");
         }
     }
 
@@ -135,7 +137,8 @@ public final class PlotCommand {
             PlotWorlds worlds,
             Verbs verbs,
             PlotOperations operations,
-            Confirmations confirmations) {
+            Confirmations confirmations,
+            PlotSnapshots snapshots) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -149,6 +152,7 @@ public final class PlotCommand {
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.confirmations = Objects.requireNonNull(confirmations, "confirmations");
+        this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
     }
 
     /**
@@ -296,27 +300,52 @@ public final class PlotCommand {
     @Permission("uxmplots.reset")
     @PlayerOnly
     public void reset(Sender sender) {
-        Player asking = player(sender);
-        onThePlotUnderInWorld(sender, (player, id, world) -> {
-            if (operations.isBusy(id)) {
-                messages.send(player, Keys.PLOT_BUSY);
+        onTheirOwnPlot(sender, (player, id, world) -> {
+            if (!confirmations.confirmed(player.getUniqueId(), "reset:" + id)) {
+                messages.send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
                 return;
             }
-            switch (verbs.reset().run(player.getUniqueId(), id)) {
-                case ResetPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
-                case ResetPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
-                case ResetPlot.Outcome.Allowed allowed -> {
-                    if (!confirmations.confirmed(player.getUniqueId(), "reset:" + id)) {
-                        messages.send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
-                        return;
-                    }
-                    messages.send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", id.toString()));
-                    operations.reset(id, world, true, outcome -> replies.workFinished(player, outcome));
-                }
-            }
+            messages.send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", id.toString()));
+            snapshots.resetKeepingAPicture(player, id, world);
         });
-        // The player object is read on this thread rather than inside the lane, which is where it belongs.
-        Objects.requireNonNull(asking, "asking");
+    }
+
+    /**
+     * Take a picture of the plot you are standing on, so a mistake later is not a disaster.
+     *
+     * <p>It is the same walk as a reset and it writes nothing, so it costs one pass over the plot.
+     */
+    @Subcommand("snapshot")
+    @Permission("uxmplots.snapshot")
+    @PlayerOnly
+    public void snapshot(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> {
+            messages.send(player, Keys.PLOT_SNAPSHOT_TAKING, Text.placeholder("plot", id.toString()));
+            snapshots.take(player, id, world);
+        });
+    }
+
+    /** Read what pictures this plot has kept, newest first. */
+    @Subcommand("snapshot list")
+    @Permission("uxmplots.snapshot")
+    @PlayerOnly
+    public void snapshotList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> snapshots.list(player, id));
+    }
+
+    /** Put one back. It asks twice, because it takes down whatever is standing now. */
+    @Subcommand("snapshot restore")
+    @Permission("uxmplots.snapshot")
+    @PlayerOnly
+    public void snapshotRestore(Sender sender, @Arg("name") String name) {
+        onTheirOwnPlot(sender, (player, id, world) -> {
+            if (!confirmations.confirmed(player.getUniqueId(), "restore:" + id + ":" + name)) {
+                messages.send(
+                        player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot snapshot restore " + name));
+                return;
+            }
+            snapshots.restore(player, id, world, name);
+        });
     }
 
     /**
@@ -525,6 +554,27 @@ public final class PlotCommand {
             case "false", "off", "no", "deny" -> Boolean.FALSE;
             default -> null;
         };
+    }
+
+    /**
+     * Run a verb on the plot the player is standing on, but only if it is theirs and nothing else is
+     * already rewriting it.
+     *
+     * <p>Resetting, taking a picture and putting one back are the owner's alone, and each of them would
+     * otherwise repeat the same three refusals and the same busy check.
+     */
+    private void onTheirOwnPlot(Sender sender, OnPlotInWorld verb) {
+        onThePlotUnderInWorld(sender, (player, id, world) -> {
+            if (operations.isBusy(id)) {
+                messages.send(player, Keys.PLOT_BUSY);
+                return;
+            }
+            switch (verbs.owner().run(player.getUniqueId(), id)) {
+                case RequireOwner.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+                case RequireOwner.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
+                case RequireOwner.Outcome.Allowed allowed -> verb.run(player, id, world);
+            }
+        });
     }
 
     /** The same, for a verb that also names another player. */

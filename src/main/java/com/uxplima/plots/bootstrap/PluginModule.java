@@ -37,6 +37,8 @@ import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
+import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
@@ -51,7 +53,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RenamePlot;
-import com.uxplima.plots.application.ResetPlot;
+import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
@@ -95,6 +97,9 @@ final class PluginModule {
 
     /** Where the plot worlds live, one file per world, named after the world. */
     private static final String WORLDS = "worlds";
+
+    /** Where the pictures of a plot live, one folder per plot. */
+    private static final String SNAPSHOTS = "snapshots";
 
     /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
@@ -201,9 +206,17 @@ final class PluginModule {
                         new LiftBan(repository),
                         new RenamePlot(repository),
                         new SetFlag(repository, worlds),
-                        new ResetPlot(repository)),
+                        new RequireOwner(repository)),
                 operations(scheduler),
-                confirmations);
+                confirmations,
+                new PlotSnapshots(
+                        operations(scheduler),
+                        new SnapshotFiles(plugin.getDataFolder().toPath().resolve(SNAPSHOTS)),
+                        scheduler,
+                        messages,
+                        () -> settings.current().snapshots(),
+                        java.time.Clock.systemUTC(),
+                        plugin.getSLF4JLogger()));
     }
 
     /**

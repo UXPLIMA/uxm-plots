@@ -36,6 +36,51 @@ public final class PlotOperations {
         this.queue = Objects.requireNonNull(queue, "queue");
     }
 
+    /**
+     * Read a plot into a snapshot.
+     *
+     * <p>It is the same walk as a reset and it writes nothing, so it costs one pass and changes no block.
+     * The snapshot is handed to {@code whenTaken} once the walk finishes, and a walk that stopped early
+     * hands back nothing rather than a snapshot covering half a plot.
+     *
+     * @return empty when the world has gone
+     */
+    public Optional<Integer> snapshot(
+            PlotId plot,
+            PlotWorldSpec world,
+            Consumer<com.uxplima.plots.domain.snapshot.BlockSnapshot> whenTaken,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        PlotBounds bounds = boundsOf(plot, world);
+        int lowest = world.layers().bottomY();
+        int highest = in.getMaxHeight() - 1;
+        ScanIntoSnapshot scan = new ScanIntoSnapshot(
+                new com.uxplima.plots.domain.snapshot.SnapshotBuilder(bounds, lowest, highest), lowest, highest);
+        return Optional.of(queue.submit(plot, in, bounds, scan, outcome -> {
+            if (outcome.finished()) {
+                whenTaken.accept(scan.build());
+            }
+            whenDone.accept(outcome);
+        }));
+    }
+
+    /**
+     * Put a snapshot back over a plot.
+     *
+     * <p>A snapshot is a plan like any other, so a restore is the same machinery as a reset with a
+     * different source of truth.
+     */
+    public Optional<Integer> restore(
+            PlotId plot,
+            PlotWorldSpec world,
+            com.uxplima.plots.domain.snapshot.BlockSnapshot snapshot,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        return submit(plot, world, from -> snapshot, whenDone);
+    }
+
     /** Whether this plot is already being worked on. */
     public boolean isBusy(PlotId plot) {
         return queue.isBusy(plot);
@@ -93,7 +138,7 @@ public final class PlotOperations {
         if (in == null) {
             return Optional.empty();
         }
-        return Optional.of(queue.submit(plot, in, boundsOf(plot, world), plan.apply(in), whenDone));
+        return Optional.of(queue.submit(plot, in, boundsOf(plot, world), new ApplyPlan(plan.apply(in)), whenDone));
     }
 
     private static PlotBounds boundsOf(PlotId plot, PlotWorldSpec world) {

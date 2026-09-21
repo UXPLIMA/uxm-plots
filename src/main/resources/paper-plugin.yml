@@ -56,6 +56,9 @@ permissions:
   uxmplots.reset:
     description: Put a plot of yours back as it was generated
     default: true
+  uxmplots.snapshot:
+    description: Take a picture of a plot of yours, and put one back
+    default: true
 
   # The limit families are not declared, and that is deliberate. How many plots a player may
   # hold is read off whichever node they hold under the prefix in config.conf, and the

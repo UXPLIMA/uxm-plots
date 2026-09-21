@@ -41,7 +41,13 @@ public final class PluginSettings {
 
     /** One immutable snapshot of the file. */
     public record Snapshot(
-            LanguageSettings language, Plots plots, Limits limits, Storage storage, Protection protection, Work work) {
+            LanguageSettings language,
+            Plots plots,
+            Limits limits,
+            Storage storage,
+            Protection protection,
+            Work work,
+            SnapshotRules snapshots) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -50,6 +56,7 @@ public final class PluginSettings {
             Objects.requireNonNull(storage, "storage");
             Objects.requireNonNull(protection, "protection");
             Objects.requireNonNull(work, "work");
+            Objects.requireNonNull(snapshots, "snapshots");
         }
 
         /** The language every message falls back to. */
@@ -238,6 +245,25 @@ public final class PluginSettings {
         }
     }
 
+    /**
+     * How many pictures of a plot to keep, and when to take one without being asked.
+     *
+     * <p>The automatic one before a reset is the difference between a mistake and a disaster. A player who
+     * reset the wrong plot has lost a month; a player who reset the wrong plot and can put it back has lost
+     * a minute.
+     *
+     * @param keep how many snapshots one plot keeps, oldest dropped first
+     * @param beforeReset whether to take one automatically before a reset
+     */
+    public record SnapshotRules(int keep, boolean beforeReset) {
+
+        public SnapshotRules {
+            if (keep < 1) {
+                throw new IllegalArgumentException("snapshots.keep must be at least 1, got: " + keep);
+            }
+        }
+    }
+
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
@@ -286,7 +312,13 @@ public final class PluginSettings {
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
         return new Snapshot(
-                language(config), plots(config), limits(config), storage(config), protection(config), work(config));
+                language(config),
+                plots(config),
+                limits(config),
+                storage(config),
+                protection(config),
+                work(config),
+                snapshots(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -323,6 +355,10 @@ public final class PluginSettings {
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
+    }
+
+    private static SnapshotRules snapshots(HoconConfig config) {
+        return new SnapshotRules(config.getInt("snapshots.keep", 5), config.getBoolean("snapshots.before-reset", true));
     }
 
     private static Work work(HoconConfig config) {

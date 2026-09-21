@@ -89,6 +89,19 @@ public enum Keys implements MessageKey {
             "plot.reset.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
     PLOT_BUSY("plot.busy", "<etag:'ERROR'> <body>This plot is already being worked on. Wait for it to finish."),
 
+    PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
+    PLOT_SNAPSHOT_TAKEN(
+            "plot.snapshot.taken",
+            "<tag:'PLOTS'> <body>Taken. It is called <value><name><body>, and you have <value><count><body> kept."),
+    PLOT_SNAPSHOT_FAILED("plot.snapshot.failed", "<etag:'ERROR'> <body>The picture could not be taken or written."),
+    PLOT_SNAPSHOT_NONE("plot.snapshot.none", "<tag:'PLOTS'> <body>This plot has no pictures kept."),
+    PLOT_SNAPSHOT_HEADER("plot.snapshot.header", "<h:'Pictures of this plot'>"),
+    PLOT_SNAPSHOT_LINE("plot.snapshot.line", "<value><name><dim> taken <muted><when><dim>, <muted><size>"),
+    PLOT_SNAPSHOT_UNKNOWN(
+            "plot.snapshot.unknown", "<etag:'ERROR'> <body>There is no picture called <value><name><body>."),
+    PLOT_SNAPSHOT_RESTORING(
+            "plot.snapshot.restoring", "<tag:'PLOTS'> <body>Putting <value><name><body> back. This takes a moment."),
+
     PLOT_FLAG_SET("plot.flag.set", "<tag:'PLOTS'> <body><value><flag><body> is now <value><value><body> here."),
     PLOT_FLAG_CLEARED(
             "plot.flag.cleared",

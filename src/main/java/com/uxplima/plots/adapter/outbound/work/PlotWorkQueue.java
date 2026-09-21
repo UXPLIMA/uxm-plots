@@ -2,23 +2,18 @@ package com.uxplima.plots.adapter.outbound.work;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.World;
 
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.work.BlockCursor;
-import com.uxplima.plots.domain.work.BlockPlan;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.slf4j.Logger;
 
@@ -35,9 +30,8 @@ import org.slf4j.Logger;
  * resets running over one plot would interleave their batches and leave a plot that is half one and half
  * the other.
  *
- * <p>The materials are resolved once per job rather than once per block. A plan speaks in names because it
- * is domain; turning a name into a {@link Material} is a map lookup, and half a million of them is a cost
- * worth paying once.
+ * <p>It does not know what it is carrying. Applying a plan writes and taking a snapshot reads, and both are
+ * a {@link BlockTask}: the same walk, the same batches and the same regions, with one method that differs.
  */
 public final class PlotWorkQueue {
 
@@ -62,16 +56,15 @@ public final class PlotWorkQueue {
 
         private final PlotId plot;
         private final World world;
-        private final BlockPlan plan;
+        private final BlockTask task;
         private final BlockCursor cursor;
-        private final Map<String, Material> resolved = new HashMap<>();
         private final Consumer<Outcome> whenDone;
 
-        Job(PlotId plot, World world, PlotBounds bounds, BlockPlan plan, Consumer<Outcome> whenDone) {
+        Job(PlotId plot, World world, PlotBounds bounds, BlockTask task, Consumer<Outcome> whenDone) {
             this.plot = plot;
             this.world = world;
-            this.plan = plan;
-            this.cursor = new BlockCursor(bounds, plan.lowestY(), plan.highestY());
+            this.task = task;
+            this.cursor = new BlockCursor(bounds, task.lowestY(), task.highestY());
             this.whenDone = whenDone;
         }
     }
@@ -84,14 +77,14 @@ public final class PlotWorkQueue {
      *
      * @return how many pieces of work that plot now has waiting, including the one that is running
      */
-    public int submit(PlotId plot, World world, PlotBounds bounds, BlockPlan plan, Consumer<Outcome> whenDone) {
+    public int submit(PlotId plot, World world, PlotBounds bounds, BlockTask task, Consumer<Outcome> whenDone) {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(bounds, "bounds");
-        Objects.requireNonNull(plan, "plan");
+        Objects.requireNonNull(task, "task");
         Objects.requireNonNull(whenDone, "whenDone");
 
-        Job job = new Job(plot, world, bounds, plan, whenDone);
+        Job job = new Job(plot, world, bounds, task, whenDone);
         Deque<Job> queue = waiting.computeIfAbsent(plot, key -> new ArrayDeque<>());
         int depth;
         synchronized (queue) {
@@ -152,7 +145,7 @@ public final class PlotWorkQueue {
         long changed = 0;
         try {
             for (int done = 0; done < allowed && !job.cursor.finished(); done++) {
-                if (setOne(job)) {
+                if (job.task.visit(job.world, job.cursor.x(), job.cursor.y(), job.cursor.z())) {
                     changed++;
                 }
                 job.cursor.step();
@@ -169,26 +162,6 @@ public final class PlotWorkQueue {
         scheduleNextBatch(job);
     }
 
-    /** One block. Returns whether anything was written. */
-    private boolean setOne(Job job) {
-        Optional<String> wanted = job.plan.materialAt(job.cursor.x(), job.cursor.y(), job.cursor.z());
-        if (wanted.isEmpty()) {
-            return false;
-        }
-        Material material = job.resolved.computeIfAbsent(wanted.get(), PlotWorkQueue::resolve);
-        if (material == Material.AIR
-                && job.world
-                                .getBlockAt(job.cursor.x(), job.cursor.y(), job.cursor.z())
-                                .getType()
-                        == Material.AIR) {
-            // Already air. Writing it again would be a block update for nothing, and on a reset most of the
-            // column is exactly this.
-            return false;
-        }
-        job.world.getBlockAt(job.cursor.x(), job.cursor.y(), job.cursor.z()).setType(material, false);
-        return true;
-    }
-
     private void finish(Job job, long changed, boolean finished) {
         running.remove(job.plot);
         try {
@@ -196,16 +169,5 @@ public final class PlotWorkQueue {
         } finally {
             startNextIfIdle(job.plot);
         }
-    }
-
-    /**
-     * A material name to a material.
-     *
-     * <p>A name the server does not have becomes air rather than an exception. A plan is built from a file
-     * an operator wrote, and one bad name should cost that one block rather than leave a plot half reset.
-     */
-    private static Material resolve(String name) {
-        Material found = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-        return found == null || !found.isBlock() ? Material.AIR : found;
     }
 }
