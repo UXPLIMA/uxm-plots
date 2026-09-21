@@ -38,3 +38,23 @@ token, a field declaration or a whole line, where the formatter has nothing to m
 
 More generally: **prove a guard by breaking it, and read which of its tests failed.** This one had four
 tests and I expected two to fail. One did. Counting them is what found this.
+
+
+## It happened again, differently
+
+2026-09-22, later the same day, proving `TheContestBarIsReadFromTheClockTest`.
+
+The guard said nothing about the countdown may be held between passes, and it said so by looking for
+`private long`, `private double` and `private float`. I broke it by holding the progress in a
+`Map<String, Float>`, one entry per bar, which is how somebody would actually write it.
+
+The guard passed. The defect was there.
+
+Same shape as the formatter, different cause: **a guard that names the wrong ways has to name all of
+them, and it never does.** Name the right ones instead. The guard now reads every field declaration and
+compares against a list of the eight this class is allowed to hold, so anything else fails whatever it
+is called and whatever it is wrapped in.
+
+Both halves of the lesson are the same sentence: **a clean pass is not evidence. Predict which of a
+guard's tests will fail before you break it, and check that the ones that failed are the ones you
+predicted.** Both times the count was the only thing that showed the hole.

@@ -8,12 +8,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.uxplima.plots.adapter.inbound.ContestBossBar;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
@@ -67,6 +69,7 @@ public final class PluginSettings {
             Boards boards,
             Follows follows,
             Viewing viewing,
+            Bars bars,
             VoteRewards.Rules voteReward,
             java.util.List<String> votePaid,
             java.util.List<String> voteCapped) {
@@ -90,6 +93,7 @@ public final class PluginSettings {
             Objects.requireNonNull(boards, "boards");
             Objects.requireNonNull(follows, "follows");
             Objects.requireNonNull(viewing, "viewing");
+            Objects.requireNonNull(bars, "bars");
             Objects.requireNonNull(voteReward, "voteReward");
             Objects.requireNonNull(votePaid, "votePaid");
             Objects.requireNonNull(voteCapped, "voteCapped");
@@ -423,6 +427,7 @@ public final class PluginSettings {
                 boards(config),
                 follows(config),
                 viewing(config),
+                bars(config),
                 voteReward(config),
                 config.getList("contests.vote-reward.effects", String.class),
                 config.getList("contests.vote-reward.when-capped", String.class));
@@ -600,6 +605,77 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * The bar across the top of the screen that counts a contest's phase down.
+     *
+     * @param enabled whether there is one at all. A server that runs one contest a year would rather not
+     *     have a bar on every screen for the other eleven months
+     * @param shownTo who sees it
+     * @param phases which phases are worth a bar. Closed is never one of them, whatever a file says: a bar
+     *     counting down to a contest that is over is a bar that never goes away
+     * @param colour the bar's colour
+     * @param overlay whether it is drawn solid or notched
+     */
+    public record Bars(
+            boolean enabled,
+            ContestBossBar.ShownTo shownTo,
+            java.util.Set<ContestPhase> phases,
+            net.kyori.adventure.bossbar.BossBar.Color colour,
+            net.kyori.adventure.bossbar.BossBar.Overlay overlay) {
+
+        public Bars {
+            Objects.requireNonNull(shownTo, "shownTo");
+            Objects.requireNonNull(phases, "phases");
+            Objects.requireNonNull(colour, "colour");
+            Objects.requireNonNull(overlay, "overlay");
+            java.util.Set<ContestPhase> without = new java.util.LinkedHashSet<>(phases);
+            without.remove(ContestPhase.CLOSED);
+            phases = java.util.Set.copyOf(without);
+        }
+    }
+
+    /**
+     * Read the bar's settings, falling back on anything a file gets wrong rather than refusing to boot.
+     *
+     * <p>A colour nobody recognises is one word in one file, and one word in one file must never cost a
+     * server its start.
+     */
+    private static Bars bars(HoconConfig config) {
+        java.util.Set<ContestPhase> phases = new java.util.LinkedHashSet<>();
+        for (String written : config.getList("contests.boss-bar.phases", String.class)) {
+            ContestPhase.parse(written).ifPresent(phases::add);
+        }
+        if (phases.isEmpty()) {
+            phases = java.util.Set.of(ContestPhase.ANNOUNCED, ContestPhase.BUILDING, ContestPhase.JUDGING);
+        }
+        return new Bars(
+                config.getBoolean("contests.boss-bar.enabled", true),
+                ContestBossBar.ShownTo.parse(config.getString("contests.boss-bar.show-to", "in-a-plot-world"))
+                        .orElse(ContestBossBar.ShownTo.IN_A_PLOT_WORLD),
+                phases,
+                colourOf(config.getString("contests.boss-bar.colour", "blue")),
+                overlayOf(config.getString("contests.boss-bar.style", "notched-10")));
+    }
+
+    private static net.kyori.adventure.bossbar.BossBar.Color colourOf(String written) {
+        for (net.kyori.adventure.bossbar.BossBar.Color colour : net.kyori.adventure.bossbar.BossBar.Color.values()) {
+            if (colour.name().equalsIgnoreCase(written.trim().replace('-', '_'))) {
+                return colour;
+            }
+        }
+        return net.kyori.adventure.bossbar.BossBar.Color.BLUE;
+    }
+
+    private static net.kyori.adventure.bossbar.BossBar.Overlay overlayOf(String written) {
+        for (net.kyori.adventure.bossbar.BossBar.Overlay overlay :
+                net.kyori.adventure.bossbar.BossBar.Overlay.values()) {
+            if (overlay.name().equalsIgnoreCase(written.trim().replace('-', '_'))) {
+                return overlay;
+            }
+        }
+        return net.kyori.adventure.bossbar.BossBar.Overlay.NOTCHED_10;
     }
 
     /**

@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many contest bars are on screens.
+     *
+     * <p>One per contest and language rather than per player, so this is a small number on every server and
+     * an operator who reads a large one has found something worth asking about.
+     */
+    public static HealthCheck bars(IntSupplier showing) {
+        return check("contest bars", () -> HealthResult.ok(showing.getAsInt() + " on screens"));
+    }
+
+    /**
      * How many of the set-aside viewing plots this plugin will use.
      *
      * <p>Two zeros, and they mean opposite things. An operator who named none is an operator who decided

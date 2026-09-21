@@ -17,6 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestArchive;
+import com.uxplima.plots.adapter.inbound.ContestBossBar;
 import com.uxplima.plots.adapter.inbound.ContestFreeze;
 import com.uxplima.plots.adapter.inbound.ContestGround;
 import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
@@ -205,6 +206,14 @@ final class PluginModule {
     private static final Duration VIEWING_SWEEP = Duration.ofSeconds(30);
 
     /**
+     * How often the contest bars are redrawn.
+     *
+     * <p>A second, because the last minute of a judging phase is the minute people watch. It costs one pass
+     * over the contests, the languages online and the roster, all of it off maps.
+     */
+    private static final Duration BAR_TICK = Duration.ofSeconds(1);
+
+    /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
      * business.
@@ -352,6 +361,12 @@ final class PluginModule {
 
     /** The timer that puts a viewing plot back when the time is up. */
     private @Nullable TaskHandle viewingSweep;
+
+    /** The bars that count a contest's phase down, held so shutdown can take them off every screen. */
+    private @Nullable ContestBossBar bossBars;
+
+    /** The timer that redraws them. */
+    private @Nullable TaskHandle barTick;
 
     private @Nullable Guestbook guestbook;
 
@@ -1057,6 +1072,19 @@ final class PluginModule {
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
+        // One bar per contest and language rather than per player, and everything in it worked out from
+        // the clock on every pass. Nothing is counted down, so a restart needs no catching up.
+        ContestBossBar bars = new ContestBossBar(
+                plugin.getServer(),
+                messages,
+                Objects.requireNonNull(entries, "entries"),
+                contests::all,
+                world -> worlds.find(world).isPresent(),
+                () -> settings.current().bars(),
+                Clock.systemUTC());
+        this.bossBars = bars;
+        // On the global region, because it reads the roster and shows bars to players.
+        this.barTick = scheduler.globalTimer(BAR_TICK, BAR_TICK, handle -> bars.tick());
         // Nothing here decides whether a contest is over: it asks, and the answer is the clock and the
         // result store. A server down through the whole judging phase settles on the first sweep after it
         // comes back, and one that crashed halfway through paying settles nothing twice.
@@ -1215,6 +1243,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.bars(() -> {
+                    ContestBossBar drawn = bossBars;
+                    return drawn == null ? 0 : drawn.showing();
+                }),
                 PluginHealth.viewing(() -> settings.current().viewing().plots().size(), () -> {
                     ViewingPlots showing = viewingPlots;
                     return showing == null ? 0 : showing.usable();
@@ -1301,6 +1333,16 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (barTick != null) {
+            barTick.cancel();
+            barTick = null;
+        }
+        if (bossBars != null) {
+            // Taken off every screen before the plugin goes. A bar let go of without being hidden stays on
+            // the screen of whoever was looking at it until they reconnect, which on a reload is everybody.
+            bossBars.hideEverything();
+            bossBars = null;
+        }
         if (viewingSweep != null) {
             viewingSweep.cancel();
             viewingSweep = null;

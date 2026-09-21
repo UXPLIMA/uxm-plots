@@ -131,6 +131,49 @@ public record ContestSchedule(
                 .orElse(Duration.ZERO);
     }
 
+    /**
+     * How much of the phase somebody is looking at is still to come, from one down to nothing.
+     *
+     * <p>This is what a boss bar's bar is. Worked out from the clock every time it is asked rather than
+     * counted down from a number held somewhere: a held number is wrong after a lag spike, wrong after a
+     * restart, and wrong on the one server that runs the tick loop slowly, and none of those are visible
+     * to whoever wrote it.
+     *
+     * <p>Two phases have no length to measure against and they answer opposite ends of the bar.
+     *
+     * <p>Announced reads as full. Its length is however long the operator left between writing the file and
+     * the day they named, which nothing records and no bar could draw. The words beside the bar say when it
+     * starts, which is the part anybody wanted.
+     *
+     * <p>Closed reads as empty. Nothing counts down from a contest that is over and nothing should look
+     * like it is about to.
+     */
+    public double phaseLeftFractionAt(Instant now) {
+        Objects.requireNonNull(now, "now");
+        Duration span = phaseSpanAt(now).orElse(null);
+        if (span == null) {
+            return phaseAt(now) == ContestPhase.CLOSED ? 0.0d : 1.0d;
+        }
+        double left = (double) phaseLeftAt(now).toMillis() / span.toMillis();
+        return Math.clamp(left, 0.0d, 1.0d);
+    }
+
+    /**
+     * How long the phase somebody is looking at lasts from end to end, when it has a written length.
+     *
+     * <p>Empty for announced and for closed. Neither is a length the file wrote: one is however long the
+     * operator waited before the day they named, and the other has no end at all.
+     */
+    public Optional<Duration> phaseSpanAt(Instant now) {
+        Objects.requireNonNull(now, "now");
+        return switch (phaseAt(now)) {
+            case ANNOUNCED, CLOSED -> Optional.empty();
+            case BUILDING -> Optional.of(building);
+            case LOCKED -> Optional.of(locked);
+            case JUDGING -> Optional.of(judging);
+        };
+    }
+
     /** The run after the one holding {@code now}, when this contest comes round again. */
     public Optional<ContestSchedule> nextRunFrom(Instant now) {
         Objects.requireNonNull(now, "now");

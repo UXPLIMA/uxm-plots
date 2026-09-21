@@ -531,6 +531,10 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // The bar across the top of the screen. One line, and everything in it comes off the clock.
+    CONTEST_BAR(
+            "contest.bar", "<accent><contest></accent> <dim>- <body><phase></body> <dim>ends in <value><left></value>"),
+
     // Ground a contest hands out. It is nobody's while the contest runs: the entry is what lets an
     // entrant build on it, and what becomes of it afterwards is written in the contest's own file.
     CONTEST_GROUND_GIVEN(
