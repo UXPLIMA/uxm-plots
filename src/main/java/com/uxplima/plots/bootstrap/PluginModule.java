@@ -17,6 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestFreeze;
+import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
@@ -63,6 +64,7 @@ import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
@@ -93,6 +95,7 @@ import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.SettleContest;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
@@ -250,6 +253,12 @@ final class PluginModule {
     /** Held so the doctor can say how many contest votes are loaded. */
     private @Nullable SqlContestVoteRepository votes;
 
+    /** Held so the doctor can say how many contest places are loaded. */
+    private @Nullable SqlContestResultRepository results;
+
+    /** The timer that notices a contest is over and pays its ladder. */
+    private @Nullable TaskHandle settleSweep;
+
     /** The timer that tells the people whose session has run out. */
     private @Nullable TaskHandle sessionSweep;
 
@@ -280,6 +289,14 @@ final class PluginModule {
      * rights themselves are gone the moment the clock passes, whether or not this has been round.
      */
     private static final Duration SESSION_SWEEP = Duration.ofSeconds(20L);
+
+    /**
+     * How often the contests are looked at to see whether one is over.
+     *
+     * <p>Not a setting. A contest ends at a time the operator wrote, and this decides how soon after it
+     * the result is announced. A minute is close enough for something that runs for days.
+     */
+    private static final Duration SETTLE_SWEEP = Duration.ofMinutes(1L);
 
     private @Nullable Styler styler;
 
@@ -639,6 +656,27 @@ final class PluginModule {
         return online != null && online.hasPermission(node);
     }
 
+    /**
+     * What a contest has to pay out, which is its entry fees added up.
+     *
+     * <p>Worked out from the entries rather than kept, for the reason nothing else about a contest is
+     * kept: an entry withdrawn before building closed took its fee back out, and a stored pot would still
+     * be holding it.
+     */
+    private com.uxplima.plots.domain.contest.Pot potOf(String contest) {
+        SqlContestEntryRepository entered = entries;
+        var spec = contests.find(contest);
+        if (entered == null || spec.isEmpty() || spec.get().fee().isEmpty()) {
+            return com.uxplima.plots.domain.contest.Pot.EMPTY;
+        }
+        com.uxplima.plots.domain.Money fee = spec.get().fee().orElseThrow();
+        com.uxplima.plots.domain.contest.Pot pot = com.uxplima.plots.domain.contest.Pot.EMPTY;
+        for (int index = 0; index < entered.of(contest).size(); index++) {
+            pot = pot.plus(fee);
+        }
+        return pot;
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -745,6 +783,9 @@ final class PluginModule {
         SqlContestVoteRepository judged = new SqlContestVoteRepository(opened, plugin.getSLF4JLogger());
         judged.load();
         this.votes = judged;
+        SqlContestResultRepository placed = new SqlContestResultRepository(opened, plugin.getSLF4JLogger());
+        placed.load();
+        this.results = placed;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -771,6 +812,30 @@ final class PluginModule {
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
+        // Nothing here decides whether a contest is over: it asks, and the answer is the clock and the
+        // result store. A server down through the whole judging phase settles on the first sweep after it
+        // comes back, and one that crashed halfway through paying settles nothing twice.
+        ContestSettlement settlement = new ContestSettlement(
+                new SettleContest(
+                        new JudgeEntry(
+                                Objects.requireNonNull(entries, "entries"),
+                                Objects.requireNonNull(votes, "votes"),
+                                (player, plot) -> Duration.ofSeconds(standing.secondsIn(player, plot)),
+                                this::isAJudge,
+                                Clock.systemUTC()),
+                        Objects.requireNonNull(results, "results"),
+                        Clock.systemUTC()),
+                contests,
+                contests::ladderOf,
+                this::potOf,
+                Objects.requireNonNull(money, "money"),
+                new Payments(scheduler),
+                new Effects(plugin.getSLF4JLogger()),
+                messages,
+                plugin.getServer(),
+                scheduler,
+                plugin.getSLF4JLogger());
+        this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
         PlotAccess access =
                 new PlotAccess(locations, repository, () -> settings.current().protection(), sessions, frozen);
         Refusals refusals = new Refusals(
@@ -873,6 +938,10 @@ final class PluginModule {
                     SqlContestVoteRepository judged = votes;
                     return judged == null ? 0 : judged.size();
                 }),
+                PluginHealth.contestResults(() -> {
+                    SqlContestResultRepository placed = results;
+                    return placed == null ? 0 : placed.size();
+                }),
                 PluginHealth.sessions(() -> {
                     BuildSessions open = sessions;
                     return open == null ? 0 : open.count();
@@ -926,6 +995,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (settleSweep != null) {
+            settleSweep.cancel();
+            settleSweep = null;
+        }
         if (sessionSweep != null) {
             sessionSweep.cancel();
             sessionSweep = null;

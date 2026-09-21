@@ -1,0 +1,232 @@
+package com.uxplima.plots.adapter.inbound;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.bukkit.Server;
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.outbound.Effects;
+import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
+import com.uxplima.plots.adapter.outbound.contest.RewardLadder;
+import com.uxplima.plots.application.SettleContest;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.Currencies;
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.domain.Money;
+import com.uxplima.plots.domain.contest.ContestResult;
+import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.plots.domain.contest.Pot;
+import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+
+/**
+ * Noticing that a contest is over, and paying its ladder.
+ *
+ * <p>Nothing here decides whether a contest is over. It asks, on a timer, and the answer comes from the
+ * clock and the result store: a contest that is closed and unsettled owes a payout. So a server that was
+ * down through the whole judging phase settles it on the first sweep after it comes back, and one that
+ * crashed halfway through paying settles nothing twice, because the result was written first.
+ *
+ * <p>The money goes to everybody behind an entry. A team of four each get what the place pays: a place
+ * that paid a team once and asked them to divide it would be a place that started an argument every month.
+ * An operator who wants it split writes a share of the pot instead.
+ *
+ * <p>A winner who is away keeps what a currency can give them and loses what it cannot. This is said out
+ * loud in the console rather than remembered, because remembering it would be a second store of who is
+ * owed what, and that store is the one that goes wrong.
+ */
+@NullMarked
+public final class ContestSettlement {
+
+    private final SettleContest settling;
+    private final ContestFiles contests;
+    private final Function<String, RewardLadder> ladders;
+    private final Function<String, Pot> pots;
+    private final Currencies currencies;
+    private final Payments payments;
+    private final Effects effects;
+    private final Messages messages;
+    private final Server server;
+    private final Scheduler scheduler;
+    private final Logger logger;
+
+    public ContestSettlement(
+            SettleContest settling,
+            ContestFiles contests,
+            Function<String, RewardLadder> ladders,
+            Function<String, Pot> pots,
+            Currencies currencies,
+            Payments payments,
+            Effects effects,
+            Messages messages,
+            Server server,
+            Scheduler scheduler,
+            Logger logger) {
+        this.settling = Objects.requireNonNull(settling, "settling");
+        this.contests = Objects.requireNonNull(contests, "contests");
+        this.ladders = Objects.requireNonNull(ladders, "ladders");
+        this.pots = Objects.requireNonNull(pots, "pots");
+        this.currencies = Objects.requireNonNull(currencies, "currencies");
+        this.payments = Objects.requireNonNull(payments, "payments");
+        this.effects = Objects.requireNonNull(effects, "effects");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.server = Objects.requireNonNull(server, "server");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /**
+     * Look at every contest and settle whatever is over.
+     *
+     * <p>Runs on the async lane, because it reads the entries, the votes and the results. Cheap: a server
+     * with a dozen contests reads a dozen clocks and one map, and only the contest that has just ended
+     * does any work at all.
+     */
+    public void sweep() {
+        for (ContestSpec contest : contests.all()) {
+            if (settling.run(contest) instanceof SettleContest.Outcome.Settled settled) {
+                announce(contest, settled.places());
+                pay(contest, settled.places());
+            }
+        }
+    }
+
+    /**
+     * Tell the server who won, which is the whole reason a contest is worth running.
+     *
+     * <p>The roster belongs to the global region, so it is read there rather than on the lane this sweep
+     * runs on. Every player is told one at a time, because each of them reads it in their own language: a
+     * single rendered line broadcast to the server would be the winner announced in whatever language the
+     * console happens to be set to.
+     */
+    private void announce(ContestSpec contest, List<ContestResult> places) {
+        for (ContestResult result : places) {
+            if (!result.isWinner()) {
+                continue;
+            }
+            String who = nameOf(result);
+            scheduler.global(() -> {
+                for (Player watching : server.getOnlinePlayers()) {
+                    messages.send(
+                            watching,
+                            Keys.CONTEST_RESULT_ANNOUNCED,
+                            Text.placeholder("contest", contest.name()),
+                            Text.placeholder("who", who));
+                }
+            });
+        }
+    }
+
+    /** Pay every place the ladder reaches. */
+    private void pay(ContestSpec contest, List<ContestResult> places) {
+        RewardLadder ladder = ladders.apply(contest.id());
+        Pot pot = pots.apply(contest.id());
+        for (ContestResult result : places) {
+            ladder.at(result.place()).ifPresent(rung -> {
+                for (UUID who : result.paid()) {
+                    payOne(contest, result, rung, pot, who);
+                }
+            });
+        }
+    }
+
+    private void payOne(ContestSpec contest, ContestResult result, RewardLadder.Place rung, Pot pot, UUID who) {
+        for (Money amount : rung.money()) {
+            give(who, amount, contest, result);
+        }
+        for (Money whole : pot.all()) {
+            Money share = pot.shareOf(whole.currency(), rung.potShare());
+            if (!share.isZero()) {
+                give(who, share, contest, result);
+            }
+        }
+        Player online = server.getPlayer(who);
+        if (online != null) {
+            messages.send(
+                    online,
+                    Keys.CONTEST_RESULT_PLACED,
+                    Text.placeholder("contest", contest.name()),
+                    Text.placeholder("place", String.valueOf(result.place())));
+            effects.run(online, rung.effects());
+        }
+        for (String line : rung.commandsFor(nameOfPlayer(who))) {
+            server.dispatchCommand(server.getConsoleSender(), line);
+        }
+    }
+
+    /**
+     * Hand one amount over, and say so in the console when it could not be handed over.
+     *
+     * <p>A currency that lives inside a player cannot reach one who is asleep. That is told rather than
+     * remembered: a store of who is owed what would be a second ledger, and a second ledger is the one that
+     * disagrees with the first.
+     */
+    private void give(UUID who, Money amount, ContestSpec contest, ContestResult result) {
+        Currency currency = currencies.find(amount.currency()).orElse(null);
+        if (currency == null || !currency.isReady()) {
+            logger.warn(
+                    "event=reward_unpayable contest={} place={} player={} amount={} reason=currency",
+                    contest.id(),
+                    result.place(),
+                    who,
+                    amount);
+            return;
+        }
+        Player online = server.getPlayer(who);
+        if (online == null) {
+            paidWhileAway(who, amount, currency, contest, result);
+            return;
+        }
+        payments.pay(online, currency, amount, paid -> {
+            if (!Boolean.TRUE.equals(paid)) {
+                logger.warn(
+                        "event=reward_unpayable contest={} place={} player={} amount={} reason=refused",
+                        contest.id(),
+                        result.place(),
+                        who,
+                        amount);
+            }
+        });
+    }
+
+    /** What happens when the winner is not here, which a currency in a database handles and one in a pocket does not. */
+    private void paidWhileAway(UUID who, Money amount, Currency currency, ContestSpec contest, ContestResult result) {
+        if (!currency.paysOffline()) {
+            logger.warn(
+                    "event=reward_unpayable contest={} place={} player={} amount={} reason=away",
+                    contest.id(),
+                    result.place(),
+                    who,
+                    amount);
+            return;
+        }
+        if (!currency.give(who, amount)) {
+            logger.warn(
+                    "event=reward_unpayable contest={} place={} player={} amount={} reason=refused",
+                    contest.id(),
+                    result.place(),
+                    who,
+                    amount);
+        }
+    }
+
+    /** What a result is called: the team, or the one builder behind it. */
+    private String nameOf(ContestResult result) {
+        return result.team()
+                .orElseGet(() -> result.builders().stream()
+                        .findFirst()
+                        .map(this::nameOfPlayer)
+                        .orElse(""));
+    }
+
+    private String nameOfPlayer(UUID who) {
+        String name = server.getOfflinePlayer(who).getName();
+        return name == null ? who.toString() : name;
+    }
+}

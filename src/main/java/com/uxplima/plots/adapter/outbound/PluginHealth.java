@@ -222,6 +222,11 @@ public final class PluginHealth {
         return check("contest votes", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
     }
 
+    /** How many contest places are recorded, which is the only stored half of a contest. */
+    public static HealthCheck contestResults(IntSupplier loaded) {
+        return check("contest results", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

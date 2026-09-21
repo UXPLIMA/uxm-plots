@@ -49,14 +49,15 @@ public final class ContestFiles {
 
     private static final String SUFFIX = ".conf";
 
-    /** The map and the order, held together so a reader never sees half of a reload. */
-    private record Snapshot(Map<String, ContestSpec> byId, List<ContestSpec> inOrder) {}
+    /** The map, the order and the ladders, held together so a reader never sees half of a reload. */
+    private record Snapshot(
+            Map<String, ContestSpec> byId, List<ContestSpec> inOrder, Map<String, RewardLadder> ladders) {}
 
     private final Path folder;
     private final ZoneId zone;
     private final Consumer<String> problems;
 
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of());
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of(), Map.of());
 
     public ContestFiles(Path folder, ZoneId zone, Consumer<String> problems) {
         this.folder = Objects.requireNonNull(folder, "folder");
@@ -68,20 +69,24 @@ public final class ContestFiles {
     /** Read the folder again, and replace the whole snapshot. */
     public void reload() {
         Map<String, ContestSpec> found = new LinkedHashMap<>();
+        Map<String, RewardLadder> ladders = new LinkedHashMap<>();
         if (!Files.isDirectory(folder)) {
-            snapshot = new Snapshot(Map.of(), List.of());
+            snapshot = new Snapshot(Map.of(), List.of(), Map.of());
             return;
         }
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : files.filter(path -> path.toString().endsWith(SUFFIX))
                     .sorted()
                     .toList()) {
-                readOne(file).ifPresent(contest -> found.put(contest.id(), contest));
+                readOne(file).ifPresent(read -> {
+                    found.put(read.contest().id(), read.contest());
+                    ladders.put(read.contest().id(), read.ladder());
+                });
             }
         } catch (IOException unreadable) {
             problems.accept("the contests folder at " + folder + " could not be listed: " + unreadable.getMessage());
         }
-        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()));
+        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()), Map.copyOf(ladders));
     }
 
     /** Every contest the operator wrote, in the order their files sort. */
@@ -100,27 +105,44 @@ public final class ContestFiles {
         return snapshot.inOrder().size();
     }
 
-    private Optional<ContestSpec> readOne(Path file) {
+    /**
+     * What each place of a contest is paid, or a ladder that pays nothing.
+     *
+     * <p>Kept beside the contest rather than on it, because a reward is a thing this server does and a
+     * contest is a set of rules about who won. The domain has an opinion about how a share divides a pot
+     * and none at all about a command line.
+     */
+    public RewardLadder ladderOf(String id) {
+        Objects.requireNonNull(id, "id");
+        return snapshot.ladders().getOrDefault(id, RewardLadder.NOTHING);
+    }
+
+    /** A contest and what it pays, which are read out of one file together. */
+    private record Read(ContestSpec contest, RewardLadder ladder) {}
+
+    private Optional<Read> readOne(Path file) {
         String fileName = file.getFileName().toString();
         String id = fileName.substring(0, fileName.length() - SUFFIX.length());
         try {
             ConfigurationNode root =
                     HoconConfigurationLoader.builder().path(file).build().load();
-            return Optional.of(new ContestSpec(
-                    id,
-                    root.node("name").getString(id),
-                    root.node("theme").getString(""),
-                    root.node("description").getString(""),
-                    root.node("hide-theme-until-building").getBoolean(false),
-                    root.node("hide-builder-until-result").getBoolean(false),
-                    mode(root, fileName),
-                    ContestSpec.feeOf(
-                                    root.node("entry-fee", "currency").getString(""),
-                                    root.node("entry-fee", "amount").getDouble(0.0d))
-                            .orElse(null),
-                    root.node("capacity").getInt(0),
-                    schedule(root, fileName),
-                    judging(root)));
+            return Optional.of(new Read(
+                    new ContestSpec(
+                            id,
+                            root.node("name").getString(id),
+                            root.node("theme").getString(""),
+                            root.node("description").getString(""),
+                            root.node("hide-theme-until-building").getBoolean(false),
+                            root.node("hide-builder-until-result").getBoolean(false),
+                            mode(root, fileName),
+                            ContestSpec.feeOf(
+                                            root.node("entry-fee", "currency").getString(""),
+                                            root.node("entry-fee", "amount").getDouble(0.0d))
+                                    .orElse(null),
+                            root.node("capacity").getInt(0),
+                            schedule(root, fileName),
+                            judging(root)),
+                    RewardLadder.read(root, problems)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {

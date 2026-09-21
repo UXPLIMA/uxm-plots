@@ -345,6 +345,10 @@ public enum Keys implements MessageKey {
             "contest.standing.line",
             "<value><place><dim>. <value><who><body> <value><score><dim> from <value><votes><dim> votes"),
     CONTEST_STANDING_HIDDEN("contest.standing.hidden", "<dim>the scores are kept back until judging closes"),
+    CONTEST_RESULT_ANNOUNCED(
+            "contest.result.announced", "<tag:'PLOTS'> <body><value><who><body> won <value><contest><body>."),
+    CONTEST_RESULT_PLACED(
+            "contest.result.placed", "<tag:'PLOTS'> <body>You came <value><place><body> in <value><contest><body>."),
     CONTEST_HEADER("contest.header", "<h:'Contests'>"),
     CONTEST_NONE("contest.none", "<dim>nothing is running"),
     CONTEST_LINE(
