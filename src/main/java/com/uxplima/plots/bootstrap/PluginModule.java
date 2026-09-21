@@ -51,11 +51,13 @@ import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
+import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
@@ -77,6 +79,7 @@ import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -92,6 +95,8 @@ import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
 import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
+import com.uxplima.uxmlib.hook.PlaceholderApi;
+import com.uxplima.uxmlib.hook.economy.EconomyBridge;
 import com.uxplima.uxmlib.menu.MenuBasics;
 import com.uxplima.uxmlib.menu.Menus;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
@@ -171,6 +176,12 @@ final class PluginModule {
     /** Held so the doctor can say how many notes are loaded. */
     private @Nullable SqlGuestbookRepository notes;
 
+    /** Held so the doctor can say how many tip totals are loaded. */
+    private @Nullable SqlTipRepository tips;
+
+    /** The ways this server can be paid, read from currencies.conf. */
+    private @Nullable CurrencyFiles money;
+
     private @Nullable TaskHandle visitSweep;
 
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
@@ -243,6 +254,28 @@ final class PluginModule {
         this.languages = readLanguages();
         this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
+        // The economy is resolved once, here, and a server with none gets a bridge that says so rather
+        // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
+        this.money = new CurrencyFiles(
+                dataFolder.resolve(CurrencyFiles.FILE),
+                plugin.getServer(),
+                EconomyBridge.orDummy(),
+                this::resolvePlaceholder,
+                line -> plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), line),
+                this::sayOnce);
+    }
+
+    /**
+     * What a placeholder answers for one player, or the text as written when nothing answers it.
+     *
+     * <p>Only a currency the operator described by hand ever asks this, and it asks on the async lane. The
+     * expansion behind it is somebody else's code, so the player has to be online for it to have anything
+     * to read: an absent player reads as the text itself, which parses as no balance and refuses the
+     * payment rather than inventing one.
+     */
+    private String resolvePlaceholder(java.util.UUID player, String placeholder) {
+        org.bukkit.entity.Player online = plugin.getServer().getPlayer(player);
+        return online == null ? placeholder : PlaceholderApi.apply(online, placeholder);
     }
 
     /**
@@ -302,7 +335,8 @@ final class PluginModule {
                                 repository,
                                 Objects.requireNonNull(ratings, "ratings"),
                                 Objects.requireNonNull(visits, "visits"),
-                                Objects.requireNonNull(notes, "notes")),
+                                Objects.requireNonNull(notes, "notes"),
+                                Objects.requireNonNull(tips, "tips")),
                         free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
@@ -324,7 +358,12 @@ final class PluginModule {
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
                                 () -> settings.current().guestbook(),
-                                Clock.systemUTC()))),
+                                Clock.systemUTC())),
+                        new TipBuilder(
+                                repository,
+                                Objects.requireNonNull(tips, "tips"),
+                                Objects.requireNonNull(money, "money"),
+                                () -> settings.current().tips())),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -343,6 +382,7 @@ final class PluginModule {
                         scores,
                         tags,
                         Objects.requireNonNull(visits, "visits"),
+                        Objects.requireNonNull(tips, "tips"),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -582,6 +622,9 @@ final class PluginModule {
         SqlGuestbookRepository written = new SqlGuestbookRepository(opened, plugin.getSLF4JLogger());
         written.load();
         this.notes = written;
+        SqlTipRepository paid = new SqlTipRepository(opened, plugin.getSLF4JLogger());
+        paid.load();
+        this.tips = paid;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -664,6 +707,19 @@ final class PluginModule {
                 PluginHealth.work(() -> {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
+                }),
+                PluginHealth.currencies(
+                        () -> {
+                            CurrencyFiles held = money;
+                            return held == null ? 0 : held.count();
+                        },
+                        () -> {
+                            CurrencyFiles held = money;
+                            return held == null ? 0 : held.ready();
+                        }),
+                PluginHealth.tips(() -> {
+                    SqlTipRepository paid = tips;
+                    return paid == null ? 0 : paid.size();
                 }),
                 PluginHealth.notes(() -> {
                     SqlGuestbookRepository written = notes;
@@ -906,6 +962,7 @@ final class PluginModule {
         saveIfAbsent(dataFolder, "config.conf");
         mergeShippedConfig(dataFolder);
         saveIfAbsent(dataFolder, "commands.conf");
+        saveIfAbsent(dataFolder, CurrencyFiles.FILE);
         saveSharedTheme(dataFolder);
         // One shipped world, so that a first install has something to generate rather than a folder an
         // operator has to guess the grammar of.

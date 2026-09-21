@@ -38,9 +38,11 @@ import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.application.port.TipRepository;
 import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
@@ -117,7 +119,8 @@ public final class PlotCommand {
             RatePlot rate,
             SetListing listing,
             BrowsePlots browse,
-            Guestbook guestbook) {
+            Guestbook guestbook,
+            TipBuilder tip) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -134,6 +137,7 @@ public final class PlotCommand {
             Objects.requireNonNull(listing, "listing");
             Objects.requireNonNull(browse, "browse");
             Objects.requireNonNull(guestbook, "guestbook");
+            Objects.requireNonNull(tip, "tip");
         }
     }
 
@@ -160,6 +164,7 @@ public final class PlotCommand {
             PlotScores scores,
             TagCatalogue tags,
             VisitRepository visits,
+            TipRepository tips,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -179,6 +184,7 @@ public final class PlotCommand {
             Objects.requireNonNull(scores, "scores");
             Objects.requireNonNull(tags, "tags");
             Objects.requireNonNull(visits, "visits");
+            Objects.requireNonNull(tips, "tips");
             Objects.requireNonNull(dice, "dice");
         }
     }
@@ -588,6 +594,82 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+    }
+
+    /**
+     * Pay the person who built what you are standing in.
+     *
+     * <p>The currency is optional and defaults to whichever one {@code currencies.conf} puts first, so a
+     * server with one way to pay never makes anybody type its name.
+     *
+     * <p>Whether the builder is reachable is read here, on the command thread, and handed down. The use
+     * case cannot ask the server and must not: it is what makes every rule below it provable without one.
+     */
+    @Subcommand("tip")
+    @Permission("uxmplots.tip")
+    @PlayerOnly
+    public void tip(
+            Sender sender,
+            @Arg("amount") String amount,
+            @Arg(value = "currency", optional = true, def = "") String currency) {
+        Player asking = player(sender);
+        java.math.BigDecimal written = amountOf(amount);
+        if (written == null) {
+            messages.send(
+                    asking,
+                    Keys.PLOT_TIP_OUT_OF_RANGE,
+                    Text.placeholder("least", amount),
+                    Text.placeholder("most", amount));
+            return;
+        }
+        onThePlotUnder(sender, (player, id) -> {
+            boolean ownerOnline = wiring.plots()
+                    .find(id)
+                    .map(plot -> player.getServer().getPlayer(plot.owner()) != null)
+                    .orElse(false);
+            TipBuilder.Outcome outcome = verbs.tip().run(player.getUniqueId(), id, written, currency, ownerOnline);
+            wiring.replies().tipped(player, outcome);
+            tellTheBuilder(player, outcome);
+        });
+    }
+
+    /** Read what this plot has been tipped, one line per currency. */
+    @Subcommand("tips")
+    @Permission("uxmplots.tip")
+    @PlayerOnly
+    public void tips(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies().tips(player, wiring.tips().of(id)));
+    }
+
+    /**
+     * Tell the builder they were paid, when they are there to hear it.
+     *
+     * <p>A payment nobody mentions is a payment a player reports as missing.
+     */
+    private void tellTheBuilder(Player payer, TipBuilder.Outcome outcome) {
+        if (!(outcome instanceof TipBuilder.Outcome.Tipped paid)) {
+            return;
+        }
+        Player owner = payer.getServer().getPlayer(paid.plot().owner());
+        if (owner != null) {
+            messages.send(
+                    owner,
+                    Keys.PLOT_TIP_RECEIVED,
+                    Text.placeholder("player", payer.getName()),
+                    Text.placeholder("amount", paid.amount().toString()));
+        }
+    }
+
+    /** A number somebody typed, or null when it is not one. */
+    private static java.math.@Nullable BigDecimal amountOf(String written) {
+        try {
+            java.math.BigDecimal read = new java.math.BigDecimal(written.trim());
+            return read.signum() <= 0 ? null : read;
+        } catch (NumberFormatException notANumber) {
+            return null;
+        }
     }
 
     /**

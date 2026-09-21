@@ -230,6 +230,34 @@ public enum Keys implements MessageKey {
     PLOT_NOTE_NO_SUCH("plot.note.no-such", "<etag:'ERROR'> <body>There is no note there any more."),
     PLOT_NOTE_HOW("plot.note.how", "<tag:'PLOTS'> <body>Write <value><command> <body>and then what you want to say."),
 
+    // Tipping. Every refusal happens before anything moves, which is the whole of what makes it
+    // trustworthy: a visitor whose money was taken for a payment that then failed forgives nothing.
+    PLOT_TIP_PAID("plot.tip.paid", "<tag:'PLOTS'> <body>You tipped <value><owner><body> <value><amount><body>."),
+    PLOT_TIP_RECEIVED(
+            "plot.tip.received", "<tag:'PLOTS'> <body><value><player><body> tipped you <value><amount><body>."),
+    PLOT_TIP_YOUR_OWN("plot.tip.your-own", "<etag:'ERROR'> <body>You build here, so this would be your own money."),
+    PLOT_TIP_NO_SUCH_CURRENCY(
+            "plot.tip.no-such-currency", "<etag:'ERROR'> <body>This server has no money called <value><input><body>."),
+    PLOT_TIP_NOT_READY(
+            "plot.tip.not-ready",
+            "<etag:'ERROR'> <body><value><currency><body> cannot be used on this server yet. Tell an operator."),
+    PLOT_TIP_NOT_WHOLE(
+            "plot.tip.not-whole", "<etag:'ERROR'> <body><value><currency><body> comes in whole numbers only."),
+    PLOT_TIP_OUT_OF_RANGE(
+            "plot.tip.out-of-range",
+            "<etag:'ERROR'> <body>A tip is between <value><least><body> and <value><most><body>."),
+    PLOT_TIP_NOT_ENOUGH("plot.tip.not-enough", "<etag:'ERROR'> <body>You have <value><held><body>."),
+    PLOT_TIP_OWNER_AWAY(
+            "plot.tip.owner-away",
+            "<etag:'ERROR'> <body>They are not online, and <value><currency><body> cannot reach them. Nothing was"
+                    + " taken."),
+    PLOT_TIP_PUT_BACK(
+            "plot.tip.put-back",
+            "<etag:'ERROR'> <body>The payment did not go through, so your <value><amount><body> is back."),
+    PLOT_TIP_HEADER("plot.tip.header", "<h:'What this plot has been tipped'>"),
+    PLOT_TIP_LINE("plot.tip.line", "<value><amount>"),
+    PLOT_TIP_NONE("plot.tip.none", "<dim>nothing yet"),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

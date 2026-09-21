@@ -22,7 +22,8 @@ final class AbandonPlotTest {
     private final FakePlotRepository plots = new FakePlotRepository();
     private final FakeForgetting told = new FakeForgetting();
     private final FakeGuestbookRepository notes = new FakeGuestbookRepository();
-    private final AbandonPlot abandon = new AbandonPlot(plots, told, told, notes);
+    private final FakeTipRepository tipped = new FakeTipRepository();
+    private final AbandonPlot abandon = new AbandonPlot(plots, told, told, notes, tipped);
 
     @Test
     @DisplayName("the owner gives it back, and the row goes")
@@ -45,6 +46,7 @@ final class AbandonPlotTest {
 
         assertThat(told.forgotten).containsExactly(id, id);
         assertThat(notes.forgotten).containsExactly(id);
+        assertThat(tipped.forgotten).containsExactly(id);
     }
 
     @Test
@@ -56,6 +58,7 @@ final class AbandonPlotTest {
 
         assertThat(told.forgotten).isEmpty();
         assertThat(notes.forgotten).isEmpty();
+        assertThat(tipped.forgotten).isEmpty();
     }
 
     @Test

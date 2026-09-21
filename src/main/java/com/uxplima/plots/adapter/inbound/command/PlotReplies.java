@@ -25,6 +25,7 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
@@ -307,6 +308,71 @@ public final class PlotReplies {
             case Guestbook.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOTE_NOT_ALLOWED);
             case Guestbook.Outcome.NotYours theirs -> messages.send(player, Keys.PLOT_NOTE_NOT_YOURS);
             case Guestbook.Outcome.NoSuchNote gone -> messages.send(player, Keys.PLOT_NOTE_NO_SUCH);
+        }
+    }
+
+    /**
+     * What came of a tip.
+     *
+     * <p>Only the person who paid is told here. Telling the builder needs the server, which is the
+     * caller's, and a reply class that reached for one would be a reply class that cannot be tested.
+     */
+    public void tipped(Player player, TipBuilder.Outcome outcome) {
+        switch (outcome) {
+            case TipBuilder.Outcome.Tipped paid -> {
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_PAID,
+                        Text.placeholder("owner", names.of(paid.plot().owner())),
+                        Text.placeholder("amount", paid.amount().toString()));
+            }
+            case TipBuilder.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case TipBuilder.Outcome.NotAVisitor building -> messages.send(player, Keys.PLOT_TIP_YOUR_OWN);
+            case TipBuilder.Outcome.NoSuchCurrency unknown ->
+                messages.send(player, Keys.PLOT_TIP_NO_SUCH_CURRENCY, Text.placeholder("input", unknown.named()));
+            case TipBuilder.Outcome.NotReady missing ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_NOT_READY,
+                        Text.placeholder("currency", missing.currency().id().id()));
+            case TipBuilder.Outcome.NotWhole whole ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_NOT_WHOLE,
+                        Text.placeholder("currency", whole.currency().id().id()));
+            case TipBuilder.Outcome.OutOfRange range ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_OUT_OF_RANGE,
+                        Text.placeholder("least", range.least().toPlainString()),
+                        Text.placeholder("most", range.most().toPlainString()));
+            case TipBuilder.Outcome.NotEnough short_ ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_NOT_ENOUGH,
+                        Text.placeholder("held", short_.held().toString()));
+            case TipBuilder.Outcome.OwnerAway away ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_OWNER_AWAY,
+                        Text.placeholder("currency", away.currency().id().id()));
+            case TipBuilder.Outcome.PutBack back ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_PUT_BACK,
+                        Text.placeholder("amount", back.amount().toString()));
+        }
+    }
+
+    /** What a plot has been tipped, one line per currency. */
+    public void tips(Player player, java.util.List<com.uxplima.plots.domain.Money> totals) {
+        messages.send(player, Keys.PLOT_TIP_HEADER);
+        if (totals.isEmpty()) {
+            messages.send(player, Keys.PLOT_TIP_NONE);
+            return;
+        }
+        for (com.uxplima.plots.domain.Money amount : totals) {
+            messages.send(player, Keys.PLOT_TIP_LINE, Text.placeholder("amount", amount.toString()));
         }
     }
 

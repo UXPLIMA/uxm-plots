@@ -150,6 +150,32 @@ public final class PluginHealth {
         return check("guestbook", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
     }
 
+    /**
+     * How many ways to pay are declared, and how many of them can be used.
+     *
+     * <p>A warning rather than a failure when none is ready: a server can run with no economy, and only
+     * the things that cost money are poorer for it. Zero declared is a failure, because a file that
+     * declares nothing means every price on the server names a currency that does not exist.
+     */
+    public static HealthCheck currencies(IntSupplier declared, IntSupplier ready) {
+        return check("currencies", () -> {
+            int all = declared.getAsInt();
+            int usable = ready.getAsInt();
+            if (all == 0) {
+                return HealthResult.fail(
+                        "no currency was read, so every price names money this server" + " does not have");
+            }
+            return usable == 0
+                    ? HealthResult.warn(all + " declared and none of them ready")
+                    : HealthResult.ok(usable + " of " + all + " ready");
+        });
+    }
+
+    /** How many tip totals are loaded. */
+    public static HealthCheck tips(IntSupplier loaded) {
+        return check("tips", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

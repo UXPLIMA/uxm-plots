@@ -79,6 +79,9 @@ permissions:
   uxmplots.guestbook:
     description: Read a plot's guestbook, and leave a line on somebody else's
     default: true
+  uxmplots.tip:
+    description: Tip the builder of a plot you are standing in
+    default: true
   uxmplots.tag:
     description: Put a word on a plot of yours, so the gallery can find it
     default: true

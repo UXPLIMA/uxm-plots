@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
 import org.jspecify.annotations.Nullable;
@@ -51,7 +52,8 @@ public final class PluginSettings {
             SnapshotRules snapshots,
             RatingRules rating,
             VisitRules visits,
-            Guestbook.Rules guestbook) {
+            Guestbook.Rules guestbook,
+            TipBuilder.Rules tips) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -64,6 +66,7 @@ public final class PluginSettings {
             Objects.requireNonNull(rating, "rating");
             Objects.requireNonNull(visits, "visits");
             Objects.requireNonNull(guestbook, "guestbook");
+            Objects.requireNonNull(tips, "tips");
         }
 
         /** The language every message falls back to. */
@@ -385,7 +388,8 @@ public final class PluginSettings {
                 snapshots(config),
                 rating(config),
                 visits(config),
-                guestbook(config));
+                guestbook(config),
+                tips(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -444,6 +448,18 @@ public final class PluginSettings {
                 config.getList("guestbook.forbidden-words", String.class),
                 Duration.ofSeconds(config.getLong("guestbook.cooldown-seconds", 3600L)),
                 config.getInt("guestbook.keep-per-plot", 50));
+    }
+
+    /**
+     * What the operator has decided about tipping.
+     *
+     * <p>Both ends are theirs. The floor stops a tip of a penny costing two writes, and the ceiling is what
+     * makes a mistyped number a refusal rather than somebody's savings changing hands.
+     */
+    private static TipBuilder.Rules tips(HoconConfig config) {
+        return new TipBuilder.Rules(
+                java.math.BigDecimal.valueOf(config.getDouble("tips.least", 1.0d)),
+                java.math.BigDecimal.valueOf(config.getDouble("tips.most", 10000.0d)));
     }
 
     private static RatingRules rating(HoconConfig config) {
