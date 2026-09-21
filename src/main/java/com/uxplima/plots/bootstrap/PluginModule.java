@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
+import com.uxplima.plots.adapter.inbound.ContestArchive;
 import com.uxplima.plots.adapter.inbound.ContestFreeze;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
@@ -67,8 +68,10 @@ import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
+import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
+import com.uxplima.plots.adapter.outbound.store.SqlArchiveRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
@@ -177,6 +180,14 @@ final class PluginModule {
 
     /** Where the pictures of a plot live, one folder per plot. */
     private static final String SNAPSHOTS = "snapshots";
+
+    /**
+     * Where a winning build is kept, which is deliberately not under {@link #SNAPSHOTS}.
+     *
+     * <p>A plot's history is deleted by deleting the plot's folder, and that happens on an abandon, a
+     * staff delete and a take-back. An archive under that root would go with it, and nothing would say so.
+     */
+    private static final String ARCHIVE = "archive";
 
     /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
@@ -295,6 +306,9 @@ final class PluginModule {
 
     /** Who is listening to whom, as the commands ask it. */
     private @Nullable Following following;
+
+    /** Every build that ever won something, held so the doctor and the hall of fame reach one archive. */
+    private @Nullable SqlArchiveRepository archive;
 
     /** The timer that looks at the plots of followed builders to see whether one has levelled up. */
     private @Nullable TaskHandle followWatch;
@@ -917,6 +931,9 @@ final class PluginModule {
         SqlFollowRepository listening = new SqlFollowRepository(opened, plugin.getSLF4JLogger());
         listening.load();
         this.followsHeld = listening;
+        SqlArchiveRepository kept = new SqlArchiveRepository(opened, plugin.getSLF4JLogger());
+        kept.load();
+        this.archive = kept;
         // When somebody was last seen is the server's own record, so nothing here stores it and nothing
         // has to be swept: a plot expires because of a date the server already keeps.
         InactivePlots away = new InactivePlots(
@@ -1004,6 +1021,14 @@ final class PluginModule {
                 plugin.getServer(),
                 scheduler,
                 (winner, place) -> telling.tell(winner, Milestone.PLACED, place),
+                new ContestArchive(
+                        Objects.requireNonNull(archive, "the archive is built with the stores"),
+                        new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
+                        operations(scheduler),
+                        worlds,
+                        scheduler,
+                        Clock.systemUTC(),
+                        plugin.getSLF4JLogger())::keep,
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
         PlotRelease releasing = new PlotRelease(
@@ -1119,6 +1144,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.archive(() -> {
+                    SqlArchiveRepository kept = archive;
+                    return kept == null ? 0 : kept.size();
+                }),
                 PluginHealth.follows(
                         () -> {
                             SqlFollowRepository listening = followsHeld;

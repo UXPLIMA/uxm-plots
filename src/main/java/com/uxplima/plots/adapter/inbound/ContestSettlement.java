@@ -56,9 +56,13 @@ public final class ContestSettlement {
     private final Server server;
     private final Scheduler scheduler;
     private final BiConsumer<UUID, String> placed;
+    private final BiConsumer<ContestSpec, List<ContestResult>> archiving;
     private final Logger logger;
 
     /**
+     * @param archiving told what a contest kept, before anybody is paid and before anybody is told. The
+     *     entry unfreezes the moment judging closes, so the earliest photograph there is, is the one taken
+     *     here.
      * @param placed told the builder and the place they took, so whoever follows that builder hears about
      *     it. A seam rather than the notices themselves, because a contest being settled has nothing to do
      *     with who is listening and a settlement that knew would be a settlement nobody can test without a
@@ -76,6 +80,7 @@ public final class ContestSettlement {
             Server server,
             Scheduler scheduler,
             BiConsumer<UUID, String> placed,
+            BiConsumer<ContestSpec, List<ContestResult>> archiving,
             Logger logger) {
         this.settling = Objects.requireNonNull(settling, "settling");
         this.contests = Objects.requireNonNull(contests, "contests");
@@ -88,6 +93,7 @@ public final class ContestSettlement {
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.placed = Objects.requireNonNull(placed, "placed");
+        this.archiving = Objects.requireNonNull(archiving, "archiving");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -101,6 +107,10 @@ public final class ContestSettlement {
     public void sweep() {
         for (ContestSpec contest : contests.all()) {
             if (settling.run(contest) instanceof SettleContest.Outcome.Settled settled) {
+                // Before the announcement and before the money. Judging has just closed, so the entry is
+                // no longer frozen and the owner may start building on it the second they are told they
+                // won. This is the earliest photograph there is.
+                archiving.accept(contest, settled.places());
                 announce(contest, settled.places());
                 pay(contest, settled.places());
             }

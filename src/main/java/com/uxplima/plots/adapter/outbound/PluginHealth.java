@@ -248,6 +248,18 @@ public final class PluginHealth {
     }
 
     /**
+     * How many builds are kept for good.
+     *
+     * <p>Only ever climbs, because nothing here deletes one. An operator watching it stay at zero after a
+     * contest has closed is watching an archive that is not being written, which is the failure worth
+     * noticing: it is silent, and it is only found out about a year later when somebody opens the hall of
+     * fame.
+     */
+    public static HealthCheck archive(IntSupplier kept) {
+        return check("archive", () -> HealthResult.ok(kept.getAsInt() + " builds kept"));
+    }
+
+    /**
      * How many follows are loaded, and how many plots the level watch is keeping an eye on.
      *
      * <p>The second number is the one worth reading. It is the size of the sweep that runs on a timer, and
