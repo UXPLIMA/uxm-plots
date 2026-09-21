@@ -258,6 +258,24 @@ public enum Keys implements MessageKey {
     PLOT_TIP_LINE("plot.tip.line", "<value><amount>"),
     PLOT_TIP_NONE("plot.tip.none", "<dim>nothing yet"),
 
+    // What a plot costs. The money moves before the claim is written, so every line here is about a
+    // payment that either went through or left the player exactly as they were.
+    PLOT_PRICE_PAID("plot.price.paid", "<tag:'PLOTS'> <body>You paid <value><price><body> for this plot."),
+    PLOT_PRICE_NOT_ENOUGH("plot.price.not-enough", "<etag:'ERROR'> <body>This plot costs <value><price><body>."),
+    PLOT_PRICE_CANNOT_BE_PAID(
+            "plot.price.cannot-be-paid",
+            "<etag:'ERROR'> <body>This world prices plots in <value><currency><body>, which this server"
+                    + " cannot take. Tell an operator."),
+    PLOT_PRICE_PUT_BACK(
+            "plot.price.put-back",
+            "<etag:'ERROR'> <body>The plot could not be taken, so your <value><price><body> is back."),
+    PLOT_PRICE_NEXT("plot.price.next", "<tag:'PLOTS'> <body>Your next plot here costs <value><price><body>."),
+    PLOT_PRICE_FREE("plot.price.free", "<tag:'PLOTS'> <body>Plots are free in this world."),
+    PLOT_REFUNDED("plot.price.refunded", "<tag:'PLOTS'> <body>You were given <value><price><body> back."),
+    PLOT_REFUND_FAILED(
+            "plot.price.refund-failed",
+            "<etag:'ERROR'> <body>The money could not be moved. An operator has the details."),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

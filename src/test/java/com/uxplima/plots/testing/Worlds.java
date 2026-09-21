@@ -7,6 +7,7 @@ import java.util.Set;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.WorldLayer;
@@ -43,6 +44,23 @@ public final class Worlds {
         return of(name, PlotGrid.of(32, 4), Map.of(), Set.of(), limits);
     }
 
+    /** The same, charging for a plot. This is the reason the builder exists: one edit when the record grows. */
+    public static PlotWorldSpec priced(String name, PlotPrice price) {
+        PlotWorldSpec free = of(name);
+        return new PlotWorldSpec(
+                free.world(),
+                free.grid(),
+                free.layers(),
+                free.walls(),
+                free.roadMaterial(),
+                free.biome(),
+                free.maxPlotsPerPlayer(),
+                free.flagDefaults(),
+                free.lockedFlags(),
+                free.entities(),
+                price);
+    }
+
     /** Everything a world is, for the test that needs to name all of it. */
     public static PlotWorldSpec of(
             String name,
@@ -65,6 +83,7 @@ public final class Worlds {
                 0,
                 flagDefaults,
                 lockedFlags,
-                entities);
+                entities,
+                PlotPrice.FREE);
     }
 }

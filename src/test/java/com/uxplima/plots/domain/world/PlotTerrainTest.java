@@ -30,7 +30,8 @@ final class PlotTerrainTest {
             0,
             java.util.Map.of(),
             java.util.Set.of(),
-            EntityLimits.none());
+            EntityLimits.none(),
+            PlotPrice.FREE);
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 

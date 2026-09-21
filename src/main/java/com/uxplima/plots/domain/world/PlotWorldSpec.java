@@ -45,12 +45,14 @@ public record PlotWorldSpec(
         int maxPlotsPerPlayer,
         Map<PlotFlag, Boolean> flagDefaults,
         Set<PlotFlag> lockedFlags,
-        EntityLimits entities) {
+        EntityLimits entities,
+        PlotPrice price) {
 
     public PlotWorldSpec {
         Objects.requireNonNull(flagDefaults, "flagDefaults");
         Objects.requireNonNull(lockedFlags, "lockedFlags");
         Objects.requireNonNull(entities, "entities");
+        Objects.requireNonNull(price, "price");
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");

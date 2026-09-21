@@ -1,0 +1,163 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.util.Objects;
+import java.util.function.Consumer;
+
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.application.AbandonPlot;
+import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.PriceOfNextPlot;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+
+/**
+ * Paying for a plot, and being paid for giving one back.
+ *
+ * <p>The order is the whole design and it is not obvious. Work out the price, take the money, and only then
+ * write the claim: a claim written before the money moved is a plot somebody has for free the moment a
+ * payment fails. And if the write then refuses for any reason, the money goes straight back, because a
+ * player who paid and got nothing is the one failure nobody forgives.
+ *
+ * <p>A refund is the same three steps in reverse, and the count has to be read before the row is deleted.
+ * A player giving up their fifth plot is refunded for the fifth, and asking after the delete would count
+ * four and refund the fourth price, which is less than they paid.
+ *
+ * <p>Nothing here blocks. Every step that moves money hands its answer back through a callback, on the lane
+ * the money lives on, so a currency that is an item in a pocket is touched by the region ticking that
+ * player and one that is a row in a database never is.
+ */
+@NullMarked
+public final class PlotPurchases {
+
+    private final ClaimPlot claim;
+    private final AbandonPlot abandon;
+    private final PriceOfNextPlot prices;
+    private final Payments payments;
+    private final PlotReplies replies;
+    private final Messages messages;
+    private final Logger logger;
+
+    public PlotPurchases(
+            ClaimPlot claim,
+            AbandonPlot abandon,
+            PriceOfNextPlot prices,
+            Payments payments,
+            PlotReplies replies,
+            Messages messages,
+            Logger logger) {
+        this.claim = Objects.requireNonNull(claim, "claim");
+        this.abandon = Objects.requireNonNull(abandon, "abandon");
+        this.prices = Objects.requireNonNull(prices, "prices");
+        this.payments = Objects.requireNonNull(payments, "payments");
+        this.replies = Objects.requireNonNull(replies, "replies");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /**
+     * Pay for a plot and take it, telling the buyer whatever happened.
+     *
+     * <p>Runs on the async lane, and {@code then} is handed the outcome there. A free world goes straight
+     * through, which is every world until an operator writes a price block.
+     */
+    public void claim(Player buyer, PlotId id, Consumer<ClaimPlot.Outcome> then) {
+        Objects.requireNonNull(buyer, "buyer");
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(then, "then");
+
+        switch (prices.forNextPlot(buyer.getUniqueId(), id.world())) {
+            case PriceOfNextPlot.Answer.Free ignored -> then.accept(claim.run(buyer.getUniqueId(), id));
+            case PriceOfNextPlot.Answer.NoSuchWorld ignored -> messages.send(buyer, Keys.PLOT_NOT_A_PLOT_WORLD);
+            case PriceOfNextPlot.Answer.CannotBePaid wanted ->
+                messages.send(
+                        buyer,
+                        Keys.PLOT_PRICE_CANNOT_BE_PAID,
+                        Text.placeholder("currency", wanted.wanted().id()));
+            case PriceOfNextPlot.Answer.Costs costs ->
+                payments.charge(buyer, costs.currency(), costs.amount(), paid -> {
+                    if (!Boolean.TRUE.equals(paid)) {
+                        messages.send(
+                                buyer,
+                                Keys.PLOT_PRICE_NOT_ENOUGH,
+                                Text.placeholder("price", costs.amount().toString()));
+                        return;
+                    }
+                    ClaimPlot.Outcome outcome = claim.run(buyer.getUniqueId(), id);
+                    if (outcome instanceof ClaimPlot.Outcome.Claimed) {
+                        messages.send(
+                                buyer,
+                                Keys.PLOT_PRICE_PAID,
+                                Text.placeholder("price", costs.amount().toString()));
+                        then.accept(outcome);
+                        return;
+                    }
+                    // The claim refused after the money moved. Straight back, and the console hears about
+                    // it whether or not the refund worked, because this is money nobody can account for.
+                    putBack(buyer, costs, outcome);
+                    then.accept(outcome);
+                });
+        }
+    }
+
+    /**
+     * Give a plot back and be paid whatever the world refunds.
+     *
+     * <p>The refund is worked out before the row goes, so it is the price of the plot being handed back
+     * rather than of the one below it.
+     */
+    public void abandon(Player seller, PlotId id, Consumer<AbandonPlot.Outcome> then) {
+        Objects.requireNonNull(seller, "seller");
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(then, "then");
+
+        PriceOfNextPlot.Answer refund = prices.forRefund(seller.getUniqueId(), id.world());
+        AbandonPlot.Outcome outcome = abandon.run(seller.getUniqueId(), id);
+        then.accept(outcome);
+        if (!(outcome instanceof AbandonPlot.Outcome.Abandoned)
+                || !(refund instanceof PriceOfNextPlot.Answer.Costs costs)) {
+            return;
+        }
+        payments.pay(seller, costs.currency(), costs.amount(), paid -> {
+            if (Boolean.TRUE.equals(paid)) {
+                messages.send(
+                        seller,
+                        Keys.PLOT_REFUNDED,
+                        Text.placeholder("price", costs.amount().toString()));
+                return;
+            }
+            // The plot is already gone, so this cannot be undone by giving it back. An operator has to
+            // know, with enough in the line to pay the player by hand.
+            logger.warn("event=refund_failed player={} plot={} amount={}", seller.getUniqueId(), id, costs.amount());
+            messages.send(seller, Keys.PLOT_REFUND_FAILED);
+        });
+    }
+
+    private void putBack(Player buyer, PriceOfNextPlot.Answer.Costs costs, ClaimPlot.Outcome why) {
+        payments.pay(buyer, costs.currency(), costs.amount(), back -> {
+            if (Boolean.TRUE.equals(back)) {
+                messages.send(
+                        buyer,
+                        Keys.PLOT_PRICE_PUT_BACK,
+                        Text.placeholder("price", costs.amount().toString()));
+                return;
+            }
+            logger.warn(
+                    "event=claim_refund_failed player={} amount={} because={}",
+                    buyer.getUniqueId(),
+                    costs.amount(),
+                    why.getClass().getSimpleName());
+            messages.send(buyer, Keys.PLOT_REFUND_FAILED);
+        });
+    }
+
+    /** What every caller does with an outcome, so the two commands do not each write it. */
+    public void said(Player player, ClaimPlot.Outcome outcome) {
+        replies.claimed(player, outcome);
+    }
+}

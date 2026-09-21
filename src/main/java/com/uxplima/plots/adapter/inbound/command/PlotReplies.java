@@ -20,6 +20,7 @@ import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
@@ -373,6 +374,30 @@ public final class PlotReplies {
         }
         for (com.uxplima.plots.domain.Money amount : totals) {
             messages.send(player, Keys.PLOT_TIP_LINE, Text.placeholder("amount", amount.toString()));
+        }
+    }
+
+    /**
+     * What the next plot would cost, or that there is nothing to pay.
+     *
+     * <p>A world that prices in money this server cannot take reads as a refusal rather than as free,
+     * because that is what it is: the claim would be turned away, and telling somebody a plot is free and
+     * then refusing them is worse than telling them now.
+     */
+    public void price(Player player, PriceOfNextPlot.Answer answer) {
+        switch (answer) {
+            case PriceOfNextPlot.Answer.Free free -> messages.send(player, Keys.PLOT_PRICE_FREE);
+            case PriceOfNextPlot.Answer.Costs costs ->
+                messages.send(
+                        player,
+                        Keys.PLOT_PRICE_NEXT,
+                        Text.placeholder("price", costs.amount().toString()));
+            case PriceOfNextPlot.Answer.NoSuchWorld none -> messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            case PriceOfNextPlot.Answer.CannotBePaid wanted ->
+                messages.send(
+                        player,
+                        Keys.PLOT_PRICE_CANNOT_BE_PAID,
+                        Text.placeholder("currency", wanted.wanted().id()));
         }
     }
 

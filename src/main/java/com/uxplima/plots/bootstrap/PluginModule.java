@@ -17,6 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
+import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
@@ -29,6 +30,7 @@ import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
+import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
@@ -73,6 +75,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
@@ -324,6 +327,17 @@ final class PluginModule {
                 Objects.requireNonNull(ratings, "ratings"),
                 () -> settings.current().rating(),
                 Clock.systemUTC());
+        AbandonPlot giveBack = new AbandonPlot(
+                repository,
+                Objects.requireNonNull(ratings, "ratings"),
+                Objects.requireNonNull(visits, "visits"),
+                Objects.requireNonNull(notes, "notes"),
+                Objects.requireNonNull(tips, "tips"));
+        PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
+        // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places
+        // for the money to move in a different order from the claim being written.
+        PlotPurchases purchases = new PlotPurchases(
+                claim, giveBack, pricing, new Payments(scheduler), replies, messages, plugin.getSLF4JLogger());
         return new PlotCommand(
                 messages,
                 choices,
@@ -331,12 +345,7 @@ final class PluginModule {
                 scheduler,
                 new PlotCommand.Verbs(
                         claim,
-                        new AbandonPlot(
-                                repository,
-                                Objects.requireNonNull(ratings, "ratings"),
-                                Objects.requireNonNull(visits, "visits"),
-                                Objects.requireNonNull(notes, "notes"),
-                                Objects.requireNonNull(tips, "tips")),
+                        giveBack,
                         free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
@@ -354,6 +363,7 @@ final class PluginModule {
                         new SetListing(repository),
                         holding(new BrowsePlots(holding(new PlotCardSource(
                                 repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)))),
+                        pricing,
                         holding(new Guestbook(
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
@@ -374,8 +384,17 @@ final class PluginModule {
                         confirmations,
                         snapshots,
                         holding(new PlotTravel(
-                                messages, scheduler, repository, worlds, teleports, settings, free, claim, replies)),
+                                messages,
+                                scheduler,
+                                repository,
+                                worlds,
+                                teleports,
+                                settings,
+                                free,
+                                purchases,
+                                replies)),
                         gate,
+                        purchases,
                         this::openPanel,
                         this::openGallery,
                         this::openBook,

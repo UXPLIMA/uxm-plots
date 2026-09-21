@@ -32,6 +32,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
@@ -119,6 +120,7 @@ public final class PlotCommand {
             RatePlot rate,
             SetListing listing,
             BrowsePlots browse,
+            PriceOfNextPlot price,
             Guestbook guestbook,
             TipBuilder tip) {
 
@@ -136,6 +138,7 @@ public final class PlotCommand {
             Objects.requireNonNull(rate, "rate");
             Objects.requireNonNull(listing, "listing");
             Objects.requireNonNull(browse, "browse");
+            Objects.requireNonNull(price, "price");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
         }
@@ -158,6 +161,7 @@ public final class PlotCommand {
             PlotSnapshots snapshots,
             PlotTravel travel,
             OwnerGate gate,
+            PlotPurchases purchases,
             PanelOpener panel,
             GalleryOpener gallery,
             BookOpener book,
@@ -178,6 +182,7 @@ public final class PlotCommand {
             Objects.requireNonNull(snapshots, "snapshots");
             Objects.requireNonNull(travel, "travel");
             Objects.requireNonNull(gate, "gate");
+            Objects.requireNonNull(purchases, "purchases");
             Objects.requireNonNull(panel, "panel");
             Objects.requireNonNull(gallery, "gallery");
             Objects.requireNonNull(book, "book");
@@ -254,7 +259,19 @@ public final class PlotCommand {
     public void claim(Sender sender) {
         onThePlotUnder(
                 sender,
-                (player, id) -> wiring.replies().claimed(player, verbs.claim().run(player.getUniqueId(), id)));
+                (player, id) -> wiring.purchases()
+                        .claim(player, id, outcome -> wiring.purchases().said(player, outcome)));
+    }
+
+    /** Ask what the next plot here would cost, without taking one. */
+    @Subcommand("price")
+    @Permission("uxmplots.claim")
+    @PlayerOnly
+    public void price(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().price(player, verbs.price().forNextPlot(player.getUniqueId(), id.world())));
     }
 
     /** Give the plot you are standing on back. */
@@ -264,8 +281,8 @@ public final class PlotCommand {
     public void abandon(Sender sender) {
         onThePlotUnder(
                 sender,
-                (player, id) ->
-                        wiring.replies().abandoned(player, verbs.abandon().run(player.getUniqueId(), id)));
+                (player, id) -> wiring.purchases()
+                        .abandon(player, id, outcome -> wiring.replies().abandoned(player, outcome)));
     }
 
     /** Read who owns the plot you are standing on, and who may do what on it. */

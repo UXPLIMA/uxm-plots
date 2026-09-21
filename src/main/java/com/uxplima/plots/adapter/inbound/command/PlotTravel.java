@@ -46,7 +46,7 @@ public final class PlotTravel {
     private final PlotTeleports teleports;
     private final PluginSettings settings;
     private final FindFreePlot free;
-    private final ClaimPlot claim;
+    private final PlotPurchases purchases;
     private final PlotReplies replies;
 
     public PlotTravel(
@@ -57,7 +57,7 @@ public final class PlotTravel {
             PlotTeleports teleports,
             PluginSettings settings,
             FindFreePlot free,
-            ClaimPlot claim,
+            PlotPurchases purchases,
             PlotReplies replies) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -66,7 +66,7 @@ public final class PlotTravel {
         this.teleports = Objects.requireNonNull(teleports, "teleports");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.free = Objects.requireNonNull(free, "free");
-        this.claim = Objects.requireNonNull(claim, "claim");
+        this.purchases = Objects.requireNonNull(purchases, "purchases");
         this.replies = Objects.requireNonNull(replies, "replies");
     }
 
@@ -85,17 +85,21 @@ public final class PlotTravel {
                 return;
             }
             PlotId id = found.get();
-            ClaimPlot.Outcome outcome = claim.run(player.getUniqueId(), id);
-            if (outcome instanceof ClaimPlot.Outcome.AlreadyClaimed) {
-                // Somebody took it between the search and the claim. Saying every plot nearby is taken is
-                // the honest answer: the search is not a reservation and promising otherwise would need one.
-                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
-                return;
-            }
-            replies.claimed(player, outcome);
-            if (outcome instanceof ClaimPlot.Outcome.Claimed) {
-                goTo(player, spec, id);
-            }
+            // Through the same purchase as a typed claim, so a world that charges charges here too. An
+            // auto claim that skipped the price would be the free way to take every plot on the server.
+            purchases.claim(player, id, outcome -> {
+                if (outcome instanceof ClaimPlot.Outcome.AlreadyClaimed) {
+                    // Somebody took it between the search and the claim. Saying every plot nearby is taken
+                    // is the honest answer: the search is not a reservation and promising otherwise would
+                    // need one.
+                    messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
+                    return;
+                }
+                replies.claimed(player, outcome);
+                if (outcome instanceof ClaimPlot.Outcome.Claimed) {
+                    goTo(player, spec, id);
+                }
+            });
         });
     }
 

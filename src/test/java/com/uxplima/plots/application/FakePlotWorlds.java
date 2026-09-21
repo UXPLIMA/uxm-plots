@@ -19,6 +19,11 @@ final class FakePlotWorlds implements PlotWorlds {
         }
     }
 
+    /** Put a world in that this test described itself, rather than one of the shipped shapes. */
+    void given(PlotWorldSpec world) {
+        worlds.add(world);
+    }
+
     @Override
     public Optional<PlotWorldSpec> find(String world) {
         return worlds.stream().filter(spec -> spec.world().equals(world)).findFirst();

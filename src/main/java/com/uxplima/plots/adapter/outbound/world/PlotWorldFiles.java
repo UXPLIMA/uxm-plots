@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.outbound.world;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,9 +17,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.WorldLayer;
@@ -123,13 +126,39 @@ public final class PlotWorldFiles implements PlotWorlds {
                     root.node("max-plots-per-player").getInt(0),
                     flagDefaults(root),
                     lockedFlags(root),
-                    entities(root)));
+                    entities(root),
+                    price(root)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
             problems.accept(fileName + " describes no world we can generate: " + wrong.getMessage());
         }
         return Optional.empty();
+    }
+
+    /**
+     * What a plot costs here, and what a refund gives back.
+     *
+     * <p>A file with no price block is a free world, which is what every world was before this and what
+     * most creative servers want. A curve this release does not know reads as flat rather than stopping the
+     * world from loading: one word in one file must never cost an operator their world.
+     */
+    private PlotPrice price(ConfigurationNode root) {
+        ConfigurationNode written = root.node("price");
+        if (written.virtual()) {
+            return PlotPrice.FREE;
+        }
+        String shape = written.node("curve").getString("flat");
+        PlotPrice.Curve curve = PlotPrice.Curve.parse(shape).orElseGet(() -> {
+            problems.accept("the price curve '" + shape + "' is not one this release knows, so it is flat");
+            return PlotPrice.Curve.FLAT;
+        });
+        return new PlotPrice(
+                BigDecimal.valueOf(written.node("first").getDouble(0.0d)),
+                BigDecimal.valueOf(written.node("step").getDouble(0.0d)),
+                curve,
+                CurrencyId.parse(written.node("currency").getString("")).orElse(null),
+                BigDecimal.valueOf(written.node("refund-share").getDouble(0.0d)));
     }
 
     private static PlotGrid grid(ConfigurationNode root) {
