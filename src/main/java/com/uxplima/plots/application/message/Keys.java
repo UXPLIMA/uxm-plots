@@ -531,6 +531,19 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // Ground a contest hands out. It is nobody's while the contest runs: the entry is what lets an
+    // entrant build on it, and what becomes of it afterwards is written in the contest's own file.
+    CONTEST_GROUND_GIVEN(
+            "contest.ground.given",
+            "<tag:'PLOTS'> <body>Your plot for this contest is <value><plot><body>. Taking you there."),
+    CONTEST_GROUND_ALL_TAKEN(
+            "contest.ground.all-taken",
+            "<etag:'ERROR'> <body>All <value><size><body> plots are taken. This contest is full."),
+    CONTEST_OWN_PLOT_ONLY(
+            "contest.ground.own-plot-only",
+            "<etag:'ERROR'> <body>This contest is judged on a build you already own. Stand on it and enter"
+                    + " again."),
+
     // Looking at a build that was kept. The ground is set aside by the operator, so every refusal here
     // is about the ground rather than about the build: the build is always there.
     PLOT_VIEWING_NONE_FREE(

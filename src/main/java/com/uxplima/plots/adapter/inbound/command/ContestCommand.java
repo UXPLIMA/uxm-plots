@@ -13,6 +13,7 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
+import com.uxplima.plots.application.HandOutAPlot;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Stars;
@@ -20,6 +21,7 @@ import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.contest.ContestVote;
+import com.uxplima.plots.domain.contest.EntryMode;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
@@ -57,6 +59,7 @@ public final class ContestCommand {
     private final Scheduler scheduler;
     private final JudgeEntry judging;
     private final VotePayouts payouts;
+    private final HandOutAPlot handing;
     private final Consumer<Player> hall;
     private final PlotTravel travel;
 
@@ -69,6 +72,7 @@ public final class ContestCommand {
             PlayerDirectory names,
             Scheduler scheduler,
             JudgeEntry judging,
+            HandOutAPlot handing,
             VotePayouts payouts,
             Consumer<Player> hall,
             PlotTravel travel) {
@@ -80,6 +84,7 @@ public final class ContestCommand {
         this.names = Objects.requireNonNull(names, "names");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.judging = Objects.requireNonNull(judging, "judging");
+        this.handing = Objects.requireNonNull(handing, "handing");
         this.payouts = Objects.requireNonNull(payouts, "payouts");
         this.hall = Objects.requireNonNull(hall, "hall");
         this.travel = Objects.requireNonNull(travel, "travel");
@@ -97,13 +102,49 @@ public final class ContestCommand {
     @PlayerOnly
     public void enter(
             Sender sender, @Arg("contest") String id, @Arg(value = "team", optional = true, def = "") String team) {
+        Player player = sender.player().orElseThrow();
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        // A contest that hands out ground does not ask where the entrant is standing. Asking would refuse
+        // everybody who typed the command at the spawn, which is everybody the first time.
+        if (found.get().mode() == EntryMode.FRESH_PLOT) {
+            scheduler.async(() ->
+                    handedOut(player, handing.give(player.getUniqueId(), found.get(), team.isBlank() ? null : team)));
+            return;
+        }
         onTheirPlot(
                 sender,
                 id,
-                (player, contest, plot) -> said(
-                        player,
-                        entering.enter(player.getUniqueId(), contest, plot, team.isBlank() ? null : team),
+                (player_, contest, plot) -> said(
+                        player_,
+                        entering.enter(player_.getUniqueId(), contest, plot, team.isBlank() ? null : team),
                         contest));
+    }
+
+    /** What came of asking a contest for a plot. */
+    private void handedOut(Player player, HandOutAPlot.Outcome outcome) {
+        switch (outcome) {
+            case HandOutAPlot.Outcome.Given given -> {
+                messages.send(
+                        player,
+                        Keys.CONTEST_GROUND_GIVEN,
+                        Text.placeholder("plot", given.entry().plot().toString()));
+                travel.goToPlot(player, given.entry().plot());
+            }
+            case HandOutAPlot.Outcome.WrongMode mode -> messages.send(player, Keys.CONTEST_OWN_PLOT_ONLY);
+            case HandOutAPlot.Outcome.NotAccepting phase ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_NOT_ACCEPTING,
+                        Text.placeholder("phase", phase.phase().id()));
+            case HandOutAPlot.Outcome.AlreadyIn already -> messages.send(player, Keys.CONTEST_ALREADY_IN);
+            case HandOutAPlot.Outcome.NoGroundLeft full ->
+                messages.send(
+                        player, Keys.CONTEST_GROUND_ALL_TAKEN, Text.placeholder("size", String.valueOf(full.size())));
+        }
     }
 
     /** Join the team already entered on the build you are standing on. */

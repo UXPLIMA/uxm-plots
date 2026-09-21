@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  * @param hideThemeUntilBuilding whether the theme is kept back until building opens
  * @param hideBuilderUntilResult whether an entry is judged without its builder's name on it
  * @param mode what an entrant enters with
+ * @param fresh the ground it hands out, when it hands ground out
  * @param entryFee what it costs to enter, or nothing when it is free
  * @param capacity how many entries it takes, or zero for no limit
  * @param schedule when it does each of its five things
@@ -41,6 +42,7 @@ public record ContestSpec(
         boolean hideThemeUntilBuilding,
         boolean hideBuilderUntilResult,
         EntryMode mode,
+        @Nullable FreshPlots fresh,
         @Nullable Money entryFee,
         int capacity,
         ContestSchedule schedule,
@@ -63,6 +65,13 @@ public record ContestSpec(
         if (capacity < 0) {
             throw new IllegalArgumentException("a contest cannot hold " + capacity + " entries");
         }
+        if (mode == EntryMode.FRESH_PLOT && fresh == null) {
+            // Refused rather than quietly turned into a showcase. A contest that hands out plots and names
+            // none of them is a contest nobody can enter, and the entrant reads a refusal that makes no
+            // sense while the operator reads a file that looks right.
+            throw new IllegalArgumentException("the contest " + id
+                    + " hands out its own plots and says where none of them are, so nobody could enter it");
+        }
         if (judging.juryVotes() && !judging.namesAJury()) {
             throw new IllegalArgumentException("the contest " + id
                     + " gives the jury a share of the score and names no jury, so every entry would score"
@@ -70,9 +79,32 @@ public record ContestSpec(
         }
     }
 
-    /** Whether there is a limit on how many may enter. */
+    /**
+     * Whether there is a limit on how many may enter.
+     *
+     * <p>A contest that hands out ground always has one, whatever the file says: the ground runs out.
+     */
     public boolean hasCapacity() {
-        return capacity > 0;
+        return capacity > 0 || fresh != null;
+    }
+
+    /**
+     * How many entries it takes.
+     *
+     * <p>The smaller of what the file asked for and what the ground allows. An operator who writes a
+     * capacity of fifty over a pool of nine has written fifty and has nine, and the ground is the one that
+     * cannot be argued with.
+     */
+    public int room() {
+        if (fresh == null) {
+            return capacity;
+        }
+        return capacity > 0 ? Math.min(capacity, fresh.size()) : fresh.size();
+    }
+
+    /** The ground this contest hands out, when it hands any out. */
+    public Optional<FreshPlots> ground() {
+        return Optional.ofNullable(fresh);
     }
 
     /** What it costs to enter, when it costs anything. */

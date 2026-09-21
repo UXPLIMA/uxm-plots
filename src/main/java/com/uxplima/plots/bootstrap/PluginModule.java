@@ -18,6 +18,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestArchive;
 import com.uxplima.plots.adapter.inbound.ContestFreeze;
+import com.uxplima.plots.adapter.inbound.ContestGround;
+import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
@@ -102,6 +104,7 @@ import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.Following;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.HandOutAPlot;
 import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.Leaderboards;
@@ -1085,6 +1088,13 @@ final class PluginModule {
                         scheduler,
                         Clock.systemUTC(),
                         plugin.getSLF4JLogger())::keep,
+                new ContestGroundReturn(
+                        Objects.requireNonNull(entries, "entries"),
+                        repository,
+                        worlds,
+                        operations(scheduler),
+                        Clock.systemUTC(),
+                        plugin.getSLF4JLogger())::settle,
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
         PlotRelease releasing = new PlotRelease(
@@ -1100,8 +1110,13 @@ final class PluginModule {
                 () -> settings.current().expiry(),
                 plugin.getSLF4JLogger());
         this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
-        PlotAccess access =
-                new PlotAccess(locations, repository, () -> settings.current().protection(), sessions, frozen);
+        PlotAccess access = new PlotAccess(
+                locations,
+                repository,
+                () -> settings.current().protection(),
+                sessions,
+                frozen,
+                new ContestGround(Objects.requireNonNull(entries, "entries"), contests::all, Clock.systemUTC()));
         Refusals refusals = new Refusals(
                 messages,
                 new Effects(plugin.getSLF4JLogger()),
@@ -1409,6 +1424,7 @@ final class PluginModule {
                                                     .secondsIn(player, plot)),
                                     this::isAJudge,
                                     Clock.systemUTC()),
+                            new HandOutAPlot(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
                             new VotePayouts(
                                     new VoteRewards(
                                             Objects.requireNonNull(votes, "votes"),

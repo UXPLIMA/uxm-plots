@@ -38,18 +38,21 @@ public final class PlotAccess {
     private final Supplier<PluginSettings.Protection> settings;
     private final BuildSessions sessions;
     private final ContestFreeze freeze;
+    private final ContestGround ground;
 
     public PlotAccess(
             PlotLocations where,
             PlotRepository plots,
             Supplier<PluginSettings.Protection> settings,
             BuildSessions sessions,
-            ContestFreeze freeze) {
+            ContestFreeze freeze,
+            ContestGround ground) {
         this.where = Objects.requireNonNull(where, "where");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.freeze = Objects.requireNonNull(freeze, "freeze");
+        this.ground = Objects.requireNonNull(ground, "ground");
     }
 
     /** Why a player was refused, which is what decides the sentence they read. */
@@ -127,6 +130,11 @@ public final class PlotAccess {
         // entry is frozen for the person who built it above all.
         if (grade == TrustGrade.BUILD && freeze.isFrozen(id)) {
             return new Decision(Reason.BEING_JUDGED, plots.find(id), Optional.of(id));
+        }
+        // Before the unclaimed answer, because ground a contest handed out is unclaimed on purpose and
+        // an entrant refused from the plot the contest gave them would be refused their own entry.
+        if (grade == TrustGrade.BUILD && ground.admits(player.getUniqueId(), id)) {
+            return new Decision(Reason.ALLOWED, plots.find(id), Optional.of(id));
         }
         Optional<Plot> held = plots.find(id);
         if (held.isEmpty()) {

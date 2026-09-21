@@ -186,6 +186,7 @@ final class SettleContestTest {
                 false,
                 EntryMode.OWN_PLOT,
                 null,
+                null,
                 0,
                 new ContestSchedule(
                         OPENS, Duration.ofHours(24), Duration.ofHours(1), Duration.ofHours(48), Repeat.ONCE),

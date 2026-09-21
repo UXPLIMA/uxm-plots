@@ -57,12 +57,16 @@ public final class ContestSettlement {
     private final Scheduler scheduler;
     private final BiConsumer<UUID, String> placed;
     private final BiConsumer<ContestSpec, List<ContestResult>> archiving;
+    private final java.util.function.Consumer<ContestSpec> ground;
     private final Logger logger;
 
     /**
      * @param archiving told what a contest kept, before anybody is paid and before anybody is told. The
      *     entry unfreezes the moment judging closes, so the earliest photograph there is, is the one taken
      *     here.
+     * @param ground told which contest is over, so the plots it handed out go back to the pool or stay
+     *     with the entrants. Told after the archiving and not before: the build that won has to be on disk
+     *     before any ground is cleared.
      * @param placed told the builder and the place they took, so whoever follows that builder hears about
      *     it. A seam rather than the notices themselves, because a contest being settled has nothing to do
      *     with who is listening and a settlement that knew would be a settlement nobody can test without a
@@ -81,6 +85,7 @@ public final class ContestSettlement {
             Scheduler scheduler,
             BiConsumer<UUID, String> placed,
             BiConsumer<ContestSpec, List<ContestResult>> archiving,
+            java.util.function.Consumer<ContestSpec> ground,
             Logger logger) {
         this.settling = Objects.requireNonNull(settling, "settling");
         this.contests = Objects.requireNonNull(contests, "contests");
@@ -94,6 +99,7 @@ public final class ContestSettlement {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.placed = Objects.requireNonNull(placed, "placed");
         this.archiving = Objects.requireNonNull(archiving, "archiving");
+        this.ground = Objects.requireNonNull(ground, "ground");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -113,6 +119,9 @@ public final class ContestSettlement {
                 archiving.accept(contest, settled.places());
                 announce(contest, settled.places());
                 pay(contest, settled.places());
+                // Last. Everything above has read the entries and the plots as they were during the
+                // contest, and this is what changes them.
+                ground.accept(contest);
             }
         }
     }

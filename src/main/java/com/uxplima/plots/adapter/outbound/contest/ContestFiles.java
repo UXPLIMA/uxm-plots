@@ -20,9 +20,13 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import com.uxplima.plots.domain.PlotCoordinates;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.contest.Afterwards;
 import com.uxplima.plots.domain.contest.ContestSchedule;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.contest.EntryMode;
+import com.uxplima.plots.domain.contest.FreshPlots;
 import com.uxplima.plots.domain.contest.Judging;
 import com.uxplima.plots.domain.contest.Repeat;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -135,6 +139,7 @@ public final class ContestFiles {
                             root.node("hide-theme-until-building").getBoolean(false),
                             root.node("hide-builder-until-result").getBoolean(false),
                             mode(root, fileName),
+                            fresh(root, fileName),
                             ContestSpec.feeOf(
                                             root.node("entry-fee", "currency").getString(""),
                                             root.node("entry-fee", "amount").getDouble(0.0d))
@@ -158,6 +163,46 @@ public final class ContestFiles {
                     + " entrants use a plot they already own");
             return EntryMode.OWN_PLOT;
         });
+    }
+
+    /**
+     * The ground this contest hands out, or nothing when it hands none out.
+     *
+     * <p>Read whatever the entry mode says. A file that names a pool and then asks for own-plot entries has
+     * a pool nothing uses, which is harmless and is the shape of a file somebody is in the middle of
+     * editing; a file that says fresh-plot and names no pool is refused by the spec itself, because nobody
+     * could enter it.
+     */
+    private @org.jspecify.annotations.Nullable FreshPlots fresh(ConfigurationNode root, String fileName) {
+        ConfigurationNode written = root.node("fresh-plots");
+        if (written.virtual()) {
+            return null;
+        }
+        String world = written.node("world").getString("");
+        if (world.isBlank()) {
+            problems.accept(
+                    fileName + " names a pool of fresh plots and no world for it, so it hands out" + " nothing");
+            return null;
+        }
+        Optional<PlotCoordinates> from = coordinates(written.node("from").getString(""));
+        Optional<PlotCoordinates> to = coordinates(written.node("to").getString(""));
+        if (from.isEmpty() || to.isEmpty()) {
+            problems.accept(fileName + " names a pool of fresh plots whose corners are not plot coordinates"
+                    + " like '0;0', so it hands out nothing");
+            return null;
+        }
+        String after = written.node("afterwards").getString(Afterwards.DEFAULT.id());
+        Afterwards afterwards = Afterwards.parse(after).orElseGet(() -> {
+            problems.accept(fileName + " says its plots are '" + after + "' afterwards, which is neither"
+                    + " return-to-the-pool nor leave-with-the-entrant, so they go back to the pool");
+            return Afterwards.DEFAULT;
+        });
+        return new FreshPlots(world, from.get(), to.get(), afterwards);
+    }
+
+    /** A corner, written the way a plot id writes its position: {@code 0;0}. */
+    private static Optional<PlotCoordinates> coordinates(String written) {
+        return PlotId.parse("x:" + written).map(PlotId::coordinates);
     }
 
     private ContestSchedule schedule(ConfigurationNode root, String fileName) {

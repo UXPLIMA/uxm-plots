@@ -220,6 +220,14 @@ final class EnterContestTest {
         return spec(EntryMode.FRESH_PLOT, 0);
     }
 
+    /** The pool a fresh-plot contest hands out, which the spec now refuses to be without. */
+    private static final com.uxplima.plots.domain.contest.FreshPlots POOL =
+            new com.uxplima.plots.domain.contest.FreshPlots(
+                    "creative",
+                    new com.uxplima.plots.domain.PlotCoordinates(0, 0),
+                    new com.uxplima.plots.domain.PlotCoordinates(3, 3),
+                    com.uxplima.plots.domain.contest.Afterwards.RETURN_TO_THE_POOL);
+
     private static ContestSpec spec(EntryMode mode, int capacity) {
         return new ContestSpec(
                 "build-off",
@@ -229,6 +237,7 @@ final class EnterContestTest {
                 false,
                 false,
                 mode,
+                mode == EntryMode.FRESH_PLOT ? POOL : null,
                 null,
                 capacity,
                 new ContestSchedule(
