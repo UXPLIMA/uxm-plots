@@ -93,8 +93,6 @@ public enum Keys implements MessageKey {
     MENU_TITLE_PANEL("menu.panel.title", "This plot"),
     MENU_LORE_DESCRIPTION("menu.lore.description", "Description"),
     MENU_LORE_DETAILS("menu.lore.details", "Details"),
-    MENU_BUTTON_PREVIOUS("menu.button.previous", "<accent>Previous page"),
-    MENU_BUTTON_NEXT("menu.button.next", "<accent>Next page"),
 
     MENU_PANEL_INFO_TITLE("menu.panel.info.title", "<value><plot_id>"),
     MENU_PANEL_INFO_CRUMB("menu.panel.info.crumb", "This plot"),

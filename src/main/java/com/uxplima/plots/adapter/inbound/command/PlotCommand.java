@@ -15,6 +15,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
@@ -129,7 +130,8 @@ public final class PlotCommand {
             Confirmations confirmations,
             PlotSnapshots snapshots,
             PlotTravel travel,
-            OwnerGate gate) {
+            OwnerGate gate,
+            PanelOpener panel) {
 
         public Wiring {
             Objects.requireNonNull(where, "where");
@@ -142,6 +144,7 @@ public final class PlotCommand {
             Objects.requireNonNull(snapshots, "snapshots");
             Objects.requireNonNull(travel, "travel");
             Objects.requireNonNull(gate, "gate");
+            Objects.requireNonNull(panel, "panel");
         }
     }
 
@@ -158,6 +161,21 @@ public final class PlotCommand {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         this.wiring = Objects.requireNonNull(wiring, "wiring");
+    }
+
+    /**
+     * Open the panel for the plot you are standing on.
+     *
+     * <p>The bare command, because opening a window is what most players want and it needs no typing. Every
+     * button on it does something one of the branches below also does, so a player who prefers to type
+     * never has to open it and a player who does not never has to learn the branches.
+     */
+    @Subcommand("")
+    @Permission("uxmplots.info")
+    @PlayerOnly
+    public void panel(Sender sender) {
+        Player player = player(sender);
+        plotUnder(player).ifPresent(plot -> wiring.panel().open(player, plot));
     }
 
     /**

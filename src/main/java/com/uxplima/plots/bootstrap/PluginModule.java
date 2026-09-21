@@ -28,6 +28,8 @@ import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
+import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
+import com.uxplima.plots.adapter.inbound.gui.Windows;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
@@ -62,12 +64,25 @@ import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.world.PlotTerrain;
+import com.uxplima.uxmlib.bedrock.BedrockDetector;
+import com.uxplima.uxmlib.bedrock.BedrockScreen;
 import com.uxplima.uxmlib.command.annotation.AnnotatedCommands;
 import com.uxplima.uxmlib.command.annotation.CommandMessages;
 import com.uxplima.uxmlib.command.annotation.ConfiguredCommands;
 import com.uxplima.uxmlib.command.annotation.ParamResolvers;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
+import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
+import com.uxplima.uxmlib.gui.CatalogueWords;
+import com.uxplima.uxmlib.gui.Guis;
+import com.uxplima.uxmlib.menu.MenuBasics;
+import com.uxplima.uxmlib.menu.Menus;
+import com.uxplima.uxmlib.menu.binding.MenuBindings;
+import com.uxplima.uxmlib.menu.binding.MenuPlaceholders;
+import com.uxplima.uxmlib.menu.providers.IconProviders;
+import com.uxplima.uxmlib.menu.render.ItemRenderer;
+import com.uxplima.uxmlib.menu.render.MenuRenderer;
+import com.uxplima.uxmlib.menu.runtime.MenuListener;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
@@ -140,6 +155,15 @@ final class PluginModule {
     private @Nullable PlotSnapshots snapshots;
 
     private @Nullable OwnerGate ownerGate;
+
+    /** The menu engine and what it drew, held so the shutdown can take them down again. */
+    private @Nullable Menus menus;
+
+    private @Nullable MenuListener menuClicks;
+
+    private @Nullable Windows windows;
+
+    private @Nullable PlotPanel panel;
 
     private com.uxplima.uxmlib.scheduler.@Nullable TaskHandle redstoneSweep;
 
@@ -236,7 +260,91 @@ final class PluginModule {
                         snapshots,
                         new PlotTravel(
                                 messages, scheduler, repository, worlds, teleports, settings, free, claim, replies),
-                        gate));
+                        gate,
+                        this::openPanel));
+    }
+
+    /**
+     * Show the panel, once the windows exist.
+     *
+     * <p>Nothing happens before they do, which is the window between a command being registered and the
+     * menus being installed. Nobody can type a command in it.
+     */
+    private void openPanel(org.bukkit.entity.Player player, com.uxplima.plots.domain.PlotId plot) {
+        PlotPanel open = panel;
+        if (open != null) {
+            open.open(player, plot);
+        }
+    }
+
+    /**
+     * The menu engine, the windows and the panel.
+     *
+     * <p>The two {@code forServer} calls are not guarded, and that is the point of them: the factory owns
+     * the guard, so a server with Floodgate draws a native form and a server without one draws a chest, and
+     * nothing in this plugin ever asks which. That is how a plugin of ours gains Bedrock.
+     *
+     * <p>Built after the commands, because the panel's buttons reach the same gate and the same snapshot
+     * runner the commands do, and those are made while the commands are wired.
+     */
+    private void installMenus(
+            Scheduler scheduler, Messages messages, SqlPlotRepository repository, PlayerDirectory directory) {
+        Guis.install(plugin, scheduler);
+        MenuBindings bindings = new MenuBindings();
+        MenuRenderer renderer = new MenuRenderer(
+                new ItemRenderer(
+                        new CatalogueWords(messages, styler()),
+                        () -> styler().theme(),
+                        bindings.placeholders(),
+                        IconProviders.defaults()),
+                bindings.conditions());
+        Menus engine = new Menus(
+                renderer,
+                scheduler,
+                bindings.lists(),
+                null,
+                bindings.actions(),
+                bindings.conditions(),
+                null,
+                BedrockDetector.forServer(plugin.getServer()),
+                BedrockScreen.forServer(plugin.getServer()));
+        this.menus = engine;
+        MenuBasics.register(bindings, engine);
+        MenuPlaceholders.registerPaging(bindings.placeholders());
+        MenuListener clicks = new MenuListener(renderer, bindings.actions(), bindings.conditions(), scheduler, plugin);
+        clicks.install();
+        this.menuClicks = clicks;
+
+        Windows open = new Windows(engine, messages, plugin.getDataFolder().toPath(), Log.of(plugin.getLogger()));
+        this.windows = open;
+        OwnerGate gate = Objects.requireNonNull(ownerGate, "the owner gate is built while the commands are");
+        PlotSnapshots taking = Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands");
+        this.panel = new PlotPanel(
+                bindings,
+                open,
+                repository,
+                worlds,
+                directory,
+                new PlotPanel.Buttons(
+                        gate, taking, confirmations, new PlotReplies(messages, directory), messages, scheduler));
+        readWindows();
+        for (String unanswered : bindings.validate(open.specs())) {
+            plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
+        }
+        for (com.uxplima.uxmlib.menu.spec.MenuSpec spec : open.specs()) {
+            for (String button : Windows.overwritten(spec)) {
+                plugin.getSLF4JLogger()
+                        .warn("'{}' sits in a slot the list is paged through, so a page turn writes over it.", button);
+            }
+        }
+    }
+
+    /** Read every window file again, which a reload does. */
+    private void readWindows() {
+        Windows open = windows;
+        if (open != null) {
+            open.read(PlotPanel.MENU, PlotPanel.ROWS);
+        }
     }
 
     /**
@@ -363,6 +471,7 @@ final class PluginModule {
                         plugin);
 
         registerCommands(scheduler, messages, choices, repository, limits, directory, locations);
+        installMenus(scheduler, messages, repository, directory);
     }
 
     /**
@@ -390,6 +499,10 @@ final class PluginModule {
                 PluginHealth.work(() -> {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
+                }),
+                PluginHealth.windows(() -> {
+                    Windows open = windows;
+                    return open == null ? 0 : open.count();
                 }));
     }
 
@@ -401,6 +514,15 @@ final class PluginModule {
      * not a task that runs while the server is already tearing the plugin down.
      */
     void shutdown() {
+        if (menuClicks != null) {
+            menuClicks.uninstall();
+            menuClicks = null;
+        }
+        if (menus != null) {
+            menus.shutdown();
+            menus = null;
+        }
+        Guis.uninstall();
         if (redstoneSweep != null) {
             redstoneSweep.cancel();
             redstoneSweep = null;

@@ -102,6 +102,22 @@ public final class PluginHealth {
         return check("work", () -> HealthResult.ok(busy.getAsInt() + " plots being worked on"));
     }
 
+    /**
+     * How many windows were read.
+     *
+     * <p>A window is a file an operator edits on a live server, and a file that did not parse is a menu
+     * that does not open with no line anywhere saying why. None is a failure: a plugin whose windows are
+     * all gone has buttons that answer in chat instead of drawing.
+     */
+    public static HealthCheck windows(IntSupplier read) {
+        return check("windows", () -> {
+            int count = read.getAsInt();
+            return count == 0
+                    ? HealthResult.fail("no window was read, so nothing this plugin draws will open")
+                    : HealthResult.ok(count + " read");
+        });
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

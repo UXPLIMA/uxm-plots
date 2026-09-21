@@ -18,6 +18,17 @@ dependencies:
       load: BEFORE
       required: false
 
+    # Bedrock is the floor rather than a feature. Floodgate is what turns a window into a native
+    # form, and Geyser alone is enough to know a player is on Bedrock even though it cannot draw
+    # one. Both have to load first or every window falls through to a chest with nothing saying
+    # why, which is a defect no Java client ever shows.
+    floodgate:
+      load: BEFORE
+      required: false
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+
 permissions:
   # What a player has by default. A verb a player is meant to have is granted here, and the
   # default decides more than access: the library reads it, and a node that is granted refuses
