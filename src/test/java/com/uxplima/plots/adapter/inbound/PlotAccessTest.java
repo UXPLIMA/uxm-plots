@@ -184,7 +184,14 @@ final class PlotAccessTest {
 
     private static PluginSettings.Protection settings(boolean roads, boolean unclaimed) {
         return new PluginSettings.Protection(
-                roads, unclaimed, Duration.ZERO, List.of(), List.of(), List.of(), List.of());
+                roads,
+                unclaimed,
+                Duration.ZERO,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                new PluginSettings.CrossBoundary(true, true, true, true, true, true, true, true));
     }
 
     /** The one plot world this test runs. */

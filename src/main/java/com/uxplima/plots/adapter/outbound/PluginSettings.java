@@ -147,9 +147,11 @@ public final class PluginSettings {
             List<String> onRoad,
             List<String> onUnclaimed,
             List<String> onNotTrusted,
-            List<String> onBanned) {
+            List<String> onBanned,
+            CrossBoundary crossBoundary) {
 
         public Protection {
+            Objects.requireNonNull(crossBoundary, "crossBoundary");
             Objects.requireNonNull(refusalCooldown, "refusalCooldown");
             if (refusalCooldown.isNegative()) {
                 throw new IllegalArgumentException("protection.refusal-cooldown cannot be negative");
@@ -160,6 +162,33 @@ public final class PluginSettings {
             onBanned = List.copyOf(onBanned);
         }
     }
+
+    /**
+     * The tricks that start outside a plot and land inside it.
+     *
+     * <p>Every one of these is a real way past a protection that only watches what a player does with their
+     * own hands, and every product in this market that has been running long enough has a list like it. Each
+     * switches off on its own, because a server that wants pistons across a boundary for a redstone world is
+     * a server that knows what it is asking for.
+     *
+     * @param pistons a piston in one plot pushing or pulling a block in another
+     * @param dispensers a dispenser placing or emptying across the line
+     * @param liquids water and lava flowing over the edge
+     * @param fire fire spreading past the boundary
+     * @param explosions an explosion taking blocks out of a plot it did not start in
+     * @param treeGrowth a tree planted on one plot growing into the next
+     * @param fallingBlocks sand or gravel landing on the other side
+     * @param portals a portal forming across the line
+     */
+    public record CrossBoundary(
+            boolean pistons,
+            boolean dispensers,
+            boolean liquids,
+            boolean fire,
+            boolean explosions,
+            boolean treeGrowth,
+            boolean fallingBlocks,
+            boolean portals) {}
 
     private final Path file;
 
@@ -229,7 +258,20 @@ public final class PluginSettings {
                 config.getList("protection.refusals.road", String.class),
                 config.getList("protection.refusals.unclaimed", String.class),
                 config.getList("protection.refusals.not-trusted", String.class),
-                config.getList("protection.refusals.banned", String.class));
+                config.getList("protection.refusals.banned", String.class),
+                crossBoundary(config));
+    }
+
+    private static CrossBoundary crossBoundary(HoconConfig config) {
+        return new CrossBoundary(
+                config.getBoolean("protection.cross-boundary.pistons", true),
+                config.getBoolean("protection.cross-boundary.dispensers", true),
+                config.getBoolean("protection.cross-boundary.liquids", true),
+                config.getBoolean("protection.cross-boundary.fire", true),
+                config.getBoolean("protection.cross-boundary.explosions", true),
+                config.getBoolean("protection.cross-boundary.tree-growth", true),
+                config.getBoolean("protection.cross-boundary.falling-blocks", true),
+                config.getBoolean("protection.cross-boundary.portals", true));
     }
 
     private static Plots plots(HoconConfig config) {
