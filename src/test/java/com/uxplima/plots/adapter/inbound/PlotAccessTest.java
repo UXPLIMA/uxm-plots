@@ -14,13 +14,10 @@ import org.bukkit.World;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
-import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.TrustGrade;
-import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
-import com.uxplima.plots.domain.world.WorldLayer;
-import com.uxplima.plots.domain.world.WorldLayers;
+import com.uxplima.plots.testing.Worlds;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,16 +40,7 @@ final class PlotAccessTest {
 
     private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
 
-    private static final PlotWorldSpec SPEC = new PlotWorldSpec(
-            "creative",
-            PlotGrid.of(8, 2),
-            new WorldLayers(-64, List.of(new WorldLayer("BEDROCK", 1), new WorldLayer("GRASS_BLOCK", 1))),
-            new PlotWalls("SMOOTH_STONE", "STONE_SLAB", "BRICK_SLAB"),
-            "SMOOTH_STONE_SLAB",
-            "PLAINS",
-            0,
-            java.util.Map.of(),
-            java.util.Set.of());
+    private static final PlotWorldSpec SPEC = Worlds.small("creative");
 
     private ServerMock server;
     private World creative;
@@ -193,7 +181,9 @@ final class PlotAccessTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                new PluginSettings.CrossBoundary(true, true, true, true, true, true, true, true));
+                new PluginSettings.CrossBoundary(true, true, true, true, true, true, true, true),
+                new PluginSettings.Redstone(true, 200, Duration.ofSeconds(30L)),
+                List.of());
     }
 
     /** The one plot world this test runs. */

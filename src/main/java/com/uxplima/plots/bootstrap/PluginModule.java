@@ -18,6 +18,7 @@ import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
+import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
@@ -25,6 +26,8 @@ import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
+import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
+import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
@@ -109,6 +112,14 @@ final class PluginModule {
 
     /** Held so the doctor can say how many plots are loaded. */
     private @Nullable SqlPlotRepository plots;
+
+    /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
+    private @Nullable RedstoneLimiter redstone;
+
+    private com.uxplima.uxmlib.scheduler.@Nullable TaskHandle redstoneSweep;
+
+    /** How often the idle redstone counters are dropped. */
+    private static final java.time.Duration IDLE_SWEEP = java.time.Duration.ofMinutes(5L);
 
     private @Nullable Styler styler;
 
@@ -254,7 +265,26 @@ final class PluginModule {
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
-        plugin.getServer().getPluginManager().registerEvents(new WorldFlagListener(flagLookup), plugin);
+        RedstoneLimiter redstone =
+                new RedstoneLimiter(() -> settings.current().protection().redstone(), plugin.getSLF4JLogger());
+        this.redstone = redstone;
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(new WorldFlagListener(flagLookup, locations, redstone), plugin);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(new EntityLimitListener(locations, flagLookup, refusals), plugin);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new ForbiddenBlockListener(
+                                flagLookup,
+                                refusals,
+                                () -> settings.current().protection().forbiddenBlocks()),
+                        plugin);
+        // A counter per plot is dropped once that plot has gone quiet, so a server that has run for a
+        // month does not hold one for every plot anybody has ever wired.
+        this.redstoneSweep = scheduler.asyncTimer(IDLE_SWEEP, IDLE_SWEEP, handle -> redstone.forgetIdle());
         plugin.getServer().getPluginManager().registerEvents(new PlayerFlagListener(flagLookup), plugin);
         plugin.getServer()
                 .getPluginManager()
@@ -284,6 +314,10 @@ final class PluginModule {
                 PluginHealth.plots(() -> {
                     SqlPlotRepository held = plots;
                     return held == null ? 0 : held.size();
+                }),
+                PluginHealth.redstone(() -> {
+                    RedstoneLimiter counting = redstone;
+                    return counting == null ? 0 : counting.watching();
                 }));
     }
 
@@ -295,6 +329,10 @@ final class PluginModule {
      * not a task that runs while the server is already tearing the plugin down.
      */
     void shutdown() {
+        if (redstoneSweep != null) {
+            redstoneSweep.cancel();
+            redstoneSweep = null;
+        }
         if (saveTask != null) {
             saveTask.cancel();
             saveTask = null;

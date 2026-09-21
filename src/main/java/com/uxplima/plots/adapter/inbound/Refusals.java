@@ -45,6 +45,12 @@ public final class Refusals {
     /** The same, for the flags, which are their own piece of news and do not silence a refusal. */
     private final Map<UUID, Map<PlotFlag, Instant>> toldAboutFlags = new ConcurrentHashMap<>();
 
+    /** The news that is not a reason and not a flag, keyed by its own name. */
+    private final Map<UUID, Map<String, Instant>> toldAboutOther = new ConcurrentHashMap<>();
+
+    /** The key the "this plot is holding as much as it may" line is remembered under. */
+    private static final String FULL = "full";
+
     /** What turns a plot's owner id into a name, which the "this belongs to" line needs. */
     @FunctionalInterface
     public interface PlayerNamesOfPlots {
@@ -104,10 +110,33 @@ public final class Refusals {
         messages.send(player, Keys.REFUSED_FLAG_OFF, Text.placeholder("flag", flag.key()));
     }
 
+    /**
+     * Say that the plot is holding as many things as it may.
+     *
+     * <p>Its own cooldown key, so it neither silences a refusal nor is silenced by one: a player placing a
+     * row of minecarts and hitting the cap wants to know why the row stopped.
+     */
+    public void sayPlotIsFull(Player player) {
+        Objects.requireNonNull(player, "player");
+        if (due(toldAboutOther.computeIfAbsent(player.getUniqueId(), key -> new ConcurrentHashMap<>()), FULL)) {
+            messages.send(player, Keys.REFUSED_PLOT_FULL);
+        }
+    }
+
+    /** Say that a block is not one this server lets anybody put down. */
+    public void sayBlockIsForbidden(Player player, String block) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(block, "block");
+        if (due(toldAboutOther.computeIfAbsent(player.getUniqueId(), key -> new ConcurrentHashMap<>()), block)) {
+            messages.send(player, Keys.REFUSED_FORBIDDEN_BLOCK, Text.placeholder("block", block));
+        }
+    }
+
     /** Forget a player, which a quit does, so the maps never outgrow who is online. */
     public void forget(UUID player) {
         told.remove(player);
         toldAboutFlags.remove(player);
+        toldAboutOther.remove(player);
     }
 
     private void sendOwnLine(Player player, PlotAccess.Decision decision) {

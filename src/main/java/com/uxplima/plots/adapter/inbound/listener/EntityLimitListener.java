@@ -1,0 +1,126 @@
+package com.uxplima.plots.adapter.inbound.listener;
+
+import java.util.Objects;
+import java.util.Optional;
+
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.hanging.HangingPlaceEvent;
+
+import com.uxplima.plots.adapter.inbound.PlotEntities;
+import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
+import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.domain.PlotBounds;
+import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * How many entities a plot may hold.
+ *
+ * <p>Nobody builds a lag machine out of blocks. They build it out of four hundred minecarts, and the server
+ * dies quietly a week later with nothing in the log to say which plot did it. This is the layer that stops
+ * that, and it is the one every product in this market either leaves out or adds after the first outage.
+ *
+ * <p>The count is taken only when something is about to appear, which is rare, and never on a tick. A world
+ * that limits nothing skips the count entirely, so a server that does not want this pays nothing for it.
+ *
+ * <p>A player who caused it is told. A mob that appeared on its own is not, because there is nobody to tell
+ * and a plot full of cows is the owner's business.
+ */
+public final class EntityLimitListener implements Listener {
+
+    private final PlotLocations where;
+    private final PlotFlagLookup lookup;
+    private final Refusals refusals;
+
+    public EntityLimitListener(PlotLocations where, PlotFlagLookup lookup, Refusals refusals) {
+        this.where = Objects.requireNonNull(where, "where");
+        this.lookup = Objects.requireNonNull(lookup, "lookup");
+        this.refusals = Objects.requireNonNull(refusals, "refusals");
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent event) {
+        if (isFull(event.getLocation(), event.getEntityType())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** A boat, a minecart, an armour stand or an end crystal: everything a player puts down by hand. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlace(EntityPlaceEvent event) {
+        if (!isFull(event.getEntity().getLocation(), event.getEntity().getType())) {
+            return;
+        }
+        event.setCancelled(true);
+        tell(event.getPlayer());
+    }
+
+    /** A painting or an item frame, which arrives as its own event. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHangingPlace(HangingPlaceEvent event) {
+        Entity hanging = event.getEntity();
+        if (!isFull(hanging.getLocation(), hanging.getType())) {
+            return;
+        }
+        event.setCancelled(true);
+        tell(event.getPlayer());
+    }
+
+    private void tell(@Nullable Player player) {
+        if (player != null) {
+            refusals.sayPlotIsFull(player);
+        }
+    }
+
+    /**
+     * Whether one more of this kind would be one too many.
+     *
+     * <p>Two questions in one: the cap for this kind, and the ceiling over everything. Both are asked only
+     * when the world sets one, and the per type count is taken first because it is the one an operator
+     * usually sets and the one that usually answers.
+     */
+    private boolean isFull(Location at, EntityType type) {
+        Optional<PlotWorldSpec> world = lookup.worldAt(at);
+        if (world.isEmpty()) {
+            return false;
+        }
+        EntityLimits limits = world.get().entities();
+        if (!limits.limitsAnything()) {
+            return false;
+        }
+        Optional<PlotBounds> bounds = boundsOf(at, world.get());
+        if (bounds.isEmpty()) {
+            return false;
+        }
+        @Nullable World in = at.getWorld();
+        if (in == null) {
+            return false;
+        }
+        int perType = limits.forType(type.name());
+        if (perType > 0 && PlotEntities.countOfType(in, bounds.get(), type) >= perType) {
+            return true;
+        }
+        return limits.total() > 0 && PlotEntities.countAll(in, bounds.get()) >= limits.total();
+    }
+
+    /**
+     * The plot's own square, or empty when this is a road.
+     *
+     * <p>A road is not limited. Nothing is meant to stand there anyway, and an entity that wandered onto one
+     * belongs to whoever let it out rather than to the road.
+     */
+    private Optional<PlotBounds> boundsOf(Location at, PlotWorldSpec world) {
+        return where.plotAt(at).map(plot -> world.grid().bounds(plot.coordinates()));
+    }
+}

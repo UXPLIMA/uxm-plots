@@ -2,6 +2,7 @@ package com.uxplima.plots.adapter.inbound.listener;
 
 import java.util.Objects;
 
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -21,6 +22,8 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
+import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.domain.PlotFlag;
 
 /**
@@ -40,16 +43,29 @@ import com.uxplima.plots.domain.PlotFlag;
 public final class WorldFlagListener implements Listener {
 
     private final PlotFlagLookup flags;
+    private final PlotLocations where;
+    private final RedstoneLimiter redstone;
 
-    public WorldFlagListener(PlotFlagLookup flags) {
+    public WorldFlagListener(PlotFlagLookup flags, PlotLocations where, RedstoneLimiter redstone) {
         this.flags = Objects.requireNonNull(flags, "flags");
+        this.where = Objects.requireNonNull(where, "where");
+        this.redstone = Objects.requireNonNull(redstone, "redstone");
     }
 
+    /**
+     * Redstone, which two things can stop: the owner's switch and the rate.
+     *
+     * <p>A redstone event cannot be cancelled. It is told what the new current is, so the way to switch
+     * redstone off is to answer that nothing changed.
+     */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onRedstone(BlockRedstoneEvent event) {
-        if (flags.isOff(event.getBlock().getLocation(), PlotFlag.REDSTONE)) {
-            // A redstone event cannot be cancelled: it is told what the new current is, so the way to
-            // switch redstone off is to answer that nothing changed.
+        Location at = event.getBlock().getLocation();
+        if (flags.isOff(at, PlotFlag.REDSTONE)) {
+            event.setNewCurrent(event.getOldCurrent());
+            return;
+        }
+        if (where.plotAt(at).map(plot -> !redstone.allow(plot)).orElse(false)) {
             event.setNewCurrent(event.getOldCurrent());
         }
     }

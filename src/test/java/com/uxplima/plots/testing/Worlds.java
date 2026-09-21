@@ -1,0 +1,70 @@
+package com.uxplima.plots.testing;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.PlotWalls;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.WorldLayer;
+import com.uxplima.plots.domain.world.WorldLayers;
+
+/**
+ * A plot world for a test, named by the two things a test usually cares about.
+ *
+ * <p>It is here because {@code PlotWorldSpec} grows. Every field added to it used to break five test files
+ * that each spelled the whole record out, and a test that has to be edited because a field it does not
+ * care about was added is a test nobody keeps up to date. One builder, one edit.
+ */
+public final class Worlds {
+
+    private Worlds() {}
+
+    /** A plot of eight with a road of two, small enough that every coordinate can be counted by hand. */
+    public static PlotWorldSpec small(String name) {
+        return of(name, PlotGrid.of(8, 2), Map.of(), Set.of(), EntityLimits.none());
+    }
+
+    /** A world of the size a real one would be. */
+    public static PlotWorldSpec of(String name) {
+        return of(name, PlotGrid.of(32, 4), Map.of(), Set.of(), EntityLimits.none());
+    }
+
+    /** The same, with its own flag defaults and locks. */
+    public static PlotWorldSpec withFlags(String name, Map<PlotFlag, Boolean> defaults, Set<PlotFlag> locked) {
+        return of(name, PlotGrid.of(32, 4), defaults, locked, EntityLimits.none());
+    }
+
+    /** The same, with a cap on what may stand on a plot. */
+    public static PlotWorldSpec withEntityLimits(String name, EntityLimits limits) {
+        return of(name, PlotGrid.of(32, 4), Map.of(), Set.of(), limits);
+    }
+
+    /** Everything a world is, for the test that needs to name all of it. */
+    public static PlotWorldSpec of(
+            String name,
+            PlotGrid grid,
+            Map<PlotFlag, Boolean> flagDefaults,
+            Set<PlotFlag> lockedFlags,
+            EntityLimits entities) {
+        return new PlotWorldSpec(
+                name,
+                grid,
+                new WorldLayers(
+                        -64,
+                        List.of(
+                                new WorldLayer("BEDROCK", 1),
+                                new WorldLayer("DIRT", 2),
+                                new WorldLayer("GRASS_BLOCK", 1))),
+                new PlotWalls("SMOOTH_STONE", "STONE_SLAB", "BRICK_SLAB"),
+                "SMOOTH_STONE_SLAB",
+                "PLAINS",
+                0,
+                flagDefaults,
+                lockedFlags,
+                entities);
+    }
+}

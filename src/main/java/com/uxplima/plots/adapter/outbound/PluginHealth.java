@@ -81,6 +81,17 @@ public final class PluginHealth {
         return check("plots", () -> HealthResult.ok(loaded.getAsInt() + " claimed and loaded"));
     }
 
+    /**
+     * How many plots the redstone counter is watching.
+     *
+     * <p>It reads as a number rather than as a fault, because there is no wrong answer: it is the plots
+     * that have changed a redstone block lately. It is here because an operator hunting a slow server has
+     * no other way to see that this plugin is counting at all.
+     */
+    public static HealthCheck redstone(IntSupplier watching) {
+        return check("redstone", () -> HealthResult.ok(watching.getAsInt() + " plots being counted"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

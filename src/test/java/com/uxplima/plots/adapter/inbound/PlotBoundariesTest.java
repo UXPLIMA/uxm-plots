@@ -9,11 +9,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 import com.uxplima.plots.application.port.PlotWorlds;
-import com.uxplima.plots.domain.PlotGrid;
-import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
-import com.uxplima.plots.domain.world.WorldLayer;
-import com.uxplima.plots.domain.world.WorldLayers;
+import com.uxplima.plots.testing.Worlds;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,16 +26,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
  */
 final class PlotBoundariesTest {
 
-    private static final PlotWorldSpec SPEC = new PlotWorldSpec(
-            "creative",
-            PlotGrid.of(8, 2),
-            new WorldLayers(-64, List.of(new WorldLayer("BEDROCK", 1), new WorldLayer("GRASS_BLOCK", 1))),
-            new PlotWalls("SMOOTH_STONE", "STONE_SLAB", "BRICK_SLAB"),
-            "SMOOTH_STONE_SLAB",
-            "PLAINS",
-            0,
-            java.util.Map.of(),
-            java.util.Set.of());
+    private static final PlotWorldSpec SPEC = Worlds.small("creative");
 
     private ServerMock server;
     private World creative;

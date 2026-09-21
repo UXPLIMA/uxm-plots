@@ -3,16 +3,13 @@ package com.uxplima.plots.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
-import com.uxplima.plots.domain.world.WorldLayer;
-import com.uxplima.plots.domain.world.WorldLayers;
+import com.uxplima.plots.testing.Worlds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -119,15 +116,6 @@ final class PlotFlagsTest {
     }
 
     private static PlotWorldSpec world(Map<PlotFlag, Boolean> defaults, Set<PlotFlag> locked) {
-        return new PlotWorldSpec(
-                "creative",
-                PlotGrid.of(32, 4),
-                new WorldLayers(-64, List.of(new WorldLayer("BEDROCK", 1), new WorldLayer("GRASS_BLOCK", 1))),
-                new PlotWalls("SMOOTH_STONE", "STONE_SLAB", "BRICK_SLAB"),
-                "SMOOTH_STONE_SLAB",
-                "PLAINS",
-                0,
-                defaults,
-                locked);
+        return Worlds.withFlags("creative", defaults, locked);
     }
 }

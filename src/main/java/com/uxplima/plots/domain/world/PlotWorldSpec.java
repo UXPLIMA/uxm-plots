@@ -32,6 +32,7 @@ import org.jspecify.annotations.NullMarked;
  *     disagrees with
  * @param lockedFlags the flags a plot may not change in this world, which is how an operator keeps a rule
  *     the whole world has to follow
+ * @param entities how many entities one plot here may hold
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -43,11 +44,13 @@ public record PlotWorldSpec(
         String biome,
         int maxPlotsPerPlayer,
         Map<PlotFlag, Boolean> flagDefaults,
-        Set<PlotFlag> lockedFlags) {
+        Set<PlotFlag> lockedFlags,
+        EntityLimits entities) {
 
     public PlotWorldSpec {
         Objects.requireNonNull(flagDefaults, "flagDefaults");
         Objects.requireNonNull(lockedFlags, "lockedFlags");
+        Objects.requireNonNull(entities, "entities");
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");

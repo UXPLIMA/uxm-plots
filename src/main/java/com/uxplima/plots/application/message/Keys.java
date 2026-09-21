@@ -99,6 +99,9 @@ public enum Keys implements MessageKey {
     REFUSED_NOT_TRUSTED("refused.not-trusted", "<etag:'ERROR'> <body>This plot belongs to <value><owner><body>."),
     REFUSED_BANNED("refused.banned", "<etag:'ERROR'> <body>You are not welcome on this plot."),
     REFUSED_FLAG_OFF("refused.flag-off", "<etag:'ERROR'> <body><value><flag><body> is off on this plot."),
+    REFUSED_PLOT_FULL("refused.plot-full", "<etag:'ERROR'> <body>This plot is holding as many things as it may."),
+    REFUSED_FORBIDDEN_BLOCK(
+            "refused.forbidden-block", "<etag:'ERROR'> <body><value><block><body> cannot be placed here."),
 
     PLOT_UNKNOWN_GRADE(
             "plot.unknown-grade",

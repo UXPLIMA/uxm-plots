@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.WorldLayer;
@@ -121,7 +122,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     root.node("biome").getString("PLAINS"),
                     root.node("max-plots-per-player").getInt(0),
                     flagDefaults(root),
-                    lockedFlags(root)));
+                    lockedFlags(root),
+                    entities(root)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
@@ -188,6 +190,23 @@ public final class PlotWorldFiles implements PlotWorlds {
                             () -> problems.accept("there is no flag called \"" + name + "\""));
         }
         return defaults;
+    }
+
+    /**
+     * How many entities one plot here may hold.
+     *
+     * <p>A world that names nothing gets no limit. That is the right default for an upgrade: a server that
+     * has been running without caps does not suddenly start killing what players built.
+     */
+    private static EntityLimits entities(ConfigurationNode root) {
+        ConfigurationNode node = root.node("entities");
+        Map<String, Integer> perType = new LinkedHashMap<>();
+        for (Map.Entry<Object, ? extends ConfigurationNode> named :
+                node.node("per-type").childrenMap().entrySet()) {
+            perType.put(String.valueOf(named.getKey()), named.getValue().getInt(0));
+        }
+        return new EntityLimits(
+                node.node("default").getInt(0), node.node("total").getInt(0), perType);
     }
 
     /** The flags a plot in this world may not change. */

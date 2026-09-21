@@ -29,7 +29,8 @@ final class PlotTerrainTest {
             "PLAINS",
             0,
             java.util.Map.of(),
-            java.util.Set.of());
+            java.util.Set.of(),
+            EntityLimits.none());
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 

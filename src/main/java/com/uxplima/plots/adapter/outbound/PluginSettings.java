@@ -148,10 +148,14 @@ public final class PluginSettings {
             List<String> onUnclaimed,
             List<String> onNotTrusted,
             List<String> onBanned,
-            CrossBoundary crossBoundary) {
+            CrossBoundary crossBoundary,
+            Redstone redstone,
+            List<String> forbiddenBlocks) {
 
         public Protection {
             Objects.requireNonNull(crossBoundary, "crossBoundary");
+            Objects.requireNonNull(redstone, "redstone");
+            forbiddenBlocks = List.copyOf(forbiddenBlocks);
             Objects.requireNonNull(refusalCooldown, "refusalCooldown");
             if (refusalCooldown.isNegative()) {
                 throw new IllegalArgumentException("protection.refusal-cooldown cannot be negative");
@@ -189,6 +193,31 @@ public final class PluginSettings {
             boolean treeGrowth,
             boolean fallingBlocks,
             boolean portals) {}
+
+    /**
+     * The rate a plot's redstone may run at before this plugin switches it off.
+     *
+     * <p>A lag machine is a redstone clock nobody meant to leave running, and it is invisible until the
+     * server is already struggling. Counting the changes per plot and pausing the plot that is causing them
+     * costs one counter and finds the plot by name, which is the part an operator cannot do for themselves.
+     *
+     * @param enabled whether to count at all
+     * @param changesPerSecond how many redstone changes one plot may cause in a second
+     * @param pause how long that plot's redstone stays off once it has gone over
+     */
+    public record Redstone(boolean enabled, int changesPerSecond, Duration pause) {
+
+        public Redstone {
+            Objects.requireNonNull(pause, "pause");
+            if (changesPerSecond < 1) {
+                throw new IllegalArgumentException(
+                        "protection.redstone.changes-per-second must be at least 1, got: " + changesPerSecond);
+            }
+            if (pause.isNegative()) {
+                throw new IllegalArgumentException("protection.redstone.pause cannot be negative");
+            }
+        }
+    }
 
     private final Path file;
 
@@ -259,7 +288,9 @@ public final class PluginSettings {
                 config.getList("protection.refusals.unclaimed", String.class),
                 config.getList("protection.refusals.not-trusted", String.class),
                 config.getList("protection.refusals.banned", String.class),
-                crossBoundary(config));
+                crossBoundary(config),
+                redstone(config),
+                config.getList("protection.forbidden-blocks", String.class));
     }
 
     private static CrossBoundary crossBoundary(HoconConfig config) {
@@ -272,6 +303,13 @@ public final class PluginSettings {
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
+    }
+
+    private static Redstone redstone(HoconConfig config) {
+        return new Redstone(
+                config.getBoolean("protection.redstone.enabled", true),
+                config.getInt("protection.redstone.changes-per-second", 200),
+                Duration.ofSeconds(config.getLong("protection.redstone.pause-seconds", 30L)));
     }
 
     private static Plots plots(HoconConfig config) {
