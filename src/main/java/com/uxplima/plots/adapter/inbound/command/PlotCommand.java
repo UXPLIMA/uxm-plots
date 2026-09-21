@@ -1,6 +1,5 @@
 package com.uxplima.plots.adapter.inbound.command;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,11 +11,9 @@ import org.bukkit.entity.Player;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
-import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
-import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
@@ -33,8 +30,6 @@ import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
-import com.uxplima.plots.domain.Plot;
-import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
@@ -61,8 +56,9 @@ import org.jspecify.annotations.Nullable;
  * <p>An adapter translates: it turns a command into a call on a use case and turns the outcome back into a
  * message. It holds no rule of its own, which is why every rule below it can be proved without a server.
  *
- * <p>The sentences live in {@link PlotReplies} rather than here. This class is a list of verbs and that one
- * is a list of sentences, and holding both made the verbs impossible to find.
+ * <p>The sentences live in {@link PlotReplies} and the four ways of reaching a plot live in
+ * {@link PlotTravel}. This class is a list of verbs, and holding the sentences and the machinery as well
+ * made the verbs impossible to find.
  *
  * <p>The label is the default and not the truth. An operator renames, aliases or disables it in
  * {@code commands.conf}, and nothing in this class changes.
@@ -84,12 +80,12 @@ public final class PlotCommand {
     private final PlotReplies replies;
     private final Scheduler scheduler;
     private final PlayerDirectory names;
-    private final PlotTeleports teleports;
     private final PlotWorlds worlds;
     private final Verbs verbs;
     private final PlotOperations operations;
     private final Confirmations confirmations;
     private final PlotSnapshots snapshots;
+    private final PlotTravel travel;
 
     /**
      * The use cases this command drives.
@@ -133,12 +129,12 @@ public final class PlotCommand {
             PlotReplies replies,
             Scheduler scheduler,
             PlayerDirectory names,
-            PlotTeleports teleports,
             PlotWorlds worlds,
             Verbs verbs,
             PlotOperations operations,
             Confirmations confirmations,
-            PlotSnapshots snapshots) {
+            PlotSnapshots snapshots,
+            PlotTravel travel) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -147,12 +143,12 @@ public final class PlotCommand {
         this.replies = Objects.requireNonNull(replies, "replies");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.names = Objects.requireNonNull(names, "names");
-        this.teleports = Objects.requireNonNull(teleports, "teleports");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.confirmations = Objects.requireNonNull(confirmations, "confirmations");
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
+        this.travel = Objects.requireNonNull(travel, "travel");
     }
 
     /**
@@ -180,7 +176,7 @@ public final class PlotCommand {
             return;
         }
         PlotWorldSpec spec = world.get();
-        searchAndClaim(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
+        travel.claimNearest(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
     }
 
     /** Take the plot you are standing on. */
@@ -386,7 +382,8 @@ public final class PlotCommand {
     @PlayerOnly
     public void home(Sender sender, @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
         Player player = player(sender);
-        scheduler.async(() -> pick(player, plots.ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
+        scheduler.async(() ->
+                travel.goToNumbered(player, plots.ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
     }
 
     /** Go to a plot by its id, such as creative:-3;5. */
@@ -400,7 +397,7 @@ public final class PlotCommand {
             messages.send(player, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
             return;
         }
-        scheduler.async(() -> send(player, parsed.get()));
+        scheduler.async(() -> travel.goToPlot(player, parsed.get()));
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */
@@ -418,87 +415,12 @@ public final class PlotCommand {
                 messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
                 return;
             }
-            pick(player, plots.ownedBy(found.get()), number, Keys.PLOT_THEY_HAVE_NONE, Text.placeholder("name", who));
-        });
-    }
-
-    /** The half of the auto claim that reads the storage, which is the half that belongs on the async lane. */
-    private void searchAndClaim(Player player, PlotWorldSpec spec, PlotCoordinates from) {
-        scheduler.async(() -> {
-            Optional<PlotId> found = verbs.free()
-                    .nearest(spec.world(), from, settings.current().plots().autoSearchRings());
-            if (found.isEmpty()) {
-                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
-                return;
-            }
-            PlotId id = found.get();
-            ClaimPlot.Outcome outcome = verbs.claim().run(player.getUniqueId(), id);
-            if (outcome instanceof ClaimPlot.Outcome.AlreadyClaimed) {
-                // Somebody took it between the search and the claim. Saying every plot nearby is taken is
-                // the honest answer: the search is not a reservation and promising otherwise would need one.
-                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
-                return;
-            }
-            replies.claimed(player, outcome);
-            if (outcome instanceof ClaimPlot.Outcome.Claimed) {
-                goTo(player, spec, id);
-            }
-        });
-    }
-
-    /** One of somebody's plots by its number in their list, or the reason there is none. */
-    private void pick(Player player, List<Plot> theirs, int number, Keys whenEmpty, TagResolver... about) {
-        if (theirs.isEmpty()) {
-            messages.send(player, whenEmpty, about);
-            return;
-        }
-        if (number < 1 || number > theirs.size()) {
-            messages.send(
+            travel.goToNumbered(
                     player,
-                    Keys.PLOT_NO_SUCH_PLOT_OF_YOURS,
-                    Text.placeholder("count", String.valueOf(theirs.size())),
-                    Text.placeholder("index", String.valueOf(number)));
-            return;
-        }
-        send(player, theirs.get(number - 1).id());
-    }
-
-    /**
-     * Send a player to a plot, unless that plot has banned them.
-     *
-     * <p>The ban is checked here rather than in the teleport, because the teleport is a mechanism and being
-     * unwelcome is a rule. An owner who has banned somebody expects the ban to keep them off the plot and
-     * not merely to stop them building on it.
-     */
-    private void send(Player player, PlotId id) {
-        Optional<Plot> held = plots.find(id);
-        if (held.isPresent() && held.get().isBanned(player.getUniqueId())) {
-            messages.send(player, Keys.PLOT_BANNED_FROM_IT);
-            return;
-        }
-        Optional<PlotWorldSpec> world = worlds.find(id.world());
-        if (world.isEmpty()) {
-            messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
-            return;
-        }
-        goTo(player, world.get(), id);
-    }
-
-    /**
-     * The teleport itself, which says whether it worked.
-     *
-     * <p>Both endings are answered inside the handler, the refusal and the exception alike, so the future
-     * this hands back carries nothing anybody could act on. That is why it is dropped here and nowhere
-     * else: a future dropped without a handler would swallow the reason the teleport failed.
-     */
-    @SuppressWarnings("FutureReturnValueIgnored")
-    private void goTo(Player player, PlotWorldSpec spec, PlotId id) {
-        teleports.send(player, spec, id).whenComplete((arrived, failure) -> {
-            if (failure != null || !Boolean.TRUE.equals(arrived)) {
-                messages.send(player, Keys.PLOT_TELEPORT_FAILED);
-                return;
-            }
-            messages.send(player, Keys.PLOT_TELEPORTED, Text.placeholder("plot", id.toString()));
+                    plots.ownedBy(found.get()),
+                    number,
+                    Keys.PLOT_THEY_HAVE_NONE,
+                    Text.placeholder("name", who));
         });
     }
 

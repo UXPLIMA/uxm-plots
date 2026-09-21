@@ -26,6 +26,7 @@ import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
+import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
@@ -185,21 +186,24 @@ final class PluginModule {
             PlotLimits limits,
             PlayerDirectory directory,
             PlotLocations locations) {
+        PlotReplies replies = new PlotReplies(messages, directory);
+        PlotTeleports teleports = new PlotTeleports(plugin.getServer());
+        ClaimPlot claim = new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC());
+        FindFreePlot free = new FindFreePlot(repository);
         return new PlotCommand(
                 messages,
                 choices,
                 settings,
                 locations,
                 repository,
-                new PlotReplies(messages, directory),
+                replies,
                 scheduler,
                 directory,
-                new PlotTeleports(plugin.getServer()),
                 worlds,
                 new PlotCommand.Verbs(
-                        new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC()),
+                        claim,
                         new AbandonPlot(repository),
-                        new FindFreePlot(repository),
+                        free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
                         new BanFromPlot(repository),
@@ -216,7 +220,8 @@ final class PluginModule {
                         messages,
                         () -> settings.current().snapshots(),
                         java.time.Clock.systemUTC(),
-                        plugin.getSLF4JLogger()));
+                        plugin.getSLF4JLogger()),
+                new PlotTravel(messages, scheduler, repository, worlds, teleports, settings, free, claim, replies));
     }
 
     /**

@@ -1,0 +1,156 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.bukkit.entity.Player;
+
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+
+import com.uxplima.plots.adapter.inbound.PlotTeleports;
+import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.FindFreePlot;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotCoordinates;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * Getting a player to a plot.
+ *
+ * <p>Four of this plugin's verbs are the same thing with a different way of naming the plot: take the
+ * nearest free one and stand on it, go to one of mine, go to that id, go to one of theirs. They share a
+ * refusal for a plot that has banned the player, a refusal for a world that has gone, and one teleport, and
+ * holding them in the command class left the verbs buried in the machinery.
+ *
+ * <p>Everything here runs on the async lane, because every one of them reads the storage first. The
+ * teleport itself hands the work back to the regions that own the blocks.
+ */
+@NullMarked
+public final class PlotTravel {
+
+    private final Messages messages;
+    private final Scheduler scheduler;
+    private final PlotRepository plots;
+    private final PlotWorlds worlds;
+    private final PlotTeleports teleports;
+    private final PluginSettings settings;
+    private final FindFreePlot free;
+    private final ClaimPlot claim;
+    private final PlotReplies replies;
+
+    public PlotTravel(
+            Messages messages,
+            Scheduler scheduler,
+            PlotRepository plots,
+            PlotWorlds worlds,
+            PlotTeleports teleports,
+            PluginSettings settings,
+            FindFreePlot free,
+            ClaimPlot claim,
+            PlotReplies replies) {
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.plots = Objects.requireNonNull(plots, "plots");
+        this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.teleports = Objects.requireNonNull(teleports, "teleports");
+        this.settings = Objects.requireNonNull(settings, "settings");
+        this.free = Objects.requireNonNull(free, "free");
+        this.claim = Objects.requireNonNull(claim, "claim");
+        this.replies = Objects.requireNonNull(replies, "replies");
+    }
+
+    /**
+     * Find the nearest free plot, take it, and go there.
+     *
+     * <p>The starting point is read on the caller's thread, because where a player is belongs to the region
+     * ticking them. Everything from the search on reads the storage and belongs on the async lane.
+     */
+    public void claimNearest(Player player, PlotWorldSpec spec, PlotCoordinates from) {
+        scheduler.async(() -> {
+            Optional<PlotId> found =
+                    free.nearest(spec.world(), from, settings.current().plots().autoSearchRings());
+            if (found.isEmpty()) {
+                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
+                return;
+            }
+            PlotId id = found.get();
+            ClaimPlot.Outcome outcome = claim.run(player.getUniqueId(), id);
+            if (outcome instanceof ClaimPlot.Outcome.AlreadyClaimed) {
+                // Somebody took it between the search and the claim. Saying every plot nearby is taken is
+                // the honest answer: the search is not a reservation and promising otherwise would need one.
+                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
+                return;
+            }
+            replies.claimed(player, outcome);
+            if (outcome instanceof ClaimPlot.Outcome.Claimed) {
+                goTo(player, spec, id);
+            }
+        });
+    }
+
+    /** Go to the numbered plot in a list, or say why there is none. */
+    public void goToNumbered(Player player, List<Plot> theirs, int number, Keys whenEmpty, TagResolver... about) {
+        if (theirs.isEmpty()) {
+            messages.send(player, whenEmpty, about);
+            return;
+        }
+        if (number < 1 || number > theirs.size()) {
+            messages.send(
+                    player,
+                    Keys.PLOT_NO_SUCH_PLOT_OF_YOURS,
+                    Text.placeholder("count", String.valueOf(theirs.size())),
+                    Text.placeholder("index", String.valueOf(number)));
+            return;
+        }
+        goToPlot(player, theirs.get(number - 1).id());
+    }
+
+    /**
+     * Send a player to a plot, unless that plot has banned them.
+     *
+     * <p>The ban is checked here rather than in the teleport, because the teleport is a mechanism and being
+     * unwelcome is a rule. An owner who has banned somebody expects the ban to keep them off the plot and
+     * not merely to stop them building on it.
+     */
+    public void goToPlot(Player player, PlotId id) {
+        Optional<Plot> held = plots.find(id);
+        if (held.isPresent() && held.get().isBanned(player.getUniqueId())) {
+            messages.send(player, Keys.PLOT_BANNED_FROM_IT);
+            return;
+        }
+        Optional<PlotWorldSpec> world = worlds.find(id.world());
+        if (world.isEmpty()) {
+            messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            return;
+        }
+        goTo(player, world.get(), id);
+    }
+
+    /**
+     * The teleport itself, which says whether it worked.
+     *
+     * <p>Both endings are answered inside the handler, the refusal and the exception alike, so the future
+     * this hands back carries nothing anybody could act on. That is why it is dropped here and nowhere
+     * else: a future dropped without a handler would swallow the reason the teleport failed.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void goTo(Player player, PlotWorldSpec spec, PlotId id) {
+        teleports.send(player, spec, id).whenComplete((arrived, failure) -> {
+            if (failure != null || !Boolean.TRUE.equals(arrived)) {
+                messages.send(player, Keys.PLOT_TELEPORT_FAILED);
+                return;
+            }
+            messages.send(player, Keys.PLOT_TELEPORTED, Text.placeholder("plot", id.toString()));
+        });
+    }
+}
