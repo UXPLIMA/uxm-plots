@@ -14,15 +14,12 @@ import java.util.Set;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
-import com.uxplima.plots.adapter.inbound.command.ExampleCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
+import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
-import com.uxplima.plots.adapter.outbound.InMemoryExampleRepository;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
-import com.uxplima.plots.application.CreateExample;
 import com.uxplima.plots.application.message.Keys;
-import com.uxplima.plots.application.port.ExampleRepository;
 import com.uxplima.uxmlib.command.annotation.AnnotatedCommands;
 import com.uxplima.uxmlib.command.annotation.CommandMessages;
 import com.uxplima.uxmlib.command.annotation.ConfiguredCommands;
@@ -111,16 +108,12 @@ final class PluginModule {
         LanguageChoices choices = new LanguageChoices(
                 this::foundLocales, resolver, settings.current().language());
 
-        ExampleRepository repository = new InMemoryExampleRepository();
-        CreateExample createExample =
-                new CreateExample(repository, settings.current().exampleLimit());
-
         plugin.getServer().getPluginManager().registerEvents(new LanguageListener(resolver), plugin);
         // The store answers from memory and owes the disk a write. The write happens here, on a timer and
         // once more at shutdown, so a busy server never touches the disk on the thread that draws a message.
         this.saveTask = scheduler.asyncTimer(SAVE_PERIOD, SAVE_PERIOD, handle -> saveChoices());
 
-        registerCommands(scheduler, messages, choices, createExample, repository);
+        registerCommands(scheduler, messages, choices);
     }
 
     /**
@@ -130,7 +123,8 @@ final class PluginModule {
      * says so. Every check is read only, which is why the branch runs the whole list on the lane.
      */
     private java.util.List<com.uxplima.uxmlib.health.HealthCheck> healthChecks() {
-        return java.util.List.of(PluginHealth.content(() -> settings.current().exampleLimit()));
+        return java.util.List.of(
+                PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()));
     }
 
     /**
@@ -167,12 +161,7 @@ final class PluginModule {
         }
     }
 
-    private void registerCommands(
-            Scheduler scheduler,
-            Messages messages,
-            LanguageChoices choices,
-            CreateExample createExample,
-            ExampleRepository repository) {
+    private void registerCommands(Scheduler scheduler, Messages messages, LanguageChoices choices) {
         // commands.conf names every command. @FromConfig carries only a key, and this replacer
         // rewrites it into the @Command the DSL expects. A handler must never also declare
         // @Command: uxmLib keeps a declared annotation over a produced one, so the file would be
@@ -184,12 +173,8 @@ final class PluginModule {
                 .replacer(FromConfig.class, commands.replacer())
                 .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices));
 
-        if (commands.isEnabled(ExampleCommand.KEY, "example")) {
-            AnnotatedCommands.register(
-                    plugin,
-                    new ExampleCommand(createExample, repository, messages, choices, settings),
-                    resolvers,
-                    scheduler);
+        if (commands.isEnabled(PlotCommand.KEY, "plot")) {
+            AnnotatedCommands.register(plugin, new PlotCommand(messages, choices, settings), resolvers, scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(

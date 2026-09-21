@@ -47,7 +47,7 @@ final class PluginSettingsTest {
     @Test
     @DisplayName("a file with no language block follows the client in English")
     void defaultsWithoutTheBlock(@TempDir Path folder) throws IOException {
-        LanguageSettings language = settingsFrom(folder, "example { limit = 3 }\n");
+        LanguageSettings language = settingsFrom(folder, "plots { name-max-length = 32 }\n");
 
         assertThat(language.defaultLocale()).isEqualTo(Locale.ENGLISH);
         assertThat(language.followClient()).isTrue();

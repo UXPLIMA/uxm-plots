@@ -1,10 +1,8 @@
 package com.uxplima.plots.adapter.inbound.command;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.bukkit.entity.Player;
 
@@ -12,10 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
-import com.uxplima.plots.application.CreateExample;
 import com.uxplima.plots.application.message.Keys;
-import com.uxplima.plots.application.port.ExampleRepository;
-import com.uxplima.plots.domain.ExampleName;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.SuggestUsing;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
@@ -29,81 +24,28 @@ import com.uxplima.uxmlib.text.language.LanguageNames;
 import com.uxplima.uxmlib.text.message.Messages;
 
 /**
- * The inbound adapter for the example feature. An adapter translates: it turns a command into a call on a
- * use case, and it turns the outcome back into a message. It holds no rule of its own, which is why the
- * rules can be tested without a server.
+ * What a player types. Every verb a plot has hangs off this root.
  *
- * <p>The command name here is the default. An operator renames, aliases, or disables it in
+ * <p>An adapter translates: it turns a command into a call on a use case and turns the outcome back into a
+ * message. It holds no rule of its own, which is why every rule below it can be proved without a server.
+ *
+ * <p>The label is the default and not the truth. An operator renames, aliases or disables it in
  * {@code commands.conf}, and nothing in this class changes.
  */
-@FromConfig(value = ExampleCommand.KEY, fallbackName = "example", description = "Manage your examples")
-public final class ExampleCommand {
+@FromConfig(value = PlotCommand.KEY, fallbackName = "plot", description = "Claim and manage a plot")
+public final class PlotCommand {
 
     /** The key this command is named under in {@code commands.conf}. */
-    public static final String KEY = "example";
+    public static final String KEY = "plot";
 
-    private final CreateExample createExample;
-    private final ExampleRepository repository;
     private final Messages messages;
     private final LanguageChoices choices;
     private final PluginSettings settings;
 
-    public ExampleCommand(
-            CreateExample createExample,
-            ExampleRepository repository,
-            Messages messages,
-            LanguageChoices choices,
-            PluginSettings settings) {
-        this.createExample = Objects.requireNonNull(createExample, "createExample");
-        this.repository = Objects.requireNonNull(repository, "repository");
+    public PlotCommand(Messages messages, LanguageChoices choices, PluginSettings settings) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
-    }
-
-    @Subcommand("create")
-    @Permission("uxmplots.example.create")
-    @PlayerOnly
-    public void create(Sender sender, @Arg("name") String rawName) {
-        Player player = sender.player().orElseThrow();
-
-        ExampleName name;
-        try {
-            name = new ExampleName(rawName);
-        } catch (IllegalArgumentException invalidName) {
-            messages.send(player, Keys.INVALID_NAME);
-            return;
-        }
-
-        switch (createExample.run(player.getUniqueId(), name)) {
-            case CreateExample.Outcome.Created created ->
-                messages.send(
-                        player,
-                        Keys.EXAMPLE_CREATED,
-                        Text.placeholder("name", created.fact().name().value()));
-            case CreateExample.Outcome.AlreadyExists exists ->
-                messages.send(
-                        player,
-                        Keys.EXAMPLE_EXISTS,
-                        Text.placeholder("name", exists.name().value()));
-            case CreateExample.Outcome.LimitReached limit ->
-                messages.send(player, Keys.EXAMPLE_LIMIT, Text.placeholder("limit", String.valueOf(limit.limit())));
-        }
-    }
-
-    @Subcommand("list")
-    @Permission("uxmplots.example.list")
-    @PlayerOnly
-    public void list(Sender sender) {
-        Player player = sender.player().orElseThrow();
-        List<ExampleName> names = repository.findAll(player.getUniqueId());
-
-        if (names.isEmpty()) {
-            messages.send(player, Keys.EXAMPLE_LIST_EMPTY);
-            return;
-        }
-        String joined = names.stream().map(ExampleName::value).collect(Collectors.joining(", "));
-        messages.send(player, Keys.EXAMPLE_LIST, Text.placeholder("names", joined));
     }
 
     /**

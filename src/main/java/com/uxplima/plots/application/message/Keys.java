@@ -10,25 +10,16 @@ import com.uxplima.uxmlib.text.message.MessageKey;
  * {@code NoInlineTextTest} fails the build over one.
  */
 public enum Keys implements MessageKey {
-    USAGE("admin.usage", "<tag:'TEMPLATE'> <body>Add <value>help<body> after this command to see everything it does."),
-    VERSION("admin.version", "<tag:'TEMPLATE'> <body>uxmPlots <value><version>"),
-    RELOADED("admin.reloaded", "<tag:'TEMPLATE'> <body>The configuration is loaded again, in <value><ms><body> ms."),
+    USAGE("admin.usage", "<tag:'PLOTS'> <body>Add <value>help<body> after this command to see everything it does."),
+    VERSION("admin.version", "<tag:'PLOTS'> <body>uxmPlots <value><version>"),
+    RELOADED("admin.reloaded", "<tag:'PLOTS'> <body>The configuration is loaded again, in <value><ms><body> ms."),
     RELOAD_FAILED("admin.reload-failed", "<etag:'ERROR'> <body>The reload failed. The console holds the reason."),
 
-    INVALID_NAME(
-            "error.invalid-name", "<etag:'ERROR'> <body>A name holds lower-case letters, digits and hyphens only."),
-
-    EXAMPLE_CREATED("example.created", "<tag:'TEMPLATE'> <body><value><name><body> is created."),
-    EXAMPLE_EXISTS("example.exists", "<etag:'ERROR'> <body>You already have <value><name><body>."),
-    EXAMPLE_LIMIT("example.limit", "<etag:'ERROR'> <body>You have reached your limit of <value><limit><body>."),
-    EXAMPLE_LIST_EMPTY("example.list-empty", "<tag:'TEMPLATE'> <body>You have nothing yet."),
-    EXAMPLE_LIST("example.list", "<tag:'TEMPLATE'> <body>Yours: <value><names>"),
-
-    LANGUAGE_CURRENT("language.current", "<tag:'TEMPLATE'> <body>You read this in <value><language><body>."),
-    LANGUAGE_CHOICES("language.choices", "<tag:'TEMPLATE'> <body>You may read it in <value><languages><body>."),
-    LANGUAGE_CHANGED("language.changed", "<tag:'TEMPLATE'> <body>You now read this in <value><language><body>."),
-    LANGUAGE_ALREADY("language.already", "<tag:'TEMPLATE'> <body>You already read this in <value><language><body>."),
-    LANGUAGE_RESET("language.reset", "<tag:'TEMPLATE'> <body>Your language follows your client again."),
+    LANGUAGE_CURRENT("language.current", "<tag:'PLOTS'> <body>You read this in <value><language><body>."),
+    LANGUAGE_CHOICES("language.choices", "<tag:'PLOTS'> <body>You may read it in <value><languages><body>."),
+    LANGUAGE_CHANGED("language.changed", "<tag:'PLOTS'> <body>You now read this in <value><language><body>."),
+    LANGUAGE_ALREADY("language.already", "<tag:'PLOTS'> <body>You already read this in <value><language><body>."),
+    LANGUAGE_RESET("language.reset", "<tag:'PLOTS'> <body>Your language follows your client again."),
     LANGUAGE_SEPARATOR("language.separator", "<dim>, "),
     LANGUAGE_UNKNOWN(
             "language.unknown",
@@ -70,7 +61,7 @@ public enum Keys implements MessageKey {
     DOCTOR_OK("admin.doctor.ok", "<good>ok<body>  <value><check><body>: <subtext><said>"),
     DOCTOR_WARN("admin.doctor.warn", "<warn>warn<body>  <value><check><body>: <subtext><said>"),
     DOCTOR_FAIL("admin.doctor.fail", "<bad>fail<body>  <value><check><body>: <subtext><said>"),
-    DOCTOR_WELL("admin.doctor.well", "<tag:'TEMPLATE'> <body>Everything answered."),
+    DOCTOR_WELL("admin.doctor.well", "<tag:'PLOTS'> <body>Everything answered."),
     DOCTOR_UNWELL(
             "admin.doctor.unwell",
             "<etag:'ERROR'> <body>Something is wrong above. The console carries the whole of it.");

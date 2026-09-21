@@ -22,16 +22,20 @@ public final class PluginHealth {
     private PluginHealth() {}
 
     /**
-     * How much content was read.
+     * Whether {@code config.conf} was read into a snapshot at all.
      *
-     * <p>None is a failure rather than a warning: a plugin with nothing configured does nothing
+     * <p>It is the first thing to fail and the last thing anybody suspects. A file that did not parse
+     * leaves the plugin on its compiled defaults, which is a server running settings nobody wrote and no
+     * line anywhere saying so. The check reads one value out of the live snapshot rather than a flag, so
+     * it answers about the object the rest of the plugin is actually using.
      */
-    public static HealthCheck content(IntSupplier read) {
-        return check("content", () -> {
-            int count = read.getAsInt();
-            return count == 0
-                    ? HealthResult.fail("nothing was read: a plugin with nothing configured does nothing")
-                    : HealthResult.ok(count + " read");
+    public static HealthCheck configuration(IntSupplier nameMaxLength) {
+        return check("configuration", () -> {
+            int limit = nameMaxLength.getAsInt();
+            return limit < 1
+                    ? HealthResult.fail("the configuration did not read: a plot name may be " + limit
+                            + " characters long, which is not a length")
+                    : HealthResult.ok("read, and a plot name takes " + limit + " characters");
         });
     }
 

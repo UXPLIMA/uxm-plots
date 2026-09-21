@@ -1,0 +1,139 @@
+package com.uxplima.plots.domain;
+
+import java.util.Optional;
+
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * The arithmetic of a plot world: which plot covers a block, where a plot's corners are, and where a player
+ * lands when they are sent to one.
+ *
+ * <p>The layout is one square of plot followed by one strip of road, repeated in both directions. Plot
+ * (0, 0) covers the blocks from the origin to {@code plotSize - 1}, and the road that follows it covers the
+ * next {@code roadSize}. Every pair of neighbours therefore has exactly one road between them, on the
+ * negative side of the higher plot, and the pattern is the same on both sides of zero.
+ *
+ * <p>The origin is the operator's, because a world whose spawn lands in the middle of somebody's plot is a
+ * world where the first thing a new player sees is a build they may not touch. Shifting the origin moves the
+ * whole grid and changes nothing else.
+ *
+ * <p>This type is pure. It names no server class, it reads nothing and it holds no state, which is why every
+ * rule that depends on where a block is can be proved without a world.
+ *
+ * @param plotSize how many blocks wide one plot is, at least one
+ * @param roadSize how many blocks wide the road between two plots is, zero for a grid with no roads
+ * @param originX the block the plot grid starts at, along x
+ * @param originZ the block the plot grid starts at, along z
+ */
+@NullMarked
+public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
+
+    public PlotGrid {
+        if (plotSize < 1) {
+            throw new IllegalArgumentException("a plot is at least one block wide, got " + plotSize);
+        }
+        if (roadSize < 0) {
+            throw new IllegalArgumentException("a road cannot be narrower than nothing, got " + roadSize);
+        }
+    }
+
+    /** A grid whose origin is the world origin, which is what a world file that names no origin gets. */
+    public static PlotGrid of(int plotSize, int roadSize) {
+        return new PlotGrid(plotSize, roadSize, 0, 0);
+    }
+
+    /** One plot plus the road that follows it. Every position repeats with this period. */
+    public int cellSize() {
+        return plotSize + roadSize;
+    }
+
+    /**
+     * The plot that covers ({@code blockX}, {@code blockZ}), or empty when the block is on a road.
+     *
+     * <p>A road answers empty rather than the plot beside it. The two are different places: a player may
+     * stand on a road they do not own, and a claim must never be taken by standing next to it.
+     */
+    public Optional<PlotCoordinates> plotAt(int blockX, int blockZ) {
+        int offsetX = Math.floorMod(blockX - originX, cellSize());
+        int offsetZ = Math.floorMod(blockZ - originZ, cellSize());
+        if (offsetX >= plotSize || offsetZ >= plotSize) {
+            return Optional.empty();
+        }
+        return Optional.of(new PlotCoordinates(
+                Math.floorDiv(blockX - originX, cellSize()), Math.floorDiv(blockZ - originZ, cellSize())));
+    }
+
+    /** Whether the block stands on a road rather than inside a plot. */
+    public boolean isRoad(int blockX, int blockZ) {
+        return plotAt(blockX, blockZ).isEmpty();
+    }
+
+    /**
+     * The plot nearest to a block, whether the block is inside one or on a road.
+     *
+     * <p>The auto claim uses it: a player types the command wherever they are standing, and standing on a
+     * road is the usual case rather than the odd one. A block on a road rounds towards the plot whose square
+     * it is closest to, and a tie goes to the lower coordinate so the answer never depends on the order the
+     * axes are read in.
+     */
+    public PlotCoordinates nearestPlot(int blockX, int blockZ) {
+        return new PlotCoordinates(nearestAxis(blockX, originX), nearestAxis(blockZ, originZ));
+    }
+
+    /** The blocks one plot covers. */
+    public PlotBounds bounds(PlotCoordinates plot) {
+        int minX = originX + plot.x() * cellSize();
+        int minZ = originZ + plot.z() * cellSize();
+        return new PlotBounds(minX, minZ, minX + plotSize - 1, minZ + plotSize - 1);
+    }
+
+    /**
+     * The blocks a run of plots covers, roads included.
+     *
+     * <p>Merged plots are a rectangle of the grid and the roads inside it are part of the merge, so this is
+     * what a merged area's protection and its block work both read. Two plots that are not part of one
+     * rectangle cannot be merged, and the caller checks that before it asks.
+     */
+    public PlotBounds bounds(PlotCoordinates from, PlotCoordinates to) {
+        return bounds(from).union(bounds(to));
+    }
+
+    /**
+     * Where a player stands when they are sent to a plot, in block coordinates.
+     *
+     * <p>The middle of the square rather than a corner: a corner puts a visitor inside whatever the owner
+     * built against the wall, and the middle is the one position every plot has free at the moment it is
+     * generated. The height is not this type's business, because that is a question about blocks and this
+     * type knows only the grid.
+     */
+    public PlotCoordinates centreBlock(PlotCoordinates plot) {
+        PlotBounds bounds = bounds(plot);
+        return new PlotCoordinates(bounds.minX() + plotSize / 2, bounds.minZ() + plotSize / 2);
+    }
+
+    /**
+     * Whether the block stands on the outermost ring of a plot, which is the wall a world paints.
+     *
+     * <p>A block on a road is not an edge. The wall belongs to the plot and the road belongs to nobody.
+     */
+    public boolean isPlotEdge(int blockX, int blockZ) {
+        return plotAt(blockX, blockZ)
+                .map(plot -> bounds(plot).isEdge(blockX, blockZ))
+                .orElse(false);
+    }
+
+    /** One axis of {@link #nearestPlot}, kept apart because the two axes answer the same question. */
+    private int nearestAxis(int block, int origin) {
+        int cell = cellSize();
+        int index = Math.floorDiv(block - origin, cell);
+        int offset = Math.floorMod(block - origin, cell);
+        if (offset < plotSize) {
+            return index;
+        }
+        // On the road. It belongs to the plot behind it unless the far side is strictly closer, which is
+        // why the comparison is not symmetrical: a tie keeps the lower coordinate.
+        int backwards = offset - (plotSize - 1);
+        int forwards = cell - offset;
+        return forwards < backwards ? index + 1 : index;
+    }
+}

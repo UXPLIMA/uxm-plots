@@ -39,18 +39,31 @@ public final class PluginSettings {
     }
 
     /** One immutable snapshot of the file. */
-    public record Snapshot(LanguageSettings language, int exampleLimit) {
+    public record Snapshot(LanguageSettings language, Plots plots) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
-            if (exampleLimit < 1) {
-                throw new IllegalArgumentException("example-limit must be at least 1, got: " + exampleLimit);
-            }
+            Objects.requireNonNull(plots, "plots");
         }
 
         /** The language every message falls back to. */
         public Locale defaultLocale() {
             return language.defaultLocale();
+        }
+    }
+
+    /**
+     * What a plot is allowed to be, whichever world it sits in.
+     *
+     * @param nameMaxLength how long the name an owner writes on their plot may be. It is drawn in a window
+     *     and on a hologram, so a server whose screens are narrow lowers it.
+     */
+    public record Plots(int nameMaxLength) {
+
+        public Plots {
+            if (nameMaxLength < 1) {
+                throw new IllegalArgumentException("plots.name-max-length must be at least 1, got: " + nameMaxLength);
+            }
         }
     }
 
@@ -97,7 +110,11 @@ public final class PluginSettings {
 
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
-        return new Snapshot(language(config), config.getInt("example.limit", 3));
+        return new Snapshot(language(config), plots(config));
+    }
+
+    private static Plots plots(HoconConfig config) {
+        return new Plots(config.getInt("plots.name-max-length", 32));
     }
 
     /**
