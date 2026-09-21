@@ -82,6 +82,9 @@ permissions:
   uxmplots.contest:
     description: Read what contests are running
     default: true
+  uxmplots.contest.enter:
+    description: Enter a build into a contest, join a team on one, or withdraw
+    default: true
   uxmplots.session:
     description: Open a plot of yours for others to build on for a while, or join one
     default: true

@@ -87,6 +87,9 @@ public final class Refusals {
                     case UNCLAIMED -> effects.run(player, protection.onUnclaimed());
                     case NOT_TRUSTED -> effects.run(player, protection.onNotTrusted());
                     case BANNED -> effects.run(player, protection.onBanned());
+                    // No effect list of its own. A contest freeze is rare, it is temporary, and the line
+                    // that names the contest says more than any sound an operator could pick for it.
+                    case BEING_JUDGED -> false;
                     case ALLOWED -> true;
                 };
         if (!ranAList) {
@@ -151,6 +154,7 @@ public final class Refusals {
                         Text.placeholder(
                                 "owner",
                                 decision.plot().map(Plot::owner).map(owners::of).orElse("")));
+            case BEING_JUDGED -> messages.send(player, Keys.REFUSED_BEING_JUDGED);
             case ALLOWED -> {
                 // Nothing is said about something that was allowed.
             }

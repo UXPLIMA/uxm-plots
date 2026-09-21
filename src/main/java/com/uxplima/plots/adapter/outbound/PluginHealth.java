@@ -212,6 +212,11 @@ public final class PluginHealth {
         });
     }
 
+    /** How many contest entries are loaded. */
+    public static HealthCheck entries(IntSupplier loaded) {
+        return check("entries", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

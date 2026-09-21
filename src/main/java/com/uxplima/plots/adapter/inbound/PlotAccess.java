@@ -37,16 +37,19 @@ public final class PlotAccess {
     private final PlotRepository plots;
     private final Supplier<PluginSettings.Protection> settings;
     private final BuildSessions sessions;
+    private final ContestFreeze freeze;
 
     public PlotAccess(
             PlotLocations where,
             PlotRepository plots,
             Supplier<PluginSettings.Protection> settings,
-            BuildSessions sessions) {
+            BuildSessions sessions,
+            ContestFreeze freeze) {
         this.where = Objects.requireNonNull(where, "where");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
+        this.freeze = Objects.requireNonNull(freeze, "freeze");
     }
 
     /** Why a player was refused, which is what decides the sentence they read. */
@@ -65,7 +68,15 @@ public final class PlotAccess {
         NOT_TRUSTED,
 
         /** The owner has banned them. */
-        BANNED
+        BANNED,
+
+        /**
+         * The plot is entered in a contest that is being judged.
+         *
+         * <p>It refuses the owner as well, which is the point: an entrant repairing their build while
+         * people vote on it is the oldest way to win a contest in this market.
+         */
+        BEING_JUDGED
     }
 
     /** What was decided, and about which plot when there was one. */
@@ -112,6 +123,11 @@ public final class PlotAccess {
                     : new Decision(Reason.ROAD, Optional.empty(), Optional.empty());
         }
         PlotId id = ((PlotLocations.Where.InAPlot) standing).plot();
+        // Before everything else about who may do what, because this one refuses the owner too. A frozen
+        // entry is frozen for the person who built it above all.
+        if (grade == TrustGrade.BUILD && freeze.isFrozen(id)) {
+            return new Decision(Reason.BEING_JUDGED, plots.find(id), Optional.of(id));
+        }
         Optional<Plot> held = plots.find(id);
         if (held.isEmpty()) {
             return settings.get().buildOnUnclaimed()

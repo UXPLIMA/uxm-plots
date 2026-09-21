@@ -5,15 +5,22 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
+import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
 import com.uxplima.uxmlib.command.annotation.annotations.Permission;
+import com.uxplima.uxmlib.command.annotation.annotations.PlayerOnly;
 import com.uxplima.uxmlib.command.annotation.annotations.Subcommand;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
@@ -38,11 +45,175 @@ public final class ContestCommand {
     private final ContestFiles contests;
     private final Messages messages;
     private final Clock clock;
+    private final EnterContest entering;
+    private final PlotLocations where;
+    private final PlayerDirectory names;
+    private final Scheduler scheduler;
 
-    public ContestCommand(ContestFiles contests, Messages messages, Clock clock) {
+    public ContestCommand(
+            ContestFiles contests,
+            Messages messages,
+            Clock clock,
+            EnterContest entering,
+            PlotLocations where,
+            PlayerDirectory names,
+            Scheduler scheduler) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.entering = Objects.requireNonNull(entering, "entering");
+        this.where = Objects.requireNonNull(where, "where");
+        this.names = Objects.requireNonNull(names, "names");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+    }
+
+    /**
+     * Enter the build you are standing on.
+     *
+     * <p>The plot is read from where they are rather than typed, because somebody entering a contest is
+     * standing in the thing they want to enter and asking them to spell its id is asking them to know
+     * something they can see.
+     */
+    @Subcommand("enter")
+    @Permission("uxmplots.contest.enter")
+    @PlayerOnly
+    public void enter(
+            Sender sender, @Arg("contest") String id, @Arg(value = "team", optional = true, def = "") String team) {
+        onTheirPlot(
+                sender,
+                id,
+                (player, contest, plot) -> said(
+                        player,
+                        entering.enter(player.getUniqueId(), contest, plot, team.isBlank() ? null : team),
+                        contest));
+    }
+
+    /** Join the team already entered on the build you are standing on. */
+    @Subcommand("join")
+    @Permission("uxmplots.contest.enter")
+    @PlayerOnly
+    public void join(Sender sender, @Arg("contest") String id) {
+        onTheirPlot(
+                sender,
+                id,
+                (player, contest, plot) -> said(player, entering.join(player.getUniqueId(), contest, plot), contest));
+    }
+
+    /** Take yourself out of a contest, while it is still taking entries. */
+    @Subcommand("leave")
+    @Permission("uxmplots.contest.enter")
+    @PlayerOnly
+    public void leave(Sender sender, @Arg("contest") String id) {
+        Optional<ContestSpec> found = contests.find(id);
+        Player player = sender.player().orElseThrow();
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        scheduler.async(() -> said(player, entering.withdraw(player.getUniqueId(), found.get()), found.get()));
+    }
+
+    /** Read what is entered in a contest. */
+    @Subcommand("entries")
+    @Permission("uxmplots.contest")
+    public void entries(Sender sender, @Arg("contest") String id) {
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(sender.bukkit(), Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        ContestSpec contest = found.get();
+        scheduler.async(() -> {
+            List<ContestEntry> all = entering.entriesOf(contest.id());
+            messages.send(sender.bukkit(), Keys.CONTEST_ENTRIES_HEADER);
+            if (all.isEmpty()) {
+                messages.send(sender.bukkit(), Keys.CONTEST_ENTRIES_NONE);
+                return;
+            }
+            // A contest may keep the builder's name back until it closes, so the line asks the contest
+            // rather than reading the entry. A command that read the field would be the hole in that.
+            boolean named = contest.namesTheBuilderAt(clock.instant());
+            for (ContestEntry entry : all) {
+                messages.send(
+                        sender.bukkit(),
+                        Keys.CONTEST_ENTRIES_LINE,
+                        Text.placeholder("who", who(entry, named)),
+                        Text.placeholder("plot", entry.plot().toString()));
+            }
+        });
+    }
+
+    /** What a line calls an entry: its team, its builder, or nothing while the contest hides them. */
+    private String who(ContestEntry entry, boolean named) {
+        if (entry.isTeam()) {
+            return entry.team().orElse("");
+        }
+        if (!named) {
+            return "";
+        }
+        return entry.builders().stream().findFirst().map(names::of).orElse("");
+    }
+
+    /**
+     * Say what came of entering, joining or withdrawing.
+     *
+     * <p>Three verbs and one method, because they share nine refusals and a sentence written once cannot
+     * be the one that drifts out of step with the others.
+     */
+    private void said(Player player, EnterContest.Outcome outcome, ContestSpec contest) {
+        switch (outcome) {
+            case EnterContest.Outcome.Entered entered ->
+                messages.send(player, Keys.CONTEST_ENTERED, Text.placeholder("contest", contest.name()));
+            case EnterContest.Outcome.Joined joined -> messages.send(player, Keys.CONTEST_JOINED);
+            case EnterContest.Outcome.Withdrawn gone ->
+                messages.send(player, Keys.CONTEST_WITHDRAWN, Text.placeholder("contest", contest.name()));
+            case EnterContest.Outcome.NoSuchContest none ->
+                messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", none.named()));
+            case EnterContest.Outcome.NotAccepting phase ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_NOT_ACCEPTING,
+                        Text.placeholder("phase", phase.phase().id()));
+            case EnterContest.Outcome.Full full ->
+                messages.send(player, Keys.CONTEST_FULL, Text.placeholder("capacity", String.valueOf(full.capacity())));
+            case EnterContest.Outcome.AlreadyIn already -> messages.send(player, Keys.CONTEST_ALREADY_IN);
+            case EnterContest.Outcome.NotClaimed free -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case EnterContest.Outcome.NotTheirs theirs -> messages.send(player, Keys.CONTEST_NOT_YOURS);
+            case EnterContest.Outcome.PlotAlreadyEntered taken -> messages.send(player, Keys.CONTEST_PLOT_ENTERED);
+            case EnterContest.Outcome.WrongMode mode -> messages.send(player, Keys.CONTEST_WRONG_MODE);
+            case EnterContest.Outcome.NotIn out -> messages.send(player, Keys.CONTEST_NOT_IN);
+        }
+    }
+
+    /** What a verb does once the contest and the plot under the player are both known. */
+    @FunctionalInterface
+    private interface OnTheirPlot {
+        void run(Player player, ContestSpec contest, com.uxplima.plots.domain.PlotId plot);
+    }
+
+    /**
+     * Find the contest and the plot they are standing on, then run the verb on the async lane.
+     *
+     * <p>Where the player is belongs to the region ticking them, so it is read here on the command thread.
+     * Everything after it reads the storage and belongs on the async lane.
+     */
+    private void onTheirPlot(Sender sender, String id, OnTheirPlot verb) {
+        Player player = sender.player().orElseThrow();
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        org.bukkit.Location standing = player.getLocation();
+        if (standing == null) {
+            return;
+        }
+        Optional<com.uxplima.plots.domain.PlotId> plot = where.plotAt(standing);
+        if (plot.isEmpty()) {
+            messages.send(player, Keys.PLOT_NOT_IN_A_PLOT);
+            return;
+        }
+        scheduler.async(() -> verb.run(player, found.get(), plot.get()));
     }
 
     /** Every contest, with the phase each one is in right now. */

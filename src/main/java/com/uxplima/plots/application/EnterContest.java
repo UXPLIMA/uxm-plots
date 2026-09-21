@@ -1,0 +1,216 @@
+package com.uxplima.plots.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import com.uxplima.plots.application.port.ContestEntryRepository;
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.Money;
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.contest.ContestEntry;
+import com.uxplima.plots.domain.contest.ContestPhase;
+import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.plots.domain.contest.EntryMode;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Putting a build into a contest, and taking it out again.
+ *
+ * <p>Ownership is never touched. A team of four entering one plot leaves the plot exactly as owned as it
+ * was, and when the contest closes nothing about the plot has changed. A plugin that entered a contest by
+ * moving the plot would have to move it back, and the code that moves it back runs once a month and loses
+ * somebody's build the first time it is wrong.
+ *
+ * <p>Nothing here charges anything. The fee is money and money moves on the thread the money lives on,
+ * which is the caller's problem and not a rule's: this says whether the entry is allowed and the caller
+ * takes the fee before it writes. The order is the same one a claim uses, and for the same reason.
+ */
+@NullMarked
+public final class EnterContest {
+
+    /** What happened. */
+    @NullMarked
+    public sealed interface Outcome {
+
+        /** The build is in. */
+        record Entered(ContestEntry entry) implements Outcome {}
+
+        /** They have joined somebody else's team. */
+        record Joined(ContestEntry entry) implements Outcome {}
+
+        /** They are out, and the entry may have gone with them. */
+        record Withdrawn(ContestEntry entry, boolean entryRemoved) implements Outcome {}
+
+        /** There is no contest by that name. */
+        record NoSuchContest(String named) implements Outcome {}
+
+        /** It is not taking entries right now, and this is where it is. */
+        record NotAccepting(ContestPhase phase) implements Outcome {}
+
+        /** It is full. */
+        record Full(int capacity) implements Outcome {}
+
+        /** They are already in this contest, with this build. */
+        record AlreadyIn(ContestEntry entry) implements Outcome {}
+
+        /** Nobody owns the plot they named. */
+        record NotClaimed(PlotId id) implements Outcome {}
+
+        /** They may not enter that plot: it is not theirs and they do not build on it. */
+        record NotTheirs(Plot plot) implements Outcome {}
+
+        /** That build is already entered, by somebody else. */
+        record PlotAlreadyEntered(ContestEntry entry) implements Outcome {}
+
+        /** This contest hands out its own plots, so a plot cannot be named. */
+        record WrongMode(EntryMode mode) implements Outcome {}
+
+        /** They are not in this contest, so there is nothing to withdraw. */
+        record NotIn(String contest) implements Outcome {}
+    }
+
+    private final ContestEntryRepository entries;
+    private final PlotRepository plots;
+    private final Clock clock;
+
+    public EnterContest(ContestEntryRepository entries, PlotRepository plots, Clock clock) {
+        this.entries = Objects.requireNonNull(entries, "entries");
+        this.plots = Objects.requireNonNull(plots, "plots");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /**
+     * What it would cost this player to enter, or nothing when it is free.
+     *
+     * <p>Asked before anything is written, so the caller can take the money and hand the answer back. A
+     * contest nobody may enter costs nothing, because the refusal comes first.
+     */
+    public Optional<Money> feeFor(ContestSpec contest) {
+        Objects.requireNonNull(contest, "contest");
+        return contest.fee();
+    }
+
+    /**
+     * Enter a build.
+     *
+     * @param plot the build, which a contest handing out its own plots does not take
+     * @param teamName what the team is called, or null when one person is entering
+     */
+    public Outcome enter(UUID player, ContestSpec contest, @Nullable PlotId plot, @Nullable String teamName) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(contest, "contest");
+
+        Instant now = clock.instant();
+        ContestPhase phase = contest.phaseAt(now);
+        if (!phase.acceptsEntries()) {
+            return new Outcome.NotAccepting(phase);
+        }
+        Optional<ContestEntry> already = entries.entryOf(contest.id(), player);
+        if (already.isPresent()) {
+            return new Outcome.AlreadyIn(already.get());
+        }
+        if (contest.mode() == EntryMode.FRESH_PLOT) {
+            // The contest hands out the land, so naming one would be naming somebody else's. Whoever fits
+            // a player with a fresh plot enters them with it and does not come through here.
+            return new Outcome.WrongMode(contest.mode());
+        }
+        if (plot == null) {
+            return new Outcome.WrongMode(contest.mode());
+        }
+        Optional<Plot> held = plots.find(plot);
+        if (held.isEmpty()) {
+            return new Outcome.NotClaimed(plot);
+        }
+        if (!held.get().isOwner(player) && !held.get().may(player, TrustGrade.BUILD)) {
+            return new Outcome.NotTheirs(held.get());
+        }
+        Optional<ContestEntry> onThePlot = entries.entryOn(plot);
+        if (onThePlot.isPresent()) {
+            return new Outcome.PlotAlreadyEntered(onThePlot.get());
+        }
+        if (contest.hasCapacity() && entries.of(contest.id()).size() >= contest.capacity()) {
+            return new Outcome.Full(contest.capacity());
+        }
+        ContestEntry entry = teamName == null
+                ? ContestEntry.alone(contest.id(), plot, player, now)
+                : ContestEntry.team(contest.id(), plot, Set.of(player), teamName, now);
+        entries.save(entry);
+        return new Outcome.Entered(entry);
+    }
+
+    /**
+     * Join a team that is already entered.
+     *
+     * <p>The person joining has to be able to build on the plot, which is the same question the plot
+     * already answers. A team is who is being paid, and somebody who cannot put a block down is not
+     * building it.
+     */
+    public Outcome join(UUID player, ContestSpec contest, PlotId plot) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(contest, "contest");
+        Objects.requireNonNull(plot, "plot");
+
+        ContestPhase phase = contest.phaseAt(clock.instant());
+        if (!phase.acceptsEntries()) {
+            return new Outcome.NotAccepting(phase);
+        }
+        Optional<ContestEntry> already = entries.entryOf(contest.id(), player);
+        if (already.isPresent()) {
+            return new Outcome.AlreadyIn(already.get());
+        }
+        Optional<ContestEntry> entry = entries.entryOn(plot);
+        if (entry.isEmpty() || !entry.get().contest().equals(contest.id())) {
+            return new Outcome.NotIn(contest.id());
+        }
+        Optional<Plot> held = plots.find(plot);
+        if (held.isEmpty()) {
+            return new Outcome.NotClaimed(plot);
+        }
+        if (!held.get().isOwner(player) && !held.get().may(player, TrustGrade.BUILD)) {
+            return new Outcome.NotTheirs(held.get());
+        }
+        ContestEntry joined = entry.get().with(player);
+        entries.save(joined);
+        return new Outcome.Joined(joined);
+    }
+
+    /** Everything entered in one contest, oldest first, which is what a list command draws. */
+    public java.util.List<ContestEntry> entriesOf(String contest) {
+        Objects.requireNonNull(contest, "contest");
+        return entries.of(contest);
+    }
+
+    /**
+     * Take somebody out of a contest.
+     *
+     * <p>Only while it is still taking entries. Withdrawing during judging would take a build out from
+     * under the people voting on it, and withdrawing after it closes would rewrite a result.
+     */
+    public Outcome withdraw(UUID player, ContestSpec contest) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(contest, "contest");
+
+        ContestPhase phase = contest.phaseAt(clock.instant());
+        if (!phase.acceptsEntries()) {
+            return new Outcome.NotAccepting(phase);
+        }
+        Optional<ContestEntry> entry = entries.entryOf(contest.id(), player);
+        if (entry.isEmpty()) {
+            return new Outcome.NotIn(contest.id());
+        }
+        Optional<ContestEntry> left = entry.get().without(player);
+        if (left.isEmpty()) {
+            entries.remove(contest.id(), entry.get().plot());
+            return new Outcome.Withdrawn(entry.get(), true);
+        }
+        entries.save(left.get());
+        return new Outcome.Withdrawn(left.get(), false);
+    }
+}

@@ -300,6 +300,28 @@ public enum Keys implements MessageKey {
     PLOT_SESSION_ALREADY_BUILDS("plot.session.already-builds", "<etag:'ERROR'> <body>You can already build here."),
     // The contest. Every phase and every time is worked out from the clock, so nothing here reads a
     // stored state and nothing has to be caught up after a restart.
+    REFUSED_BEING_JUDGED(
+            "refused.being-judged",
+            "<etag:'ERROR'> <body>This build is in a contest that is being judged, so nothing on it may"
+                    + " change until that is over."),
+    CONTEST_ENTERED("contest.entered", "<tag:'PLOTS'> <body>Your build is in <value><contest><body>."),
+    CONTEST_JOINED("contest.joined", "<tag:'PLOTS'> <body>You have joined the team on this build."),
+    CONTEST_WITHDRAWN("contest.withdrawn", "<tag:'PLOTS'> <body>You are out of <value><contest><body>."),
+    CONTEST_NOT_ACCEPTING(
+            "contest.not-accepting",
+            "<etag:'ERROR'> <body>That contest is <value><phase><body>, so it is not taking entries."),
+    CONTEST_FULL("contest.full", "<etag:'ERROR'> <body>That contest holds <value><capacity><body> entries."),
+    CONTEST_ALREADY_IN("contest.already-in", "<etag:'ERROR'> <body>You are already in that contest."),
+    CONTEST_NOT_IN("contest.not-in", "<etag:'ERROR'> <body>You are not in that contest."),
+    CONTEST_NOT_YOURS(
+            "contest.not-yours", "<etag:'ERROR'> <body>You do not build here, so this is not yours to enter."),
+    CONTEST_PLOT_ENTERED("contest.plot-entered", "<etag:'ERROR'> <body>This build is already entered."),
+    CONTEST_WRONG_MODE(
+            "contest.wrong-mode",
+            "<etag:'ERROR'> <body>That contest hands out its own plots, so you do not bring one."),
+    CONTEST_ENTRIES_HEADER("contest.entries.header", "<h:'What is entered'>"),
+    CONTEST_ENTRIES_NONE("contest.entries.none", "<dim>nothing yet"),
+    CONTEST_ENTRIES_LINE("contest.entries.line", "<value><who><dim> at <muted><plot>"),
     CONTEST_HEADER("contest.header", "<h:'Contests'>"),
     CONTEST_NONE("contest.none", "<dim>nothing is running"),
     CONTEST_LINE(

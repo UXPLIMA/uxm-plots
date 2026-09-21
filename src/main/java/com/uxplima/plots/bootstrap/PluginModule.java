@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
+import com.uxplima.plots.adapter.inbound.ContestFreeze;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
@@ -61,6 +62,7 @@ import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
+import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
@@ -77,6 +79,7 @@ import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
@@ -236,6 +239,12 @@ final class PluginModule {
     /** The open building sessions, held so the commands and the sweep reach the same ones. */
     private @Nullable BuildSessions sessions;
 
+    /** Held so the doctor can say how many contest entries are loaded. */
+    private @Nullable SqlContestEntryRepository entries;
+
+    /** Whether a plot may not be touched because it is being judged. */
+    private @Nullable ContestFreeze freeze;
+
     /** The timer that tells the people whose session has run out. */
     private @Nullable TaskHandle sessionSweep;
 
@@ -353,7 +362,8 @@ final class PluginModule {
                 Clock.systemUTC(),
                 plugin.getSLF4JLogger());
         this.snapshots = snapshots;
-        OwnerGate gate = new OwnerGate(messages, owner, built, worlds);
+        OwnerGate gate = new OwnerGate(
+                messages, owner, built, worlds, Objects.requireNonNull(freeze, "the freeze is built with the stores"));
         this.ownerGate = gate;
         PlotScores scores = new PlotScores(
                 Objects.requireNonNull(ratings, "ratings"),
@@ -706,6 +716,9 @@ final class PluginModule {
         SqlTipRepository paid = new SqlTipRepository(opened, plugin.getSLF4JLogger());
         paid.load();
         this.tips = paid;
+        SqlContestEntryRepository entered = new SqlContestEntryRepository(opened, plugin.getSLF4JLogger());
+        entered.load();
+        this.entries = entered;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -716,6 +729,11 @@ final class PluginModule {
         BuildSessions sessions =
                 new BuildSessions(repository, () -> settings.current().sessions(), Clock.systemUTC());
         this.sessions = sessions;
+        // The protection layer asks this on every block event, so it reads two maps and a clock and never
+        // a database: the entries are in memory, the contests are in memory, and a phase is worked out.
+        ContestFreeze frozen =
+                new ContestFreeze(Objects.requireNonNull(entries, "entries"), contests, Clock.systemUTC());
+        this.freeze = frozen;
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
         plugin.getServer().getPluginManager().registerEvents(standing, plugin);
@@ -728,7 +746,7 @@ final class PluginModule {
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
         PlotAccess access =
-                new PlotAccess(locations, repository, () -> settings.current().protection(), sessions);
+                new PlotAccess(locations, repository, () -> settings.current().protection(), sessions, frozen);
         Refusals refusals = new Refusals(
                 messages,
                 new Effects(plugin.getSLF4JLogger()),
@@ -821,6 +839,10 @@ final class PluginModule {
                     return queue == null ? 0 : queue.busyPlots();
                 }),
                 PluginHealth.contests(contests::count),
+                PluginHealth.entries(() -> {
+                    SqlContestEntryRepository entered = entries;
+                    return entered == null ? 0 : entered.size();
+                }),
                 PluginHealth.sessions(() -> {
                     BuildSessions open = sessions;
                     return open == null ? 0 : open.count();
@@ -960,7 +982,17 @@ final class PluginModule {
         }
         if (commands.isEnabled(ContestCommand.KEY, "contest")) {
             AnnotatedCommands.register(
-                    plugin, new ContestCommand(contests, messages, Clock.systemUTC()), resolvers, scheduler);
+                    plugin,
+                    new ContestCommand(
+                            contests,
+                            messages,
+                            Clock.systemUTC(),
+                            new EnterContest(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
+                            locations,
+                            directory,
+                            scheduler),
+                    resolvers,
+                    scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(

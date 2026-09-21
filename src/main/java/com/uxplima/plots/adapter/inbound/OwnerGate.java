@@ -20,6 +20,10 @@ import org.jspecify.annotations.NullMarked;
  * <p>Resetting, taking a picture and putting one back are the owner's alone, and each of them can be
  * reached from a command and from a button. Without this the same four refusals would be written twice, and
  * the copy that drifts is the one nobody is looking at.
+ *
+ * <p>It also refuses a build that is being judged, which is the other half of the block protection: a
+ * contest entrant who cannot place a block but can put a snapshot back has not been stopped from repairing
+ * their build, they have been told which command to use.
  */
 @NullMarked
 public final class OwnerGate {
@@ -34,12 +38,15 @@ public final class OwnerGate {
     private final RequireOwner owner;
     private final PlotOperations operations;
     private final PlotWorlds worlds;
+    private final ContestFreeze freeze;
 
-    public OwnerGate(Messages messages, RequireOwner owner, PlotOperations operations, PlotWorlds worlds) {
+    public OwnerGate(
+            Messages messages, RequireOwner owner, PlotOperations operations, PlotWorlds worlds, ContestFreeze freeze) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.owner = Objects.requireNonNull(owner, "owner");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.freeze = Objects.requireNonNull(freeze, "freeze");
     }
 
     /**
@@ -54,6 +61,12 @@ public final class OwnerGate {
 
         if (operations.isBusy(plot)) {
             messages.send(player, Keys.PLOT_BUSY);
+            return;
+        }
+        // Before the ownership question, because this refuses the owner too. A snapshot put back during
+        // judging is a build repaired while people vote on it, which is what freezing an entry prevents.
+        if (freeze.isFrozen(plot)) {
+            messages.send(player, Keys.REFUSED_BEING_JUDGED);
             return;
         }
         Optional<PlotWorldSpec> world = worlds.find(plot.world());

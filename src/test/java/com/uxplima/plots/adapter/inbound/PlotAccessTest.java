@@ -65,6 +65,13 @@ final class PlotAccessTest {
                 new com.uxplima.plots.application.BuildSessions(
                         plots,
                         () -> new com.uxplima.plots.application.BuildSessions.Rules(java.time.Duration.ofHours(1), 8),
+                        java.time.Clock.systemUTC()),
+                new com.uxplima.plots.adapter.inbound.ContestFreeze(
+                        new NoEntries(),
+                        new com.uxplima.plots.adapter.outbound.contest.ContestFiles(
+                                java.nio.file.Path.of("src", "main", "resources", "contests"),
+                                java.time.ZoneOffset.UTC,
+                                line -> {}),
                         java.time.Clock.systemUTC()));
     }
 
@@ -249,6 +256,41 @@ final class PlotAccessTest {
         @Override
         public void delete(PlotId id) {
             rows.remove(id);
+        }
+    }
+
+    /**
+     * No contest has ever been entered.
+     *
+     * <p>The freeze is a fourth question this class asks and not the subject of it, so the answer here is
+     * always no: {@code ContestFreezeTest} is where the judging rule is proved.
+     */
+    private static final class NoEntries implements com.uxplima.plots.application.port.ContestEntryRepository {
+
+        @Override
+        public java.util.List<com.uxplima.plots.domain.contest.ContestEntry> of(String contest) {
+            return java.util.List.of();
+        }
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.contest.ContestEntry> entryOf(
+                String contest, java.util.UUID player) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.contest.ContestEntry> entryOn(PlotId plot) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public void save(com.uxplima.plots.domain.contest.ContestEntry entry) {
+            throw new UnsupportedOperationException("nothing here enters a contest");
+        }
+
+        @Override
+        public void remove(String contest, PlotId plot) {
+            throw new UnsupportedOperationException("nothing here leaves a contest");
         }
     }
 }
