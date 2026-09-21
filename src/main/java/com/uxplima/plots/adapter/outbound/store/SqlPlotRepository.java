@@ -24,6 +24,7 @@ import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
+import com.uxplima.plots.domain.personality.Personality;
 import com.uxplima.uxmlib.storage.sql.Database;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -50,6 +51,7 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String BAN = "uxmplots_ban";
     private static final String FLAG = "uxmplots_flag";
     private static final String LISTING = "uxmplots_listing";
+    private static final String PERSONALITY = "uxmplots_personality";
     private static final String TAG = "uxmplots_tag";
 
     private static final String SELECT_PLOTS = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + PLOT;
@@ -57,6 +59,12 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String SELECT_BANS = "SELECT world, x, z, player_id FROM " + BAN;
     private static final String SELECT_FLAGS = "SELECT world, x, z, flag, value FROM " + FLAG;
     private static final String SELECT_LISTINGS = "SELECT world, x, z, policy, hidden FROM " + LISTING;
+    private static final String SELECT_PERSONALITIES =
+            "SELECT world, x, z, music, ambience, time_of, weather FROM " + PERSONALITY;
+    private static final String DELETE_PERSONALITY =
+            "DELETE FROM " + PERSONALITY + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String INSERT_PERSONALITY = "INSERT INTO " + PERSONALITY
+            + " (world, x, z, music, ambience, time_of, weather) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String SELECT_TAGS = "SELECT world, x, z, tag FROM " + TAG;
 
     private static final String INSERT_PLOT =
@@ -107,6 +115,7 @@ public final class SqlPlotRepository implements PlotRepository {
         Map<PlotId, VisitPolicy> policies = new LinkedHashMap<>();
         Set<PlotId> hidden = new LinkedHashSet<>();
         Map<PlotId, Set<PlotTag>> tags = new LinkedHashMap<>();
+        Map<PlotId, Personality> personalities = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
             sql.query(SELECT_PLOTS, statement -> {}, row -> {
@@ -155,6 +164,20 @@ public final class SqlPlotRepository implements PlotRepository {
                 }
                 return id;
             });
+            sql.query(SELECT_PERSONALITIES, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                // Read as written, whatever the catalogue holds today. A name the operator has since taken
+                // off the list is not an error here: it is a choice that is no longer on offer, and what to
+                // do about that is the catalogue's question rather than the store's.
+                personalities.put(
+                        id,
+                        new Personality(
+                                row.getString("music"),
+                                row.getString("ambience"),
+                                row.getString("time_of"),
+                                row.getString("weather")));
+                return id;
+            });
             sql.query(SELECT_TAGS, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 PlotTag.parse(row.getString("tag"))
@@ -180,7 +203,8 @@ public final class SqlPlotRepository implements PlotRepository {
                             new PlotListing(
                                     policies.getOrDefault(id, VisitPolicy.DEFAULT),
                                     hidden.contains(id),
-                                    tags.getOrDefault(id, Set.of()))));
+                                    tags.getOrDefault(id, Set.of())),
+                            personalities.getOrDefault(id, Personality.PLAIN)));
         }
     }
 
@@ -270,6 +294,7 @@ public final class SqlPlotRepository implements PlotRepository {
             sql.update(DELETE_BANS, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_FLAGS, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_LISTING, statement -> bindId(statement, plot.id()));
+            sql.update(DELETE_PERSONALITY, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_TAGS, statement -> bindId(statement, plot.id()));
             for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
                 for (TrustGrade grade : member.getValue()) {
@@ -304,6 +329,19 @@ public final class SqlPlotRepository implements PlotRepository {
                     statement.setInt(5, listing.hidden() ? 1 : 0);
                 });
             }
+            // The same rule as the listing row: written only when it says something. Most plots sound and
+            // look like the world around them, and a row per plot to say so is a table the size of the
+            // estate holding no information.
+            Personality personality = plot.personality();
+            if (!personality.isPlain()) {
+                sql.update(INSERT_PERSONALITY, statement -> {
+                    bindId(statement, plot.id());
+                    statement.setString(4, personality.music());
+                    statement.setString(5, personality.ambience());
+                    statement.setString(6, personality.time());
+                    statement.setString(7, personality.weather());
+                });
+            }
             for (PlotTag tag : listing.tags()) {
                 sql.update(INSERT_TAG, statement -> {
                     bindId(statement, plot.id());
@@ -322,6 +360,7 @@ public final class SqlPlotRepository implements PlotRepository {
             sql.update(DELETE_BANS, statement -> bindId(statement, id));
             sql.update(DELETE_FLAGS, statement -> bindId(statement, id));
             sql.update(DELETE_LISTING, statement -> bindId(statement, id));
+            sql.update(DELETE_PERSONALITY, statement -> bindId(statement, id));
             sql.update(DELETE_TAGS, statement -> bindId(statement, id));
             sql.update(DELETE_PLOT, statement -> bindId(statement, id));
         });

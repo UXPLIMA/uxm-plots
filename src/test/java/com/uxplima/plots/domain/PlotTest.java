@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.personality.Personality;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -106,7 +107,8 @@ final class PlotTest {
                             Map.of(owner, TrustGrade.ALL),
                             Set.of(),
                             Map.of(),
-                            PlotListing.DEFAULT))
+                            PlotListing.DEFAULT,
+                            Personality.PLAIN))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -114,7 +116,15 @@ final class PlotTest {
         @DisplayName("a member holding no grade at all is refused rather than stored as a row saying nothing")
         void anEmptyGrantIsNotARow() {
             assertThatThrownBy(() -> new Plot(
-                            id, owner, null, NOW, Map.of(friend, Set.of()), Set.of(), Map.of(), PlotListing.DEFAULT))
+                            id,
+                            owner,
+                            null,
+                            NOW,
+                            Map.of(friend, Set.of()),
+                            Set.of(),
+                            Map.of(),
+                            PlotListing.DEFAULT,
+                            Personality.PLAIN))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -149,8 +159,16 @@ final class PlotTest {
         @DisplayName("cannot be put on the owner")
         void theOwnerCannotBeBanned() {
             assertThatThrownBy(() -> plot.withBan(owner)).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() ->
-                            new Plot(id, owner, null, NOW, Map.of(), Set.of(owner), Map.of(), PlotListing.DEFAULT))
+            assertThatThrownBy(() -> new Plot(
+                            id,
+                            owner,
+                            null,
+                            NOW,
+                            Map.of(),
+                            Set.of(owner),
+                            Map.of(),
+                            PlotListing.DEFAULT,
+                            Personality.PLAIN))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import org.bukkit.Particle;
+
 import com.uxplima.plots.adapter.inbound.ContestBossBar;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
@@ -70,6 +72,8 @@ public final class PluginSettings {
             Follows follows,
             Viewing viewing,
             Bars bars,
+            Outline outline,
+            int ambienceCount,
             VoteRewards.Rules voteReward,
             java.util.List<String> votePaid,
             java.util.List<String> voteCapped) {
@@ -94,6 +98,7 @@ public final class PluginSettings {
             Objects.requireNonNull(follows, "follows");
             Objects.requireNonNull(viewing, "viewing");
             Objects.requireNonNull(bars, "bars");
+            Objects.requireNonNull(outline, "outline");
             Objects.requireNonNull(voteReward, "voteReward");
             Objects.requireNonNull(votePaid, "votePaid");
             Objects.requireNonNull(voteCapped, "voteCapped");
@@ -428,6 +433,8 @@ public final class PluginSettings {
                 follows(config),
                 viewing(config),
                 bars(config),
+                outline(config),
+                config.getInt("personality.ambience-particles", 3),
                 voteReward(config),
                 config.getList("contests.vote-reward.effects", String.class),
                 config.getList("contests.vote-reward.when-capped", String.class));
@@ -605,6 +612,42 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * The line in the air that shows where a plot ends.
+     *
+     * @param particle what it is drawn with. No block is ever placed: a line of wool left behind by a
+     *     server that stopped mid-draw is a line somebody has to dig out of their house
+     * @param showFor how long it stays up altogether
+     * @param every how often it is redrawn, because particles do not last
+     */
+    public record Outline(Particle particle, Duration showFor, Duration every) {
+
+        public Outline {
+            Objects.requireNonNull(particle, "particle");
+            Objects.requireNonNull(showFor, "showFor");
+            Objects.requireNonNull(every, "every");
+            if (every.isZero() || every.isNegative()) {
+                throw new IllegalArgumentException("personality.border.every-millis has to be a length of time");
+            }
+        }
+    }
+
+    private static Outline outline(HoconConfig config) {
+        return new Outline(
+                particleOf(config.getString("personality.border.particle", "END_ROD")),
+                Duration.ofSeconds(config.getLong("personality.border.seconds", 8L)),
+                Duration.ofMillis(config.getLong("personality.border.every-millis", 500L)));
+    }
+
+    private static Particle particleOf(String written) {
+        for (Particle particle : Particle.values()) {
+            if (particle.name().equalsIgnoreCase(written.trim().replace('-', '_'))) {
+                return particle;
+            }
+        }
+        return Particle.END_ROD;
     }
 
     /**

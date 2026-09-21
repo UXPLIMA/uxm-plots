@@ -103,6 +103,12 @@ permissions:
   uxmplots.contest.hall:
     description: Read the hall of fame
     default: true
+  uxmplots.feel:
+    description: Choose what a plot of yours sounds and looks like
+    default: true
+  uxmplots.border:
+    description: Draw a plot's edge in the air
+    default: true
   uxmplots.follow:
     description: Follow a builder and hear what they build
     default: true

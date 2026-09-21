@@ -248,6 +248,18 @@ public final class PluginHealth {
     }
 
     /**
+     * What an owner may choose about how their plot feels, and how many people are being sent something.
+     *
+     * <p>Zero on offer is not a warning. It is a server that wants none of this, which the brief says every
+     * one of these has to be able to be, and it is what deleting the catalogue file means.
+     */
+    public static HealthCheck personality(IntSupplier offered, IntSupplier feeling) {
+        return check(
+                "personality",
+                () -> HealthResult.ok(offered.getAsInt() + " on offer, " + feeling.getAsInt() + " being sent"));
+    }
+
+    /**
      * How many contest bars are on screens.
      *
      * <p>One per contest and language rather than per player, so this is a small number on every server and

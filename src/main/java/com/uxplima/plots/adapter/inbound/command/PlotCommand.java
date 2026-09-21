@@ -19,9 +19,11 @@ import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
+import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
@@ -47,6 +49,7 @@ import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
@@ -62,6 +65,7 @@ import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.gallery.GalleryCard;
 import com.uxplima.plots.domain.gallery.GalleryQuery;
+import com.uxplima.plots.domain.personality.Kind;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
@@ -136,7 +140,8 @@ public final class PlotCommand {
             Guestbook guestbook,
             TipBuilder tip,
             BuildSessions sessions,
-            Following follow) {
+            Following follow,
+            SetPersonality feel) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -160,6 +165,7 @@ public final class PlotCommand {
             Objects.requireNonNull(tip, "tip");
             Objects.requireNonNull(sessions, "sessions");
             Objects.requireNonNull(follow, "follow");
+            Objects.requireNonNull(feel, "feel");
         }
     }
 
@@ -190,6 +196,8 @@ public final class PlotCommand {
             TipRepository tips,
             PlotChat chat,
             FollowNotices notices,
+            PersonalityCatalogue feelings,
+            PlotOutline outline,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -213,6 +221,8 @@ public final class PlotCommand {
             Objects.requireNonNull(tips, "tips");
             Objects.requireNonNull(chat, "chat");
             Objects.requireNonNull(notices, "notices");
+            Objects.requireNonNull(feelings, "feelings");
+            Objects.requireNonNull(outline, "outline");
             Objects.requireNonNull(dice, "dice");
         }
     }
@@ -357,6 +367,61 @@ public final class PlotCommand {
                                                         settings.current()
                                                                 .rating()
                                                                 .waitBeforeChanging()))));
+    }
+
+    /**
+     * Choose what this plot sounds and looks like: its music, its ambience, its hour or its sky.
+     *
+     * <p>One verb for all four rather than four commands. They are the same three steps and an operator
+     * renaming four commands instead of one is four chances to forget.
+     *
+     * <p>With nothing typed after the kind, the choice comes off and the plot follows the world again.
+     * With the word {@code list}, it says what is on offer.
+     */
+    @Subcommand("feel")
+    @Permission("uxmplots.feel")
+    @PlayerOnly
+    public void feel(
+            Sender sender,
+            @Arg("kind") String written,
+            @Arg(value = "choice", optional = true, def = "") String choice) {
+        Player asking = player(sender);
+        Optional<Kind> kind = Kind.parse(written);
+        if (kind.isEmpty()) {
+            messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
+            return;
+        }
+        if ("list".equalsIgnoreCase(choice.trim())) {
+            wiring.replies().feelings(asking, kind.get(), wiring.feelings());
+            return;
+        }
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies()
+                        .felt(
+                                player,
+                                verbs.feel()
+                                        .set(
+                                                player.getUniqueId(),
+                                                id,
+                                                kind.get(),
+                                                choice.isBlank() ? null : choice.trim()),
+                                kind.get(),
+                                choice.trim()));
+    }
+
+    /** Draw this plot's edge in the air for a few seconds. No block is placed. */
+    @Subcommand("border")
+    @Permission("uxmplots.border")
+    @PlayerOnly
+    public void border(Sender sender) {
+        Player asking = player(sender);
+        Optional<PlotId> id = plotUnder(asking);
+        if (id.isEmpty()) {
+            return;
+        }
+        wiring.outline().show(asking, id.get());
+        messages.send(asking, Keys.PLOT_BORDER_SHOWN);
     }
 
     /** Hear about what a builder does. They are not asked, the same way a gallery is not asked. */

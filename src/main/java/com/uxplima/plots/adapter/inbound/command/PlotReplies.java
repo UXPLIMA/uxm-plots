@@ -28,6 +28,7 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.BuildSession;
@@ -39,6 +40,7 @@ import com.uxplima.plots.domain.PlotScore;
 import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
+import com.uxplima.plots.domain.personality.Kind;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -580,6 +582,55 @@ public final class PlotReplies {
                     player,
                     one.muted() ? Keys.PLOT_FOLLOW_LINE_MUTED : Keys.PLOT_FOLLOW_LINE,
                     Text.placeholder("player", names.of(one.builder())));
+        }
+    }
+
+    /** What came of choosing how a plot feels. */
+    public void felt(Player player, SetPersonality.Outcome outcome, Kind kind, String choice) {
+        switch (outcome) {
+            case SetPersonality.Outcome.Changed done -> {
+                if (choice.isBlank()) {
+                    messages.send(player, Keys.PLOT_FEEL_CLEARED, Text.placeholder("kind", kind.id()));
+                } else {
+                    messages.send(
+                            player,
+                            Keys.PLOT_FEEL_SET,
+                            Text.placeholder("kind", kind.id()),
+                            Text.placeholder("choice", choice));
+                }
+            }
+            case SetPersonality.Outcome.Unchanged same -> messages.send(player, Keys.PLOT_FEEL_UNCHANGED);
+            case SetPersonality.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case SetPersonality.Outcome.NotAllowed theirs -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+            case SetPersonality.Outcome.NotOnOffer nothing ->
+                messages.send(
+                        player,
+                        Keys.PLOT_FEEL_NOT_ON_OFFER,
+                        Text.placeholder("kind", kind.id()),
+                        Text.placeholder("input", nothing.named()));
+        }
+    }
+
+    /**
+     * What the operator offers of one kind.
+     *
+     * <p>Everything on the list, whether or not this player may use it. Somebody who cannot see what they
+     * have not unlocked cannot want it, and a list that changed shape per player is a list nobody can help
+     * a friend with.
+     */
+    public void feelings(Player player, Kind kind, com.uxplima.plots.adapter.outbound.PersonalityCatalogue on) {
+        messages.send(player, Keys.PLOT_FEEL_HEADER);
+        List<com.uxplima.plots.adapter.outbound.PersonalityCatalogue.Entry> entries = on.of(kind);
+        if (entries.isEmpty()) {
+            messages.send(player, Keys.PLOT_FEEL_NONE);
+            return;
+        }
+        for (com.uxplima.plots.adapter.outbound.PersonalityCatalogue.Entry entry : entries) {
+            messages.send(
+                    player,
+                    Keys.PLOT_FEEL_LINE,
+                    Text.placeholder("id", entry.id()),
+                    Text.placeholder("word", entry.word()));
         }
     }
 

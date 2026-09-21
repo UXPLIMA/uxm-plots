@@ -531,6 +531,24 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // What a plot feels like to stand in. Every one of these is sent to the people inside it: the world's
+    // own hour, sky and sound go on exactly as they were.
+    PLOT_FEEL_SET("plot.feel.set", "<tag:'PLOTS'> <body>This plot's <value><kind><body> is <value><choice><body>."),
+    PLOT_FEEL_CLEARED(
+            "plot.feel.cleared", "<tag:'PLOTS'> <body>This plot's <value><kind><body> follows the world again."),
+    PLOT_FEEL_UNCHANGED("plot.feel.unchanged", "<dim>it was already."),
+    PLOT_FEEL_NOT_ON_OFFER(
+            "plot.feel.not-on-offer",
+            "<etag:'ERROR'> <body>There is no <value><kind><body> called <value><input><body> you may use."),
+    PLOT_FEEL_UNKNOWN_KIND(
+            "plot.feel.unknown-kind",
+            "<etag:'ERROR'> <body>A plot has a <value>music<body>, an <value>ambience<body>, a"
+                    + " <value>time<body> and a <value>weather<body>."),
+    PLOT_FEEL_HEADER("plot.feel.header", "<h:'What you may choose'>"),
+    PLOT_FEEL_LINE("plot.feel.line", "<body>- <value><id><dim> <word>"),
+    PLOT_FEEL_NONE("plot.feel.none", "<dim>the operator offers none"),
+    PLOT_BORDER_SHOWN("plot.border.shown", "<tag:'PLOTS'> <body>There is the edge."),
+
     // The bar across the top of the screen. One line, and everything in it comes off the clock.
     CONTEST_BAR(
             "contest.bar", "<accent><contest></accent> <dim>- <body><phase></body> <dim>ends in <value><left></value>"),

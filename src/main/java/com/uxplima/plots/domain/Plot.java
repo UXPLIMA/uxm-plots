@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.personality.Personality;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -41,7 +42,8 @@ public record Plot(
         Map<UUID, Set<TrustGrade>> members,
         Set<UUID> banned,
         Map<PlotFlag, Boolean> flags,
-        PlotListing listing) {
+        PlotListing listing,
+        Personality personality) {
 
     public Plot {
         Objects.requireNonNull(id, "id");
@@ -64,7 +66,7 @@ public record Plot(
 
     /** A plot the moment it is claimed: an owner, no name, nobody trusted and nobody banned. */
     public static Plot claimedBy(PlotId id, UUID owner, Instant when) {
-        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of(), PlotListing.DEFAULT);
+        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of(), PlotListing.DEFAULT, Personality.PLAIN);
     }
 
     /**
@@ -87,7 +89,7 @@ public record Plot(
         } else {
             changed.put(flag, value);
         }
-        return new Plot(id, owner, name, claimedAt, members, banned, changed, listing);
+        return new Plot(id, owner, name, claimedAt, members, banned, changed, listing, personality);
     }
 
     /** What the owner called it, when they called it anything. */
@@ -139,7 +141,7 @@ public record Plot(
 
     /** The same plot under a new name, or with its name taken off when {@code renamed} is null. */
     public Plot renamedTo(@Nullable PlotName renamed) {
-        return new Plot(id, owner, renamed, claimedAt, members, banned, flags, listing);
+        return new Plot(id, owner, renamed, claimedAt, members, banned, flags, listing, personality);
     }
 
     /**
@@ -161,7 +163,7 @@ public record Plot(
         } else {
             changed.put(player, Set.copyOf(grades));
         }
-        return new Plot(id, owner, name, claimedAt, changed, banned, flags, listing);
+        return new Plot(id, owner, name, claimedAt, changed, banned, flags, listing, personality);
     }
 
     /**
@@ -179,7 +181,7 @@ public record Plot(
         changed.remove(player);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.add(player);
-        return new Plot(id, owner, name, claimedAt, changed, bans, flags, listing);
+        return new Plot(id, owner, name, claimedAt, changed, bans, flags, listing, personality);
     }
 
     /** The same plot with {@code player} allowed in again. It gives back no grade they used to hold. */
@@ -187,7 +189,7 @@ public record Plot(
         Objects.requireNonNull(player, "player");
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(player);
-        return new Plot(id, owner, name, claimedAt, members, bans, flags, listing);
+        return new Plot(id, owner, name, claimedAt, members, bans, flags, listing, personality);
     }
 
     /**
@@ -205,13 +207,19 @@ public record Plot(
         changed.remove(newOwner);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(newOwner);
-        return new Plot(id, newOwner, name, when, changed, bans, flags, listing);
+        return new Plot(id, newOwner, name, when, changed, bans, flags, listing, personality);
     }
 
     /** The same plot presenting itself differently: a tag added, the gate closed, the gallery told to look away. */
     public Plot withListing(PlotListing changed) {
         Objects.requireNonNull(changed, "changed");
-        return new Plot(id, owner, name, claimedAt, members, banned, flags, changed);
+        return new Plot(id, owner, name, claimedAt, members, banned, flags, changed, personality);
+    }
+
+    /** The same plot feeling different to stand in: a disc, an ambience, an hour, a sky. */
+    public Plot withPersonality(Personality changed) {
+        Objects.requireNonNull(changed, "changed");
+        return new Plot(id, owner, name, claimedAt, members, banned, flags, listing, changed);
     }
 
     /** Whether {@code player} may arrive here, which is the policy and the ban list together. */

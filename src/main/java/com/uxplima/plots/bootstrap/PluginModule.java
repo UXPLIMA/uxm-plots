@@ -28,8 +28,10 @@ import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotChat;
+import com.uxplima.plots.adapter.inbound.PlotFeeling;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotRelease;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
@@ -65,6 +67,7 @@ import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
+import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
 import com.uxplima.plots.adapter.outbound.PlotPlaceholders;
 import com.uxplima.plots.adapter.outbound.PlotScores;
@@ -119,6 +122,7 @@ import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
+import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.SettleContest;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.VoteRewards;
@@ -214,6 +218,14 @@ final class PluginModule {
     private static final Duration BAR_TICK = Duration.ofSeconds(1);
 
     /**
+     * How often everybody's hour, sky, music and air are brought into line with where they are standing.
+     *
+     * <p>A second. The hour and the sky are sent once and stay, so this is really how often the ambience
+     * is redrawn, and particles at a second apart read as a haze rather than as a pulse.
+     */
+    private static final Duration FEELING_TICK = Duration.ofSeconds(1);
+
+    /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
      * business.
@@ -228,6 +240,7 @@ final class PluginModule {
 
     private final PlotWorldFiles worlds;
     private final TagCatalogue tags;
+    private final PersonalityCatalogue feelings;
     private final ContestFiles contests;
     private final LevelFile levels;
 
@@ -362,6 +375,12 @@ final class PluginModule {
     /** The timer that puts a viewing plot back when the time is up. */
     private @Nullable TaskHandle viewingSweep;
 
+    /** What every plot sounds and looks like, held so shutdown can put everybody's hour and sky back. */
+    private @Nullable PlotFeeling feeling;
+
+    /** The timer that keeps it in step with where people are standing. */
+    private @Nullable TaskHandle feelingTick;
+
     /** The bars that count a contest's phase down, held so shutdown can take them off every screen. */
     private @Nullable ContestBossBar bossBars;
 
@@ -430,6 +449,7 @@ final class PluginModule {
         this.languages = readLanguages();
         this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
+        this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
         // The economy is resolved once, here, and a server with none gets a bridge that says so rather
         // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
         this.levels = new LevelFile(dataFolder.resolve(LevelFile.FILE), this::sayOnce);
@@ -583,7 +603,12 @@ final class PluginModule {
                                 Objects.requireNonNull(money, "money"),
                                 () -> settings.current().tips()),
                         Objects.requireNonNull(sessions, "sessions"),
-                        Objects.requireNonNull(following, "following is built with the stores")),
+                        Objects.requireNonNull(following, "following is built with the stores"),
+                        new SetPersonality(
+                                repository,
+                                (player, kind, id) -> feelings.find(kind, id)
+                                        .filter(entry -> entry.freeToAll() || holds(player, entry.permission()))
+                                        .isPresent())),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -614,6 +639,9 @@ final class PluginModule {
                         Objects.requireNonNull(tips, "tips"),
                         Objects.requireNonNull(chat, "the channel is built with the listeners"),
                         Objects.requireNonNull(notices, "the notices are built with the stores"),
+                        feelings,
+                        new PlotOutline(
+                                worlds, scheduler, () -> settings.current().outline()),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -889,6 +917,17 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Whether a player holds a node, asked of the server.
+     *
+     * <p>An offline player holds nothing we can read, so they hold nothing. Every caller here is a player
+     * who typed a command, so that case is the reload window rather than a feature.
+     */
+    private boolean holds(java.util.UUID player, String node) {
+        org.bukkit.entity.Player online = plugin.getServer().getPlayer(player);
+        return online != null && online.hasPermission(node);
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -1072,6 +1111,17 @@ final class PluginModule {
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
+        // Everything a plot's personality does is sent to a player, so it follows people rather than
+        // plots: the tick asks where everybody is and brings what they are being sent into line.
+        PlotFeeling felt = new PlotFeeling(
+                plugin.getServer(),
+                standing,
+                repository,
+                feelings,
+                () -> settings.current().ambienceCount(),
+                plugin.getSLF4JLogger());
+        this.feeling = felt;
+        this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
         // One bar per contest and language rather than per player, and everything in it worked out from
         // the clock on every pass. Nothing is counted down, so a restart needs no catching up.
         ContestBossBar bars = new ContestBossBar(
@@ -1243,6 +1293,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.personality(feelings::size, () -> {
+                    PlotFeeling felt = feeling;
+                    return felt == null ? 0 : felt.feeling();
+                }),
                 PluginHealth.bars(() -> {
                     ContestBossBar drawn = bossBars;
                     return drawn == null ? 0 : drawn.showing();
@@ -1333,6 +1387,16 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (feelingTick != null) {
+            feelingTick.cancel();
+            feelingTick = null;
+        }
+        if (feeling != null) {
+            // Everybody's hour and sky put back before the plugin goes. A reload that left them would
+            // leave every player standing in a plot at midnight until they logged out.
+            feeling.stop();
+            feeling = null;
+        }
         if (barTick != null) {
             barTick.cancel();
             barTick = null;
