@@ -73,6 +73,9 @@ permissions:
   uxmplots.rate:
     description: Say what you think of somebody else's plot
     default: true
+  uxmplots.browse:
+    description: Open the gallery and go and look at what other people built
+    default: true
   uxmplots.tag:
     description: Put a word on a plot of yours, so the gallery can find it
     default: true

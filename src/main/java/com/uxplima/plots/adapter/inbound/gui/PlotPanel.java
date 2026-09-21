@@ -8,7 +8,6 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
-import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.application.message.Keys;
@@ -18,7 +17,6 @@ import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotFlags;
 import com.uxplima.plots.domain.PlotId;
-import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
@@ -33,9 +31,12 @@ import org.jspecify.annotations.NullMarked;
  * The panel a player opens on the plot they are standing on, which is {@code menus/panel.conf}.
  *
  * <p>Nothing about the window is decided here. The file says how many rows, where each button sits, what it
- * is drawn with, what it says and what a click does. What is left is what a file cannot answer: whose plot
- * this is, what it is called, what a flag is on it, and whether the player looking at it may press a given
- * button.
+ * is drawn with, what it says and what a click does. What is left is what a file cannot answer: what a flag
+ * is on this plot, and whether the player looking at it may press a given button.
+ *
+ * <p>The words a tile writes are not here either. {@link PlotTokens} answers them for every window of this
+ * plugin at once, so {@code plot_owner} on the panel and {@code plot_owner} on a gallery row are one
+ * answer rather than two that can drift apart.
  *
  * <p>The subject of the window is the plot's id. Everything is read from it at the moment the window is
  * drawn rather than captured when it opens, so a panel that is still open after somebody was trusted shows
@@ -59,17 +60,8 @@ public final class PlotPanel {
     private static final String CONDITION_CLAIMED = "plots:claimed";
     private static final String CONDITION_FLAG = "plots:flag";
 
-    private static final String PLACEHOLDER_ID = "plot_id";
-    private static final String PLACEHOLDER_OWNER = "plot_owner";
-    private static final String PLACEHOLDER_NAME = "plot_name";
-    private static final String PLACEHOLDER_MEMBERS = "plot_members";
-    private static final String PLACEHOLDER_BANNED = "plot_banned";
-    private static final String PLACEHOLDER_WORLD = "plot_world";
-
     /** What a flag condition is asked about, as the file writes it: {@code plots:flag flag=pvp}. */
     private static final String ARGUMENT_FLAG = "flag";
-
-    private static final String NOBODY = "0";
 
     /**
      * What a button reaches for.
@@ -101,21 +93,12 @@ public final class PlotPanel {
     private final PlotWorlds worlds;
     private final Buttons buttons;
 
-    public PlotPanel(
-            MenuBindings bindings,
-            Windows windows,
-            PlotRepository plots,
-            PlotWorlds worlds,
-            PlayerDirectory names,
-            Buttons buttons) {
+    public PlotPanel(MenuBindings bindings, Windows windows, PlotRepository plots, PlotWorlds worlds, Buttons buttons) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.buttons = Objects.requireNonNull(buttons, "buttons");
         Objects.requireNonNull(bindings, "bindings");
-        // Captured rather than held as a field: it is read in one placeholder and nowhere else, and a
-        // field nothing else reads is a field the next reader has to go looking for.
-        PlayerDirectory directory = Objects.requireNonNull(names, "names");
 
         bindings.action(
                 ACTION_SNAPSHOT,
@@ -148,34 +131,6 @@ public final class PlotPanel {
         bindings.condition(
                 CONDITION_CLAIMED, (context, arguments) -> plotOf(context).isPresent());
         bindings.condition(CONDITION_FLAG, this::flagIsOn);
-
-        bindings.placeholder(
-                PLACEHOLDER_ID, context -> idOf(context).map(PlotId::toString).orElse(""));
-        bindings.placeholder(
-                PLACEHOLDER_WORLD, context -> idOf(context).map(PlotId::world).orElse(""));
-        // The name comes out of the server's own cache of players it has seen, which is a map read. It is
-        // not a network call: this is drawn on the viewer's region thread and a lookup that went out to the
-        // internet would stop it.
-        bindings.placeholder(
-                PLACEHOLDER_OWNER,
-                context ->
-                        plotOf(context).map(plot -> directory.of(plot.owner())).orElse(""));
-        bindings.placeholder(
-                PLACEHOLDER_NAME,
-                context -> plotOf(context)
-                        .flatMap(Plot::displayName)
-                        .map(PlotName::value)
-                        .orElse(""));
-        bindings.placeholder(
-                PLACEHOLDER_MEMBERS,
-                context -> plotOf(context)
-                        .map(plot -> String.valueOf(plot.members().size()))
-                        .orElse(NOBODY));
-        bindings.placeholder(
-                PLACEHOLDER_BANNED,
-                context -> plotOf(context)
-                        .map(plot -> String.valueOf(plot.banned().size()))
-                        .orElse(NOBODY));
     }
 
     /** Show the panel for one plot. */

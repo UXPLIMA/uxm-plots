@@ -31,7 +31,9 @@ import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
+import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
+import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
@@ -182,6 +184,21 @@ final class PluginModule {
 
     private @Nullable OwnerGate ownerGate;
 
+    /**
+     * The four the windows share with the commands, held because the commands are wired first.
+     *
+     * <p>One of each, not two. A second way to reach a plot, a second reading of the cards or a second set
+     * of scores would each be a second answer to a question that has one, and the copy that drifts is the
+     * one nobody reads.
+     */
+    private @Nullable PlotTravel travel;
+
+    private @Nullable PlotCardSource cards;
+
+    private @Nullable BrowsePlots browse;
+
+    private @Nullable GalleryMenu gallery;
+
     /** The menu engine and what it drew, held so the shutdown can take them down again. */
     private @Nullable Menus menus;
 
@@ -287,8 +304,8 @@ final class PluginModule {
                                         .secondsIn(player, plot),
                                 Clock.systemUTC()),
                         new SetListing(repository),
-                        new BrowsePlots(new PlotCardSource(
-                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of))),
+                        holding(new BrowsePlots(holding(new PlotCardSource(
+                                repository, scores, Objects.requireNonNull(visits, "visits"), directory::of))))),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -298,10 +315,11 @@ final class PluginModule {
                         built,
                         confirmations,
                         snapshots,
-                        new PlotTravel(
-                                messages, scheduler, repository, worlds, teleports, settings, free, claim, replies),
+                        holding(new PlotTravel(
+                                messages, scheduler, repository, worlds, teleports, settings, free, claim, replies)),
                         gate,
                         this::openPanel,
+                        this::openGallery,
                         scores,
                         tags,
                         Objects.requireNonNull(visits, "visits"),
@@ -353,7 +371,8 @@ final class PluginModule {
                 bindings.conditions(),
                 null,
                 BedrockDetector.forServer(plugin.getServer()),
-                BedrockScreen.forServer(plugin.getServer()));
+                BedrockScreen.forServer(plugin.getServer()),
+                bindings.pagedLists());
         this.menus = engine;
         MenuBasics.register(bindings, engine);
         MenuPlaceholders.registerPaging(bindings.placeholders());
@@ -365,14 +384,25 @@ final class PluginModule {
         this.windows = open;
         OwnerGate gate = Objects.requireNonNull(ownerGate, "the owner gate is built while the commands are");
         PlotSnapshots taking = Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands");
+        // Every word a tile writes is answered once for every window of this plugin, so the panel and a
+        // gallery row cannot mean two different things by plot_owner.
+        PlotCardSource source = Objects.requireNonNull(cards, "the cards are built while the commands are");
+        new PlotTokens(source, repository, Clock.systemUTC()).register(bindings);
         this.panel = new PlotPanel(
                 bindings,
                 open,
                 repository,
                 worlds,
-                directory,
                 new PlotPanel.Buttons(
                         gate, taking, confirmations, new PlotReplies(messages, directory), messages, scheduler));
+        this.gallery = new GalleryMenu(
+                bindings,
+                open,
+                Objects.requireNonNull(browse, "the gallery reader is built while the commands are"),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                this::openPanel,
+                scheduler,
+                () -> settings.current().rating());
         readWindows();
         for (String unanswered : bindings.validate(open.specs())) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
@@ -385,11 +415,41 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Show the gallery, once the windows exist.
+     *
+     * <p>The same seam as {@link #openPanel}: nothing happens in the window between a command being
+     * registered and the menus being installed, and nobody can type a command in it.
+     */
+    private void openGallery(org.bukkit.entity.Player player) {
+        GalleryMenu open = gallery;
+        if (open != null) {
+            open.open(player);
+        }
+    }
+
+    /** Hold a collaborator the windows will need, and hand it straight back to whoever is building. */
+    private PlotTravel holding(PlotTravel built) {
+        this.travel = built;
+        return built;
+    }
+
+    private PlotCardSource holding(PlotCardSource built) {
+        this.cards = built;
+        return built;
+    }
+
+    private BrowsePlots holding(BrowsePlots built) {
+        this.browse = built;
+        return built;
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
         if (open != null) {
             open.read(PlotPanel.MENU, PlotPanel.ROWS);
+            open.read(GalleryMenu.MENU, GalleryMenu.ROWS);
         }
     }
 

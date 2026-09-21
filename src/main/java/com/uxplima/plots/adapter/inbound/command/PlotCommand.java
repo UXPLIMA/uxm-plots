@@ -16,6 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
@@ -150,6 +151,7 @@ public final class PlotCommand {
             PlotTravel travel,
             OwnerGate gate,
             PanelOpener panel,
+            GalleryOpener gallery,
             PlotScores scores,
             TagCatalogue tags,
             VisitRepository visits,
@@ -167,6 +169,7 @@ public final class PlotCommand {
             Objects.requireNonNull(travel, "travel");
             Objects.requireNonNull(gate, "gate");
             Objects.requireNonNull(panel, "panel");
+            Objects.requireNonNull(gallery, "gallery");
             Objects.requireNonNull(scores, "scores");
             Objects.requireNonNull(tags, "tags");
             Objects.requireNonNull(visits, "visits");
@@ -579,6 +582,20 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+    }
+
+    /**
+     * Open the gallery.
+     *
+     * <p>Everything the window can do is in its file: the orders it offers, the tags it filters by, the
+     * search box. So this command takes no arguments. A player who wants only redstone builds presses the
+     * button the operator put there, and an operator who wants a different set of buttons edits one file.
+     */
+    @Subcommand("browse")
+    @Permission("uxmplots.browse")
+    @PlayerOnly
+    public void browse(Sender sender) {
+        wiring.gallery().open(player(sender));
     }
 
     /**

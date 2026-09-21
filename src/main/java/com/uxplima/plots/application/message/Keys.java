@@ -114,6 +114,43 @@ public enum Keys implements MessageKey {
     MENU_PANEL_RESET_DESCRIPTION("menu.panel.reset.description", "Take the whole plot back to how it was made."),
     MENU_PANEL_RESET_CLICK("menu.panel.reset.click", "Click to be asked twice"),
 
+    // The gallery. Every line here is drawn by menus/gallery.conf and by nothing else, which is why a
+    // tile's facts are keys of their own: the file names the tile and the catalogue writes its lines.
+    MENU_TITLE_GALLERY("menu.gallery.title", "Builds"),
+    MENU_GALLERY_ROW_TITLE("menu.gallery.row.title", "<value><plot_name>"),
+    MENU_GALLERY_ROW_CRUMB("menu.gallery.row.crumb", "<value><plot_id>"),
+    MENU_GALLERY_ROW_OWNER("menu.gallery.row.owner", "Built by"),
+    MENU_GALLERY_ROW_RATING("menu.gallery.row.rating", "Rated"),
+    MENU_GALLERY_ROW_VISITS("menu.gallery.row.visits", "Seen by"),
+    MENU_GALLERY_ROW_TAGS("menu.gallery.row.tags", "Tags"),
+    MENU_GALLERY_ROW_CLICK("menu.gallery.row.click", "Click to go, right click to read it"),
+    MENU_GALLERY_EMPTY_TITLE("menu.gallery.empty.title", "Nothing here"),
+    MENU_GALLERY_EMPTY_CRUMB("menu.gallery.empty.crumb", "Not with those filters"),
+    MENU_GALLERY_EMPTY_DESCRIPTION(
+            "menu.gallery.empty.description", "Clear a filter, or be the first to build something like it."),
+    MENU_GALLERY_SORT_TITLE("menu.gallery.sort.title", "Order"),
+    MENU_GALLERY_SORT_CRUMB("menu.gallery.sort.crumb", "What comes first"),
+    MENU_GALLERY_SORT_NOW("menu.gallery.sort.now", "Reading by"),
+    MENU_GALLERY_SORT_FOUND("menu.gallery.sort.found", "Found"),
+    MENU_GALLERY_SORT_CLICK("menu.gallery.sort.click", "Click for the next order, right click for the last"),
+    MENU_GALLERY_SEARCH_TITLE("menu.gallery.search.title", "Search"),
+    MENU_GALLERY_SEARCH_CRUMB("menu.gallery.search.crumb", "A name, or a builder"),
+    MENU_GALLERY_SEARCH_DESCRIPTION(
+            "menu.gallery.search.description", "Type a part of what a build is called, or of who made it."),
+    MENU_GALLERY_SEARCH_CLICK("menu.gallery.search.click", "Click to type, right click to clear it"),
+    MENU_GALLERY_UNRATED_TITLE("menu.gallery.unrated.title", "Waiting for an opinion"),
+    MENU_GALLERY_UNRATED_CRUMB("menu.gallery.unrated.crumb", "Nobody has said anything yet"),
+    MENU_GALLERY_UNRATED_DESCRIPTION(
+            "menu.gallery.unrated.description", "Show only the builds nobody has rated, and go and rate one."),
+    MENU_GALLERY_UNRATED_CLICK("menu.gallery.unrated.click", "Click to show them, right click to show all"),
+    MENU_GALLERY_TAG_TITLE("menu.gallery.tag.title", "One kind of build"),
+    MENU_GALLERY_TAG_CRUMB("menu.gallery.tag.crumb", "An example you can copy"),
+    MENU_GALLERY_TAG_DESCRIPTION(
+            "menu.gallery.tag.description", "Show only the builds wearing this tag. Copy the button for your own."),
+    MENU_GALLERY_TAG_CLICK("menu.gallery.tag.click", "Click to filter, right click to clear it"),
+    MENU_BUTTON_PREVIOUS("menu.button.previous", "<muted>Back"),
+    MENU_BUTTON_NEXT("menu.button.next", "<muted>More"),
+
     PLOT_RATED("plot.rate.rated", "<tag:'PLOTS'> <body>You gave this plot <value><stars><body> out of five."),
     PLOT_RATE_CHANGED(
             "plot.rate.changed", "<tag:'PLOTS'> <body>You changed your rating to <value><stars><body> out of five."),

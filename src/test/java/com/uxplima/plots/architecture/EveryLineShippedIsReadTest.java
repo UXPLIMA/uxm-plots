@@ -61,7 +61,7 @@ final class EveryLineShippedIsReadTest {
 
         List<String> orphans = new ArrayList<>();
         for (String path : pathsIn(ENGLISH)) {
-            if (keys.contains(path) || namedInWindows.contains(path)) {
+            if (keys.contains(path) || namedInWindows.contains(path) || underANamedTile(namedInWindows, path)) {
                 continue;
             }
             if (LIBRARY_BLOCKS.stream().anyMatch(path::startsWith)) {
@@ -84,6 +84,20 @@ final class EveryLineShippedIsReadTest {
                 .describedAs("this plugin has words, so a walk over its catalogue that finds no path is a"
                         + " broken walk rather than a clean catalogue")
                 .hasSizeGreaterThan(50);
+    }
+
+    /**
+     * Whether a window names the tile this line belongs to.
+     *
+     * <p>A window names a whole tile, {@code @menu.gallery.row}, and the catalogue writes its lines
+     * underneath: a title, a crumb, and one line per fact the tile draws. None of those is named anywhere
+     * on its own, and all of them are read.
+     *
+     * <p>A prefix and not a parent: {@code menu.gallery} is not enough to cover {@code menu.gallery.row},
+     * because no window names it, which is exactly how a block pasted one level too deep is caught.
+     */
+    private static boolean underANamedTile(Set<String> named, String path) {
+        return named.stream().anyMatch(tile -> path.startsWith(tile + "."));
     }
 
     /** Every leaf of the file, as a dotted path. */
@@ -138,15 +152,7 @@ final class EveryLineShippedIsReadTest {
                 end++;
             }
             if (end > at + 1) {
-                String name = line.substring(at + 1, end);
-                into.add(name);
-                // A window names a whole tile and the catalogue writes its four lines underneath. The tile
-                // is what the file says; the lines are what the reader is shown, and neither of them is
-                // named anywhere else, so the parent counts for its children.
-                into.add(name + ".title");
-                into.add(name + ".crumb");
-                into.add(name + ".description");
-                into.add(name + ".click");
+                into.add(line.substring(at + 1, end));
             }
             at = line.indexOf('@', end);
         }
