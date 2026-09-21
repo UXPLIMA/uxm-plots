@@ -45,6 +45,7 @@ import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
@@ -67,6 +68,7 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
+import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -122,6 +124,9 @@ final class PluginModule {
     /** Where the plot worlds live, one file per world, named after the world. */
     private static final String WORLDS = "worlds";
 
+    /** Where the lists an operator writes live: the tags, and everything the decoration shop offers. */
+    private static final String CATALOGUES = "catalogues";
+
     /** Where the pictures of a plot live, one folder per plot. */
     private static final String SNAPSHOTS = "snapshots";
 
@@ -139,6 +144,7 @@ final class PluginModule {
     private final PluginSettings settings;
 
     private final PlotWorldFiles worlds;
+    private final TagCatalogue tags;
 
     /** Held so the shutdown can close it. */
     private @Nullable Database database;
@@ -206,6 +212,7 @@ final class PluginModule {
         this.settings = new PluginSettings(dataFolder.resolve("config.conf"), dataFolder);
         this.languages = readLanguages();
         this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
+        this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
     }
 
     /**
@@ -271,7 +278,8 @@ final class PluginModule {
                                 Objects.requireNonNull(ratings, "ratings"),
                                 (player, plot) -> Objects.requireNonNull(presence, "presence")
                                         .secondsIn(player, plot),
-                                Clock.systemUTC())),
+                                Clock.systemUTC()),
+                        new SetListing(repository)),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -288,7 +296,8 @@ final class PluginModule {
                         new PlotScores(
                                 Objects.requireNonNull(ratings, "ratings"),
                                 () -> settings.current().rating(),
-                                Clock.systemUTC())));
+                                Clock.systemUTC()),
+                        tags));
     }
 
     /**
@@ -524,6 +533,7 @@ final class PluginModule {
         return java.util.List.of(
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
                 PluginHealth.worlds(worlds::count),
+                PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;
                     return opened != null && opened.ping();
@@ -782,6 +792,9 @@ final class PluginModule {
         // operator has to guess the grammar of.
         for (String world : ClasspathFiles.list(getClass().getClassLoader(), WORLDS)) {
             saveIfAbsent(dataFolder, WORLDS + "/" + world);
+        }
+        for (String catalogue : ClasspathFiles.list(getClass().getClassLoader(), CATALOGUES)) {
+            saveIfAbsent(dataFolder, CATALOGUES + "/" + catalogue);
         }
         // The language files are discovered in the jar rather than named in a list here. A plugin gains a
         // language by gaining a file, and a list is the one place that gets forgotten when it does.

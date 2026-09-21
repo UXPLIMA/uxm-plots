@@ -30,6 +30,7 @@ import org.jspecify.annotations.Nullable;
  * @param members who may do what, each grade granted on its own
  * @param banned who may not come in, whatever else they hold
  * @param flags the switches the owner has thrown, holding only the ones they changed
+ * @param listing who may come, whether the gallery shows it, and what it calls itself
  */
 @NullMarked
 public record Plot(
@@ -39,7 +40,8 @@ public record Plot(
         Instant claimedAt,
         Map<UUID, Set<TrustGrade>> members,
         Set<UUID> banned,
-        Map<PlotFlag, Boolean> flags) {
+        Map<PlotFlag, Boolean> flags,
+        PlotListing listing) {
 
     public Plot {
         Objects.requireNonNull(id, "id");
@@ -48,6 +50,7 @@ public record Plot(
         Objects.requireNonNull(members, "members");
         Objects.requireNonNull(banned, "banned");
         Objects.requireNonNull(flags, "flags");
+        Objects.requireNonNull(listing, "listing");
         members = copyOfGrades(members);
         banned = Set.copyOf(banned);
         flags = Map.copyOf(flags);
@@ -61,7 +64,7 @@ public record Plot(
 
     /** A plot the moment it is claimed: an owner, no name, nobody trusted and nobody banned. */
     public static Plot claimedBy(PlotId id, UUID owner, Instant when) {
-        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of());
+        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of(), PlotListing.DEFAULT);
     }
 
     /**
@@ -84,7 +87,7 @@ public record Plot(
         } else {
             changed.put(flag, value);
         }
-        return new Plot(id, owner, name, claimedAt, members, banned, changed);
+        return new Plot(id, owner, name, claimedAt, members, banned, changed, listing);
     }
 
     /** What the owner called it, when they called it anything. */
@@ -136,7 +139,7 @@ public record Plot(
 
     /** The same plot under a new name, or with its name taken off when {@code renamed} is null. */
     public Plot renamedTo(@Nullable PlotName renamed) {
-        return new Plot(id, owner, renamed, claimedAt, members, banned, flags);
+        return new Plot(id, owner, renamed, claimedAt, members, banned, flags, listing);
     }
 
     /**
@@ -158,7 +161,7 @@ public record Plot(
         } else {
             changed.put(player, Set.copyOf(grades));
         }
-        return new Plot(id, owner, name, claimedAt, changed, banned, flags);
+        return new Plot(id, owner, name, claimedAt, changed, banned, flags, listing);
     }
 
     /**
@@ -176,7 +179,7 @@ public record Plot(
         changed.remove(player);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.add(player);
-        return new Plot(id, owner, name, claimedAt, changed, bans, flags);
+        return new Plot(id, owner, name, claimedAt, changed, bans, flags, listing);
     }
 
     /** The same plot with {@code player} allowed in again. It gives back no grade they used to hold. */
@@ -184,7 +187,7 @@ public record Plot(
         Objects.requireNonNull(player, "player");
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(player);
-        return new Plot(id, owner, name, claimedAt, members, bans, flags);
+        return new Plot(id, owner, name, claimedAt, members, bans, flags, listing);
     }
 
     /**
@@ -202,7 +205,18 @@ public record Plot(
         changed.remove(newOwner);
         Set<UUID> bans = new LinkedHashSet<>(banned);
         bans.remove(newOwner);
-        return new Plot(id, newOwner, name, when, changed, bans, flags);
+        return new Plot(id, newOwner, name, when, changed, bans, flags, listing);
+    }
+
+    /** The same plot presenting itself differently: a tag added, the gate closed, the gallery told to look away. */
+    public Plot withListing(PlotListing changed) {
+        Objects.requireNonNull(changed, "changed");
+        return new Plot(id, owner, name, claimedAt, members, banned, flags, changed);
+    }
+
+    /** Whether {@code player} may arrive here, which is the policy and the ban list together. */
+    public boolean admits(UUID player) {
+        return listing.policy().admits(this, player);
     }
 
     private static Map<UUID, Set<TrustGrade>> copyOfGrades(Map<UUID, Set<TrustGrade>> grades) {

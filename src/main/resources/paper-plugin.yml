@@ -73,6 +73,15 @@ permissions:
   uxmplots.rate:
     description: Say what you think of somebody else's plot
     default: true
+  uxmplots.tag:
+    description: Put a word on a plot of yours, so the gallery can find it
+    default: true
+  uxmplots.visiting:
+    description: Say who may come to a plot of yours
+    default: true
+  uxmplots.hide:
+    description: Keep a plot of yours out of the gallery
+    default: true
 
   # The limit families are not declared, and that is deliberate. How many plots a player may
   # hold is read off whichever node they hold under the prefix in config.conf, and the

@@ -18,6 +18,7 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.gui.PanelOpener;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.AbandonPlot;
@@ -31,14 +32,17 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
+import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.PlayerNames;
@@ -102,7 +106,8 @@ public final class PlotCommand {
             RenamePlot rename,
             SetFlag flag,
             RequireOwner owner,
-            RatePlot rate) {
+            RatePlot rate,
+            SetListing listing) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -116,6 +121,7 @@ public final class PlotCommand {
             Objects.requireNonNull(flag, "flag");
             Objects.requireNonNull(owner, "owner");
             Objects.requireNonNull(rate, "rate");
+            Objects.requireNonNull(listing, "listing");
         }
     }
 
@@ -137,7 +143,8 @@ public final class PlotCommand {
             PlotTravel travel,
             OwnerGate gate,
             PanelOpener panel,
-            PlotScores scores) {
+            PlotScores scores,
+            TagCatalogue tags) {
 
         public Wiring {
             Objects.requireNonNull(where, "where");
@@ -152,6 +159,7 @@ public final class PlotCommand {
             Objects.requireNonNull(gate, "gate");
             Objects.requireNonNull(panel, "panel");
             Objects.requireNonNull(scores, "scores");
+            Objects.requireNonNull(tags, "tags");
         }
     }
 
@@ -442,6 +450,88 @@ public final class PlotCommand {
                 sender,
                 (player, id, world) -> wiring.replies()
                         .flagSet(player, verbs.flag().run(player.getUniqueId(), id, flag.get(), wanted), world));
+    }
+
+    /**
+     * Put a word on your plot, or take it off again by typing it twice.
+     *
+     * <p>One verb for both. A player typing a tag they already wear has changed their mind about it, and
+     * making them remember whether the word is add or remove is a second thing to get wrong for no gain.
+     */
+    @Subcommand("tag")
+    @Permission("uxmplots.tag")
+    @PlayerOnly
+    public void tag(Sender sender, @Arg("tag") String written) {
+        Player asking = player(sender);
+        Optional<PlotTag> tag = PlotTag.parse(written);
+        Optional<TagCatalogue.Entry> offered = tag.flatMap(wiring.tags()::find);
+        if (offered.isEmpty()) {
+            messages.send(asking, Keys.PLOT_TAG_UNKNOWN, Text.placeholder("input", written));
+            return;
+        }
+        TagCatalogue.Entry entry = offered.get();
+        if (!entry.freeToAll() && !asking.hasPermission(entry.permission())) {
+            messages.send(asking, Keys.PLOT_TAG_NOT_PERMITTED, Text.placeholder("tag", entry.word()));
+            return;
+        }
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies()
+                        .listingChanged(
+                                player,
+                                verbs.listing()
+                                        .toggleTag(
+                                                player.getUniqueId(),
+                                                id,
+                                                entry.tag(),
+                                                wiring.tags().maxPerPlot()),
+                                entry.tag()));
+    }
+
+    /** Read what this plot wears, and what else it could. */
+    @Subcommand("tags")
+    @Permission("uxmplots.tag")
+    @PlayerOnly
+    public void tags(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies().tags(player, wiring.plots().find(id), wiring.tags()));
+    }
+
+    /** Say who may come: open, trusted or closed. */
+    @Subcommand("visiting")
+    @Permission("uxmplots.visiting")
+    @PlayerOnly
+    public void visiting(Sender sender, @Arg("policy") String written) {
+        Player asking = player(sender);
+        Optional<VisitPolicy> policy = VisitPolicy.parse(written);
+        if (policy.isEmpty()) {
+            messages.send(asking, Keys.PLOT_POLICY_UNKNOWN, Text.placeholder("input", written));
+            return;
+        }
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies()
+                        .policySet(
+                                player, verbs.listing().policy(player.getUniqueId(), id, policy.get()), policy.get()));
+    }
+
+    /** Keep this plot out of the gallery, or put it back. */
+    @Subcommand("hide")
+    @Permission("uxmplots.hide")
+    @PlayerOnly
+    public void hide(Sender sender, @Arg(value = "value", optional = true, def = "") String value) {
+        onThePlotUnder(sender, (player, id) -> {
+            // With nothing typed it is a switch, which is what a player who wants to be left alone for an
+            // hour reaches for. The written value is there so a menu button can say which way it means.
+            boolean wanted = readValue(value) != null
+                    ? Boolean.TRUE.equals(readValue(value))
+                    : wiring.plots()
+                            .find(id)
+                            .map(plot -> !plot.listing().hidden())
+                            .orElse(true);
+            wiring.replies().hiddenSet(player, verbs.listing().hidden(player.getUniqueId(), id, wanted), wanted);
+        });
     }
 
     /** Read every flag here, and where each value came from. */

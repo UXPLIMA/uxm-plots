@@ -19,8 +19,11 @@ import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.PlotListing;
 import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.uxmlib.storage.sql.Database;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -46,11 +49,15 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String MEMBER = "uxmplots_member";
     private static final String BAN = "uxmplots_ban";
     private static final String FLAG = "uxmplots_flag";
+    private static final String LISTING = "uxmplots_listing";
+    private static final String TAG = "uxmplots_tag";
 
     private static final String SELECT_PLOTS = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + PLOT;
     private static final String SELECT_MEMBERS = "SELECT world, x, z, player_id, grade FROM " + MEMBER;
     private static final String SELECT_BANS = "SELECT world, x, z, player_id FROM " + BAN;
     private static final String SELECT_FLAGS = "SELECT world, x, z, flag, value FROM " + FLAG;
+    private static final String SELECT_LISTINGS = "SELECT world, x, z, policy, hidden FROM " + LISTING;
+    private static final String SELECT_TAGS = "SELECT world, x, z, tag FROM " + TAG;
 
     private static final String INSERT_PLOT =
             "INSERT INTO " + PLOT + " (world, x, z, owner_id, plot_name, claimed_at) VALUES (?, ?, ?, ?, ?, ?)";
@@ -65,6 +72,11 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String DELETE_FLAGS = "DELETE FROM " + FLAG + " WHERE world = ? AND x = ? AND z = ?";
     private static final String INSERT_FLAG =
             "INSERT INTO " + FLAG + " (world, x, z, flag, value) VALUES (?, ?, ?, ?, ?)";
+    private static final String DELETE_LISTING = "DELETE FROM " + LISTING + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String INSERT_LISTING =
+            "INSERT INTO " + LISTING + " (world, x, z, policy, hidden) VALUES (?, ?, ?, ?, ?)";
+    private static final String DELETE_TAGS = "DELETE FROM " + TAG + " WHERE world = ? AND x = ? AND z = ?";
+    private static final String INSERT_TAG = "INSERT INTO " + TAG + " (world, x, z, tag) VALUES (?, ?, ?, ?)";
 
     /** How long a plot name may be in the column, which is what a row that is too long is cut to. */
     private static final int NAME_COLUMN = 255;
@@ -92,6 +104,9 @@ public final class SqlPlotRepository implements PlotRepository {
         Map<PlotId, Map<UUID, Set<TrustGrade>>> members = new LinkedHashMap<>();
         Map<PlotId, Set<UUID>> bans = new LinkedHashMap<>();
         Map<PlotId, Map<PlotFlag, Boolean>> flags = new LinkedHashMap<>();
+        Map<PlotId, VisitPolicy> policies = new LinkedHashMap<>();
+        Set<PlotId> hidden = new LinkedHashSet<>();
+        Map<PlotId, Set<PlotTag>> tags = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
             sql.query(SELECT_PLOTS, statement -> {}, row -> {
@@ -130,6 +145,23 @@ public final class SqlPlotRepository implements PlotRepository {
                                 .put(flag, value));
                 return id;
             });
+            sql.query(SELECT_LISTINGS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                // A policy this version does not know reads as the default, for the same reason a flag it
+                // does not know is dropped: an older jar must still start against a newer database.
+                VisitPolicy.parse(row.getString("policy")).ifPresent(policy -> policies.put(id, policy));
+                if (row.getInt("hidden") != 0) {
+                    hidden.add(id);
+                }
+                return id;
+            });
+            sql.query(SELECT_TAGS, statement -> {}, row -> {
+                PlotId id = idOf(row);
+                PlotTag.parse(row.getString("tag"))
+                        .ifPresent(tag -> tags.computeIfAbsent(id, key -> new LinkedHashSet<>())
+                                .add(tag));
+                return id;
+            });
         });
 
         loaded.clear();
@@ -144,7 +176,11 @@ public final class SqlPlotRepository implements PlotRepository {
                             claimed.getOrDefault(id, Instant.EPOCH),
                             withoutTheOwner(members.getOrDefault(id, Map.of()), entry.getValue()),
                             without(bans.getOrDefault(id, Set.of()), entry.getValue()),
-                            flags.getOrDefault(id, Map.of())));
+                            flags.getOrDefault(id, Map.of()),
+                            new PlotListing(
+                                    policies.getOrDefault(id, VisitPolicy.DEFAULT),
+                                    hidden.contains(id),
+                                    tags.getOrDefault(id, Set.of()))));
         }
     }
 
@@ -228,6 +264,8 @@ public final class SqlPlotRepository implements PlotRepository {
             sql.update(DELETE_MEMBERS, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_BANS, statement -> bindId(statement, plot.id()));
             sql.update(DELETE_FLAGS, statement -> bindId(statement, plot.id()));
+            sql.update(DELETE_LISTING, statement -> bindId(statement, plot.id()));
+            sql.update(DELETE_TAGS, statement -> bindId(statement, plot.id()));
             for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
                 for (TrustGrade grade : member.getValue()) {
                     sql.update(INSERT_MEMBER, statement -> {
@@ -250,6 +288,23 @@ public final class SqlPlotRepository implements PlotRepository {
                     statement.setInt(5, Boolean.TRUE.equals(flag.getValue()) ? 1 : 0);
                 });
             }
+            // The listing row is written only when it says something. A plot that is open and listed is
+            // every plot nobody has touched, and a row per plot to say the default is a table the size of
+            // the estate holding no information.
+            PlotListing listing = plot.listing();
+            if (listing.policy() != VisitPolicy.DEFAULT || listing.hidden()) {
+                sql.update(INSERT_LISTING, statement -> {
+                    bindId(statement, plot.id());
+                    statement.setString(4, listing.policy().id());
+                    statement.setInt(5, listing.hidden() ? 1 : 0);
+                });
+            }
+            for (PlotTag tag : listing.tags()) {
+                sql.update(INSERT_TAG, statement -> {
+                    bindId(statement, plot.id());
+                    statement.setString(4, tag.id());
+                });
+            }
         });
         loaded.put(plot.id(), plot);
     }
@@ -261,6 +316,8 @@ public final class SqlPlotRepository implements PlotRepository {
             sql.update(DELETE_MEMBERS, statement -> bindId(statement, id));
             sql.update(DELETE_BANS, statement -> bindId(statement, id));
             sql.update(DELETE_FLAGS, statement -> bindId(statement, id));
+            sql.update(DELETE_LISTING, statement -> bindId(statement, id));
+            sql.update(DELETE_TAGS, statement -> bindId(statement, id));
             sql.update(DELETE_PLOT, statement -> bindId(statement, id));
         });
         loaded.remove(id);

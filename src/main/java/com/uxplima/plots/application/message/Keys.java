@@ -130,6 +130,35 @@ public enum Keys implements MessageKey {
     PLOT_INFO_RATING("plot.info.rating", "<muted>rating<body>  <value><average><body> out of five <muted>(<votes>)"),
     PLOT_INFO_UNRATED("plot.info.unrated", "<muted>rating<body>  <dim>nobody has said"),
 
+    // Who may come, and what a plot calls itself. The policy words are their own keys rather than the
+    // enum's name lowered: "trusted" is a word this plugin means something particular by, and a
+    // translator needs a sentence for it rather than one word out of the English source.
+    PLOT_VISIT_REFUSED("plot.visit.refused", "<etag:'ERROR'> <body>This plot is not open to visitors."),
+    PLOT_VISIT_TRUSTED_ONLY(
+            "plot.visit.trusted-only", "<etag:'ERROR'> <body>Only the people who build here may come in."),
+    PLOT_POLICY_SET("plot.policy.set", "<tag:'PLOTS'> <body>This plot is now <value><policy><body>."),
+    PLOT_POLICY_UNKNOWN(
+            "plot.policy.unknown",
+            "<etag:'ERROR'> <body><value><input><body> is not one of <value>open<body>, <value>trusted<body>"
+                    + " or <value>closed<body>."),
+    PLOT_POLICY_OPEN("plot.policy.open", "open to everybody"),
+    PLOT_POLICY_TRUSTED("plot.policy.trusted", "open to the people who build here"),
+    PLOT_POLICY_CLOSED("plot.policy.closed", "closed"),
+    PLOT_LISTED("plot.listing.listed", "<tag:'PLOTS'> <body>The gallery shows this plot again."),
+    PLOT_HIDDEN("plot.listing.hidden", "<tag:'PLOTS'> <body>The gallery will leave this plot out."),
+
+    PLOT_TAG_ADDED("plot.tag.added", "<tag:'PLOTS'> <body>This plot now wears <value><tag><body>."),
+    PLOT_TAG_REMOVED("plot.tag.removed", "<tag:'PLOTS'> <body>This plot no longer wears <value><tag><body>."),
+    PLOT_TAG_UNKNOWN("plot.tag.unknown", "<etag:'ERROR'> <body>There is no tag called <value><input><body>."),
+    PLOT_TAG_NOT_PERMITTED("plot.tag.not-permitted", "<etag:'ERROR'> <body><value><tag><body> is not yours to use."),
+    PLOT_TAG_FULL(
+            "plot.tag.full",
+            "<etag:'ERROR'> <body>A plot wears <value><limit><body> tags at most. Take one off first."),
+    PLOT_TAG_HEADER("plot.tag.header", "<h:'What this plot wears'>"),
+    PLOT_TAG_LINE("plot.tag.line", "<value><tag>"),
+    PLOT_TAG_NONE("plot.tag.none", "<dim>nothing yet"),
+    PLOT_TAG_AVAILABLE_HEADER("plot.tag.available-header", "<h:'What it could wear'>"),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

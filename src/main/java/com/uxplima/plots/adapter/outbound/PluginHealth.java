@@ -128,6 +128,23 @@ public final class PluginHealth {
         return check("visits", () -> HealthResult.ok(loaded.getAsInt() + " loaded"));
     }
 
+    /**
+     * How many words a plot may wear.
+     *
+     * <p>A warning rather than a failure when there are none: a server can run without tags, and only the
+     * gallery is poorer for it. It is still worth saying, because an empty catalogue is almost always a
+     * file an operator edited into a shape Configurate could not read.
+     */
+    public static HealthCheck tags(IntSupplier offered) {
+        return check("tags", () -> {
+            int count = offered.getAsInt();
+            return count == 0
+                    ? HealthResult.warn(
+                            "no tag was read, so no plot can say what it is and the gallery" + " cannot be filtered")
+                    : HealthResult.ok(count + " offered");
+        });
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

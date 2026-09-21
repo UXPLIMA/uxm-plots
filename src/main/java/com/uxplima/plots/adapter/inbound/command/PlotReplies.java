@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
+import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.ClaimPlot;
@@ -22,13 +23,16 @@ import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.SetFlag;
+import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotFlags;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.PlotScore;
+import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -208,6 +212,90 @@ public final class PlotReplies {
                     Text.placeholder("flag", flag.key()),
                     Text.component("source", sourceOf(player, flag, plot, world)));
         }
+    }
+
+    /**
+     * A tag went on or came off.
+     *
+     * <p>Which of the two is read off the plot the use case handed back rather than remembered here. The
+     * use case is what decided, and a second opinion about it is a second thing that can be wrong.
+     */
+    public void listingChanged(Player player, SetListing.Outcome outcome, PlotTag tag) {
+        switch (outcome) {
+            case SetListing.Outcome.Changed changed ->
+                messages.send(
+                        player,
+                        changed.plot().listing().wears(tag) ? Keys.PLOT_TAG_ADDED : Keys.PLOT_TAG_REMOVED,
+                        Text.placeholder("tag", tag.id()));
+            case SetListing.Outcome.TooManyTags full ->
+                messages.send(player, Keys.PLOT_TAG_FULL, Text.placeholder("limit", String.valueOf(full.limit())));
+            default -> refusal(player, outcome);
+        }
+    }
+
+    /** The gate moved, or it did not. */
+    public void policySet(Player player, SetListing.Outcome outcome, VisitPolicy policy) {
+        switch (outcome) {
+            case SetListing.Outcome.Changed _, SetListing.Outcome.Unchanged _ ->
+                messages.send(player, Keys.PLOT_POLICY_SET, Text.component("policy", policyWord(player, policy)));
+            default -> refusal(player, outcome);
+        }
+    }
+
+    /** The gallery was told to look away, or to look again. */
+    public void hiddenSet(Player player, SetListing.Outcome outcome, boolean hidden) {
+        switch (outcome) {
+            case SetListing.Outcome.Changed _, SetListing.Outcome.Unchanged _ ->
+                messages.send(player, hidden ? Keys.PLOT_HIDDEN : Keys.PLOT_LISTED);
+            default -> refusal(player, outcome);
+        }
+    }
+
+    /**
+     * What this plot wears, and what else the operator offers.
+     *
+     * <p>Both halves, because a player who does not know a tag exists never asks for it. The available list
+     * is the whole catalogue and not the part they may use: a tag they cannot put on is still a tag they
+     * can go and look for in the gallery.
+     */
+    public void tags(Player player, java.util.Optional<Plot> plot, TagCatalogue catalogue) {
+        messages.send(player, Keys.PLOT_TAG_HEADER);
+        java.util.Set<PlotTag> worn = plot.map(held -> held.listing().tags()).orElse(java.util.Set.of());
+        if (worn.isEmpty()) {
+            messages.send(player, Keys.PLOT_TAG_NONE);
+        }
+        for (PlotTag tag : worn) {
+            messages.send(player, Keys.PLOT_TAG_LINE, Text.placeholder("tag", tag.id()));
+        }
+        messages.send(player, Keys.PLOT_TAG_AVAILABLE_HEADER);
+        for (TagCatalogue.Entry entry : catalogue.all()) {
+            if (!worn.contains(entry.tag())) {
+                messages.send(
+                        player,
+                        Keys.PLOT_TAG_LINE,
+                        Text.placeholder("tag", entry.tag().id()));
+            }
+        }
+    }
+
+    /** The two refusals every listing change shares, said once. */
+    private void refusal(Player player, SetListing.Outcome outcome) {
+        if (outcome instanceof SetListing.Outcome.NotClaimed) {
+            messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            return;
+        }
+        messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+    }
+
+    /** What a policy is called in the reader's own language. */
+    private net.kyori.adventure.text.Component policyWord(Player reader, VisitPolicy policy) {
+        Keys key =
+                switch (policy) {
+                    case OPEN -> Keys.PLOT_POLICY_OPEN;
+                    case TRUSTED -> Keys.PLOT_POLICY_TRUSTED;
+                    case CLOSED -> Keys.PLOT_POLICY_CLOSED;
+                };
+        return messages.render(reader, key);
     }
 
     private net.kyori.adventure.text.Component sourceOf(

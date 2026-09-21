@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 
+import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.ClaimPlot;
@@ -116,16 +117,31 @@ public final class PlotTravel {
     }
 
     /**
-     * Send a player to a plot, unless that plot has banned them.
+     * Send a player to a plot, unless that plot is not letting them in.
      *
-     * <p>The ban is checked here rather than in the teleport, because the teleport is a mechanism and being
-     * unwelcome is a rule. An owner who has banned somebody expects the ban to keep them off the plot and
-     * not merely to stop them building on it.
+     * <p>The gate is checked here rather than in the teleport, because the teleport is a mechanism and
+     * being unwelcome is a rule. An owner who has banned somebody expects the ban to keep them off the
+     * plot and not merely to stop them building on it, and an owner who closed the gate halfway through a
+     * build expects the same.
+     *
+     * <p>A ban and a closed gate are two lines, not one. A banned player has been singled out and should
+     * read that; a player who arrives at a closed plot has not, and telling them they are banned starts an
+     * argument with an owner who banned nobody.
+     *
+     * <p>Staff holding the bypass are past the gate and not past the ban: the bypass exists so somebody can
+     * reach a build to look at it, and a ban is the owner's own decision about one person.
      */
     public void goToPlot(Player player, PlotId id) {
         Optional<Plot> held = plots.find(id);
         if (held.isPresent() && held.get().isBanned(player.getUniqueId())) {
             messages.send(player, Keys.PLOT_BANNED_FROM_IT);
+            return;
+        }
+        if (held.isPresent() && !held.get().admits(player.getUniqueId()) && !player.hasPermission(PlotAccess.BYPASS)) {
+            messages.send(
+                    player,
+                    Keys.PLOT_VISIT_REFUSED,
+                    Text.placeholder("policy", held.get().listing().policy().id()));
             return;
         }
         Optional<PlotWorldSpec> world = worlds.find(id.world());
