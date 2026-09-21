@@ -89,6 +89,33 @@ public enum Keys implements MessageKey {
             "plot.reset.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
     PLOT_BUSY("plot.busy", "<etag:'ERROR'> <body>This plot is already being worked on. Wait for it to finish."),
 
+    MENU_MISSING("menu.missing", "<etag:'ERROR'> <body>The window <value><menu><body> has no file."),
+    MENU_TITLE_PANEL("menu.panel.title", "This plot"),
+    MENU_LORE_DESCRIPTION("menu.lore.description", "Description"),
+    MENU_LORE_DETAILS("menu.lore.details", "Details"),
+    MENU_BUTTON_PREVIOUS("menu.button.previous", "<accent>Previous page"),
+    MENU_BUTTON_NEXT("menu.button.next", "<accent>Next page"),
+
+    MENU_PANEL_INFO_TITLE("menu.panel.info.title", "<value><plot_id>"),
+    MENU_PANEL_INFO_CRUMB("menu.panel.info.crumb", "This plot"),
+    MENU_PANEL_INFO_OWNER("menu.panel.info.owner", "Owner"),
+    MENU_PANEL_INFO_NAME("menu.panel.info.name", "Name"),
+    MENU_PANEL_INFO_MEMBERS("menu.panel.info.members", "Members"),
+    MENU_PANEL_INFO_BANNED("menu.panel.info.banned", "Banned"),
+    MENU_PANEL_FLAGS_TITLE("menu.panel.flags.title", "Flags"),
+    MENU_PANEL_FLAGS_CRUMB("menu.panel.flags.crumb", "What may happen here"),
+    MENU_PANEL_FLAGS_DESCRIPTION("menu.panel.flags.description", "Read every switch on this plot."),
+    MENU_PANEL_FLAGS_CLICK("menu.panel.flags.click", "Click to read them"),
+    MENU_PANEL_SNAPSHOT_TITLE("menu.panel.snapshot.title", "Take a picture"),
+    MENU_PANEL_SNAPSHOT_CRUMB("menu.panel.snapshot.crumb", "So a mistake is not a disaster"),
+    MENU_PANEL_SNAPSHOT_DESCRIPTION(
+            "menu.panel.snapshot.description", "Remember how this plot looks, so you can put it back."),
+    MENU_PANEL_SNAPSHOT_CLICK("menu.panel.snapshot.click", "Click to take one"),
+    MENU_PANEL_RESET_TITLE("menu.panel.reset.title", "Put it back"),
+    MENU_PANEL_RESET_CRUMB("menu.panel.reset.crumb", "Everything comes down"),
+    MENU_PANEL_RESET_DESCRIPTION("menu.panel.reset.description", "Take the whole plot back to how it was made."),
+    MENU_PANEL_RESET_CLICK("menu.panel.reset.click", "Click to be asked twice"),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",

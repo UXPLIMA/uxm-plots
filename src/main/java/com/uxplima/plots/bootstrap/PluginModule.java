@@ -14,6 +14,7 @@ import java.util.Set;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
+import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
@@ -135,6 +136,11 @@ final class PluginModule {
     /** Held so a quit can forget what somebody was about to confirm. */
     private final Confirmations confirmations = new Confirmations();
 
+    /** Held so the panel's buttons reach the same objects the command does. */
+    private @Nullable PlotSnapshots snapshots;
+
+    private @Nullable OwnerGate ownerGate;
+
     private com.uxplima.uxmlib.scheduler.@Nullable TaskHandle redstoneSweep;
 
     /** How often the idle redstone counters are dropped. */
@@ -190,16 +196,24 @@ final class PluginModule {
         PlotTeleports teleports = new PlotTeleports(plugin.getServer());
         ClaimPlot claim = new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC());
         FindFreePlot free = new FindFreePlot(repository);
+        RequireOwner owner = new RequireOwner(repository);
+        PlotOperations built = operations(scheduler);
+        PlotSnapshots snapshots = new PlotSnapshots(
+                built,
+                new SnapshotFiles(plugin.getDataFolder().toPath().resolve(SNAPSHOTS)),
+                scheduler,
+                messages,
+                () -> settings.current().snapshots(),
+                java.time.Clock.systemUTC(),
+                plugin.getSLF4JLogger());
+        this.snapshots = snapshots;
+        OwnerGate gate = new OwnerGate(messages, owner, built, worlds);
+        this.ownerGate = gate;
         return new PlotCommand(
                 messages,
                 choices,
                 settings,
-                locations,
-                repository,
-                replies,
                 scheduler,
-                directory,
-                worlds,
                 new PlotCommand.Verbs(
                         claim,
                         new AbandonPlot(repository),
@@ -210,18 +224,19 @@ final class PluginModule {
                         new LiftBan(repository),
                         new RenamePlot(repository),
                         new SetFlag(repository, worlds),
-                        new RequireOwner(repository)),
-                operations(scheduler),
-                confirmations,
-                new PlotSnapshots(
-                        operations(scheduler),
-                        new SnapshotFiles(plugin.getDataFolder().toPath().resolve(SNAPSHOTS)),
-                        scheduler,
-                        messages,
-                        () -> settings.current().snapshots(),
-                        java.time.Clock.systemUTC(),
-                        plugin.getSLF4JLogger()),
-                new PlotTravel(messages, scheduler, repository, worlds, teleports, settings, free, claim, replies));
+                        owner),
+                new PlotCommand.Wiring(
+                        locations,
+                        repository,
+                        replies,
+                        directory,
+                        worlds,
+                        built,
+                        confirmations,
+                        snapshots,
+                        new PlotTravel(
+                                messages, scheduler, repository, worlds, teleports, settings, free, claim, replies),
+                        gate));
     }
 
     /**

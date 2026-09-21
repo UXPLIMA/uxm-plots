@@ -13,6 +13,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
+import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
@@ -75,24 +76,16 @@ public final class PlotCommand {
     private final Messages messages;
     private final LanguageChoices choices;
     private final PluginSettings settings;
-    private final PlotLocations where;
-    private final PlotRepository plots;
-    private final PlotReplies replies;
     private final Scheduler scheduler;
-    private final PlayerDirectory names;
-    private final PlotWorlds worlds;
     private final Verbs verbs;
-    private final PlotOperations operations;
-    private final Confirmations confirmations;
-    private final PlotSnapshots snapshots;
-    private final PlotTravel travel;
+    private final Wiring wiring;
 
     /**
      * The use cases this command drives.
      *
-     * <p>Gathered into one record because a constructor taking fourteen collaborators is a constructor
-     * nobody can call correctly, and because these eight belong together: they are every way a plot can be
-     * changed.
+     * <p>Gathered into one record because these ten belong together: they are every way a plot can be
+     * changed, and a constructor taking them one by one is a constructor where two of the same type can be
+     * swapped without the compiler noticing.
      */
     public record Verbs(
             ClaimPlot claim,
@@ -120,35 +113,51 @@ public final class PlotCommand {
         }
     }
 
+    /**
+     * Everything this command reaches for that is not a use case.
+     *
+     * <p>The same reason as {@link Verbs}: a positional list this long is one where two collaborators of
+     * the same shape can change places and nothing says so until a player presses a button.
+     */
+    public record Wiring(
+            PlotLocations where,
+            PlotRepository plots,
+            PlotReplies replies,
+            PlayerDirectory names,
+            PlotWorlds worlds,
+            PlotOperations operations,
+            Confirmations confirmations,
+            PlotSnapshots snapshots,
+            PlotTravel travel,
+            OwnerGate gate) {
+
+        public Wiring {
+            Objects.requireNonNull(where, "where");
+            Objects.requireNonNull(plots, "plots");
+            Objects.requireNonNull(replies, "replies");
+            Objects.requireNonNull(names, "names");
+            Objects.requireNonNull(worlds, "worlds");
+            Objects.requireNonNull(operations, "operations");
+            Objects.requireNonNull(confirmations, "confirmations");
+            Objects.requireNonNull(snapshots, "snapshots");
+            Objects.requireNonNull(travel, "travel");
+            Objects.requireNonNull(gate, "gate");
+        }
+    }
+
     public PlotCommand(
             Messages messages,
             LanguageChoices choices,
             PluginSettings settings,
-            PlotLocations where,
-            PlotRepository plots,
-            PlotReplies replies,
             Scheduler scheduler,
-            PlayerDirectory names,
-            PlotWorlds worlds,
             Verbs verbs,
-            PlotOperations operations,
-            Confirmations confirmations,
-            PlotSnapshots snapshots,
-            PlotTravel travel) {
+            Wiring wiring) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.where = Objects.requireNonNull(where, "where");
-        this.plots = Objects.requireNonNull(plots, "plots");
-        this.replies = Objects.requireNonNull(replies, "replies");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
-        this.names = Objects.requireNonNull(names, "names");
-        this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
-        this.operations = Objects.requireNonNull(operations, "operations");
-        this.confirmations = Objects.requireNonNull(confirmations, "confirmations");
-        this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
-        this.travel = Objects.requireNonNull(travel, "travel");
+        this.wiring = Objects.requireNonNull(wiring, "wiring");
     }
 
     /**
@@ -170,13 +179,13 @@ public final class PlotCommand {
         if (standing == null) {
             return;
         }
-        Optional<PlotWorldSpec> world = worlds.find(standing.getWorld().getName());
+        Optional<PlotWorldSpec> world = wiring.worlds().find(standing.getWorld().getName());
         if (world.isEmpty()) {
             messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
             return;
         }
         PlotWorldSpec spec = world.get();
-        travel.claimNearest(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
+        wiring.travel().claimNearest(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
     }
 
     /** Take the plot you are standing on. */
@@ -185,7 +194,8 @@ public final class PlotCommand {
     @PlayerOnly
     public void claim(Sender sender) {
         onThePlotUnder(
-                sender, (player, id) -> replies.claimed(player, verbs.claim().run(player.getUniqueId(), id)));
+                sender,
+                (player, id) -> wiring.replies().claimed(player, verbs.claim().run(player.getUniqueId(), id)));
     }
 
     /** Give the plot you are standing on back. */
@@ -195,7 +205,8 @@ public final class PlotCommand {
     public void abandon(Sender sender) {
         onThePlotUnder(
                 sender,
-                (player, id) -> replies.abandoned(player, verbs.abandon().run(player.getUniqueId(), id)));
+                (player, id) ->
+                        wiring.replies().abandoned(player, verbs.abandon().run(player.getUniqueId(), id)));
     }
 
     /** Read who owns the plot you are standing on, and who may do what on it. */
@@ -205,9 +216,10 @@ public final class PlotCommand {
     public void info(Sender sender) {
         onThePlotUnder(
                 sender,
-                (player, id) -> plots.find(id)
+                (player, id) -> wiring.plots()
+                        .find(id)
                         .ifPresentOrElse(
-                                plot -> replies.info(player, plot),
+                                plot -> wiring.replies().info(player, plot),
                                 () -> messages.send(
                                         player, Keys.PLOT_INFO_UNCLAIMED, Text.placeholder("plot", id.toString()))));
     }
@@ -227,8 +239,8 @@ public final class PlotCommand {
         withPlayer(
                 sender,
                 who,
-                (player, id, subject) ->
-                        replies.granted(player, verbs.grant().run(player.getUniqueId(), id, subject, grades.get())));
+                (player, id, subject) -> wiring.replies()
+                        .granted(player, verbs.grant().run(player.getUniqueId(), id, subject, grades.get())));
     }
 
     /** Take somebody off the member list. */
@@ -240,7 +252,7 @@ public final class PlotCommand {
                 sender,
                 who,
                 (player, id, subject) ->
-                        replies.revoked(player, verbs.revoke().run(player.getUniqueId(), id, subject)));
+                        wiring.replies().revoked(player, verbs.revoke().run(player.getUniqueId(), id, subject)));
     }
 
     /** Keep somebody off your plot, whatever else they hold. */
@@ -251,7 +263,8 @@ public final class PlotCommand {
         withPlayer(
                 sender,
                 who,
-                (player, id, subject) -> replies.banned(player, verbs.ban().run(player.getUniqueId(), id, subject)));
+                (player, id, subject) ->
+                        wiring.replies().banned(player, verbs.ban().run(player.getUniqueId(), id, subject)));
     }
 
     /** Let somebody back in. It gives them no grade back. */
@@ -262,7 +275,8 @@ public final class PlotCommand {
         withPlayer(
                 sender,
                 who,
-                (player, id, subject) -> replies.lifted(player, verbs.lift().run(player.getUniqueId(), id, subject)));
+                (player, id, subject) ->
+                        wiring.replies().lifted(player, verbs.lift().run(player.getUniqueId(), id, subject)));
     }
 
     /** Write a name on the plot you are standing on, or take its name off with no name at all. */
@@ -282,7 +296,8 @@ public final class PlotCommand {
             return;
         }
         onThePlotUnder(
-                sender, (player, id) -> replies.renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
+                sender,
+                (player, id) -> wiring.replies().renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
     }
 
     /**
@@ -297,12 +312,12 @@ public final class PlotCommand {
     @PlayerOnly
     public void reset(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> {
-            if (!confirmations.confirmed(player.getUniqueId(), "reset:" + id)) {
+            if (!wiring.confirmations().confirmed(player.getUniqueId(), "reset:" + id)) {
                 messages.send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
                 return;
             }
             messages.send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", id.toString()));
-            snapshots.resetKeepingAPicture(player, id, world);
+            wiring.snapshots().resetKeepingAPicture(player, id, world);
         });
     }
 
@@ -317,7 +332,7 @@ public final class PlotCommand {
     public void snapshot(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> {
             messages.send(player, Keys.PLOT_SNAPSHOT_TAKING, Text.placeholder("plot", id.toString()));
-            snapshots.take(player, id, world);
+            wiring.snapshots().take(player, id, world);
         });
     }
 
@@ -326,7 +341,7 @@ public final class PlotCommand {
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotList(Sender sender) {
-        onTheirOwnPlot(sender, (player, id, world) -> snapshots.list(player, id));
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.snapshots().list(player, id));
     }
 
     /** Put one back. It asks twice, because it takes down whatever is standing now. */
@@ -335,12 +350,12 @@ public final class PlotCommand {
     @PlayerOnly
     public void snapshotRestore(Sender sender, @Arg("name") String name) {
         onTheirOwnPlot(sender, (player, id, world) -> {
-            if (!confirmations.confirmed(player.getUniqueId(), "restore:" + id + ":" + name)) {
+            if (!wiring.confirmations().confirmed(player.getUniqueId(), "restore:" + id + ":" + name)) {
                 messages.send(
                         player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot snapshot restore " + name));
                 return;
             }
-            snapshots.restore(player, id, world, name);
+            wiring.snapshots().restore(player, id, world, name);
         });
     }
 
@@ -364,8 +379,8 @@ public final class PlotCommand {
         @Nullable Boolean wanted = readValue(value);
         onThePlotUnderInWorld(
                 sender,
-                (player, id, world) ->
-                        replies.flagSet(player, verbs.flag().run(player.getUniqueId(), id, flag.get(), wanted), world));
+                (player, id, world) -> wiring.replies()
+                        .flagSet(player, verbs.flag().run(player.getUniqueId(), id, flag.get(), wanted), world));
     }
 
     /** Read every flag here, and where each value came from. */
@@ -373,17 +388,21 @@ public final class PlotCommand {
     @Permission("uxmplots.flag")
     @PlayerOnly
     public void flags(Sender sender) {
-        onThePlotUnderInWorld(sender, (player, id, world) -> replies.flags(player, plots.find(id), world));
+        onThePlotUnderInWorld(
+                sender,
+                (player, id, world) ->
+                        wiring.replies().flags(player, wiring.plots().find(id), world));
     }
 
-    /** Go to one of your own plots. Without a number, the first one you claimed. */
+    /** Go to one of your own wiring.plots(). Without a number, the first one you claimed. */
     @Subcommand("home")
     @Permission("uxmplots.home")
     @PlayerOnly
     public void home(Sender sender, @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
         Player player = player(sender);
-        scheduler.async(() ->
-                travel.goToNumbered(player, plots.ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
+        scheduler.async(() -> wiring.travel()
+                .goToNumbered(
+                        player, wiring.plots().ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
     }
 
     /** Go to a plot by its id, such as creative:-3;5. */
@@ -397,7 +416,7 @@ public final class PlotCommand {
             messages.send(player, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
             return;
         }
-        scheduler.async(() -> travel.goToPlot(player, parsed.get()));
+        scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */
@@ -410,17 +429,18 @@ public final class PlotCommand {
             @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
         Player player = player(sender);
         scheduler.async(() -> {
-            Optional<UUID> found = names.idOf(who);
+            Optional<UUID> found = wiring.names().idOf(who);
             if (found.isEmpty()) {
                 messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
                 return;
             }
-            travel.goToNumbered(
-                    player,
-                    plots.ownedBy(found.get()),
-                    number,
-                    Keys.PLOT_THEY_HAVE_NONE,
-                    Text.placeholder("name", who));
+            wiring.travel()
+                    .goToNumbered(
+                            player,
+                            wiring.plots().ownedBy(found.get()),
+                            number,
+                            Keys.PLOT_THEY_HAVE_NONE,
+                            Text.placeholder("name", who));
         });
     }
 
@@ -459,8 +479,9 @@ public final class PlotCommand {
     private void onThePlotUnderInWorld(Sender sender, OnPlotInWorld verb) {
         Player player = player(sender);
         Optional<PlotId> id = plotUnder(player);
-        id.ifPresent(plot ->
-                worlds.find(plot.world()).ifPresent(world -> scheduler.async(() -> verb.run(player, plot, world))));
+        id.ifPresent(plot -> wiring.worlds()
+                .find(plot.world())
+                .ifPresent(world -> scheduler.async(() -> verb.run(player, plot, world))));
     }
 
     /**
@@ -478,25 +499,11 @@ public final class PlotCommand {
         };
     }
 
-    /**
-     * Run a verb on the plot the player is standing on, but only if it is theirs and nothing else is
-     * already rewriting it.
-     *
-     * <p>Resetting, taking a picture and putting one back are the owner's alone, and each of them would
-     * otherwise repeat the same three refusals and the same busy check.
-     */
+    /** Run a verb on the plot the player is standing on, but only if it is theirs. */
     private void onTheirOwnPlot(Sender sender, OnPlotInWorld verb) {
-        onThePlotUnderInWorld(sender, (player, id, world) -> {
-            if (operations.isBusy(id)) {
-                messages.send(player, Keys.PLOT_BUSY);
-                return;
-            }
-            switch (verbs.owner().run(player.getUniqueId(), id)) {
-                case RequireOwner.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
-                case RequireOwner.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
-                case RequireOwner.Outcome.Allowed allowed -> verb.run(player, id, world);
-            }
-        });
+        onThePlotUnderInWorld(
+                sender,
+                (player, id, world) -> wiring.gate().run(player, id, (who, plot, where) -> verb.run(who, plot, where)));
     }
 
     /** The same, for a verb that also names another player. */
@@ -507,7 +514,7 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> {
-            Optional<UUID> subject = names.idOf(who);
+            Optional<UUID> subject = wiring.names().idOf(who);
             if (subject.isEmpty()) {
                 messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
                 return;
@@ -558,7 +565,7 @@ public final class PlotCommand {
             // An entity with no location is a player who has already left. There is nobody to answer.
             return Optional.empty();
         }
-        return switch (where.at(standing)) {
+        return switch (wiring.where().at(standing)) {
             case PlotLocations.Where.InAPlot inside -> Optional.of(inside.plot());
             case PlotLocations.Where.OnARoad road -> {
                 messages.send(player, Keys.PLOT_NOT_IN_A_PLOT);
