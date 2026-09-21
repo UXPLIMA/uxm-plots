@@ -28,6 +28,7 @@ import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
+import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
@@ -56,6 +57,7 @@ import com.uxplima.plots.adapter.outbound.PlotWords;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
+import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
@@ -168,6 +170,7 @@ final class PluginModule {
 
     private final PlotWorldFiles worlds;
     private final TagCatalogue tags;
+    private final ContestFiles contests;
 
     /** Held so the shutdown can close it. */
     private @Nullable Database database;
@@ -286,6 +289,8 @@ final class PluginModule {
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         // The economy is resolved once, here, and a server with none gets a bridge that says so rather
         // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
+        this.contests = new ContestFiles(
+                dataFolder.resolve(ContestFiles.FOLDER), java.time.ZoneId.systemDefault(), this::sayOnce);
         this.money = new CurrencyFiles(
                 dataFolder.resolve(CurrencyFiles.FILE),
                 plugin.getServer(),
@@ -815,6 +820,7 @@ final class PluginModule {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
                 }),
+                PluginHealth.contests(contests::count),
                 PluginHealth.sessions(() -> {
                     BuildSessions open = sessions;
                     return open == null ? 0 : open.count();
@@ -951,6 +957,10 @@ final class PluginModule {
                     plotCommand(scheduler, messages, choices, repository, limits, directory, locations),
                     resolvers,
                     scheduler);
+        }
+        if (commands.isEnabled(ContestCommand.KEY, "contest")) {
+            AnnotatedCommands.register(
+                    plugin, new ContestCommand(contests, messages, Clock.systemUTC()), resolvers, scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(
@@ -1091,6 +1101,11 @@ final class PluginModule {
         }
         for (String catalogue : ClasspathFiles.list(getClass().getClassLoader(), CATALOGUES)) {
             saveIfAbsent(dataFolder, CATALOGUES + "/" + catalogue);
+        }
+        // One shipped contest, so a first install has something to read rather than a folder an operator
+        // has to guess the grammar of.
+        for (String contest : ClasspathFiles.list(getClass().getClassLoader(), ContestFiles.FOLDER)) {
+            saveIfAbsent(dataFolder, ContestFiles.FOLDER + "/" + contest);
         }
         // The language files are discovered in the jar rather than named in a list here. A plugin gains a
         // language by gaining a file, and a list is the one place that gets forgotten when it does.

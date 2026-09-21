@@ -1,0 +1,165 @@
+package com.uxplima.plots.domain.contest;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * When a contest does each of its five things.
+ *
+ * <p>Held as a start and three lengths rather than as five timestamps. An operator writing a contest
+ * thinks "announce it Monday, three days to build, a day's gap, two days of voting", and five absolute
+ * times is four chances to write one of them before the one in front of it.
+ *
+ * <p>The phase is worked out from the clock every time anybody asks and is never stored. That is the whole
+ * of requirement 51: a phase that passed while the server was down needs no catching up, because there was
+ * never a stored phase to be behind. A contest that was running resumes where it stopped for the same
+ * reason. A plugin with a {@code current_phase} column has to write the code that fixes it after a crash,
+ * and that code only ever runs on the morning it is needed.
+ *
+ * @param announcedAt when it is said
+ * @param building how long people have to build, starting at the announcement
+ * @param locked the gap between building and judging, which may be nothing
+ * @param judging how long people have to vote
+ * @param repeat whether it comes round again
+ */
+public record ContestSchedule(
+        Instant announcedAt, Duration building, Duration locked, Duration judging, Repeat repeat) {
+
+    public ContestSchedule {
+        Objects.requireNonNull(announcedAt, "announcedAt");
+        Objects.requireNonNull(building, "building");
+        Objects.requireNonNull(locked, "locked");
+        Objects.requireNonNull(judging, "judging");
+        Objects.requireNonNull(repeat, "repeat");
+        if (building.isNegative() || locked.isNegative() || judging.isNegative()) {
+            throw new IllegalArgumentException("a contest phase cannot last less than no time at all");
+        }
+        if (building.isZero()) {
+            throw new IllegalArgumentException("a contest with no building time is a contest nobody can enter");
+        }
+        if (judging.isZero()) {
+            throw new IllegalArgumentException("a contest with no judging time is a contest nobody can vote in");
+        }
+    }
+
+    /** When building opens, which is the announcement. */
+    public Instant buildingFrom() {
+        return announcedAt;
+    }
+
+    /** When building closes and the entries freeze. */
+    public Instant lockedFrom() {
+        return announcedAt.plus(building);
+    }
+
+    /** When voting opens. */
+    public Instant judgingFrom() {
+        return lockedFrom().plus(locked);
+    }
+
+    /** When it is over. */
+    public Instant closedFrom() {
+        return judgingFrom().plus(judging);
+    }
+
+    /** How long one whole run takes. */
+    public Duration wholeRun() {
+        return building.plus(locked).plus(judging);
+    }
+
+    /**
+     * Which phase this contest is in at {@code now}.
+     *
+     * <p>{@code ANNOUNCED} before the start, because a contest written for next Saturday is one the server
+     * can already talk about. Everything else follows from the three lengths.
+     */
+    public ContestPhase phaseAt(Instant now) {
+        Objects.requireNonNull(now, "now");
+        Instant at = shifted(now);
+        if (at.isBefore(announcedAt)) {
+            return ContestPhase.ANNOUNCED;
+        }
+        if (at.isBefore(lockedFrom())) {
+            return ContestPhase.BUILDING;
+        }
+        if (at.isBefore(judgingFrom())) {
+            return ContestPhase.LOCKED;
+        }
+        if (at.isBefore(closedFrom())) {
+            return ContestPhase.JUDGING;
+        }
+        return ContestPhase.CLOSED;
+    }
+
+    /**
+     * When the phase this contest is in ends, or nothing when it is closed for good.
+     *
+     * <p>This is what a boss bar counts down, so it has to be the end of the phase somebody is looking at
+     * rather than the end of the contest.
+     */
+    public Optional<Instant> phaseEndsAt(Instant now) {
+        Objects.requireNonNull(now, "now");
+        Instant at = shifted(now);
+        Instant ends =
+                switch (phaseAt(now)) {
+                    case ANNOUNCED -> announcedAt;
+                    case BUILDING -> lockedFrom();
+                    case LOCKED -> judgingFrom();
+                    case JUDGING -> closedFrom();
+                    case CLOSED -> null;
+                };
+        if (ends == null) {
+            return nextRunFrom(now).map(run -> run.announcedAt);
+        }
+        // Shifted back into the run the caller is actually in, which is the same offset the phase was read
+        // at. Handing back a time in run one while the server is in run five would count down a week ago.
+        return Optional.of(ends.plus(Duration.between(at, now)));
+    }
+
+    /**
+     * How long until the phase ends, which is never negative.
+     *
+     * <p>Zero rather than a negative when a contest is closed for good. Nothing counts down from a contest
+     * that is over and nothing should look like it is about to.
+     */
+    public Duration phaseLeftAt(Instant now) {
+        return phaseEndsAt(now)
+                .map(ends -> Duration.between(now, ends))
+                .filter(left -> !left.isNegative())
+                .orElse(Duration.ZERO);
+    }
+
+    /** The run after the one holding {@code now}, when this contest comes round again. */
+    public Optional<ContestSchedule> nextRunFrom(Instant now) {
+        Objects.requireNonNull(now, "now");
+        return repeat.every().map(every -> {
+            long runs = runsBefore(now, every) + 1L;
+            return new ContestSchedule(announcedAt.plus(every.multipliedBy(runs)), building, locked, judging, repeat);
+        });
+    }
+
+    /**
+     * The moment {@code now} maps to inside the first run.
+     *
+     * <p>A repeating contest is one schedule read again and again rather than a list of schedules, so the
+     * question "which phase is it in" is answered by folding the clock back into the first run. A contest
+     * that has run for a year is the same four numbers it was written with.
+     */
+    private Instant shifted(Instant now) {
+        Optional<Duration> every = repeat.every();
+        if (every.isEmpty() || now.isBefore(announcedAt)) {
+            return now;
+        }
+        return now.minus(every.get().multipliedBy(runsBefore(now, every.get())));
+    }
+
+    /** How many whole repeats have gone by since the announcement. */
+    private long runsBefore(Instant now, Duration every) {
+        if (now.isBefore(announcedAt) || every.isZero()) {
+            return 0L;
+        }
+        return Duration.between(announcedAt, now).toSeconds() / every.toSeconds();
+    }
+}

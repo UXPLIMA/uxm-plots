@@ -1,0 +1,216 @@
+package com.uxplima.plots.adapter.outbound.contest;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+import com.uxplima.plots.domain.contest.ContestSchedule;
+import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.plots.domain.contest.EntryMode;
+import com.uxplima.plots.domain.contest.Judging;
+import com.uxplima.plots.domain.contest.Repeat;
+import org.spongepowered.configurate.ConfigurationNode;
+import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
+
+/**
+ * Reads the {@code contests/} folder: one file per contest, named after the contest.
+ *
+ * <p>One file per contest is what lets an operator keep last month's beside next month's and copy one into
+ * the other. The file name is the id, so nothing inside repeats it and nothing can disagree with it.
+ *
+ * <p>Nothing here throws at a caller. A file that is missing, unreadable or half wrong costs that one
+ * contest, and the reason goes to the console with the file name and what is wrong with it. A server has to
+ * start on the morning an operator is halfway through writing a contest.
+ *
+ * <p>Times are written in the server's own zone, as a date and a time an operator can read. An instant in
+ * milliseconds is unreadable and unwriteable, and a contest schedule is the one thing in this plugin an
+ * operator edits with a calendar next to them.
+ */
+public final class ContestFiles {
+
+    /** Where the contests live, one file per contest. */
+    public static final String FOLDER = "contests";
+
+    private static final String SUFFIX = ".conf";
+
+    /** The map and the order, held together so a reader never sees half of a reload. */
+    private record Snapshot(Map<String, ContestSpec> byId, List<ContestSpec> inOrder) {}
+
+    private final Path folder;
+    private final ZoneId zone;
+    private final Consumer<String> problems;
+
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of());
+
+    public ContestFiles(Path folder, ZoneId zone, Consumer<String> problems) {
+        this.folder = Objects.requireNonNull(folder, "folder");
+        this.zone = Objects.requireNonNull(zone, "zone");
+        this.problems = Objects.requireNonNull(problems, "problems");
+        reload();
+    }
+
+    /** Read the folder again, and replace the whole snapshot. */
+    public void reload() {
+        Map<String, ContestSpec> found = new LinkedHashMap<>();
+        if (!Files.isDirectory(folder)) {
+            snapshot = new Snapshot(Map.of(), List.of());
+            return;
+        }
+        try (Stream<Path> files = Files.list(folder)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(SUFFIX))
+                    .sorted()
+                    .toList()) {
+                readOne(file).ifPresent(contest -> found.put(contest.id(), contest));
+            }
+        } catch (IOException unreadable) {
+            problems.accept("the contests folder at " + folder + " could not be listed: " + unreadable.getMessage());
+        }
+        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()));
+    }
+
+    /** Every contest the operator wrote, in the order their files sort. */
+    public List<ContestSpec> all() {
+        return snapshot.inOrder();
+    }
+
+    /** One contest by its id, when there is one. */
+    public Optional<ContestSpec> find(String id) {
+        Objects.requireNonNull(id, "id");
+        return Optional.ofNullable(snapshot.byId().get(id));
+    }
+
+    /** How many were read, which the doctor reports. */
+    public int count() {
+        return snapshot.inOrder().size();
+    }
+
+    private Optional<ContestSpec> readOne(Path file) {
+        String fileName = file.getFileName().toString();
+        String id = fileName.substring(0, fileName.length() - SUFFIX.length());
+        try {
+            ConfigurationNode root =
+                    HoconConfigurationLoader.builder().path(file).build().load();
+            return Optional.of(new ContestSpec(
+                    id,
+                    root.node("name").getString(id),
+                    root.node("theme").getString(""),
+                    root.node("description").getString(""),
+                    root.node("hide-theme-until-building").getBoolean(false),
+                    root.node("hide-builder-until-result").getBoolean(false),
+                    mode(root, fileName),
+                    ContestSpec.feeOf(
+                                    root.node("entry-fee", "currency").getString(""),
+                                    root.node("entry-fee", "amount").getDouble(0.0d))
+                            .orElse(null),
+                    root.node("capacity").getInt(0),
+                    schedule(root, fileName),
+                    judging(root)));
+        } catch (IOException unreadable) {
+            problems.accept(fileName + " could not be read: " + unreadable.getMessage());
+        } catch (IllegalArgumentException wrong) {
+            problems.accept(fileName + " describes no contest we can run: " + wrong.getMessage());
+        }
+        return Optional.empty();
+    }
+
+    private EntryMode mode(ConfigurationNode root, String fileName) {
+        String written = root.node("entry-mode").getString("own-plot");
+        return EntryMode.parse(written).orElseGet(() -> {
+            problems.accept(fileName + " names the entry mode '" + written + "', which is not one we know, so"
+                    + " entrants use a plot they already own");
+            return EntryMode.OWN_PLOT;
+        });
+    }
+
+    private ContestSchedule schedule(ConfigurationNode root, String fileName) {
+        ConfigurationNode written = root.node("schedule");
+        String repeating = written.node("repeat").getString("once");
+        Repeat repeat = Repeat.parse(repeating).orElseGet(() -> {
+            problems.accept(fileName + " repeats '" + repeating + "', which is not weekly, monthly or once, so"
+                    + " it runs once");
+            return Repeat.ONCE;
+        });
+        return new ContestSchedule(
+                announcedAt(written.node("announced-at").getString(""), fileName),
+                Duration.ofHours(written.node("building-hours").getLong(72L)),
+                Duration.ofHours(written.node("locked-hours").getLong(12L)),
+                Duration.ofHours(written.node("judging-hours").getLong(48L)),
+                repeat);
+    }
+
+    /**
+     * When the contest is announced, read as a date and a time in the server's own zone.
+     *
+     * <p>A file that names none is announced now, which is what an operator writing a contest to start
+     * immediately means and what the editor writes when they press the button.
+     */
+    private Instant announcedAt(String written, String fileName) {
+        if (written.isBlank()) {
+            return Instant.EPOCH;
+        }
+        try {
+            return LocalDateTime.parse(written.trim().replace(' ', 'T'))
+                    .atZone(zone)
+                    .toInstant();
+        } catch (DateTimeParseException unreadable) {
+            problems.accept(fileName + " says it is announced at '" + written
+                    + "', which is not a date and a time like 2026-10-01 18:00, so it reads as long ago");
+            return Instant.EPOCH;
+        }
+    }
+
+    private Judging judging(ConfigurationNode root) {
+        ConfigurationNode written = root.node("judging");
+        Set<UUID> jury = new LinkedHashSet<>();
+        for (ConfigurationNode named : written.node("jury").childrenList()) {
+            readUuid(named.getString("")).ifPresent(jury::add);
+        }
+        List<String> categories = new ArrayList<>();
+        for (ConfigurationNode named : written.node("categories").childrenList()) {
+            String category = named.getString("").trim();
+            if (!category.isEmpty()) {
+                categories.add(category);
+            }
+        }
+        return new Judging(
+                written.node("public-share").getDouble(1.0d),
+                written.node("jury-share").getDouble(0.0d),
+                Duration.ofSeconds(written.node("must-have-stood-for-seconds").getLong(60L)),
+                written.node("jury-permission").getString(""),
+                jury,
+                categories);
+    }
+
+    /**
+     * One id off the jury list, or nothing when it is not one.
+     *
+     * <p>A name would be easier to write and impossible to keep: a judge who changes their name would stop
+     * being a judge, and looking one up needs a network call this plugin must not make while reading files.
+     */
+    private Optional<UUID> readUuid(String written) {
+        try {
+            return Optional.of(UUID.fromString(written.trim()));
+        } catch (IllegalArgumentException notAnId) {
+            if (!written.isBlank()) {
+                problems.accept("'" + written + "' is on a contest jury and is not a player id");
+            }
+            return Optional.empty();
+        }
+    }
+}

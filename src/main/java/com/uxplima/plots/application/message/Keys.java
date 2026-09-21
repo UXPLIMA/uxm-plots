@@ -298,6 +298,23 @@ public enum Keys implements MessageKey {
     PLOT_SESSION_FULL(
             "plot.session.full", "<etag:'ERROR'> <body>This session already holds <value><most><body> people."),
     PLOT_SESSION_ALREADY_BUILDS("plot.session.already-builds", "<etag:'ERROR'> <body>You can already build here."),
+    // The contest. Every phase and every time is worked out from the clock, so nothing here reads a
+    // stored state and nothing has to be caught up after a restart.
+    CONTEST_HEADER("contest.header", "<h:'Contests'>"),
+    CONTEST_NONE("contest.none", "<dim>nothing is running"),
+    CONTEST_LINE(
+            "contest.line",
+            "<value><contest><dim> (<muted><id><dim>) <body><phase><dim>, <value><left><dim> minutes left"),
+    CONTEST_NO_SUCH("contest.no-such", "<etag:'ERROR'> <body>There is no contest called <value><input><body>."),
+    CONTEST_INFO_NAME("contest.info.name", "<h:'<contest>'>"),
+    CONTEST_INFO_THEME("contest.info.theme", "<muted>theme<body>  <value><theme>"),
+    CONTEST_INFO_THEME_HIDDEN("contest.info.theme-hidden", "<muted>theme<body>  <dim>kept back until building opens"),
+    CONTEST_INFO_PHASE("contest.info.phase", "<muted>now<body>  <value><phase><dim>, <value><left><dim> minutes left"),
+    CONTEST_INFO_ENTRY("contest.info.entry", "<muted>entry<body>  <value><mode><dim> <muted><fee>"),
+    CONTEST_INFO_JUDGING(
+            "contest.info.judging",
+            "<muted>judged<body>  <value><public><body>% by everybody, <value><jury><body>% by a jury"),
+
     PLOT_SESSION_RUNNING(
             "plot.session.running",
             "<tag:'PLOTS'> <body>Open for <value><left><body> more minutes, with <value><guests><body>" + " building."),

@@ -197,6 +197,21 @@ public final class PluginHealth {
         return check("sessions", () -> HealthResult.ok(running.getAsInt() + " open"));
     }
 
+    /**
+     * How many contests are written.
+     *
+     * <p>A warning at none rather than a failure: a server may run this plugin for its plots alone, and
+     * the shipped file is one an operator is expected to delete or rewrite.
+     */
+    public static HealthCheck contests(IntSupplier read) {
+        return check("contests", () -> {
+            int count = read.getAsInt();
+            return count == 0
+                    ? HealthResult.warn("no contest was read, so nothing is announced and nothing can be entered")
+                    : HealthResult.ok(count + " read");
+        });
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 
