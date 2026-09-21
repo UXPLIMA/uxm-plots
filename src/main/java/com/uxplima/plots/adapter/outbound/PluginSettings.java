@@ -60,7 +60,8 @@ public final class PluginSettings {
             BuildSessions.Rules sessions,
             Dormancy expiry,
             Reports.Rules reports,
-            java.util.List<String> reportReward) {
+            java.util.List<String> reportReward,
+            Boards boards) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -78,6 +79,7 @@ public final class PluginSettings {
             Objects.requireNonNull(expiry, "expiry");
             Objects.requireNonNull(reports, "reports");
             Objects.requireNonNull(reportReward, "reportReward");
+            Objects.requireNonNull(boards, "boards");
         }
 
         /** The language every message falls back to. */
@@ -404,7 +406,8 @@ public final class PluginSettings {
                 sessions(config),
                 expiry(config),
                 reports(config),
-                config.getList("reports.reward", String.class));
+                config.getList("reports.reward", String.class),
+                boards(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -516,6 +519,35 @@ public final class PluginSettings {
                 config.getInt("reports.max-length", 120),
                 config.getList("reports.forbidden-words", String.class),
                 Duration.ofSeconds(config.getLong("reports.cooldown-seconds", 300L)));
+    }
+
+    /**
+     * How often the boards are rebuilt, how long they are, and which money the tips board counts.
+     *
+     * @param refreshEvery how often every board is built again, which is the only thing that changes
+     *     what one says
+     * @param size how many lines a board holds
+     * @param tipsCurrency which money the tips board counts, because there is no exchange rate here
+     */
+    public record Boards(Duration refreshEvery, int size, String tipsCurrency) {
+
+        public Boards {
+            Objects.requireNonNull(refreshEvery, "refreshEvery");
+            Objects.requireNonNull(tipsCurrency, "tipsCurrency");
+            if (refreshEvery.isZero() || refreshEvery.isNegative()) {
+                throw new IllegalArgumentException("leaderboards.refresh-seconds has to be a length of time");
+            }
+            if (size < 1) {
+                throw new IllegalArgumentException("a board cannot hold " + size + " lines");
+            }
+        }
+    }
+
+    private static Boards boards(HoconConfig config) {
+        return new Boards(
+                Duration.ofSeconds(config.getLong("leaderboards.refresh-seconds", 60L)),
+                config.getInt("leaderboards.size", 10),
+                config.getString("leaderboards.tips-currency", ""));
     }
 
     private static RatingRules rating(HoconConfig config) {

@@ -33,13 +33,19 @@ public final class PlotCardSource implements PlotCards {
     private final PlotRepository plots;
     private final PlotScores scores;
     private final VisitRepository visits;
+    private final com.uxplima.plots.application.port.TipRepository tips;
     private final Function<UUID, String> names;
 
     public PlotCardSource(
-            PlotRepository plots, PlotScores scores, VisitRepository visits, Function<UUID, String> names) {
+            PlotRepository plots,
+            PlotScores scores,
+            VisitRepository visits,
+            com.uxplima.plots.application.port.TipRepository tips,
+            Function<UUID, String> names) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.scores = Objects.requireNonNull(scores, "scores");
         this.visits = Objects.requireNonNull(visits, "visits");
+        this.tips = Objects.requireNonNull(tips, "tips");
         this.names = Objects.requireNonNull(names, "names");
     }
 
@@ -66,6 +72,11 @@ public final class PlotCardSource implements PlotCards {
     }
 
     private GalleryCard cardOf(Plot plot) {
+        java.util.Map<com.uxplima.plots.domain.CurrencyId, com.uxplima.plots.domain.Money> tipped =
+                new java.util.LinkedHashMap<>();
+        for (com.uxplima.plots.domain.Money amount : tips.of(plot.id())) {
+            tipped.put(amount.currency(), amount);
+        }
         return new GalleryCard(
                 plot.id(),
                 plot.owner(),
@@ -74,6 +85,7 @@ public final class PlotCardSource implements PlotCards {
                 plot.listing(),
                 plot.claimedAt(),
                 scores.of(plot.id()),
-                visits.visitorsOf(plot.id()));
+                visits.visitorsOf(plot.id()),
+                tipped);
     }
 }

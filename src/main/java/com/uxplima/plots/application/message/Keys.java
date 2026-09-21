@@ -382,6 +382,13 @@ public enum Keys implements MessageKey {
     ADMIN_INACTIVE_OFF(
             "admin.inactive.off",
             "<etag:'ERROR'> <body>Nothing expires on this server. Set expiry.expire-after-days to turn it on."),
+    PLOT_BOARD_HEADER("plot.board.header", "<h:'<board>'>"),
+    PLOT_BOARD_LINE("plot.board.line", "<value><place><dim>. <value><name><body> <value><score>"),
+    PLOT_BOARD_EMPTY("plot.board.empty", "<dim>nothing on this one yet"),
+    PLOT_BOARD_UNKNOWN(
+            "plot.board.unknown",
+            "<etag:'ERROR'> <body>There is no board called <value><input><body>. Try <value>rating<body>,"
+                    + " <value>trending<body>, <value>visits<body>, <value>tips<body> or <value>level<body>."),
     PLOT_LEVEL_AT(
             "plot.level.at",
             "<tag:'PLOTS'> <body>This plot is at level <value><level><body>, on <value><points><body> points."),

@@ -91,6 +91,7 @@ import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.JudgeEntry;
+import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
@@ -266,6 +267,12 @@ final class PluginModule {
     /** The report queue, held so the staff bench and the player command reach the same one. */
     private @Nullable Reports reporting;
 
+    /** The boards, built on a timer and read from a snapshot by every placeholder. */
+    private @Nullable Leaderboards boards;
+
+    /** The timer that builds them, which is the only thing that changes what one says. */
+    private @Nullable TaskHandle boardRefresh;
+
     /** Held so the doctor can say how many reports are waiting. */
     private @Nullable SqlReportRepository reportsHeld;
 
@@ -428,9 +435,28 @@ final class PluginModule {
                 Objects.requireNonNull(visits, "visits"),
                 Objects.requireNonNull(notes, "notes"),
                 Objects.requireNonNull(tips, "tips"));
+        // The one cache in this plugin, and the only thing that changes what it says is its own timer. A
+        // board is read several times a second per player by a scoreboard, so it cannot be sorted there.
+        Leaderboards walls = new Leaderboards(
+                Objects.requireNonNull(cards, "cards"),
+                Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
+                () -> new Leaderboards.Rules(
+                        settings.current().boards().size(),
+                        com.uxplima.plots.domain.CurrencyId.parse(
+                                        settings.current().boards().tipsCurrency())
+                                .orElse(new com.uxplima.plots.domain.CurrencyId("none")),
+                        settings.current().rating().confidenceVotes(),
+                        settings.current().rating().confidenceAverage()));
+        this.boards = walls;
+        Duration boardRefresh = settings.current().boards().refreshEvery();
+        this.boardRefresh = scheduler.asyncTimer(boardRefresh, boardRefresh, handle -> walls.rebuild());
         this.vocabulary = new PlotWords(
                 holding(new PlotCardSource(
-                        repository, scores, Objects.requireNonNull(visits, "visits"), directory::of)),
+                        repository,
+                        scores,
+                        Objects.requireNonNull(visits, "visits"),
+                        Objects.requireNonNull(tips, "tips"),
+                        directory::of)),
                 repository,
                 Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                 Clock.systemUTC());
@@ -470,6 +496,7 @@ final class PluginModule {
                                 Objects.requireNonNull(reportsHeld, "reports"),
                                 () -> settings.current().reports(),
                                 Clock.systemUTC())),
+                        Objects.requireNonNull(boards, "the boards are built with the stores"),
                         holding(new Guestbook(
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
@@ -1004,7 +1031,8 @@ final class PluginModule {
                                         Objects.requireNonNull(vocabulary, "the vocabulary is built with the commands"),
                                         standing,
                                         repository,
-                                        limits)),
+                                        limits,
+                                        Objects.requireNonNull(boards, "the boards are built with the stores"))),
                         "UXPLIMA",
                         plugin.getPluginMeta().getVersion())
                 .orElse(null);
@@ -1108,6 +1136,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (boardRefresh != null) {
+            boardRefresh.cancel();
+            boardRefresh = null;
+        }
         if (releaseSweep != null) {
             releaseSweep.cancel();
             releaseSweep = null;

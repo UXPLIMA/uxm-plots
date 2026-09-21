@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.inbound.command;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,6 +33,7 @@ import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
@@ -126,6 +128,7 @@ public final class PlotCommand {
             PriceOfNextPlot price,
             PlotLevels levels,
             Reports reports,
+            Leaderboards boards,
             Guestbook guestbook,
             TipBuilder tip,
             BuildSessions sessions) {
@@ -147,6 +150,7 @@ public final class PlotCommand {
             Objects.requireNonNull(price, "price");
             Objects.requireNonNull(levels, "levels");
             Objects.requireNonNull(reports, "reports");
+            Objects.requireNonNull(boards, "boards");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
             Objects.requireNonNull(sessions, "sessions");
@@ -724,6 +728,39 @@ public final class PlotCommand {
         return outcome instanceof Reports.Outcome.TooLong full
                 ? Text.placeholder("limit", String.valueOf(full.limit()))
                 : Text.placeholder("limit", "");
+    }
+
+    /**
+     * Read one of the boards.
+     *
+     * <p>Read from the snapshot a timer built rather than worked out here, which is what stops a player
+     * spamming the command from sorting every plot on the server once per press.
+     */
+    @Subcommand("leaderboard")
+    @Permission("uxmplots.leaderboard")
+    public void leaderboard(Sender sender, @Arg("board") String named) {
+        Optional<com.uxplima.plots.domain.board.BoardKind> kind = com.uxplima.plots.domain.board.BoardKind.parse(named);
+        if (kind.isEmpty()) {
+            messages.send(sender.bukkit(), Keys.PLOT_BOARD_UNKNOWN, Text.placeholder("input", named));
+            return;
+        }
+        List<com.uxplima.plots.domain.board.BoardRow> board = verbs.boards().top(kind.get());
+        messages.send(
+                sender.bukkit(),
+                Keys.PLOT_BOARD_HEADER,
+                Text.placeholder("board", kind.get().id()));
+        if (board.isEmpty()) {
+            messages.send(sender.bukkit(), Keys.PLOT_BOARD_EMPTY);
+            return;
+        }
+        for (com.uxplima.plots.domain.board.BoardRow row : board) {
+            messages.send(
+                    sender.bukkit(),
+                    Keys.PLOT_BOARD_LINE,
+                    Text.placeholder("place", String.valueOf(row.place())),
+                    Text.placeholder("name", row.name()),
+                    Text.placeholder("score", row.value()));
+        }
     }
 
     /**

@@ -2,10 +2,13 @@ package com.uxplima.plots.domain.gallery;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotListing;
 import com.uxplima.plots.domain.PlotName;
@@ -33,6 +36,7 @@ import org.jspecify.annotations.Nullable;
  * @param claimedAt when it was taken, which is what newest sorts on
  * @param score what people think of it and how much anybody has thought about it lately
  * @param visitors how many different people have been there
+ * @param tips what it has been tipped, per currency, never added together
  */
 public record GalleryCard(
         PlotId id,
@@ -42,7 +46,8 @@ public record GalleryCard(
         PlotListing listing,
         Instant claimedAt,
         PlotScore score,
-        int visitors) {
+        int visitors,
+        Map<CurrencyId, Money> tips) {
 
     public GalleryCard {
         Objects.requireNonNull(id, "id");
@@ -51,9 +56,22 @@ public record GalleryCard(
         Objects.requireNonNull(listing, "listing");
         Objects.requireNonNull(claimedAt, "claimedAt");
         Objects.requireNonNull(score, "score");
+        Objects.requireNonNull(tips, "tips");
+        tips = Map.copyOf(tips);
         if (visitors < 0) {
             throw new IllegalArgumentException("a plot cannot have " + visitors + " visitors");
         }
+    }
+
+    /**
+     * What this plot has been tipped in one currency, which is nothing when nobody has.
+     *
+     * <p>One currency at a time and never added up. There is no exchange rate here, so a board or a sort
+     * over tips is read in one money and a plot tipped in another is simply not on it.
+     */
+    public Money tippedIn(CurrencyId currency) {
+        Objects.requireNonNull(currency, "currency");
+        return tips.getOrDefault(currency, Money.zero(currency));
     }
 
     /** What the owner called it, when they called it anything. */

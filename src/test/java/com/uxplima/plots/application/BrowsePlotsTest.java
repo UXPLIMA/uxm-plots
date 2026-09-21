@@ -137,7 +137,8 @@ final class BrowsePlotsTest {
                 PlotListing.DEFAULT,
                 NOW,
                 PlotScore.NONE,
-                visitors);
+                visitors,
+                java.util.Map.of());
         cards.add(card);
         return card;
     }

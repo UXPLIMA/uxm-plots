@@ -50,6 +50,15 @@ final class EveryPlaceholderIsDocumentedTest {
     /** A name the provider answers itself: {@code case "owned" ->}. */
     private static final Pattern IN_PROVIDER = Pattern.compile("case\\s+\"([a-z0-9_]+)\"");
 
+    /**
+     * Where the provider decides what a whole placeholder is.
+     *
+     * <p>Only this switch counts. A placeholder that takes parameters, {@code board_rating_1_name}, is
+     * read apart and its parts are decided in a switch of their own, and those parts are not placeholders:
+     * nobody writes {@code %uxmplots_name%}. Scanning the whole file read them as three undocumented ones.
+     */
+    private static final String THE_SWITCH = "return switch (name) {";
+
     @Test
     @DisplayName("every placeholder the provider answers has a row in the table an operator reads")
     void everyplaceholderIsDocumented() throws IOException {
@@ -102,7 +111,13 @@ final class EveryPlaceholderIsDocumentedTest {
     private static Set<String> answered() throws IOException {
         Set<String> found = new LinkedHashSet<>();
         collect(IN_VOCABULARY, Files.readString(VOCABULARY, StandardCharsets.UTF_8), found);
-        collect(IN_PROVIDER, Files.readString(PROVIDER, StandardCharsets.UTF_8), found);
+        String provider = Files.readString(PROVIDER, StandardCharsets.UTF_8);
+        int from = provider.indexOf(THE_SWITCH);
+        assertThat(from)
+                .describedAs("the provider decides what a placeholder is in one switch, so a read that"
+                        + " cannot find it is a broken read rather than a provider without one")
+                .isPositive();
+        collect(IN_PROVIDER, provider.substring(from, provider.indexOf("};", from)), found);
         return found;
     }
 

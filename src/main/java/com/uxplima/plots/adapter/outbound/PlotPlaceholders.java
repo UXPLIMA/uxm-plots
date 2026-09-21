@@ -9,9 +9,11 @@ import java.util.UUID;
 import org.bukkit.OfflinePlayer;
 
 import com.uxplima.plots.adapter.inbound.Standing;
+import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.board.BoardKind;
 import com.uxplima.uxmlib.hook.placeholder.PlaceholderProvider;
 import org.jspecify.annotations.Nullable;
 
@@ -51,6 +53,19 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_in_plot%}</td><td>{@code true} or {@code false}</td></tr>
  *   <tr><td>{@code %uxmplots_is_owner%}</td><td>whether they own the plot they are standing in</td></tr>
  * </table>
+ *
+ * <p>The boards are read by place rather than by name, so they are one shape rather than fifty rows:
+ *
+ * <table>
+ *   <caption>The board placeholders</caption>
+ *   <tr><td>{@code %uxmplots_board_<board>_<place>_name%}</td><td>what that line is called</td></tr>
+ *   <tr><td>{@code %uxmplots_board_<board>_<place>_value%}</td><td>what it scored</td></tr>
+ *   <tr><td>{@code %uxmplots_board_<board>_<place>_plot%}</td><td>where the plot is</td></tr>
+ * </table>
+ *
+ * <p>{@code <board>} is rating, trending, visits, tips or level, and {@code <place>} counts from one. A
+ * place further down a board than there are plots reads as nothing, so a scoreboard written for ten lines
+ * on a server with three simply shows three.
  */
 public final class PlotPlaceholders implements PlaceholderProvider {
 
@@ -62,16 +77,25 @@ public final class PlotPlaceholders implements PlaceholderProvider {
 
     private static final String NOTHING = "";
 
+    /** What a board placeholder starts with: {@code board_rating_1_name}. */
+    private static final String BOARD = "board_";
+
+    /** How a board placeholder is cut into its three parts. */
+    private static final java.util.regex.Pattern PARTS = java.util.regex.Pattern.compile("_");
+
     private final PlotWords words;
     private final Standing standing;
     private final PlotRepository plots;
     private final PlotLimits limits;
+    private final Leaderboards boards;
 
-    public PlotPlaceholders(PlotWords words, Standing standing, PlotRepository plots, PlotLimits limits) {
+    public PlotPlaceholders(
+            PlotWords words, Standing standing, PlotRepository plots, PlotLimits limits, Leaderboards boards) {
         this.words = Objects.requireNonNull(words, "words");
         this.standing = Objects.requireNonNull(standing, "standing");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.limits = Objects.requireNonNull(limits, "limits");
+        this.boards = Objects.requireNonNull(boards, "boards");
     }
 
     @Override
@@ -85,6 +109,9 @@ public final class PlotPlaceholders implements PlaceholderProvider {
 
         if (words.names().contains(name)) {
             return here.map(plot -> words.of(plot, name)).orElse(NOTHING);
+        }
+        if (name.startsWith(BOARD)) {
+            return board(name.substring(BOARD.length()));
         }
         return switch (name) {
             case "owned" -> String.valueOf(plots.countEverywhere(who));
@@ -100,6 +127,41 @@ public final class PlotPlaceholders implements PlaceholderProvider {
             // written, which is how an operator finds their own typo.
             default -> null;
         };
+    }
+
+    /**
+     * One line of one board: {@code rating_1_name}.
+     *
+     * <p>A map read and nothing else. This is asked several times a second per player by every scoreboard
+     * on the server, so it reads the snapshot the timer built and never builds one: a board sorted here
+     * would be sorted once per line of every scoreboard.
+     *
+     * <p>Anything it cannot read is empty rather than null. A place further down a board than there are
+     * plots is a scoreboard written for ten lines on a server with three, and showing three is right.
+     */
+    private String board(String asked) {
+        List<String> parts = PARTS.splitAsStream(asked).toList();
+        if (parts.size() < 3) {
+            return NOTHING;
+        }
+        Optional<BoardKind> kind = BoardKind.parse(parts.get(0));
+        if (kind.isEmpty()) {
+            return NOTHING;
+        }
+        int place;
+        try {
+            place = Integer.parseInt(parts.get(1));
+        } catch (NumberFormatException notAPlace) {
+            return NOTHING;
+        }
+        return boards.at(kind.get(), place)
+                .map(row -> switch (parts.get(2)) {
+                    case "name" -> row.name();
+                    case "value" -> row.value();
+                    case "plot" -> row.plot().toString();
+                    default -> NOTHING;
+                })
+                .orElse(NOTHING);
     }
 
     /**

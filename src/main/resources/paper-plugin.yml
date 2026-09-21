@@ -94,6 +94,9 @@ permissions:
   uxmplots.report:
     description: Say there is something wrong with somebody else's build
     default: true
+  uxmplots.leaderboard:
+    description: Read one of the boards
+    default: true
   uxmplots.level:
     description: Read how far a plot has climbed and what raised it
     default: true

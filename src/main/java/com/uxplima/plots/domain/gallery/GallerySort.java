@@ -28,7 +28,15 @@ public enum GallerySort {
     NEWEST,
 
     /** The longest held first, which is where the landmarks are. */
-    OLDEST;
+    OLDEST,
+
+    /**
+     * What people have paid for, in the currency the gallery is read in.
+     *
+     * <p>One currency and never added up, because there is no exchange rate here. A plot tipped only in
+     * another money is not on this order at all rather than being ranked at nothing.
+     */
+    TIPS;
 
     /** What the gallery opens on. */
     public static final GallerySort DEFAULT = TRENDING;
@@ -57,6 +65,18 @@ public enum GallerySort {
      * @param prior what a plot with nothing said about it counts as
      */
     public Comparator<GalleryCard> best(int confidenceVotes, double prior) {
+        return best(confidenceVotes, prior, null);
+    }
+
+    /**
+     * The same, in a named currency for the order that needs one.
+     *
+     * @param tipsIn which money the tips order counts, which every other order ignores
+     */
+    public Comparator<GalleryCard> best(
+            int confidenceVotes,
+            double prior,
+            com.uxplima.plots.domain.@org.jspecify.annotations.Nullable CurrencyId tipsIn) {
         Comparator<GalleryCard> by =
                 switch (this) {
                     case TRENDING ->
@@ -71,6 +91,11 @@ public enum GallerySort {
                         Comparator.comparingInt(GalleryCard::visitors).reversed();
                     case NEWEST -> Comparator.comparing(GalleryCard::claimedAt).reversed();
                     case OLDEST -> Comparator.comparing(GalleryCard::claimedAt);
+                    case TIPS ->
+                        Comparator.comparing((GalleryCard card) -> tipsIn == null
+                                        ? java.math.BigDecimal.ZERO
+                                        : card.tippedIn(tipsIn).amount())
+                                .reversed();
                 };
         return by.thenComparing(card -> card.id().toString());
     }

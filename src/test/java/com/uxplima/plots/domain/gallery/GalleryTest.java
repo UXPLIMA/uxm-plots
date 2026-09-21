@@ -200,14 +200,23 @@ final class GalleryTest {
                 PlotListing.DEFAULT,
                 NOW,
                 PlotScore.NONE,
-                0);
+                0,
+                java.util.Map.of());
     }
 
     /** The same card with one thing different. A record has no wither and only a test wants one. */
     private static GalleryCard like(
             GalleryCard card, PlotListing listing, Instant claimedAt, PlotScore score, int visitors) {
         return new GalleryCard(
-                card.id(), card.owner(), card.ownerName(), card.name(), listing, claimedAt, score, visitors);
+                card.id(),
+                card.owner(),
+                card.ownerName(),
+                card.name(),
+                listing,
+                claimedAt,
+                score,
+                visitors,
+                card.tips());
     }
 
     private static GalleryCard wearing(GalleryCard card, PlotListing listing) {

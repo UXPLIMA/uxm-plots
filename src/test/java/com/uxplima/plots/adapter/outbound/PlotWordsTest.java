@@ -57,6 +57,7 @@ final class PlotWordsTest {
                                     3.0d),
                             Clock.fixed(NOW, ZoneOffset.UTC)),
                     visits,
+                    new NoTips(),
                     who -> who.equals(owner) ? "Ayse" : "Somebody"),
             plots,
             new com.uxplima.plots.application.PlotLevels(
