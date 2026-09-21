@@ -322,6 +322,29 @@ public enum Keys implements MessageKey {
     CONTEST_ENTRIES_HEADER("contest.entries.header", "<h:'What is entered'>"),
     CONTEST_ENTRIES_NONE("contest.entries.none", "<dim>nothing yet"),
     CONTEST_ENTRIES_LINE("contest.entries.line", "<value><who><dim> at <muted><plot>"),
+    CONTEST_JUDGED("contest.judged", "<tag:'PLOTS'> <body>You gave this entry <value><stars><body> out of five."),
+    CONTEST_JUDGE_CHANGED(
+            "contest.judge-changed", "<tag:'PLOTS'> <body>You changed your score to <value><stars><body>."),
+    CONTEST_NOT_JUDGING(
+            "contest.not-judging",
+            "<etag:'ERROR'> <body>That contest is <value><phase><body>, so there is nothing to judge."),
+    CONTEST_NO_SUCH_ENTRY("contest.no-such-entry", "<etag:'ERROR'> <body>This build is not entered in that contest."),
+    CONTEST_YOUR_OWN("contest.your-own", "<etag:'ERROR'> <body>You built this, so you do not judge it."),
+    CONTEST_LOOK_LONGER(
+            "contest.look-longer",
+            "<etag:'ERROR'> <body>Look around first. Stay <value><needed><body> seconds, and you have stayed"
+                    + " <value><stood><body>."),
+    CONTEST_WRONG_CATEGORIES(
+            "contest.wrong-categories",
+            "<etag:'ERROR'> <body>A judge scores every category: <value><categories><body>."),
+    CONTEST_NOT_A_JUDGE("contest.not-a-judge", "<etag:'ERROR'> <body>Only a judge scores by category."),
+    CONTEST_TOUR_NEXT("contest.tour.next", "<tag:'PLOTS'> <body>Taking you to an entry you have not judged."),
+    CONTEST_TOUR_DONE("contest.tour.done", "<tag:'PLOTS'> <body>You have judged everything in that contest."),
+    CONTEST_STANDING_HEADER("contest.standing.header", "<h:'How it stands'>"),
+    CONTEST_STANDING_LINE(
+            "contest.standing.line",
+            "<value><place><dim>. <value><who><body> <value><score><dim> from <value><votes><dim> votes"),
+    CONTEST_STANDING_HIDDEN("contest.standing.hidden", "<dim>the scores are kept back until judging closes"),
     CONTEST_HEADER("contest.header", "<h:'Contests'>"),
     CONTEST_NONE("contest.none", "<dim>nothing is running"),
     CONTEST_LINE(

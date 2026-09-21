@@ -2,6 +2,7 @@ package com.uxplima.plots.adapter.inbound.command;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -10,10 +11,13 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
+import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
@@ -49,6 +53,8 @@ public final class ContestCommand {
     private final PlotLocations where;
     private final PlayerDirectory names;
     private final Scheduler scheduler;
+    private final JudgeEntry judging;
+    private final PlotTravel travel;
 
     public ContestCommand(
             ContestFiles contests,
@@ -57,7 +63,9 @@ public final class ContestCommand {
             EnterContest entering,
             PlotLocations where,
             PlayerDirectory names,
-            Scheduler scheduler) {
+            Scheduler scheduler,
+            JudgeEntry judging,
+            PlotTravel travel) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -65,6 +73,8 @@ public final class ContestCommand {
         this.where = Objects.requireNonNull(where, "where");
         this.names = Objects.requireNonNull(names, "names");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.judging = Objects.requireNonNull(judging, "judging");
+        this.travel = Objects.requireNonNull(travel, "travel");
     }
 
     /**
@@ -111,6 +121,125 @@ public final class ContestCommand {
             return;
         }
         scheduler.async(() -> said(player, entering.withdraw(player.getUniqueId(), found.get()), found.get()));
+    }
+
+    /**
+     * Score the entry you are standing in.
+     *
+     * <p>Standing in it rather than naming it, which is the defence and the convenience at once: a voter
+     * has to be inside a build for the contest's own dwell time before their vote counts, so they are
+     * already there.
+     */
+    @Subcommand("vote")
+    @Permission("uxmplots.contest.vote")
+    @PlayerOnly
+    public void vote(Sender sender, @Arg("contest") String id, @Arg(value = "stars", min = 1, max = 5) int stars) {
+        Optional<Stars> given = Stars.parse(stars);
+        if (given.isEmpty()) {
+            messages.send(sender.player().orElseThrow(), Keys.PLOT_RATE_OUT_OF_RANGE);
+            return;
+        }
+        onTheirPlot(
+                sender,
+                id,
+                (player, contest, plot) -> judged(
+                        player,
+                        judging.judge(player.getUniqueId(), contest, plot, Map.of(ContestVote.OVERALL, given.get())),
+                        given.get()));
+    }
+
+    /**
+     * Go to an entry you have not judged yet.
+     *
+     * <p>Never your own, which the use case decides rather than this: a tour that worked out for itself
+     * which entries to offer would be a second opinion about who may judge what.
+     */
+    @Subcommand("tour")
+    @Permission("uxmplots.contest.vote")
+    @PlayerOnly
+    public void tour(Sender sender, @Arg("contest") String id) {
+        Player player = sender.player().orElseThrow();
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        scheduler.async(() -> {
+            Optional<ContestEntry> next = judging.nextToJudge(player.getUniqueId(), found.get());
+            if (next.isEmpty()) {
+                messages.send(player, Keys.CONTEST_TOUR_DONE);
+                return;
+            }
+            messages.send(player, Keys.CONTEST_TOUR_NEXT);
+            travel.goToPlot(player, next.get().plot());
+        });
+    }
+
+    /** How a contest stands, which is kept back until judging closes when the file says so. */
+    @Subcommand("scores")
+    @Permission("uxmplots.contest")
+    public void scores(Sender sender, @Arg("contest") String id) {
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(sender.bukkit(), Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        ContestSpec contest = found.get();
+        scheduler.async(() -> {
+            messages.send(sender.bukkit(), Keys.CONTEST_STANDING_HEADER);
+            boolean named = contest.namesTheBuilderAt(clock.instant());
+            if (!named) {
+                // A contest that hides its builders hides its standing with them, or the order of the
+                // list would name them anyway on the day it closes.
+                messages.send(sender.bukkit(), Keys.CONTEST_STANDING_HIDDEN);
+                return;
+            }
+            int place = 1;
+            for (JudgeEntry.Scored scored : judging.standing(contest)) {
+                messages.send(
+                        sender.bukkit(),
+                        Keys.CONTEST_STANDING_LINE,
+                        Text.placeholder("place", String.valueOf(place++)),
+                        Text.placeholder("who", who(scored.entry(), true)),
+                        Text.placeholder(
+                                "score",
+                                String.format(
+                                        java.util.Locale.ROOT,
+                                        "%.2f",
+                                        scored.score().rankedBy(contest.judging()))),
+                        Text.placeholder("votes", String.valueOf(scored.score().votes())));
+            }
+        });
+    }
+
+    /** What came of a vote. */
+    private void judged(Player player, JudgeEntry.Outcome outcome, Stars given) {
+        switch (outcome) {
+            case JudgeEntry.Outcome.Judged done ->
+                messages.send(
+                        player,
+                        done.changed() ? Keys.CONTEST_JUDGE_CHANGED : Keys.CONTEST_JUDGED,
+                        Text.placeholder("stars", String.valueOf(given.value())));
+            case JudgeEntry.Outcome.NoSuchEntry none -> messages.send(player, Keys.CONTEST_NO_SUCH_ENTRY);
+            case JudgeEntry.Outcome.NotJudging phase ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_NOT_JUDGING,
+                        Text.placeholder("phase", phase.phase().id()));
+            case JudgeEntry.Outcome.TheirOwn mine -> messages.send(player, Keys.CONTEST_YOUR_OWN);
+            case JudgeEntry.Outcome.LookLonger wait ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_LOOK_LONGER,
+                        Text.placeholder("needed", String.valueOf(wait.needed().toSeconds())),
+                        Text.placeholder("stood", String.valueOf(wait.stood().toSeconds())));
+            case JudgeEntry.Outcome.WrongCategories wanted ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_WRONG_CATEGORIES,
+                        Text.placeholder("categories", String.join(", ", wanted.wanted())));
+            case JudgeEntry.Outcome.NotAJudge notAJudge -> messages.send(player, Keys.CONTEST_NOT_A_JUDGE);
+        }
     }
 
     /** Read what is entered in a contest. */

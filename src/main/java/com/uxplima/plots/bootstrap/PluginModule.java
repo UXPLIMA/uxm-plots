@@ -63,6 +63,7 @@ import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
@@ -83,6 +84,7 @@ import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
+import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
@@ -244,6 +246,9 @@ final class PluginModule {
 
     /** Whether a plot may not be touched because it is being judged. */
     private @Nullable ContestFreeze freeze;
+
+    /** Held so the doctor can say how many contest votes are loaded. */
+    private @Nullable SqlContestVoteRepository votes;
 
     /** The timer that tells the people whose session has run out. */
     private @Nullable TaskHandle sessionSweep;
@@ -616,6 +621,24 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Whether this player is on a contest's jury.
+     *
+     * <p>Two ways in and either is enough: the node the operator named, or the list in the contest file. A
+     * node cannot be read in the domain, which is why this is here and handed down as a question.
+     */
+    private boolean isAJudge(java.util.UUID player, com.uxplima.plots.domain.contest.ContestSpec contest) {
+        if (contest.judging().isNamed(player)) {
+            return true;
+        }
+        String node = contest.judging().juryPermission();
+        if (node.isBlank()) {
+            return false;
+        }
+        org.bukkit.entity.Player online = plugin.getServer().getPlayer(player);
+        return online != null && online.hasPermission(node);
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -719,6 +742,9 @@ final class PluginModule {
         SqlContestEntryRepository entered = new SqlContestEntryRepository(opened, plugin.getSLF4JLogger());
         entered.load();
         this.entries = entered;
+        SqlContestVoteRepository judged = new SqlContestVoteRepository(opened, plugin.getSLF4JLogger());
+        judged.load();
+        this.votes = judged;
         PlotLimits limits = new PermissionPlotLimits(
                 plugin.getServer(), worlds, () -> settings.current().limits());
 
@@ -842,6 +868,10 @@ final class PluginModule {
                 PluginHealth.entries(() -> {
                     SqlContestEntryRepository entered = entries;
                     return entered == null ? 0 : entered.size();
+                }),
+                PluginHealth.contestVotes(() -> {
+                    SqlContestVoteRepository judged = votes;
+                    return judged == null ? 0 : judged.size();
                 }),
                 PluginHealth.sessions(() -> {
                     BuildSessions open = sessions;
@@ -990,7 +1020,16 @@ final class PluginModule {
                             new EnterContest(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
                             locations,
                             directory,
-                            scheduler),
+                            scheduler,
+                            new JudgeEntry(
+                                    Objects.requireNonNull(entries, "entries"),
+                                    Objects.requireNonNull(votes, "votes"),
+                                    (player, plot) ->
+                                            java.time.Duration.ofSeconds(Objects.requireNonNull(presence, "presence")
+                                                    .secondsIn(player, plot)),
+                                    this::isAJudge,
+                                    Clock.systemUTC()),
+                            Objects.requireNonNull(travel, "travel")),
                     resolvers,
                     scheduler);
         }

@@ -82,6 +82,9 @@ permissions:
   uxmplots.contest:
     description: Read what contests are running
     default: true
+  uxmplots.contest.vote:
+    description: Judge an entry in a contest, and walk the tour of what you have not judged
+    default: true
   uxmplots.contest.enter:
     description: Enter a build into a contest, join a team on one, or withdraw
     default: true
