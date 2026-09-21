@@ -1,6 +1,6 @@
-name: uxmTemplate
+name: uxmPlots
 version: '${version}'
-main: com.uxplima.template.bootstrap.TemplatePlugin
+main: com.uxplima.plots.bootstrap.PlotsPlugin
 api-version: '26.2'
 authors: ['UXPLIMA']
 description: 'The starting point for a UXPLIMA plugin.'
@@ -22,29 +22,29 @@ permissions:
   # What a player has by default. The template ships the two verbs a player is expected to
   # have, so a plugin copied from it starts with the right shape rather than with everything
   # behind op.
-  uxmtemplate.language:
+  uxmplots.language:
     description: Choose the language you read this plugin in
     default: true
-  uxmtemplate.example.list:
+  uxmplots.example.list:
     description: Read the example list this template ships
     default: true
 
   # What a server grants rather than gives: anything that writes.
-  uxmtemplate.example.create:
+  uxmplots.example.create:
     description: Add to the example list this template ships
     default: op
 
   # What an operator does. Off unless the server grants it, and admin.* grants the family
   # in one line.
-  uxmtemplate.admin.*:
+  uxmplots.admin.*:
     description: Everything an operator does with this plugin
     default: op
-  uxmtemplate.admin.doctor:
+  uxmplots.admin.doctor:
     description: Ask how this plugin is
     default: op
-  uxmtemplate.admin.version:
+  uxmplots.admin.version:
     description: Read the version this server runs
     default: op
-  uxmtemplate.admin.reload:
+  uxmplots.admin.reload:
     description: Read the configuration again
     default: op

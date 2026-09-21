@@ -54,7 +54,7 @@ shaded in and relocated into our own namespace, and two plugins that shade the s
 cannot clash.
 
 ```kotlin
-relocate("com.uxplima.uxmlib", "com.uxplima.template.libs.uxmlib")
+relocate("com.uxplima.uxmlib", "com.uxplima.plots.libs.uxmlib")
 ```
 
 Never relocate Adventure or Kyori. Paper bundles them, and relocating breaks the server's

@@ -70,14 +70,14 @@ tasks.shadowJar {
     // Relocate everything we bundle into our own namespace, so that two plugins that
     // shade the same library cannot clash. Never relocate Adventure or Kyori: Paper
     // bundles them, and relocating breaks the server's own serializers.
-    relocate("com.uxplima.uxmlib", "com.uxplima.template.libs.uxmlib")
-    relocate("org.bstats", "com.uxplima.template.libs.bstats")
-    relocate("com.typesafe.config", "com.uxplima.template.libs.typesafe")
-    relocate("org.spongepowered.configurate", "com.uxplima.template.libs.configurate")
+    relocate("com.uxplima.uxmlib", "com.uxplima.plots.libs.uxmlib")
+    relocate("org.bstats", "com.uxplima.plots.libs.bstats")
+    relocate("com.typesafe.config", "com.uxplima.plots.libs.typesafe")
+    relocate("org.spongepowered.configurate", "com.uxplima.plots.libs.configurate")
 
     // geantyref arrives with Configurate, which reads a generic type through it at runtime,
     // so it is a real library and it is relocated like the rest.
-    relocate("io.leangen.geantyref", "com.uxplima.template.libs.geantyref")
+    relocate("io.leangen.geantyref", "com.uxplima.plots.libs.geantyref")
 
     dependencies {
         // Paper already has slf4j, and a second copy of the API with no binding behind it makes
@@ -123,8 +123,8 @@ val forbiddenJarEntries =
 // list alone cannot see this: a jar that carries nothing passes it.
 val requiredJarEntries =
     listOf(
-        "com/uxplima/template/libs/uxmlib/" to "uxmLib is missing. The jar is not the shaded one.",
-        "com/uxplima/template/bootstrap/" to "The plugin's own classes are missing.",
+        "com/uxplima/plots/libs/uxmlib/" to "uxmLib is missing. The jar is not the shaded one.",
+        "com/uxplima/plots/bootstrap/" to "The plugin's own classes are missing.",
     )
 
 val verifyJar =

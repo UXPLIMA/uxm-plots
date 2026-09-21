@@ -1,4 +1,4 @@
-# Project Rules: uxmTemplate
+# Project Rules: uxmPlots
 
 > Root instruction file. It is always loaded. Keep it below 200 lines.
 > Deeper material is in `docs/`.
@@ -62,7 +62,7 @@ names `JavaPlugin`. See `docs/01-architecture.md`.
 ### Forbidden
 
 Each item names the guard that fails the build. The guards are in
-`src/test/java/com/uxplima/template/architecture/`.
+`src/test/java/com/uxplima/plots/architecture/`.
 
 - `org.bukkit`, `io.papermc`, `net.kyori` or SLF4J inside `domain/` or `application/`.
   Guard: `domainHasNoServerTypes`, `applicationHasNoServerTypes`.

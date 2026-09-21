@@ -27,9 +27,9 @@ domain. An adapter depends on both, and nothing depends on an adapter.
 ## 1.2 The package tree
 
 ```
-com.uxplima.template/
+com.uxplima.plots/
 ├── bootstrap/
-│   ├── TemplatePlugin.java     the JavaPlugin shell, lifecycle only
+│   ├── PlotsPlugin.java     the JavaPlugin shell, lifecycle only
 │   └── PluginModule.java       the composition root, the only holder of JavaPlugin
 ├── domain/
 │   ├── ExampleName.java        a value object that refuses an invalid value
@@ -58,7 +58,7 @@ return on the separation, and `domainHasNoServerTypes` is what keeps it true.
 
 ## 1.4 The fences
 
-`src/test/java/com/uxplima/template/architecture/` holds them.
+`src/test/java/com/uxplima/plots/architecture/` holds them.
 
 | Guard | What it stops |
 |-------|---------------|

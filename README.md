@@ -1,4 +1,4 @@
-# uxmTemplate
+# uxmPlots
 
 The starting point for a UXPLIMA Paper plugin.
 
