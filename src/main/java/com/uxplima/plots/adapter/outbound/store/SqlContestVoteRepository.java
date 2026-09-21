@@ -130,6 +130,22 @@ public final class SqlContestVoteRepository implements ContestVoteRepository {
     }
 
     @Override
+    public List<ContestVote> castBy(UUID voter) {
+        Objects.requireNonNull(voter, "voter");
+        List<ContestVote> found = new ArrayList<>();
+        // Every contest, because the reward's cap is a cap on voting rather than on one contest: somebody
+        // who could earn the cap in each of five contests at once would have five caps.
+        loaded.values()
+                .forEach(byPlot -> byPlot.values().forEach(byVoter -> {
+                    ContestVote cast = byVoter.get(voter);
+                    if (cast != null) {
+                        found.add(cast);
+                    }
+                }));
+        return List.copyOf(found);
+    }
+
+    @Override
     public List<PlotId> judgedBy(String contest, UUID voter) {
         Objects.requireNonNull(contest, "contest");
         Objects.requireNonNull(voter, "voter");

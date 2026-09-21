@@ -32,6 +32,7 @@ import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
+import com.uxplima.plots.adapter.inbound.VotePayouts;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
@@ -109,6 +110,7 @@ import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.SettleContest;
 import com.uxplima.plots.application.TipBuilder;
+import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -1314,6 +1316,14 @@ final class PluginModule {
                                                     .secondsIn(player, plot)),
                                     this::isAJudge,
                                     Clock.systemUTC()),
+                            new VotePayouts(
+                                    new VoteRewards(
+                                            Objects.requireNonNull(votes, "votes"),
+                                            () -> settings.current().voteReward(),
+                                            Clock.systemUTC()),
+                                    new Effects(plugin.getSLF4JLogger()),
+                                    () -> settings.current().votePaid(),
+                                    () -> settings.current().voteCapped()),
                             Objects.requireNonNull(travel, "travel")),
                     resolvers,
                     scheduler);

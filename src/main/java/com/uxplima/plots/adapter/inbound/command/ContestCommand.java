@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.VotePayouts;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.JudgeEntry;
@@ -54,6 +55,7 @@ public final class ContestCommand {
     private final PlayerDirectory names;
     private final Scheduler scheduler;
     private final JudgeEntry judging;
+    private final VotePayouts payouts;
     private final PlotTravel travel;
 
     public ContestCommand(
@@ -65,6 +67,7 @@ public final class ContestCommand {
             PlayerDirectory names,
             Scheduler scheduler,
             JudgeEntry judging,
+            VotePayouts payouts,
             PlotTravel travel) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -74,6 +77,7 @@ public final class ContestCommand {
         this.names = Objects.requireNonNull(names, "names");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.judging = Objects.requireNonNull(judging, "judging");
+        this.payouts = Objects.requireNonNull(payouts, "payouts");
         this.travel = Objects.requireNonNull(travel, "travel");
     }
 
@@ -215,11 +219,17 @@ public final class ContestCommand {
     /** What came of a vote. */
     private void judged(Player player, JudgeEntry.Outcome outcome, Stars given) {
         switch (outcome) {
-            case JudgeEntry.Outcome.Judged done ->
+            case JudgeEntry.Outcome.Judged done -> {
                 messages.send(
                         player,
                         done.changed() ? Keys.CONTEST_JUDGE_CHANGED : Keys.CONTEST_JUDGED,
                         Text.placeholder("stars", String.valueOf(given.value())));
+                // A changed vote is not a second build looked at. Paying for one would make changing a
+                // vote back and forth the fastest way to earn on the server.
+                if (!done.changed()) {
+                    payouts.forVote(player);
+                }
+            }
             case JudgeEntry.Outcome.NoSuchEntry none -> messages.send(player, Keys.CONTEST_NO_SUCH_ENTRY);
             case JudgeEntry.Outcome.NotJudging phase ->
                 messages.send(

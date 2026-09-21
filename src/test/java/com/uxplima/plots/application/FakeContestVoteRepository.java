@@ -29,6 +29,11 @@ final class FakeContestVoteRepository implements ContestVoteRepository {
     }
 
     @Override
+    public List<ContestVote> castBy(UUID voter) {
+        return rows.stream().filter(vote -> vote.voter().equals(voter)).toList();
+    }
+
+    @Override
     public List<PlotId> judgedBy(String contest, UUID voter) {
         return rows.stream()
                 .filter(vote -> vote.contest().equals(contest) && vote.voter().equals(voter))

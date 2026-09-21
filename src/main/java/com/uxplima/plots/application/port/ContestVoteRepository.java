@@ -18,6 +18,15 @@ public interface ContestVoteRepository {
     /** What one person said about one entry, when they have said anything. */
     Optional<ContestVote> by(String contest, PlotId plot, UUID voter);
 
+    /**
+     * Every vote one person has cast, in any contest.
+     *
+     * <p>This is what the vote reward counts a day off. How many somebody has been paid for today is not
+     * stored anywhere, because the votes already carry the moment they were cast and a second store of the
+     * same fact is the one that drifts.
+     */
+    List<ContestVote> castBy(UUID voter);
+
     /** Which entries of a contest this person has already judged. */
     List<PlotId> judgedBy(String contest, UUID voter);
 

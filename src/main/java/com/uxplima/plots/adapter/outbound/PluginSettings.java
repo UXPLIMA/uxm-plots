@@ -12,6 +12,7 @@ import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
+import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
@@ -63,7 +64,10 @@ public final class PluginSettings {
             Reports.Rules reports,
             java.util.List<String> reportReward,
             Boards boards,
-            Follows follows) {
+            Follows follows,
+            VoteRewards.Rules voteReward,
+            java.util.List<String> votePaid,
+            java.util.List<String> voteCapped) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -83,6 +87,9 @@ public final class PluginSettings {
             Objects.requireNonNull(reportReward, "reportReward");
             Objects.requireNonNull(boards, "boards");
             Objects.requireNonNull(follows, "follows");
+            Objects.requireNonNull(voteReward, "voteReward");
+            Objects.requireNonNull(votePaid, "votePaid");
+            Objects.requireNonNull(voteCapped, "voteCapped");
         }
 
         /** The language every message falls back to. */
@@ -411,7 +418,10 @@ public final class PluginSettings {
                 reports(config),
                 config.getList("reports.reward", String.class),
                 boards(config),
-                follows(config));
+                follows(config),
+                voteReward(config),
+                config.getList("contests.vote-reward.effects", String.class),
+                config.getList("contests.vote-reward.when-capped", String.class));
     }
 
     private Storage storage(HoconConfig config) {
@@ -586,6 +596,19 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * How many votes a day are paid for, and whose day that is.
+     *
+     * <p>An empty timezone is the machine's own. A server and its players are often in different places,
+     * and a cap that resets at four in the morning is a cap nobody understands.
+     */
+    private static VoteRewards.Rules voteReward(HoconConfig config) {
+        String written = config.getString("contests.vote-reward.timezone", "");
+        return new VoteRewards.Rules(
+                config.getInt("contests.vote-reward.per-day", 10),
+                written.isBlank() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(written));
     }
 
     private static Follows follows(HoconConfig config) {
