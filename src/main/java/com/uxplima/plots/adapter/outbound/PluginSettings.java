@@ -60,11 +60,15 @@ public final class PluginSettings {
      * @param nameMaxLength how long the name an owner writes on their plot may be. It is drawn in a window
      *     and on a hologram, so a server whose screens are narrow lowers it.
      */
-    public record Plots(int nameMaxLength) {
+    public record Plots(int nameMaxLength, int autoSearchRings) {
 
         public Plots {
             if (nameMaxLength < 1) {
                 throw new IllegalArgumentException("plots.name-max-length must be at least 1, got: " + nameMaxLength);
+            }
+            if (autoSearchRings < 0) {
+                throw new IllegalArgumentException(
+                        "plots.auto-search-rings cannot be negative, got: " + autoSearchRings);
             }
         }
     }
@@ -177,7 +181,7 @@ public final class PluginSettings {
     }
 
     private static Plots plots(HoconConfig config) {
-        return new Plots(config.getInt("plots.name-max-length", 32));
+        return new Plots(config.getInt("plots.name-max-length", 32), config.getInt("plots.auto-search-rings", 16));
     }
 
     private static Limits limits(HoconConfig config) {

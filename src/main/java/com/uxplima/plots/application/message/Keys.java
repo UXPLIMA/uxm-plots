@@ -41,6 +41,20 @@ public enum Keys implements MessageKey {
     PLOT_INFO_SEPARATOR("plot.info.separator", "<dim>, "),
     PLOT_INFO_UNCLAIMED("plot.info.unclaimed", "<tag:'PLOTS'> <body><value><plot><body> is free. Claim it."),
 
+    PLOT_AUTO_NONE_FREE(
+            "plot.auto-none-free",
+            "<etag:'ERROR'> <body>Every plot near you is taken. Walk somewhere else and try again."),
+    PLOT_TELEPORTED("plot.teleported", "<tag:'PLOTS'> <body>You are at <value><plot><body>."),
+    PLOT_TELEPORT_FAILED("plot.teleport-failed", "<etag:'ERROR'> <body>You could not be sent there."),
+    PLOT_NONE_OF_YOUR_OWN("plot.none-of-your-own", "<etag:'ERROR'> <body>You have no plot yet."),
+    PLOT_NO_SUCH_PLOT_OF_YOURS(
+            "plot.no-such-plot-of-yours",
+            "<etag:'ERROR'> <body>You have <value><count><body> plots, so there is no number <value><index><body>."),
+    PLOT_UNKNOWN_PLOT("plot.unknown-plot", "<etag:'ERROR'> <body><value><input><body> is not a plot."),
+    PLOT_UNKNOWN_PLAYER("plot.unknown-player", "<etag:'ERROR'> <body>This server has never seen <value><name><body>."),
+    PLOT_THEY_HAVE_NONE("plot.they-have-none", "<etag:'ERROR'> <body><value><name><body> has no plot."),
+    PLOT_BANNED_FROM_IT("plot.banned-from-it", "<etag:'ERROR'> <body>You are not welcome on this plot."),
+
     LANGUAGE_CURRENT("language.current", "<tag:'PLOTS'> <body>You read this in <value><language><body>."),
     LANGUAGE_CHOICES("language.choices", "<tag:'PLOTS'> <body>You may read it in <value><languages><body>."),
     LANGUAGE_CHANGED("language.changed", "<tag:'PLOTS'> <body>You now read this in <value><language><body>."),

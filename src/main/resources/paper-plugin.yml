@@ -35,6 +35,12 @@ permissions:
   uxmplots.info:
     description: Read who owns the plot you are standing on
     default: true
+  uxmplots.home:
+    description: Go to a plot of your own
+    default: true
+  uxmplots.visit:
+    description: Go to somebody else's plot
+    default: true
 
   # The limit families are not declared, and that is deliberate. How many plots a player may
   # hold is read off whichever node they hold under the prefix in config.conf, and the

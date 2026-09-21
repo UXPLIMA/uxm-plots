@@ -14,9 +14,10 @@ import java.util.Set;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
-import com.uxplima.plots.adapter.inbound.command.PlayerNames;
+import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
@@ -29,6 +30,7 @@ import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -292,7 +294,10 @@ final class PluginModule {
                             new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC()),
                             new AbandonPlot(repository),
                             scheduler,
-                            new PlayerNames(plugin.getServer())),
+                            new PlayerDirectory(plugin.getServer()),
+                            new FindFreePlot(repository),
+                            new PlotTeleports(plugin.getServer()),
+                            worlds),
                     resolvers,
                     scheduler);
         }

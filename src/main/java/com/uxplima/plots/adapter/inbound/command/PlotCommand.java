@@ -17,15 +17,21 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.command.Sender;
+import com.uxplima.uxmlib.command.annotation.PlayerNames;
 import com.uxplima.uxmlib.command.annotation.SuggestUsing;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
@@ -62,7 +68,10 @@ public final class PlotCommand {
     private final ClaimPlot claim;
     private final AbandonPlot abandon;
     private final Scheduler scheduler;
-    private final PlayerNames names;
+    private final PlayerDirectory names;
+    private final FindFreePlot free;
+    private final PlotTeleports teleports;
+    private final PlotWorlds worlds;
 
     public PlotCommand(
             Messages messages,
@@ -73,7 +82,10 @@ public final class PlotCommand {
             ClaimPlot claim,
             AbandonPlot abandon,
             Scheduler scheduler,
-            PlayerNames names) {
+            PlayerDirectory names,
+            FindFreePlot free,
+            PlotTeleports teleports,
+            PlotWorlds worlds) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.choices = Objects.requireNonNull(choices, "choices");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -83,6 +95,179 @@ public final class PlotCommand {
         this.abandon = Objects.requireNonNull(abandon, "abandon");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.names = Objects.requireNonNull(names, "names");
+        this.free = Objects.requireNonNull(free, "free");
+        this.teleports = Objects.requireNonNull(teleports, "teleports");
+        this.worlds = Objects.requireNonNull(worlds, "worlds");
+    }
+
+    /**
+     * Take the nearest plot nobody has, and go and stand on it.
+     *
+     * <p>It searches outward from where the player is standing rather than handing out the next index in a
+     * counter, so a new player lands beside the roads they can already see. A world whose plots near them
+     * are all taken says so rather than sending them to the far edge of the map.
+     */
+    @Subcommand("auto")
+    @Permission("uxmplots.claim")
+    @PlayerOnly
+    public void auto(Sender sender) {
+        Player player = player(sender);
+        // Where the player is belongs to the region ticking them, so it is read here, once, on the thread
+        // the command ran on. Asking for it on the async lane throws "No currently ticking region" under
+        // Folia, and AsyncLaneAsksNoRegionTest fails the build over the crossing rather than the symptom.
+        @Nullable Location standing = player.getLocation();
+        if (standing == null) {
+            return;
+        }
+        Optional<PlotWorldSpec> world = worlds.find(standing.getWorld().getName());
+        if (world.isEmpty()) {
+            messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            return;
+        }
+        PlotWorldSpec spec = world.get();
+        searchAndClaim(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
+    }
+
+    /** The half of the auto claim that reads the storage, which is the half that belongs on the async lane. */
+    private void searchAndClaim(Player player, PlotWorldSpec spec, PlotCoordinates from) {
+        scheduler.async(() -> {
+            Optional<PlotId> found =
+                    free.nearest(spec.world(), from, settings.current().plots().autoSearchRings());
+            if (found.isEmpty()) {
+                messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
+                return;
+            }
+            PlotId id = found.get();
+            switch (claim.run(player.getUniqueId(), id)) {
+                case ClaimPlot.Outcome.Claimed taken -> {
+                    messages.send(player, Keys.PLOT_CLAIMED, Text.placeholder("plot", id.toString()));
+                    goTo(player, spec, id);
+                }
+                case ClaimPlot.Outcome.WorldLimitReached full ->
+                    messages.send(
+                            player,
+                            Keys.PLOT_CLAIM_WORLD_LIMIT,
+                            Text.placeholder("limit", String.valueOf(full.limit())));
+                case ClaimPlot.Outcome.TotalLimitReached full ->
+                    messages.send(
+                            player,
+                            Keys.PLOT_CLAIM_TOTAL_LIMIT,
+                            Text.placeholder("limit", String.valueOf(full.limit())));
+                // Somebody took it between the search and the claim. Telling them to try again is the
+                // honest answer: the search is not a reservation and pretending otherwise would need one.
+                case ClaimPlot.Outcome.AlreadyClaimed held -> messages.send(player, Keys.PLOT_AUTO_NONE_FREE);
+                case ClaimPlot.Outcome.NotAPlotWorld none -> messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            }
+        });
+    }
+
+    /** Go to one of your own plots. Without a number, the first one you claimed. */
+    @Subcommand("home")
+    @Permission("uxmplots.home")
+    @PlayerOnly
+    public void home(Sender sender, @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
+        Player player = player(sender);
+        scheduler.async(() -> {
+            List<Plot> mine = plots.ownedBy(player.getUniqueId());
+            if (mine.isEmpty()) {
+                messages.send(player, Keys.PLOT_NONE_OF_YOUR_OWN);
+                return;
+            }
+            if (number < 1 || number > mine.size()) {
+                messages.send(
+                        player,
+                        Keys.PLOT_NO_SUCH_PLOT_OF_YOURS,
+                        Text.placeholder("count", String.valueOf(mine.size())),
+                        Text.placeholder("index", String.valueOf(number)));
+                return;
+            }
+            send(player, mine.get(number - 1).id());
+        });
+    }
+
+    /** Go to a plot by its id, such as creative:-3;5. */
+    @Subcommand("tp")
+    @Permission("uxmplots.visit")
+    @PlayerOnly
+    public void tp(Sender sender, @Arg("plot") String written) {
+        Player player = player(sender);
+        Optional<PlotId> parsed = PlotId.parse(written);
+        if (parsed.isEmpty()) {
+            messages.send(player, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
+            return;
+        }
+        scheduler.async(() -> send(player, parsed.get()));
+    }
+
+    /** Go to somebody else's plot. Without a number, the first one they claimed. */
+    @Subcommand("visit")
+    @Permission("uxmplots.visit")
+    @PlayerOnly
+    public void visit(
+            Sender sender,
+            @Arg("player") @SuggestUsing(PlayerNames.KEY) String who,
+            @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
+        Player player = player(sender);
+        scheduler.async(() -> {
+            Optional<UUID> found = names.idOf(who);
+            if (found.isEmpty()) {
+                messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
+                return;
+            }
+            List<Plot> theirs = plots.ownedBy(found.get());
+            if (theirs.isEmpty()) {
+                messages.send(player, Keys.PLOT_THEY_HAVE_NONE, Text.placeholder("name", who));
+                return;
+            }
+            if (number < 1 || number > theirs.size()) {
+                messages.send(
+                        player,
+                        Keys.PLOT_NO_SUCH_PLOT_OF_YOURS,
+                        Text.placeholder("count", String.valueOf(theirs.size())),
+                        Text.placeholder("index", String.valueOf(number)));
+                return;
+            }
+            send(player, theirs.get(number - 1).id());
+        });
+    }
+
+    /**
+     * Send a player to a plot, unless that plot has banned them.
+     *
+     * <p>The ban is checked here rather than in the teleport, because the teleport is a mechanism and being
+     * unwelcome is a rule. An owner who has banned somebody expects the ban to keep them off the plot and
+     * not merely to stop them building on it.
+     */
+    private void send(Player player, PlotId id) {
+        Optional<Plot> held = plots.find(id);
+        if (held.isPresent() && held.get().isBanned(player.getUniqueId())) {
+            messages.send(player, Keys.PLOT_BANNED_FROM_IT);
+            return;
+        }
+        Optional<PlotWorldSpec> world = worlds.find(id.world());
+        if (world.isEmpty()) {
+            messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            return;
+        }
+        goTo(player, world.get(), id);
+    }
+
+    /**
+     * The teleport itself, which says whether it worked.
+     *
+     * <p>Both endings are answered inside the handler, the refusal and the exception alike, so the future
+     * this hands back carries nothing anybody could act on. That is why it is dropped here and nowhere
+     * else: a future dropped without a handler would swallow the reason the teleport failed.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void goTo(Player player, PlotWorldSpec spec, PlotId id) {
+        teleports.send(player, spec, id).whenComplete((arrived, failure) -> {
+            if (failure != null || !Boolean.TRUE.equals(arrived)) {
+                messages.send(player, Keys.PLOT_TELEPORT_FAILED);
+                return;
+            }
+            messages.send(player, Keys.PLOT_TELEPORTED, Text.placeholder("plot", id.toString()));
+        });
     }
 
     /**
