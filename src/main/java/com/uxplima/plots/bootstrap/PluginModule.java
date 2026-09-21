@@ -19,6 +19,7 @@ import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
+import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
@@ -29,8 +30,13 @@ import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.AbandonPlot;
+import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
+import com.uxplima.plots.application.GrantTrust;
+import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -124,6 +130,41 @@ final class PluginModule {
      */
     private void sayOnce(String problem) {
         plugin.getSLF4JLogger().warn(problem);
+    }
+
+    /**
+     * The player command, with its eight verbs.
+     *
+     * <p>Built here rather than inline so the registration stays one line: a constructor call with eleven
+     * arguments inside an if inside a method is a place where the wrong order goes unnoticed.
+     */
+    private PlotCommand plotCommand(
+            Scheduler scheduler,
+            Messages messages,
+            LanguageChoices choices,
+            SqlPlotRepository repository,
+            PlotLimits limits) {
+        PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
+        return new PlotCommand(
+                messages,
+                choices,
+                settings,
+                new PlotLocations(worlds),
+                repository,
+                new PlotReplies(messages, directory),
+                scheduler,
+                directory,
+                new PlotTeleports(plugin.getServer()),
+                worlds,
+                new PlotCommand.Verbs(
+                        new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC()),
+                        new AbandonPlot(repository),
+                        new FindFreePlot(repository),
+                        new GrantTrust(repository),
+                        new RevokeTrust(repository),
+                        new BanFromPlot(repository),
+                        new LiftBan(repository),
+                        new RenamePlot(repository)));
     }
 
     /** The plot worlds this server runs, read from the folder beside the configuration. */
@@ -284,22 +325,7 @@ final class PluginModule {
 
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
             AnnotatedCommands.register(
-                    plugin,
-                    new PlotCommand(
-                            messages,
-                            choices,
-                            settings,
-                            new PlotLocations(worlds),
-                            repository,
-                            new ClaimPlot(worlds, repository, limits, java.time.Clock.systemUTC()),
-                            new AbandonPlot(repository),
-                            scheduler,
-                            new PlayerDirectory(plugin.getServer()),
-                            new FindFreePlot(repository),
-                            new PlotTeleports(plugin.getServer()),
-                            worlds),
-                    resolvers,
-                    scheduler);
+                    plugin, plotCommand(scheduler, messages, choices, repository, limits), resolvers, scheduler);
         }
         if (commands.isEnabled(AdminCommand.KEY, "uxmplots")) {
             AnnotatedCommands.register(

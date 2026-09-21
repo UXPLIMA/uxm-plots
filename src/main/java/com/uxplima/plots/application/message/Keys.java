@@ -55,6 +55,33 @@ public enum Keys implements MessageKey {
     PLOT_THEY_HAVE_NONE("plot.they-have-none", "<etag:'ERROR'> <body><value><name><body> has no plot."),
     PLOT_BANNED_FROM_IT("plot.banned-from-it", "<etag:'ERROR'> <body>You are not welcome on this plot."),
 
+    PLOT_TRUSTED("plot.trusted", "<tag:'PLOTS'> <body><value><player><body> may now <value><grades><body> here."),
+    PLOT_UNTRUSTED("plot.untrusted", "<tag:'PLOTS'> <body><value><player><body> may do nothing here any more."),
+    PLOT_UNTRUST_NOT_A_MEMBER(
+            "plot.untrust-not-a-member", "<etag:'ERROR'> <body><value><player><body> was never trusted here."),
+    PLOT_UNTRUST_OWNER_ONLY(
+            "plot.untrust-owner-only",
+            "<etag:'ERROR'> <body>Only the owner can take that away from somebody they trusted with the settings."),
+    PLOT_TRUST_THE_OWNER("plot.trust-the-owner", "<etag:'ERROR'> <body>The owner already does everything here."),
+    PLOT_TRUST_OWNER_ONLY_GRADE(
+            "plot.trust-owner-only-grade", "<etag:'ERROR'> <body>Only the owner can hand out <value><grade><body>."),
+    PLOT_TRUST_BANNED(
+            "plot.trust-banned",
+            "<etag:'ERROR'> <body><value><player><body> is banned from this plot. Let them back in first."),
+    PLOT_NOT_YOURS_TO_SET("plot.not-yours-to-set", "<etag:'ERROR'> <body>You cannot change this plot's settings."),
+    PLOT_OWNER_ONLY("plot.owner-only", "<etag:'ERROR'> <body>Only the owner can do that."),
+    PLOT_BANNED("plot.banned", "<tag:'PLOTS'> <body><value><player><body> is no longer welcome here."),
+    PLOT_BAN_THE_OWNER("plot.ban-the-owner", "<etag:'ERROR'> <body>You cannot ban yourself from your own plot."),
+    PLOT_BAN_ALREADY("plot.ban-already", "<etag:'ERROR'> <body><value><player><body> is already banned."),
+    PLOT_UNBANNED("plot.unbanned", "<tag:'PLOTS'> <body><value><player><body> may come in again."),
+    PLOT_UNBAN_NOT_BANNED("plot.unban-not-banned", "<etag:'ERROR'> <body><value><player><body> is not banned."),
+    PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
+    PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
+    PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    PLOT_UNKNOWN_GRADE(
+            "plot.unknown-grade",
+            "<etag:'ERROR'> <body><value><input><body> is not a grade. Try <value><allowed><body>."),
+
     LANGUAGE_CURRENT("language.current", "<tag:'PLOTS'> <body>You read this in <value><language><body>."),
     LANGUAGE_CHOICES("language.choices", "<tag:'PLOTS'> <body>You may read it in <value><languages><body>."),
     LANGUAGE_CHANGED("language.changed", "<tag:'PLOTS'> <body>You now read this in <value><language><body>."),

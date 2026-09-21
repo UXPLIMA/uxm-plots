@@ -41,6 +41,15 @@ permissions:
   uxmplots.visit:
     description: Go to somebody else's plot
     default: true
+  uxmplots.trust:
+    description: Let somebody build on a plot of yours, and take it away again
+    default: true
+  uxmplots.ban:
+    description: Keep somebody off a plot of yours, and let them back in
+    default: true
+  uxmplots.name:
+    description: Write a name on a plot of yours
+    default: true
 
   # The limit families are not declared, and that is deliberate. How many plots a player may
   # hold is read off whichever node they hold under the prefix in config.conf, and the

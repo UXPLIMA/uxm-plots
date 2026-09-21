@@ -1,0 +1,215 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.bukkit.entity.Player;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+
+import com.uxplima.plots.application.AbandonPlot;
+import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.ClaimPlot;
+import com.uxplima.plots.application.GrantTrust;
+import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotName;
+import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+
+/**
+ * Turns what a use case answered into what the player reads.
+ *
+ * <p>It is a class of its own because the command is a list of verbs and this is a list of sentences, and
+ * putting the two in one file made the verbs impossible to find. Every method here is a switch over one
+ * sealed outcome, so a new answer added to a use case is a compile error here rather than a branch nobody
+ * wrote a line for.
+ *
+ * <p>Everything it sends is a packet, which an entity is happy to be asked for off its own thread, so these
+ * are called from the async lane where the use case ran.
+ */
+public final class PlotReplies {
+
+    /** What goes between two grades when a member's grades are written out. */
+    private static final String GRADE_SEPARATOR = "/";
+
+    private final Messages messages;
+    private final PlayerDirectory names;
+
+    public PlotReplies(Messages messages, PlayerDirectory names) {
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.names = Objects.requireNonNull(names, "names");
+    }
+
+    /** What a claim ended as. */
+    public void claimed(Player player, ClaimPlot.Outcome outcome) {
+        switch (outcome) {
+            case ClaimPlot.Outcome.Claimed taken ->
+                messages.send(
+                        player,
+                        Keys.PLOT_CLAIMED,
+                        Text.placeholder("plot", taken.plot().id().toString()));
+            case ClaimPlot.Outcome.AlreadyClaimed held ->
+                messages.send(
+                        player,
+                        Keys.PLOT_CLAIM_TAKEN,
+                        Text.placeholder("owner", names.of(held.plot().owner())));
+            case ClaimPlot.Outcome.WorldLimitReached full ->
+                messages.send(player, Keys.PLOT_CLAIM_WORLD_LIMIT, Text.placeholder("limit", number(full.limit())));
+            case ClaimPlot.Outcome.TotalLimitReached full ->
+                messages.send(player, Keys.PLOT_CLAIM_TOTAL_LIMIT, Text.placeholder("limit", number(full.limit())));
+            case ClaimPlot.Outcome.NotAPlotWorld none -> messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+        }
+    }
+
+    /** What giving a plot back ended as. */
+    public void abandoned(Player player, AbandonPlot.Outcome outcome) {
+        switch (outcome) {
+            case AbandonPlot.Outcome.Abandoned gone ->
+                messages.send(
+                        player,
+                        Keys.PLOT_ABANDONED,
+                        Text.placeholder("plot", gone.plot().id().toString()));
+            case AbandonPlot.Outcome.NotTheOwner theirs ->
+                messages.send(
+                        player,
+                        Keys.PLOT_ABANDON_NOT_OWNER,
+                        Text.placeholder("owner", names.of(theirs.plot().owner())));
+            case AbandonPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+        }
+    }
+
+    /** What a grant ended as. */
+    public void granted(Player player, GrantTrust.Outcome outcome) {
+        switch (outcome) {
+            case GrantTrust.Outcome.Granted given ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TRUSTED,
+                        Text.placeholder("player", names.of(given.player())),
+                        Text.placeholder("grades", gradesOf(given.grades())));
+            case GrantTrust.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case GrantTrust.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+            case GrantTrust.Outcome.TheOwner owner -> messages.send(player, Keys.PLOT_TRUST_THE_OWNER);
+            case GrantTrust.Outcome.OwnerOnlyGrade owned ->
+                messages.send(
+                        player,
+                        Keys.PLOT_TRUST_OWNER_ONLY_GRADE,
+                        Text.placeholder("grade", owned.grade().key()));
+            case GrantTrust.Outcome.Banned banned ->
+                messages.send(player, Keys.PLOT_TRUST_BANNED, Text.placeholder("player", names.of(banned.player())));
+        }
+    }
+
+    /** What taking somebody off the list ended as. */
+    public void revoked(Player player, RevokeTrust.Outcome outcome) {
+        switch (outcome) {
+            case RevokeTrust.Outcome.Revoked gone ->
+                messages.send(player, Keys.PLOT_UNTRUSTED, Text.placeholder("player", names.of(gone.player())));
+            case RevokeTrust.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case RevokeTrust.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+            case RevokeTrust.Outcome.NotAMember none ->
+                messages.send(
+                        player, Keys.PLOT_UNTRUST_NOT_A_MEMBER, Text.placeholder("player", names.of(none.player())));
+            case RevokeTrust.Outcome.OwnerOnly owned -> messages.send(player, Keys.PLOT_UNTRUST_OWNER_ONLY);
+        }
+    }
+
+    /** What a ban ended as. */
+    public void banned(Player player, BanFromPlot.Outcome outcome) {
+        switch (outcome) {
+            case BanFromPlot.Outcome.Banned out ->
+                messages.send(player, Keys.PLOT_BANNED, Text.placeholder("player", names.of(out.player())));
+            case BanFromPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case BanFromPlot.Outcome.NotTheOwner refused -> messages.send(player, Keys.PLOT_OWNER_ONLY);
+            case BanFromPlot.Outcome.TheOwner owner -> messages.send(player, Keys.PLOT_BAN_THE_OWNER);
+            case BanFromPlot.Outcome.AlreadyBanned already ->
+                messages.send(player, Keys.PLOT_BAN_ALREADY, Text.placeholder("player", names.of(already.player())));
+        }
+    }
+
+    /** What lifting a ban ended as. */
+    public void lifted(Player player, LiftBan.Outcome outcome) {
+        switch (outcome) {
+            case LiftBan.Outcome.Lifted back ->
+                messages.send(player, Keys.PLOT_UNBANNED, Text.placeholder("player", names.of(back.player())));
+            case LiftBan.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case LiftBan.Outcome.NotTheOwner refused -> messages.send(player, Keys.PLOT_OWNER_ONLY);
+            case LiftBan.Outcome.NotBanned none ->
+                messages.send(player, Keys.PLOT_UNBAN_NOT_BANNED, Text.placeholder("player", names.of(none.player())));
+        }
+    }
+
+    /** What naming a plot ended as. */
+    public void renamed(Player player, RenamePlot.Outcome outcome) {
+        switch (outcome) {
+            case RenamePlot.Outcome.Renamed named ->
+                named.plot()
+                        .displayName()
+                        .ifPresentOrElse(
+                                name -> messages.send(player, Keys.PLOT_NAMED, Text.placeholder("name", name.value())),
+                                () -> messages.send(player, Keys.PLOT_NAME_TAKEN_OFF));
+            case RenamePlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case RenamePlot.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+        }
+    }
+
+    /** The info page: one key per line, so a translator can reword any of them on its own. */
+    public void info(Player player, Plot plot) {
+        messages.send(player, Keys.PLOT_INFO_HEADER);
+        messages.send(
+                player, Keys.PLOT_INFO_ID, Text.placeholder("plot", plot.id().toString()));
+        messages.send(player, Keys.PLOT_INFO_OWNER, Text.placeholder("owner", names.of(plot.owner())));
+        plot.displayName()
+                .map(PlotName::value)
+                .ifPresent(name -> messages.send(player, Keys.PLOT_INFO_NAME, Text.placeholder("name", name)));
+        messages.send(
+                player,
+                Keys.PLOT_INFO_CLAIMED,
+                Text.placeholder("when", plot.claimedAt().toString()));
+        messages.send(player, Keys.PLOT_INFO_MEMBERS, Text.component("members", membersOf(player, plot)));
+        messages.send(player, Keys.PLOT_INFO_BANNED, Text.component("banned", namesOf(player, plot.banned())));
+    }
+
+    private Component membersOf(Player reader, Plot plot) {
+        List<Component> written = new ArrayList<>();
+        for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
+            written.add(Component.text(names.of(member.getKey()) + " (" + gradesOf(member.getValue()) + ")"));
+        }
+        return join(reader, written);
+    }
+
+    private Component namesOf(Player reader, Set<UUID> players) {
+        List<Component> written = new ArrayList<>();
+        for (UUID player : players) {
+            written.add(Component.text(names.of(player)));
+        }
+        return join(reader, written);
+    }
+
+    /** One line out of a list, with the separator and the empty case both out of the catalogue. */
+    private Component join(Player reader, List<Component> written) {
+        if (written.isEmpty()) {
+            return messages.render(reader, Keys.PLOT_INFO_NOBODY);
+        }
+        return Component.join(JoinConfiguration.separator(messages.render(reader, Keys.PLOT_INFO_SEPARATOR)), written);
+    }
+
+    private static String gradesOf(Set<TrustGrade> grades) {
+        return grades.stream().map(TrustGrade::key).sorted().collect(Collectors.joining(GRADE_SEPARATOR));
+    }
+
+    private static String number(int value) {
+        return String.valueOf(value);
+    }
+}
