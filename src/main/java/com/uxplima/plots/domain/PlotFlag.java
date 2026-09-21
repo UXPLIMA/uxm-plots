@@ -115,7 +115,16 @@ public enum PlotFlag {
     ARMOUR_STAND_USE(true),
 
     /** Whether a portal may be used. */
-    PORTAL_USE(true);
+    PORTAL_USE(true),
+
+    /**
+     * Whether the people standing here have a channel of their own.
+     *
+     * <p>On by default, because a plot with a dozen people building on it is a plot whose chat everybody
+     * else on the server does not want. An owner who is running a shop rather than a build site turns it
+     * off and everybody in it talks to the server as usual.
+     */
+    CHAT(true);
 
     private final boolean shippedDefault;
 

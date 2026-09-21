@@ -16,6 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
+import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
@@ -182,6 +183,7 @@ public final class PlotCommand {
             TagCatalogue tags,
             VisitRepository visits,
             TipRepository tips,
+            PlotChat chat,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -203,6 +205,7 @@ public final class PlotCommand {
             Objects.requireNonNull(tags, "tags");
             Objects.requireNonNull(visits, "visits");
             Objects.requireNonNull(tips, "tips");
+            Objects.requireNonNull(chat, "chat");
             Objects.requireNonNull(dice, "dice");
         }
     }
@@ -728,6 +731,23 @@ public final class PlotCommand {
         return outcome instanceof Reports.Outcome.TooLong full
                 ? Text.placeholder("limit", String.valueOf(full.limit()))
                 : Text.placeholder("limit", "");
+    }
+
+    /**
+     * Point your chat at the plot you are standing in, or back at the server.
+     *
+     * <p>It follows you rather than the plot: somebody in plot chat who walks next door is talking to the
+     * plot next door, which is what "the people standing here" means and what anybody expects after doing
+     * it once. Walking off a plot altogether puts you back in the server's chat with no warning, because a
+     * warning on every line would be worse than the surprise.
+     */
+    @Subcommand("chat")
+    @Permission("uxmplots.chat")
+    @PlayerOnly
+    public void chat(Sender sender) {
+        Player player = player(sender);
+        boolean on = wiring.chat().toggle(player.getUniqueId());
+        messages.send(player, on ? Keys.PLOT_CHAT_ON : Keys.PLOT_CHAT_OFF);
     }
 
     /**

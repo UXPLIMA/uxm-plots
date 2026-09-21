@@ -382,6 +382,16 @@ public enum Keys implements MessageKey {
     ADMIN_INACTIVE_OFF(
             "admin.inactive.off",
             "<etag:'ERROR'> <body>Nothing expires on this server. Set expiry.expire-after-days to turn it on."),
+    // The plot channel. A line is drawn for each listener in their own language rather than rendered
+    // once, because a channel is a handful of people and the alternative is everybody reading the
+    // plugin's own words in whichever language the console happens to be set to.
+    PLOT_CHAT_ON("plot.chat.on", "<tag:'PLOTS'> <body>You are talking to the plot you are standing in."),
+    PLOT_CHAT_OFF("plot.chat.off", "<tag:'PLOTS'> <body>You are talking to the server again."),
+    PLOT_CHAT_LINE("plot.chat.line", "<dim>[<accent>plot<dim>] <value><player><dim>: <body><message>"),
+    PLOT_CHAT_WATCHED("plot.chat.watched", "<dim>[<muted><plot><dim>] <value><player><dim>: <body><message>"),
+    PLOT_CHAT_CLOSED(
+            "plot.chat.closed",
+            "<etag:'ERROR'> <body>The owner has closed this plot's channel, so you are talking to the" + " server."),
     PLOT_BOARD_HEADER("plot.board.header", "<h:'<board>'>"),
     PLOT_BOARD_LINE("plot.board.line", "<value><place><dim>. <value><name><body> <value><score>"),
     PLOT_BOARD_EMPTY("plot.board.empty", "<dim>nothing on this one yet"),

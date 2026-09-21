@@ -22,6 +22,7 @@ import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotBoundaries;
+import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotRelease;
@@ -48,6 +49,7 @@ import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
+import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
@@ -269,6 +271,9 @@ final class PluginModule {
 
     /** The boards, built on a timer and read from a snapshot by every placeholder. */
     private @Nullable Leaderboards boards;
+
+    /** Who is talking to the plot they are standing in, held so the command and the listener agree. */
+    private @Nullable PlotChat chat;
 
     /** The timer that builds them, which is the only thing that changes what one says. */
     private @Nullable TaskHandle boardRefresh;
@@ -536,6 +541,7 @@ final class PluginModule {
                         tags,
                         Objects.requireNonNull(visits, "visits"),
                         Objects.requireNonNull(tips, "tips"),
+                        Objects.requireNonNull(chat, "the channel is built with the listeners"),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -926,6 +932,8 @@ final class PluginModule {
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
         plugin.getServer().getPluginManager().registerEvents(standing, plugin);
+        PlotChat channel = new PlotChat();
+        this.chat = channel;
         VisitCounter counting = new VisitCounter(
                 standing, repository, seen, () -> settings.current().visits(), Clock.systemUTC());
         Duration sweep = settings.current().visits().sweepEvery();
@@ -1003,6 +1011,10 @@ final class PluginModule {
         // month does not hold one for every plot anybody has ever wired.
         this.redstoneSweep = scheduler.asyncTimer(IDLE_SWEEP, IDLE_SWEEP, handle -> redstone.forgetIdle());
         plugin.getServer().getPluginManager().registerEvents(new PlayerFlagListener(flagLookup), plugin);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new PlotChatListener(channel, standing, flagLookup, messages, plugin.getServer()), plugin);
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(

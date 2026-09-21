@@ -55,6 +55,17 @@ public final class PlotLocations {
                 .orElseGet(() -> new Where.OnARoad(spec));
     }
 
+    /**
+     * The world a plot belongs to, without asking where anybody is.
+     *
+     * <p>A plot id names its world, so this is a map read and never a question for the server. Whatever
+     * knows which plot it means already, and only wants what the world says about it, asks this.
+     */
+    public Optional<com.uxplima.plots.domain.world.PlotWorldSpec> worldOf(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return worlds.find(plot.world());
+    }
+
     /** The plot at {@code location}, or empty when it is a road or another world's business. */
     public Optional<PlotId> plotAt(Location location) {
         return at(location) instanceof Where.InAPlot inside ? Optional.of(inside.plot()) : Optional.empty();

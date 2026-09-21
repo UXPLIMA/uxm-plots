@@ -94,6 +94,12 @@ permissions:
   uxmplots.report:
     description: Say there is something wrong with somebody else's build
     default: true
+  uxmplots.chat:
+    description: Talk to the people standing in the plot you are in
+    default: true
+  uxmplots.chat.spy:
+    description: Read every plot channel on the server
+    default: op
   uxmplots.leaderboard:
     description: Read one of the boards
     default: true

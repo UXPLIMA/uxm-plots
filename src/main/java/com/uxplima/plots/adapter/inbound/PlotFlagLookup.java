@@ -48,6 +48,21 @@ public final class PlotFlagLookup {
         };
     }
 
+    /**
+     * Whether {@code flag} is on for one plot, named rather than stood in.
+     *
+     * <p>The chat listener asks this: it knows which plot somebody is talking to from the presence tracker
+     * and must not ask the server where they are, because it runs on the chat thread and a location read
+     * across regions throws on Folia.
+     */
+    public boolean isOn(com.uxplima.plots.domain.PlotId plot, PlotFlag flag) {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(flag, "flag");
+        return where.worldOf(plot)
+                .map(world -> PlotFlags.valueOf(flag, plots.find(plot), world))
+                .orElse(true);
+    }
+
     /** Whether {@code flag} is off at {@code location}, which is what a listener usually asks. */
     public boolean isOff(Location location, PlotFlag flag) {
         return !isOn(location, flag);
