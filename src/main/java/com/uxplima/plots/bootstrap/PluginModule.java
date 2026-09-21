@@ -73,6 +73,7 @@ import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowsePlots;
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
@@ -89,6 +90,7 @@ import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.uxmlib.bedrock.BedrockDetector;
 import com.uxplima.uxmlib.bedrock.BedrockScreen;
@@ -228,6 +230,12 @@ final class PluginModule {
     /** How the expansion is taken down again, held so a reload does not leave two of them. */
     private @Nullable Runnable unpublish;
 
+    /** The open building sessions, held so the commands and the sweep reach the same ones. */
+    private @Nullable BuildSessions sessions;
+
+    /** The timer that tells the people whose session has run out. */
+    private @Nullable TaskHandle sessionSweep;
+
     private @Nullable GalleryMenu gallery;
 
     private @Nullable Guestbook guestbook;
@@ -247,6 +255,14 @@ final class PluginModule {
 
     /** How often the idle redstone counters are dropped. */
     private static final Duration IDLE_SWEEP = Duration.ofMinutes(5L);
+
+    /**
+     * How often the sessions that have run out are swept up.
+     *
+     * <p>Not a setting. It decides how soon somebody is told their session ended and nothing else: the
+     * rights themselves are gone the moment the clock passes, whether or not this has been round.
+     */
+    private static final Duration SESSION_SWEEP = Duration.ofSeconds(20L);
 
     private @Nullable Styler styler;
 
@@ -388,7 +404,8 @@ final class PluginModule {
                                 repository,
                                 Objects.requireNonNull(tips, "tips"),
                                 Objects.requireNonNull(money, "money"),
-                                () -> settings.current().tips())),
+                                () -> settings.current().tips()),
+                        Objects.requireNonNull(sessions, "sessions")),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -559,6 +576,31 @@ final class PluginModule {
         return built;
     }
 
+    /**
+     * Tell everybody who was building on a session that has ended.
+     *
+     * <p>The owner is told too. A session they opened and forgot is one they should know is over, and it
+     * is one line a couple of times an hour at worst.
+     */
+    private void tellWhoseSessionEnded(Messages messages, java.util.List<BuildSession> over) {
+        for (BuildSession session : over) {
+            for (java.util.UUID who : session.guests()) {
+                org.bukkit.entity.Player building = plugin.getServer().getPlayer(who);
+                if (building != null) {
+                    messages.send(
+                            building,
+                            com.uxplima.plots.application.message.Keys.PLOT_SESSION_ENDED,
+                            com.uxplima.uxmlib.text.Text.placeholder(
+                                    "plot", session.plot().toString()));
+                }
+            }
+            org.bukkit.entity.Player owner = plugin.getServer().getPlayer(session.owner());
+            if (owner != null) {
+                messages.send(owner, com.uxplima.plots.application.message.Keys.PLOT_SESSION_CLOSED);
+            }
+        }
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -664,6 +706,11 @@ final class PluginModule {
 
         PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
         PlotLocations locations = new PlotLocations(worlds);
+        // Built here rather than with the commands, because the protection layer asks it on every block
+        // event and the protection layer is wired first.
+        BuildSessions sessions =
+                new BuildSessions(repository, () -> settings.current().sessions(), Clock.systemUTC());
+        this.sessions = sessions;
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
         plugin.getServer().getPluginManager().registerEvents(standing, plugin);
@@ -671,8 +718,12 @@ final class PluginModule {
                 standing, repository, seen, () -> settings.current().visits(), Clock.systemUTC());
         Duration sweep = settings.current().visits().sweepEvery();
         this.visitSweep = scheduler.asyncTimer(sweep, sweep, handle -> counting.sweep());
+        // The rights are already gone by the time this runs, because a session reads as over off the clock
+        // the moment anybody asks. This exists to tell the people who were building.
+        this.sessionSweep = scheduler.asyncTimer(
+                SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
         PlotAccess access =
-                new PlotAccess(locations, repository, () -> settings.current().protection());
+                new PlotAccess(locations, repository, () -> settings.current().protection(), sessions);
         Refusals refusals = new Refusals(
                 messages,
                 new Effects(plugin.getSLF4JLogger()),
@@ -764,6 +815,10 @@ final class PluginModule {
                     PlotWorkQueue queue = workQueue;
                     return queue == null ? 0 : queue.busyPlots();
                 }),
+                PluginHealth.sessions(() -> {
+                    BuildSessions open = sessions;
+                    return open == null ? 0 : open.count();
+                }),
                 PluginHealth.placeholders(() -> unpublish != null),
                 PluginHealth.currencies(
                         () -> {
@@ -813,6 +868,10 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (sessionSweep != null) {
+            sessionSweep.cancel();
+            sessionSweep = null;
+        }
         if (visitSweep != null) {
             visitSweep.cancel();
             visitSweep = null;

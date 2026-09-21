@@ -27,6 +27,7 @@ import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowsePlots;
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.GrantTrust;
@@ -122,7 +123,8 @@ public final class PlotCommand {
             BrowsePlots browse,
             PriceOfNextPlot price,
             Guestbook guestbook,
-            TipBuilder tip) {
+            TipBuilder tip,
+            BuildSessions sessions) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -141,6 +143,7 @@ public final class PlotCommand {
             Objects.requireNonNull(price, "price");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tip, "tip");
+            Objects.requireNonNull(sessions, "sessions");
         }
     }
 
@@ -611,6 +614,69 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+    }
+
+    /**
+     * Open your plot so other people can build on it for a while.
+     *
+     * <p>Nothing is written down and nobody is trusted. The rights end with the session and there is no
+     * list to tidy, which is the whole reason to open one instead of adding a member.
+     */
+    @Subcommand("session open")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void sessionOpen(Sender sender, @Arg(value = "minutes", min = 1, max = 1440) int minutes) {
+        onThePlotUnder(
+                sender,
+                (player, id) -> wiring.replies()
+                        .session(
+                                player,
+                                verbs.sessions()
+                                        .open(player.getUniqueId(), id, java.time.Duration.ofMinutes(minutes))));
+    }
+
+    /** Close it early. */
+    @Subcommand("session close")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void sessionClose(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().session(player, verbs.sessions().close(player.getUniqueId(), id)));
+    }
+
+    /** Start building on somebody's open plot. */
+    @Subcommand("session join")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void sessionJoin(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().session(player, verbs.sessions().join(player.getUniqueId(), id)));
+    }
+
+    /** Stop building on it. */
+    @Subcommand("session leave")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void sessionLeave(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().session(player, verbs.sessions().leave(player.getUniqueId(), id)));
+    }
+
+    /** Ask whether this plot is open, and for how much longer. */
+    @Subcommand("session")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void session(Sender sender) {
+        onThePlotUnder(
+                sender,
+                (player, id) ->
+                        wiring.replies().sessionRunning(player, verbs.sessions().running(id), java.time.Instant.now()));
     }
 
     /**

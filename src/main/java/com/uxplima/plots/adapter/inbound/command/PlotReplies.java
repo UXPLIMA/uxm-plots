@@ -16,6 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
@@ -28,6 +29,7 @@ import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotFlags;
@@ -399,6 +401,68 @@ public final class PlotReplies {
                         Keys.PLOT_PRICE_CANNOT_BE_PAID,
                         Text.placeholder("currency", wanted.wanted().id()));
         }
+    }
+
+    /**
+     * What came of opening, closing, joining or leaving a session.
+     *
+     * <p>Four verbs and one method, because they share six refusals. The length is drawn in minutes
+     * everywhere, which is the unit the command takes and the unit the operator's cap is written in.
+     */
+    public void session(Player player, BuildSessions.Outcome outcome) {
+        switch (outcome) {
+            case BuildSessions.Outcome.Opened opened ->
+                messages.send(
+                        player,
+                        Keys.PLOT_SESSION_OPENED,
+                        Text.placeholder(
+                                "length",
+                                String.valueOf(opened.session().length().toMinutes())),
+                        Text.placeholder("command", "/plot session join"));
+            case BuildSessions.Outcome.Closed closed -> messages.send(player, Keys.PLOT_SESSION_CLOSED);
+            case BuildSessions.Outcome.Joined joined ->
+                messages.send(
+                        player, Keys.PLOT_SESSION_JOINED, Text.placeholder("left", minutesLeft(joined.session())));
+            case BuildSessions.Outcome.Left left -> messages.send(player, Keys.PLOT_SESSION_LEFT);
+            case BuildSessions.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case BuildSessions.Outcome.NotYours theirs -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
+            case BuildSessions.Outcome.TooLong capped ->
+                messages.send(
+                        player,
+                        Keys.PLOT_SESSION_TOO_LONG,
+                        Text.placeholder(
+                                "longest", String.valueOf(capped.longest().toMinutes())));
+            case BuildSessions.Outcome.NotOpen closed -> messages.send(player, Keys.PLOT_SESSION_NOT_OPEN);
+            case BuildSessions.Outcome.Full full ->
+                messages.send(
+                        player, Keys.PLOT_SESSION_FULL, Text.placeholder("most", String.valueOf(full.mostGuests())));
+            case BuildSessions.Outcome.AlreadyBuilds already -> messages.send(player, Keys.PLOT_SESSION_ALREADY_BUILDS);
+        }
+    }
+
+    /** What a session says about itself when somebody asks, or that there is none. */
+    public void sessionRunning(Player player, java.util.Optional<BuildSession> session, java.time.Instant now) {
+        if (session.isEmpty()) {
+            messages.send(player, Keys.PLOT_SESSION_NOT_OPEN);
+            return;
+        }
+        messages.send(
+                player,
+                Keys.PLOT_SESSION_RUNNING,
+                Text.placeholder(
+                        "left", String.valueOf(session.get().leftAt(now).toMinutes())),
+                Text.placeholder("guests", String.valueOf(session.get().guests().size())));
+    }
+
+    /**
+     * How many whole minutes a session has left, which is never under one while it is open.
+     *
+     * <p>Read off the session's own length rather than a clock, because a reply class that held one would
+     * be a reply class a test has to build a clock for, and the number a player wants is "about this long"
+     * rather than "to the second".
+     */
+    private static String minutesLeft(BuildSession session) {
+        return String.valueOf(Math.max(1L, session.length().toMinutes()));
     }
 
     /** The two refusals every listing change shares, said once. */

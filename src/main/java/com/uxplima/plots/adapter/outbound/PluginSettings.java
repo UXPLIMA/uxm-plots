@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.uxmlib.config.HoconConfig;
@@ -53,7 +54,8 @@ public final class PluginSettings {
             RatingRules rating,
             VisitRules visits,
             Guestbook.Rules guestbook,
-            TipBuilder.Rules tips) {
+            TipBuilder.Rules tips,
+            BuildSessions.Rules sessions) {
 
         public Snapshot {
             Objects.requireNonNull(language, "language");
@@ -67,6 +69,7 @@ public final class PluginSettings {
             Objects.requireNonNull(visits, "visits");
             Objects.requireNonNull(guestbook, "guestbook");
             Objects.requireNonNull(tips, "tips");
+            Objects.requireNonNull(sessions, "sessions");
         }
 
         /** The language every message falls back to. */
@@ -389,7 +392,8 @@ public final class PluginSettings {
                 rating(config),
                 visits(config),
                 guestbook(config),
-                tips(config));
+                tips(config),
+                sessions(config));
     }
 
     private Storage storage(HoconConfig config) {
@@ -460,6 +464,19 @@ public final class PluginSettings {
         return new TipBuilder.Rules(
                 java.math.BigDecimal.valueOf(config.getDouble("tips.least", 1.0d)),
                 java.math.BigDecimal.valueOf(config.getDouble("tips.most", 10000.0d)));
+    }
+
+    /**
+     * What the operator has decided about a shared building session.
+     *
+     * <p>The length is the line between this feature and the trust list. An owner who wants a friend
+     * building for a week wants a member, and a session that could run for a week would be a member list
+     * that nobody can read.
+     */
+    private static BuildSessions.Rules sessions(HoconConfig config) {
+        return new BuildSessions.Rules(
+                Duration.ofMinutes(config.getLong("sessions.longest-minutes", 120L)),
+                config.getInt("sessions.most-guests", 8));
     }
 
     private static RatingRules rating(HoconConfig config) {

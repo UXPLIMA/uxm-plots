@@ -58,7 +58,14 @@ final class PlotAccessTest {
         player = server.addPlayer();
         plots = new TestRepository();
         protection = settings(false, false);
-        access = new PlotAccess(new PlotLocations(new OneWorld()), plots, () -> protection);
+        access = new PlotAccess(
+                new PlotLocations(new OneWorld()),
+                plots,
+                () -> protection,
+                new com.uxplima.plots.application.BuildSessions(
+                        plots,
+                        () -> new com.uxplima.plots.application.BuildSessions.Rules(java.time.Duration.ofHours(1), 8),
+                        java.time.Clock.systemUTC()));
     }
 
     @AfterEach

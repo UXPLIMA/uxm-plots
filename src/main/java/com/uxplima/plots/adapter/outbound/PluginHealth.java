@@ -192,6 +192,11 @@ public final class PluginHealth {
                                 + " nothing: every other part of the plugin works"));
     }
 
+    /** How many plots are open for building right now, which is a live number and never a stored one. */
+    public static HealthCheck sessions(IntSupplier running) {
+        return check("sessions", () -> HealthResult.ok(running.getAsInt() + " open"));
+    }
+
     private static HealthCheck check(String name, Supplier<HealthResult> answer) {
         return new HealthCheck() {
 

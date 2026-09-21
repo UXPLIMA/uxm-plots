@@ -8,6 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
@@ -35,11 +36,17 @@ public final class PlotAccess {
     private final PlotLocations where;
     private final PlotRepository plots;
     private final Supplier<PluginSettings.Protection> settings;
+    private final BuildSessions sessions;
 
-    public PlotAccess(PlotLocations where, PlotRepository plots, Supplier<PluginSettings.Protection> settings) {
+    public PlotAccess(
+            PlotLocations where,
+            PlotRepository plots,
+            Supplier<PluginSettings.Protection> settings,
+            BuildSessions sessions) {
         this.where = Objects.requireNonNull(where, "where");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.sessions = Objects.requireNonNull(sessions, "sessions");
     }
 
     /** Why a player was refused, which is what decides the sentence they read. */
@@ -116,6 +123,11 @@ public final class PlotAccess {
             return new Decision(Reason.BANNED, held, Optional.of(id));
         }
         if (plot.may(player.getUniqueId(), grade)) {
+            return new Decision(Reason.ALLOWED, held, Optional.of(id));
+        }
+        // A session grants building and nothing else. Somebody invited for an hour may put blocks down;
+        // they may not open the owner's chests or change their settings, and the grade is what says so.
+        if (grade == TrustGrade.BUILD && sessions.admits(player.getUniqueId(), id)) {
             return new Decision(Reason.ALLOWED, held, Optional.of(id));
         }
         return new Decision(Reason.NOT_TRUSTED, held, Optional.of(id));

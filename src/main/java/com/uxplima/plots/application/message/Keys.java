@@ -276,6 +276,32 @@ public enum Keys implements MessageKey {
             "plot.price.refund-failed",
             "<etag:'ERROR'> <body>The money could not be moved. An operator has the details."),
 
+    // The shared building session. Nothing here is written down: it ends by itself and there is no list
+    // to tidy afterwards, which is the whole reason an owner opens one instead of trusting somebody.
+    PLOT_SESSION_OPENED(
+            "plot.session.opened",
+            "<tag:'PLOTS'> <body>Your plot is open for <value><length><body> minutes. Others may"
+                    + " <value><command><body>."),
+    PLOT_SESSION_CLOSED("plot.session.closed", "<tag:'PLOTS'> <body>The session on your plot is over."),
+    PLOT_SESSION_ENDED(
+            "plot.session.ended",
+            "<tag:'PLOTS'> <body>The session on <value><plot><body> has ended, so you cannot build there any"
+                    + " more."),
+    PLOT_SESSION_JOINED(
+            "plot.session.joined", "<tag:'PLOTS'> <body>You may build here for <value><left><body> more minutes."),
+    PLOT_SESSION_LEFT("plot.session.left", "<tag:'PLOTS'> <body>You have stopped building here."),
+    PLOT_SESSION_NOT_OPEN("plot.session.not-open", "<etag:'ERROR'> <body>This plot is not open for building."),
+    PLOT_SESSION_TOO_LONG(
+            "plot.session.too-long",
+            "<etag:'ERROR'> <body>A session runs for <value><longest><body> minutes at most. Trust them"
+                    + " instead if you want longer."),
+    PLOT_SESSION_FULL(
+            "plot.session.full", "<etag:'ERROR'> <body>This session already holds <value><most><body> people."),
+    PLOT_SESSION_ALREADY_BUILDS("plot.session.already-builds", "<etag:'ERROR'> <body>You can already build here."),
+    PLOT_SESSION_RUNNING(
+            "plot.session.running",
+            "<tag:'PLOTS'> <body>Open for <value><left><body> more minutes, with <value><guests><body>" + " building."),
+
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",
