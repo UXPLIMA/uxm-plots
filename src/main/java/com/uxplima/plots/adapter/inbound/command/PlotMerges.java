@@ -3,7 +3,6 @@ package com.uxplima.plots.adapter.inbound.command;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.IntSupplier;
 
 import org.bukkit.entity.Player;
 
@@ -35,10 +34,14 @@ public final class PlotMerges {
     private final PlotOperations operations;
     private final PlotWorlds worlds;
     private final Messages messages;
-    private final IntSupplier most;
+    private final java.util.function.ToIntFunction<java.util.UUID> most;
 
     public PlotMerges(
-            MergePlots merging, PlotOperations operations, PlotWorlds worlds, Messages messages, IntSupplier most) {
+            MergePlots merging,
+            PlotOperations operations,
+            PlotWorlds worlds,
+            Messages messages,
+            java.util.function.ToIntFunction<java.util.UUID> most) {
         this.merging = Objects.requireNonNull(merging, "merging");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
@@ -53,7 +56,11 @@ public final class PlotMerges {
             messages.send(owner, Keys.PLOT_MERGE_UNKNOWN_SIDE);
             return;
         }
-        MergePlots.Outcome outcome = merging.merge(owner.getUniqueId(), here, side.get(), most.getAsInt());
+        // How many this owner may hold as one: the world's floor and whatever their best build has
+        // earned. Requirement seventy five says a level unlocks more merges, and the table that
+        // works that out was read by nothing at all until this line.
+        MergePlots.Outcome outcome =
+                merging.merge(owner.getUniqueId(), here, side.get(), most.applyAsInt(owner.getUniqueId()));
         said(owner, outcome);
         if (outcome instanceof MergePlots.Outcome.Joined joined) {
             messages.send(owner, Keys.PLOT_MERGE_WORKING);

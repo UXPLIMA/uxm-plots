@@ -1055,7 +1055,12 @@ final class PluginModule {
                                 built,
                                 worlds,
                                 messages,
-                                () -> settings.current().mergeFloor()),
+                                player -> settings.current().mergeFloor()
+                                        + earnedMergesBy(
+                                                player,
+                                                repository,
+                                                Objects.requireNonNull(
+                                                        levelling, "the level ladder is built with the stores"))),
                         layouts,
                         new com.uxplima.plots.adapter.inbound.PlotSurfaces(
                                 built,
@@ -1526,6 +1531,22 @@ final class PluginModule {
             best = Math.max(best, levelling.of(plot.id()).level());
         }
         return levels.extraPlotsAt(best);
+    }
+
+    /**
+     * How many plots a level lets somebody hold as one, on top of the world's own floor.
+     *
+     * <p>Counted off the best plot they own, the same way the extra slots are, so the two numbers a player
+     * is held to are worked out by one rule. A merge is an allowance on an account rather than a property
+     * of the squares being joined: somebody merges before they build, and the level of two empty plots
+     * says nothing about the builder.
+     */
+    private int earnedMergesBy(java.util.UUID player, PlotRepository repository, PlotLevels levelling) {
+        int best = 1;
+        for (com.uxplima.plots.domain.Plot plot : repository.ownedBy(player)) {
+            best = Math.max(best, levelling.of(plot.id()).level());
+        }
+        return levels.extraMergesAt(best);
     }
 
     /**
