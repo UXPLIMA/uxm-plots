@@ -108,6 +108,17 @@ public final class PluginHealth {
     }
 
     /**
+     * How full the gallery's two rows are.
+     *
+     * <p>Never a failure. It is here because a paid row that has been full for a month is a row nobody
+     * can buy into, and the operator finds that out from a player complaining rather than from anything
+     * they could look at.
+     */
+    public static HealthCheck galleryRows(Supplier<String> said) {
+        return check("gallery rows", () -> HealthResult.ok(said.get()));
+    }
+
+    /**
      * Whether the database answers at all.
      *
      * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and

@@ -57,6 +57,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
 import com.uxplima.plots.adapter.inbound.command.PlotRents;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotSales;
+import com.uxplima.plots.adapter.inbound.command.PlotShowcase;
 import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
@@ -112,6 +113,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlArchiveRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlFeaturedRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlFollowRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlMergeRepository;
@@ -142,6 +144,7 @@ import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.BuyASlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.EnterContest;
+import com.uxplima.plots.application.FeaturePlots;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.Following;
 import com.uxplima.plots.application.GenerateAhead;
@@ -376,6 +379,13 @@ final class PluginModule {
     private @Nullable PlotTravel travel;
 
     private @Nullable PlotCardSource cards;
+
+    /** The gallery's two rows, and the store behind them. */
+    private @Nullable SqlFeaturedRepository featuredStore;
+
+    private @Nullable FeaturePlots featuring;
+
+    private @Nullable PlotShowcase showcase;
 
     private @Nullable BrowsePlots browse;
 
@@ -928,6 +938,14 @@ final class PluginModule {
                                 messages,
                                 scheduler,
                                 plugin.getSLF4JLogger()),
+                        holding(new PlotShowcase(
+                                Objects.requireNonNull(featuring, "the gallery rows are built with the stores"),
+                                locations,
+                                Objects.requireNonNull(money, "money"),
+                                () -> settings.current().featured(),
+                                messages,
+                                scheduler,
+                                plugin.getSLF4JLogger())),
                         words -> announce(Announcement.REPORT_FILED, words),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
@@ -1007,7 +1025,8 @@ final class PluginModule {
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 this::openPanel,
                 scheduler,
-                () -> settings.current().rating());
+                () -> settings.current().rating(),
+                Objects.requireNonNull(featuring, "the gallery rows are built with the stores"));
         ViewingPlots showing = new ViewingPlots(
                 new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
                 operations(scheduler),
@@ -1121,6 +1140,24 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Put the build a staff member is standing in on the pinned row, or take it off.
+     *
+     * <p>Built here rather than handed to the command, because the command layer is wired before the
+     * stores it reads and this seam is read at the moment somebody types, not at the moment it is wired.
+     */
+    private void pinTheBuildTheyAreIn(org.bukkit.entity.Player staff, Boolean on) {
+        PlotShowcase showing = showcase;
+        if (showing == null) {
+            return;
+        }
+        if (Boolean.TRUE.equals(on)) {
+            showing.pin(staff);
+        } else {
+            showing.unpin(staff);
+        }
+    }
+
     /** Open the world editor, once the windows exist. The same seam as the contest editor. */
     private void openWorldEditor(org.bukkit.entity.Player player, String world) {
         WorldEditor open = worldEditor;
@@ -1155,8 +1192,21 @@ final class PluginModule {
         return built;
     }
 
+    /** The gallery rows' command handler, held so the admin command's pin verb can reach it. */
+    private PlotShowcase holding(PlotShowcase built) {
+        this.showcase = built;
+        return built;
+    }
+
     private PlotCardSource holding(PlotCardSource built) {
         this.cards = built;
+        // The gallery's two rows read the same cards the ranking does and nothing else. They are built
+        // here so that is visibly the only thing they share: the ranking never learns they exist.
+        this.featuring = new FeaturePlots(
+                Objects.requireNonNull(featuredStore, "the featured store is built with the stores"),
+                built,
+                () -> settings.current().featured(),
+                Clock.systemUTC());
         return built;
     }
 
@@ -1470,6 +1520,9 @@ final class PluginModule {
         SqlMergeRepository joined = new SqlMergeRepository(opened, plugin.getSLF4JLogger());
         joined.load();
         this.merges = joined;
+        SqlFeaturedRepository shown = new SqlFeaturedRepository(opened, plugin.getSLF4JLogger());
+        shown.load();
+        this.featuredStore = shown;
         // Everything above this line reads the store directly; everything below reads through here, so a
         // merged plot answers with its root and nothing else in the plugin has to know merges exist.
         PlotRepository resolved = new MergedPlots(repository, joined);
@@ -1893,6 +1946,7 @@ final class PluginModule {
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
+                PluginHealth.galleryRows(() -> featuring == null ? "the rows are not built yet" : featuring.said()),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;
@@ -2293,7 +2347,8 @@ final class PluginModule {
                             () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
                             this::payTheReporter,
                             words -> announce(Announcement.REPORT_DECIDED, words),
-                            this::openWorldEditor),
+                            this::openWorldEditor,
+                            this::pinTheBuildTheyAreIn),
                     resolvers,
                     scheduler);
         }

@@ -81,6 +81,7 @@ public final class PluginSettings {
             int mergeFloor,
             Network network,
             BuyASlot.Rules slots,
+            com.uxplima.plots.application.FeaturePlots.Rules featured,
             ItemLimits items,
             java.util.List<String> itemTaken,
             VoteRewards.Rules voteReward,
@@ -448,6 +449,7 @@ public final class PluginSettings {
                 config.getInt("merge.most-plots", 4),
                 network(config),
                 slots(config),
+                featured(config),
                 items(config),
                 config.getList("crash-items.on-taken", String.class),
                 voteReward(config),
@@ -691,6 +693,24 @@ public final class PluginSettings {
                 config.getString("network.channel", "uxmplots"),
                 Duration.ofMinutes(config.getLong("network.server-stale-minutes", 3L)),
                 Duration.ofSeconds(config.getLong("network.handoff-seconds", 60L)));
+    }
+
+    /**
+     * The gallery's two rows: how many places each holds, how long a paid one lasts and what it costs.
+     *
+     * <p>A currency the file leaves empty means no place is for sale, whatever the count says. That is the
+     * right answer for an operator who turned the row on and has not decided what it is worth.
+     */
+    private static com.uxplima.plots.application.FeaturePlots.Rules featured(HoconConfig config) {
+        return new com.uxplima.plots.application.FeaturePlots.Rules(
+                config.getInt("featured.pinned-slots", 9),
+                config.getInt("featured.sponsored-slots", 9),
+                java.time.Duration.ofHours(config.getLong("featured.sponsored-hours", 168L)),
+                com.uxplima.plots.domain.CurrencyId.parse(config.getString("featured.sponsored-currency", ""))
+                        .map(currency -> new com.uxplima.plots.domain.Money(
+                                currency,
+                                java.math.BigDecimal.valueOf(config.getDouble("featured.sponsored-price", 0.0d))))
+                        .orElse(null));
     }
 
     /**

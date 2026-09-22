@@ -73,7 +73,8 @@ final class CommandRenameTest {
                         java.time.Clock.systemUTC()),
                 player -> {},
                 words -> {},
-                (player, world) -> {});
+                (player, world) -> {},
+                (player, on) -> {});
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }

@@ -44,6 +44,9 @@ public final class AdminCommand {
     /** Opens the world editor, once the windows exist. */
     private final java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor;
 
+    /** Pins and unpins the build a staff member is standing in. */
+    private final java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning;
+
     public AdminCommand(
             PluginSettings settings,
             Messages messages,
@@ -55,7 +58,8 @@ public final class AdminCommand {
             Supplier<Reports> reports,
             java.util.function.Consumer<java.util.UUID> payTheReporter,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
-            java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor) {
+            java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor,
+            java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -67,6 +71,7 @@ public final class AdminCommand {
         this.payTheReporter = Objects.requireNonNull(payTheReporter, "payTheReporter");
         this.announcing = Objects.requireNonNull(announcing, "announcing");
         this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
+        this.pinning = Objects.requireNonNull(pinning, "pinning");
     }
 
     /**
@@ -240,6 +245,28 @@ public final class AdminCommand {
     @PlayerOnly
     public void world(Sender sender, @Arg("world") String world) {
         worldEditor.accept(sender.player().orElseThrow(), world);
+    }
+
+    /**
+     * Put the build you are standing in on the gallery's pinned row, or take it off.
+     *
+     * <p>Standing in it rather than naming it: somebody deciding a build is worth showing is looking at
+     * it. The pinned row is the staff's own and it is not the ranking, so pinning a build says it is
+     * worth a look and never that it is better than the ones below it.
+     */
+    @Subcommand("pin")
+    @Permission("uxmplots.admin.pin")
+    @PlayerOnly
+    public void pin(Sender sender) {
+        pinning.accept(sender.player().orElseThrow(), Boolean.TRUE);
+    }
+
+    /** Take it off the pinned row. */
+    @Subcommand("unpin")
+    @Permission("uxmplots.admin.pin")
+    @PlayerOnly
+    public void unpin(Sender sender) {
+        pinning.accept(sender.player().orElseThrow(), Boolean.FALSE);
     }
 
     /**

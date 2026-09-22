@@ -127,6 +127,9 @@ permissions:
   uxmplots.shop:
     description: Read what a plot may wear and buy one of it
     default: true
+  uxmplots.sponsor:
+    description: Read what a sponsored place in the gallery costs, and buy one
+    default: true
   uxmplots.feel:
     description: Choose what a plot of yours sounds and looks like
     default: true
@@ -197,4 +200,7 @@ permissions:
     default: op
   uxmplots.admin.world:
     description: Set a plot world up in game
+    default: op
+  uxmplots.admin.pin:
+    description: Put a build on the gallery's pinned row, or take it off
     default: op

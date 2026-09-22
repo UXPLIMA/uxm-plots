@@ -762,6 +762,29 @@ public enum Keys implements MessageKey {
     PLOT_FEEL_NONE("plot.feel.none", "<dim>the operator offers none"),
     PLOT_BORDER_SHOWN("plot.border.shown", "<tag:'PLOTS'> <body>There is the edge."),
 
+    // The gallery's two rows. Neither of them is the ranking and neither can reach it: a gallery that
+    // sells rank is a gallery nobody trusts.
+    PLOT_PINNED("plot.showcase.pinned", "<tag:'PLOTS'> <body><value><plot><body> is pinned in the gallery."),
+    PLOT_UNPINNED("plot.showcase.unpinned", "<tag:'PLOTS'> <body><value><plot><body> is off the pinned row."),
+    PLOT_SPONSORED(
+            "plot.showcase.sponsored",
+            "<tag:'PLOTS'> <body><value><plot><body> is in the sponsored row for <value><hours><body> hours."),
+    PLOT_SPONSOR_OFFER(
+            "plot.showcase.offer",
+            "<tag:'PLOTS'> <body>A sponsored place costs <value><price><body> for <value><hours><body> hours."
+                    + " <value><free><body> left."),
+    PLOT_SPONSOR_NOT_FOR_SALE(
+            "plot.showcase.not-for-sale", "<etag:'ERROR'> <body>No sponsored place is for sale here."),
+    PLOT_SPONSOR_NOT_ENOUGH(
+            "plot.showcase.not-enough", "<etag:'ERROR'> <body>A sponsored place costs <value><price><body>."),
+    PLOT_SPONSOR_ROW_FULL(
+            "plot.showcase.row-full",
+            "<etag:'ERROR'> <body>All <value><slots><body> sponsored places are taken. Try again later."),
+    PLOT_SHOWCASE_ALREADY("plot.showcase.already", "<etag:'ERROR'> <body><value><plot><body> is already in that row."),
+    PLOT_SHOWCASE_FULL(
+            "plot.showcase.full", "<etag:'ERROR'> <body>All <value><slots><body> places in that row are taken."),
+    PLOT_SHOWCASE_OFF("plot.showcase.off", "<etag:'ERROR'> <body>That row is switched off on this server."),
+
     // The bar across the top of the screen. One line, and everything in it comes off the clock.
     CONTEST_BAR(
             "contest.bar", "<accent><contest></accent> <dim>- <body><phase></body> <dim>ends in <value><left></value>"),

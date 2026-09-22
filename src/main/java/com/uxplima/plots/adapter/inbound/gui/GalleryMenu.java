@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -14,10 +15,12 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.BrowsePlots;
+import com.uxplima.plots.application.FeaturePlots;
 import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.gallery.GalleryCard;
 import com.uxplima.plots.domain.gallery.GalleryQuery;
 import com.uxplima.plots.domain.gallery.GallerySort;
+import com.uxplima.plots.domain.gallery.Showcase;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.eval.PageRequest;
 import com.uxplima.uxmlib.menu.eval.PagedResult;
@@ -53,6 +56,18 @@ public final class GalleryMenu {
     /** The list a file pages through, and the one every sort and filter button names. */
     public static final String LIST = "plots:gallery";
 
+    /**
+     * The two rows drawn above the ranking, each its own list.
+     *
+     * <p>Two lists and not one, and neither of them is {@link #LIST}. A window file draws them in their
+     * own slots with their own words, and the sort and filter buttons cannot reach them because they name
+     * the ranking. That is what makes the separation a fact about the code rather than a promise in a
+     * document: nothing a player pays for can arrive in the list the ranking pages through.
+     */
+    public static final String PINNED = "plots:gallery-pinned";
+
+    public static final String SPONSORED = "plots:gallery-sponsored";
+
     private static final String ACTION_VISIT = "plots:gallery-visit";
     private static final String ACTION_PANEL = "plots:gallery-panel";
 
@@ -80,6 +95,7 @@ public final class GalleryMenu {
     private final PanelOpener panel;
     private final Scheduler scheduler;
     private final Supplier<PluginSettings.RatingRules> rating;
+    private final FeaturePlots featuring;
 
     public GalleryMenu(
             MenuBindings bindings,
@@ -88,16 +104,20 @@ public final class GalleryMenu {
             PlotTravel travel,
             PanelOpener panel,
             Scheduler scheduler,
-            Supplier<PluginSettings.RatingRules> rating) {
+            Supplier<PluginSettings.RatingRules> rating,
+            FeaturePlots featuring) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.browse = Objects.requireNonNull(browse, "browse");
         this.travel = Objects.requireNonNull(travel, "travel");
         this.panel = Objects.requireNonNull(panel, "panel");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.rating = Objects.requireNonNull(rating, "rating");
+        this.featuring = Objects.requireNonNull(featuring, "featuring");
         Objects.requireNonNull(bindings, "bindings");
 
         bindings.pagedList(LIST, this::page);
+        bindings.pagedList(PINNED, (context, request) -> rowOf(Showcase.PINNED, request));
+        bindings.pagedList(SPONSORED, (context, request) -> rowOf(Showcase.SPONSORED, request));
         bindings.action(ACTION_VISIT, this::visit);
         bindings.action(ACTION_PANEL, this::openPanel);
         bindings.condition(
@@ -136,6 +156,21 @@ public final class GalleryMenu {
         int from = Math.min(request.page() * request.size(), matched.size());
         int to = Math.min(from + request.size(), matched.size());
         return PagedResult.of(matched.subList(from, to), matched.size());
+    }
+
+    /**
+     * One of the two rows above the ranking.
+     *
+     * <p>It reads its own store and never the ranking's. Nothing a query says reaches it: a filter, a
+     * sort or a search button names the ranking's list and there is no path from any of them to here.
+     *
+     * <p>The sponsored row is shuffled on every draw, which is why the dice are handed in.
+     */
+    private PagedResult<GalleryCard> rowOf(Showcase which, PageRequest request) {
+        List<GalleryCard> showing = featuring.row(which, ThreadLocalRandom.current()::nextDouble);
+        int from = Math.min(request.page() * request.size(), showing.size());
+        int to = Math.min(from + request.size(), showing.size());
+        return PagedResult.of(showing.subList(from, to), showing.size());
     }
 
     /**

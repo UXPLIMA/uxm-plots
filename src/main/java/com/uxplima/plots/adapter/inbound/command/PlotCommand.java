@@ -213,10 +213,12 @@ public final class PlotCommand {
             PlotMerges merges,
             PlotTemplates templates,
             PlotSlots slots,
+            PlotShowcase showcase,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             DoubleSupplier dice) {
 
         public Wiring {
+            Objects.requireNonNull(showcase, "showcase");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
             Objects.requireNonNull(replies, "replies");
@@ -654,6 +656,31 @@ public final class PlotCommand {
         }
         wiring.outline().show(asking, id.get());
         messages.send(asking, Keys.PLOT_BORDER_SHOWN);
+    }
+
+    /**
+     * Read what a sponsored place in the gallery costs.
+     *
+     * <p>A separate verb from buying one, because somebody asking the price has not decided to pay it.
+     */
+    @Subcommand("sponsor")
+    @Permission("uxmplots.sponsor")
+    @PlayerOnly
+    public void sponsorOffer(Sender sender) {
+        wiring.showcase().offer(player(sender));
+    }
+
+    /**
+     * Pay to put the build you are standing in into the gallery's sponsored row.
+     *
+     * <p>The sponsored row is labelled and it is not the ranking. Nothing bought here moves a build up
+     * the list: a gallery that sells rank is a gallery nobody trusts.
+     */
+    @Subcommand("sponsor buy")
+    @Permission("uxmplots.sponsor")
+    @PlayerOnly
+    public void sponsorBuy(Sender sender) {
+        wiring.showcase().sponsor(player(sender));
     }
 
     /** Hear about what a builder does. They are not asked, the same way a gallery is not asked. */
