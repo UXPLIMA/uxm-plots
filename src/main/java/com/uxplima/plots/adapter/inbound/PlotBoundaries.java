@@ -52,6 +52,21 @@ public final class PlotBoundaries {
         return crosses(origin.getLocation(), target.getLocation());
     }
 
+    /**
+     * Whether this block is on the ring at the edge of a plot.
+     *
+     * <p>The edge is the wall, and the wall is the one place where what is on one side and what is on the
+     * other are a block apart. A door there is a hole in the wall that closes behind whoever walked
+     * through it.
+     */
+    public boolean onThePlotEdge(Location location) {
+        Objects.requireNonNull(location, "location");
+        return where.plotAt(location)
+                .flatMap(where::worldOf)
+                .map(spec -> spec.grid().isPlotEdge(location.getBlockX(), location.getBlockZ()))
+                .orElse(false);
+    }
+
     /** Whether this place is in a world this plugin runs at all. */
     public boolean inAPlotWorld(Location location) {
         return !notOurWorld(location);

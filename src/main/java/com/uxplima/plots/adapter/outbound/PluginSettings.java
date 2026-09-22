@@ -239,23 +239,34 @@ public final class PluginSettings {
      * switches off on its own, because a server that wants pistons across a boundary for a redstone world is
      * a server that knows what it is asking for.
      *
-     * @param pistons a piston in one plot pushing or pulling a block in another
+     * @param pistons a piston in one plot pushing a block into another
+     * @param stickyPistons a sticky piston pulling a block out of one, which is the other half and the
+     *     half that takes rather than gives
      * @param dispensers a dispenser placing or emptying across the line
+     * @param droppers a dropper doing the same, which is a different block and a different switch
      * @param liquids water and lava flowing over the edge
      * @param fire fire spreading past the boundary
      * @param explosions an explosion taking blocks out of a plot it did not start in
+     * @param doors a door or a trapdoor on a plot's edge, opened from outside it
      * @param treeGrowth a tree planted on one plot growing into the next
      * @param fallingBlocks sand or gravel landing on the other side
+     * @param projectiles an arrow fired from outside setting off a button or a target inside
+     * @param entityTeleport an enderman or anything else stepping across the line by teleport
      * @param portals a portal forming across the line
      */
     public record CrossBoundary(
             boolean pistons,
+            boolean stickyPistons,
             boolean dispensers,
+            boolean droppers,
             boolean liquids,
             boolean fire,
             boolean explosions,
+            boolean doors,
             boolean treeGrowth,
             boolean fallingBlocks,
+            boolean projectiles,
+            boolean entityTeleport,
             boolean portals) {}
 
     /**
@@ -487,12 +498,17 @@ public final class PluginSettings {
     private static CrossBoundary crossBoundary(HoconConfig config) {
         return new CrossBoundary(
                 config.getBoolean("protection.cross-boundary.pistons", true),
+                config.getBoolean("protection.cross-boundary.sticky-pistons", true),
                 config.getBoolean("protection.cross-boundary.dispensers", true),
+                config.getBoolean("protection.cross-boundary.droppers", true),
                 config.getBoolean("protection.cross-boundary.liquids", true),
                 config.getBoolean("protection.cross-boundary.fire", true),
                 config.getBoolean("protection.cross-boundary.explosions", true),
+                config.getBoolean("protection.cross-boundary.doors", true),
                 config.getBoolean("protection.cross-boundary.tree-growth", true),
                 config.getBoolean("protection.cross-boundary.falling-blocks", true),
+                config.getBoolean("protection.cross-boundary.projectiles", true),
+                config.getBoolean("protection.cross-boundary.entity-teleport", true),
                 config.getBoolean("protection.cross-boundary.portals", true));
     }
 

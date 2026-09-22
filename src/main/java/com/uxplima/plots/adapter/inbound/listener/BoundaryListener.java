@@ -3,10 +3,17 @@ package com.uxplima.plots.adapter.inbound.listener;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
@@ -15,6 +22,9 @@ import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 
@@ -55,7 +65,7 @@ public final class BoundaryListener implements Listener {
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
-        if (!settings.get().pistons()) {
+        if (!allowedToMove(event.getBlock())) {
             return;
         }
         Block piston = event.getBlock();
@@ -71,7 +81,7 @@ public final class BoundaryListener implements Listener {
     /** A piston pulling, which reaches into whatever it is pulling from. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
-        if (!settings.get().pistons()) {
+        if (!allowedToMove(event.getBlock())) {
             return;
         }
         Block piston = event.getBlock();
@@ -80,6 +90,102 @@ public final class BoundaryListener implements Listener {
                 event.setCancelled(true);
                 return;
             }
+        }
+    }
+
+    /**
+     * Which switch a piston answers to.
+     *
+     * <p>A sticky piston is its own switch because it is the half that takes: an ordinary one pushes a
+     * block into the plot next door and a sticky one pulls one out of it, and a redstone world that wants
+     * the first does not necessarily want the second.
+     */
+    private boolean allowedToMove(Block piston) {
+        return piston.getType() == Material.STICKY_PISTON
+                ? settings.get().stickyPistons()
+                : settings.get().pistons();
+    }
+
+    /**
+     * A dispenser or a dropper putting something on the other side of the line.
+     *
+     * <p>Two blocks and two switches, because they are two things an operator thinks about separately: a
+     * dispenser places water, lava and fire, and a dropper puts an item on the floor.
+     *
+     * <p>The target is the block it faces, which is where whatever it holds lands.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDispense(BlockDispenseEvent event) {
+        Block from = event.getBlock();
+        boolean guarded = from.getType() == Material.DROPPER
+                ? settings.get().droppers()
+                : settings.get().dispensers();
+        if (!guarded || !(from.getBlockData() instanceof Directional facing)) {
+            return;
+        }
+        if (boundaries.crosses(from, from.getRelative(facing.getFacing()))) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * A door or a trapdoor on a plot's edge, opened by somebody who is not on that plot.
+     *
+     * <p>A door in a wall is a hole in the wall that closes behind whoever walked through it, and it is
+     * the one hole this plugin's other layers can be configured to leave open: an operator who lets
+     * everybody interact on a road has let everybody through every door standing on one.
+     *
+     * <p>Only the edge. A door in the middle of somebody's build is that build's business and is already
+     * whoever may build there's to open.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDoor(PlayerInteractEvent event) {
+        Block block = event.getClickedBlock();
+        if (!settings.get().doors() || event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null) {
+            return;
+        }
+        if (!(block.getBlockData() instanceof Door) && !(block.getBlockData() instanceof TrapDoor)) {
+            return;
+        }
+        Location standing = event.getPlayer().getLocation();
+        if (standing != null
+                && boundaries.onThePlotEdge(block.getLocation())
+                && boundaries.crosses(standing, block.getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * An arrow fired from outside setting off a button, a target or a bell inside.
+     *
+     * <p>Compared against where the projectile started rather than against who fired it, because the rule
+     * here is not about permission: a change may not leave the plot it started in, and an arrow is a
+     * change that travels. A projectile whose origin the server has forgotten is left alone.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        Block hit = event.getHitBlock();
+        Location from = event.getEntity().getOrigin();
+        if (!settings.get().projectiles() || hit == null || from == null) {
+            return;
+        }
+        if (boundaries.crosses(from, hit.getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Anything that moves by teleporting, stepping across the line.
+     *
+     * <p>An enderman is the one everybody meets: it picks a block up on one plot and puts it down on the
+     * next. A shulker and a chorus fruit do the same thing more slowly.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityTeleport(EntityTeleportEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (settings.get().entityTeleport() && to != null && boundaries.crosses(from, to)) {
+            event.setCancelled(true);
         }
     }
 
