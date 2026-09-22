@@ -13,6 +13,7 @@
 | 5 | `05-testing.md` | What to test at which layer, and how to write a guard | Before you write a test |
 | 6 | `06-ai-guidelines.md` | How Claude works in this repository | At the start of every session |
 | 7 | `07-research.md` | How we study another plugin, and what we may take from it | Before you clone a competitor |
+| 8 | `08-plots.md` | What the plugin does, and every knob an operator has | When you need the whole picture |
 | n/a | `adr/` | Architecture decision records. Start at `adr/0000` | When you question a locked decision |
 | n/a | `notes/` | Lessons and open defects | When you find a defect, and during a cleanup |
 | n/a | `research/` | Our analysis of another plugin | When you study a competitor |

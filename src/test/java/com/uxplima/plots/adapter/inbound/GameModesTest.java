@@ -41,6 +41,23 @@ final class GameModesTest {
 
     private static final PlotWorldSpec PLAIN = Worlds.of("plots");
 
+    /** A game mode change spends nothing, so the money seam is a server with no economy declared. */
+    private static com.uxplima.plots.application.port.Currencies noMonies() {
+        return new com.uxplima.plots.application.port.Currencies() {
+
+            @Override
+            public java.util.Optional<com.uxplima.plots.application.port.Currency> find(
+                    com.uxplima.plots.domain.CurrencyId id) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public java.util.Optional<com.uxplima.plots.application.port.Currency> preferred() {
+                return java.util.Optional.empty();
+            }
+        };
+    }
+
     @BeforeEach
     void setUp() {
         server = MockBukkit.mock();
@@ -52,7 +69,11 @@ final class GameModesTest {
         modes = new GameModes(
                 new TwoWorlds(),
                 server,
-                new Effects(LoggerFactory.getLogger(GameModesTest.class)),
+                new Effects(
+                        LoggerFactory.getLogger(GameModesTest.class),
+                        server,
+                        new com.uxplima.plots.testing.DirectScheduler(),
+                        GameModesTest::noMonies),
                 new com.uxplima.uxmlib.text.message.Messages(
                         com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(
                                 java.util.Map.of(), java.util.Locale.ENGLISH),

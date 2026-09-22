@@ -367,6 +367,9 @@ final class PluginModule {
     /** Held so the shutdown can close it. */
     private @Nullable Database database;
 
+    /** The one effect runner. Built with the scheduler, because two of its seams need one. */
+    private @Nullable Effects effectsHeld;
+
     /** Held so the doctor can say how many plots are loaded. */
     private @Nullable SqlPlotRepository plots;
 
@@ -1650,7 +1653,7 @@ final class PluginModule {
     private void payTheReporter(java.util.UUID reporter) {
         org.bukkit.entity.Player online = plugin.getServer().getPlayer(reporter);
         if (online != null) {
-            new Effects(plugin.getSLF4JLogger()).run(online, settings.current().reportReward());
+            effects().run(online, settings.current().reportReward());
         }
     }
 
@@ -1811,6 +1814,11 @@ final class PluginModule {
             open.read(ContestMenu.MENU, ContestMenu.ROWS);
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
         }
+    }
+
+    /** The one effect runner, which exists from the moment the scheduler does. */
+    private Effects effects() {
+        return Objects.requireNonNull(effectsHeld, "the effect runner is built while the plugin starts");
     }
 
     /**
@@ -1999,6 +2007,10 @@ final class PluginModule {
     /** Build the graph and register everything that the server must see. */
     void wire() {
         Scheduler scheduler = new PaperScheduler(plugin);
+        // One runner, wired once. Every seam the action engine offers is wired here, so a verb an
+        // operator writes reaches the server instead of being discarded by a seam nobody filled in.
+        this.effectsHeld = new Effects(
+                plugin.getSLF4JLogger(), plugin.getServer(), scheduler, () -> Objects.requireNonNull(money, "money"));
         this.lanes = scheduler;
         reportLanguageProblems();
 
@@ -2119,7 +2131,7 @@ final class PluginModule {
                 listeners,
                 repository,
                 levelling,
-                new Effects(plugin.getSLF4JLogger()),
+                effects(),
                 plugin.getServer(),
                 directory::of,
                 () -> settings.current().follows().lines());
@@ -2237,7 +2249,7 @@ final class PluginModule {
                         plugin);
         // The game mode a world asks for. Built here and not with the menus, because it answers a join
         // and a world change, and both can happen before anybody opens a window.
-        GameModes modes = new GameModes(worlds, plugin.getServer(), new Effects(plugin.getSLF4JLogger()), messages);
+        GameModes modes = new GameModes(worlds, plugin.getServer(), effects(), messages);
         this.gameModes = modes;
         plugin.getServer().getPluginManager().registerEvents(new GameModeListener(modes), plugin);
         // Generating ahead. The floor is read off the server every pass, so the work stops on its own the
@@ -2310,7 +2322,7 @@ final class PluginModule {
                 Objects.requireNonNull(entries, "entries"),
                 toDiscord,
                 contests::effectsOf,
-                new Effects(plugin.getSLF4JLogger()),
+                effects(),
                 scheduler,
                 plugin.getServer(),
                 Clock.systemUTC());
@@ -2347,7 +2359,7 @@ final class PluginModule {
                 this::potOf,
                 Objects.requireNonNull(money, "money"),
                 new Payments(scheduler),
-                new Effects(plugin.getSLF4JLogger()),
+                effects(),
                 messages,
                 plugin.getServer(),
                 scheduler,
@@ -2427,10 +2439,7 @@ final class PluginModule {
                 new ContestGround(Objects.requireNonNull(entries, "entries"), contests::all, Clock.systemUTC()),
                 Objects.requireNonNull(renting, "renting is built with the stores"));
         Refusals refusals = new Refusals(
-                messages,
-                new Effects(plugin.getSLF4JLogger()),
-                directory::of,
-                () -> settings.current().protection());
+                messages, effects(), directory::of, () -> settings.current().protection());
         // The world editors. An edit goes through no event a listener can see, so this is the only thing
         // in the plugin that closes that hole, and a server with no editor installed gets a guard that
         // does nothing rather than a branch here.
@@ -2461,7 +2470,7 @@ final class PluginModule {
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 plugin.getServer(),
                 messages,
-                new Effects(plugin.getSLF4JLogger()),
+                effects(),
                 scheduler,
                 () -> settings.current().work().onHeld());
         RedstoneLimiter redstone = new RedstoneLimiter(
@@ -2472,7 +2481,7 @@ final class PluginModule {
                         Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                         plugin.getServer(),
                         messages,
-                        new Effects(plugin.getSLF4JLogger()),
+                        effects(),
                         scheduler,
                         () -> settings.current().protection().redstone().onPaused())::paused,
                 plugin.getSLF4JLogger(),
@@ -2490,7 +2499,7 @@ final class PluginModule {
                         new CrashItemListener(
                                 locations,
                                 messages,
-                                new Effects(plugin.getSLF4JLogger()),
+                                effects(),
                                 () -> settings.current().items(),
                                 () -> settings.current().itemTaken(),
                                 plugin.getSLF4JLogger()),
@@ -3002,7 +3011,7 @@ final class PluginModule {
                                             Objects.requireNonNull(votes, "votes"),
                                             () -> settings.current().voteReward(),
                                             Clock.systemUTC()),
-                                    new Effects(plugin.getSLF4JLogger()),
+                                    effects(),
                                     () -> settings.current().votePaid(),
                                     () -> settings.current().voteCapped()),
                             this::openHall,

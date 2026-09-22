@@ -1,15 +1,25 @@
 package com.uxplima.plots.adapter.outbound;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.application.port.Currencies;
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.Money;
 import com.uxplima.uxmlib.condition.ItemStore;
+import com.uxplima.uxmlib.condition.Wallet;
 import com.uxplima.uxmlib.condition.action.ActionContext;
 import com.uxplima.uxmlib.condition.action.ActionList;
 import com.uxplima.uxmlib.content.Operands;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.slf4j.Logger;
 
 /**
@@ -32,9 +42,17 @@ import org.slf4j.Logger;
 public final class Effects {
 
     private final Logger logger;
+    private final Server server;
+    private final Scheduler scheduler;
 
-    public Effects(Logger logger) {
+    /** The monies, as a supplier: the runner is built before they are and reads them when a line asks. */
+    private final Supplier<Currencies> monies;
+
+    public Effects(Logger logger, Server server, Scheduler scheduler, Supplier<Currencies> monies) {
         this.logger = Objects.requireNonNull(logger, "logger");
+        this.server = Objects.requireNonNull(server, "server");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.monies = Objects.requireNonNull(monies, "monies");
     }
 
     /**
@@ -87,11 +105,112 @@ public final class Effects {
         return filled;
     }
 
-    private static ActionContext context(Player player) {
+    /**
+     * Every seam the engine offers, wired to this server.
+     *
+     * <p>A seam left unwired is the failure this estate keeps paying for, and it has two faces. The older
+     * library discards the line: the file is right, the log is clean, and the command never runs. The newer
+     * one throws and names the seam, which is better and still costs every line written after it. Neither
+     * is a thing an operator can diagnose from a file that reads correctly.
+     *
+     * <p>So all of them are wired here rather than the three an effect list happened to need the day this
+     * class was written. An operator who writes {@code [console]} in a contest's fanfare is writing a verb
+     * the grammar documents, and the grammar is the library's rather than ours.
+     */
+    private ActionContext context(Player player) {
         return ActionContext.builder(Operands.standard())
                 .player(player)
                 .target(player)
                 .itemStore(ItemStore.inventory())
+                // The whole server. A list run for each player in turn would say a broadcast once per
+                // player, so a line that broadcasts belongs to a list somebody runs once.
+                .broadcast(server)
+                .consoleSink(line -> server.dispatchCommand(server.getConsoleSender(), line))
+                .playerSink(line -> server.dispatchCommand(player, line))
+                .later(takesTheBarDown(player))
+                .wallet(wallet())
                 .build();
+    }
+
+    /**
+     * The monies an operator named, as the engine asks about them.
+     *
+     * <p>The engine's currency is an opaque string and ours is a name out of {@code currencies.conf}, so
+     * the bridge is that name. A blank one is the operator's preferred money, which is what the engine
+     * means by the provider's own default and what somebody writing {@code [take-money] 50} meant.
+     *
+     * <p>A currency nobody declared reads zero and refuses, which is the engine's own contract for an
+     * unknown one. It is not silence: the refusal is what the line was asking about.
+     */
+    private Wallet wallet() {
+        return new Wallet() {
+
+            @Override
+            public double balance(@org.jspecify.annotations.Nullable Player who, String currency) {
+                return money(currency)
+                        .filter(Currency::isReady)
+                        .filter(unused -> who != null)
+                        .map(pool -> pool.balanceOf(
+                                        Objects.requireNonNull(who, "who").getUniqueId())
+                                .amount()
+                                .doubleValue())
+                        .orElse(0.0d);
+            }
+
+            @Override
+            public boolean withdraw(@org.jspecify.annotations.Nullable Player who, String currency, double amount) {
+                return moves(who, currency, amount, Currency::take);
+            }
+
+            @Override
+            public boolean deposit(@org.jspecify.annotations.Nullable Player who, String currency, double amount) {
+                return moves(who, currency, amount, Currency::give);
+            }
+        };
+    }
+
+    /** Either half of a movement, so the two roads through {@code moves} read as the one thing they are. */
+    @FunctionalInterface
+    private interface Movement {
+        boolean of(Currency pool, java.util.UUID who, Money amount);
+    }
+
+    /** One movement of money, all or nothing, which is what both halves of the wallet promise. */
+    private boolean moves(
+            @org.jspecify.annotations.Nullable Player who, String currency, double amount, Movement move) {
+        if (amount <= 0.0d) {
+            // Nothing to move. The engine's contract says that succeeds, and it says so because a list
+            // that asked for nothing has not failed.
+            return true;
+        }
+        if (who == null) {
+            return false;
+        }
+        return money(currency)
+                .filter(Currency::isReady)
+                .map(pool ->
+                        move.of(pool, who.getUniqueId(), new Money(pool.id(), java.math.BigDecimal.valueOf(amount))))
+                .orElse(false);
+    }
+
+    /** The pool a line named, or the operator's preferred one when it named none. */
+    private java.util.Optional<Currency> money(String currency) {
+        Currencies declared = monies.get();
+        return currency.isBlank() ? declared.preferred() : declared.find(new CurrencyId(currency));
+    }
+
+    /**
+     * How the one verb that happens twice asks for its second half.
+     *
+     * <p>{@code [bossbar]} puts a bar up and needs something to take it down again. The engine knows no
+     * scheduler on purpose, so it asks whoever built the context, and unasked it throws: the bar is already
+     * on the player by then, so it stays there until they log out and every line after it is lost.
+     *
+     * <p>The entity lane and not the global one. A bar belongs to one player and under Folia the region
+     * ticking them is the one allowed to touch them. It also answers correctly for a player who left: the
+     * entity is gone, so the task is dropped rather than run against nobody.
+     */
+    private BiConsumer<Duration, Runnable> takesTheBarDown(Player subject) {
+        return (delay, what) -> scheduler.entityLater(subject, delay, what);
     }
 }
