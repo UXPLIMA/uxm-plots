@@ -641,13 +641,16 @@ public final class PluginSettings {
      * @param every how often the table is polled, which the other two transports ignore
      * @param keepFor how long a row is kept before it is swept
      */
-    public record Network(String transport, String name, Duration every, Duration keepFor) {
+    public record Network(
+            String transport, String name, Duration every, Duration keepFor, String redisUri, String channel) {
 
         public Network {
             Objects.requireNonNull(transport, "transport");
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(every, "every");
             Objects.requireNonNull(keepFor, "keepFor");
+            Objects.requireNonNull(redisUri, "redisUri");
+            Objects.requireNonNull(channel, "channel");
             if (every.isZero() || every.isNegative()) {
                 throw new IllegalArgumentException("network.poll-seconds has to be a length of time");
             }
@@ -655,7 +658,17 @@ public final class PluginSettings {
 
         /** Whether this server is on its own, which is every server until an operator writes otherwise. */
         public boolean alone() {
-            return !"sql".equalsIgnoreCase(transport) && !"redis".equalsIgnoreCase(transport);
+            return !overSql() && !overRedis();
+        }
+
+        /** Whether the transport is the table everybody polls. */
+        public boolean overSql() {
+            return "sql".equalsIgnoreCase(transport);
+        }
+
+        /** Whether the transport is a channel, which also needs an address to reach it at. */
+        public boolean overRedis() {
+            return "redis".equalsIgnoreCase(transport) && !redisUri.isBlank();
         }
     }
 
@@ -664,7 +677,9 @@ public final class PluginSettings {
                 config.getString("network.transport", "none"),
                 config.getString("network.server-name", ""),
                 Duration.ofSeconds(config.getLong("network.poll-seconds", 2L)),
-                Duration.ofMinutes(config.getLong("network.keep-minutes", 30L)));
+                Duration.ofMinutes(config.getLong("network.keep-minutes", 30L)),
+                config.getString("network.redis-uri", ""),
+                config.getString("network.channel", "uxmplots"));
     }
 
     /**

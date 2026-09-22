@@ -44,6 +44,10 @@ final class AChangeCarriesNoValueTest {
 
     private static final Path HANDLER = MAIN.resolve(Path.of("adapter", "inbound", "HeardFromTheEstate.java"));
 
+    private static final Path CHANNEL = MAIN.resolve(Path.of("adapter", "outbound", "network", "ChannelEstate.java"));
+
+    private static final Path TABLE = MAIN.resolve(Path.of("adapter", "outbound", "network", "TableEstate.java"));
+
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)
                 .replaceAll("(?s)/\\*.*?\\*/", "")
@@ -97,6 +101,26 @@ final class AChangeCarriesNoValueTest {
     }
 
     @Test
+    @DisplayName("a channel keeps no backlog, and the table keeps one")
+    void thebacklogBelongsToTheTable() throws IOException {
+        // Two transports, two different problems, and giving the channel the table's answer is a defect
+        // rather than an extra. A table's ids are shared and numbered, so a server has to remember where
+        // it was. A channel's are each server's own count, so two senders both reach five, and a shared
+        // high water mark would swallow the second one's message for ever. It delivers each frame once,
+        // so there is nothing to remember at all.
+        assertThat(codeOf(CHANNEL))
+                .describedAs("a channel with a backlog silently loses every second sender's messages")
+                .doesNotContain("Backlog");
+        assertThat(codeOf(TABLE))
+                .describedAs("and a table without one reads the same rows for ever")
+                .contains("backlog.unseen(");
+        assertThat(codeOf(CHANNEL))
+                .describedAs("both of them skip their own, which is the half they do share")
+                .contains("inbox.notMine(");
+        assertThat(codeOf(TABLE)).contains("inbox.notMine(");
+    }
+
+    @Test
     @DisplayName("nothing outside the transport builds a message")
     void oneWayOut() throws IOException {
         List<String> senders = new ArrayList<>();
@@ -107,6 +131,7 @@ final class AChangeCarriesNoValueTest {
                 String name = file.getFileName().toString();
                 if (name.equals("Estate.java")
                         || name.equals("TableEstate.java")
+                        || name.equals("ChannelEstate.java")
                         || name.equals("AloneEstate.java")
                         || name.equals("PluginModule.java")) {
                     continue;

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A webhook address is a credential, and nothing here ever writes one down.
+ * This plugin holds two credentials, and nothing here ever writes either one down.
  *
  * <p>Anybody holding one can post into that channel as the server, for ever, and there is no way
  * afterwards to tell where it leaked from. It is a password that looks like a link, which is exactly why
@@ -29,11 +29,15 @@ import org.junit.jupiter.api.Test;
  * operator with an event name and a status code can fix anything that is wrong with their setup; an
  * operator with a leaked address has a channel anybody can post to and no way to know who has it.
  *
- * <p>The shipped file has every address empty, and the plugin's own git ignores an operator's copy: "no
- * secret in version control" is a rule about this repository, and this is the only place in this plugin
- * that could break it.
+ * <p>The second is the Redis address, which carries a password and reaches a machine that holds the whole
+ * estate's chatter. Same rule, same reasons, and the same failure shape: a bad URI puts itself into the
+ * exception the client throws.
+ *
+ * <p>The shipped files have both empty, and the plugin's own git ignores an operator's copy: "no secret in
+ * version control" is a rule about this repository, and these are the only two places in this plugin that
+ * could break it.
  */
-final class NoWebhookAddressIsEverWrittenDownTest {
+final class NoCredentialIsEverWrittenDownTest {
 
     private static final Path MAIN = Path.of("src", "main", "java", "com", "uxplima", "plots");
 
@@ -107,6 +111,43 @@ final class NoWebhookAddressIsEverWrittenDownTest {
                     .describedAs("%s ships with no address, which is off", event.id())
                     .contains(event.id());
         }
+    }
+
+    @Test
+    @DisplayName("nothing logged names the Redis address, or the failure that carries it")
+    void theredisAddressIsNeverLogged() throws IOException {
+        Path root = MAIN.resolve(Path.of("bootstrap", "PluginModule.java"));
+        String code = codeOf(root);
+        List<String> leaks = new ArrayList<>();
+
+        for (String leaking : List.of("redisUri()", "network.redisUri", "wrong.getMessage()")) {
+            if (isLogged(code, leaking)) {
+                leaks.add(leaking);
+            }
+        }
+
+        assertThat(leaks)
+                .describedAs("a bad URI puts itself into the exception the Redis client throws, and that"
+                        + " URI carries a password")
+                .isEmpty();
+        assertThat(code)
+                .describedAs("what is reported is the shape of the failure, which is enough to fix a setup")
+                .contains("wrong.getClass().getSimpleName()");
+    }
+
+    @Test
+    @DisplayName("the shipped configuration carries no Redis address either")
+    void theshippedConfigIsEmpty() throws IOException {
+        String shipped = Files.readString(Path.of("src", "main", "resources", "config.conf"), StandardCharsets.UTF_8);
+        // Read without the comments, because the comments are where the format is shown to an operator.
+        // A guard that failed on a file explaining itself teaches people to stop explaining, and this
+        // suite has made that mistake once already.
+        String settings = shipped.replaceAll("(?m)^\\s*#[^\\n]*$", "");
+
+        assertThat(settings)
+                .describedAs("no secret in version control")
+                .contains("redis-uri = \"\"")
+                .doesNotContain("redis://");
     }
 
     @Test

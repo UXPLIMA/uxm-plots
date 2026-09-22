@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 
 import com.uxplima.plots.application.port.Estate;
+import com.uxplima.plots.domain.network.Backlog;
 import com.uxplima.plots.domain.network.Change;
 import com.uxplima.plots.domain.network.Heard;
 import com.uxplima.plots.domain.network.Inbox;
@@ -24,9 +25,10 @@ import org.slf4j.Logger;
  * the whole of the trade: a plot claimed on one server is known on the others a second or two later, which
  * for a board, a contest and a claim is nobody's problem.
  *
- * <p>Which rows are this server's own and which it has already had is {@link Inbox}'s decision, and it is
- * there rather than here because those are the two things that are wrong in production and right in every
- * test anybody thinks to write. This class reads rows and writes rows.
+ * <p>Which rows are this server's own is {@link Inbox}'s decision and how far through the numbered list it
+ * has read is {@link Backlog}'s. Both are in the domain rather than here, because they are the two things
+ * that are wrong in production and right in every test anybody thinks to write. This class reads rows and
+ * writes rows.
  *
  * <p>Nothing here blocks a caller. Telling is one insert on the async lane and hearing is a timer.
  */
@@ -47,8 +49,11 @@ public final class TableEstate implements Estate {
     private final Duration keepFor;
     private final Logger logger;
 
-    /** Which rows are ours and which we have had. Built at boot, once the table's newest id is known. */
-    private volatile Inbox inbox;
+    /** Which rows are ours. */
+    private final Inbox inbox;
+
+    /** How far through the table we have read. Rebuilt at boot, once its newest id is known. */
+    private volatile Backlog backlog;
 
     /** What a row is given for an id, which has to be unique across every server writing here. */
     private final AtomicLong nextId = new AtomicLong(0L);
@@ -61,7 +66,8 @@ public final class TableEstate implements Estate {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.keepFor = Objects.requireNonNull(keepFor, "keepFor");
         this.logger = Objects.requireNonNull(logger, "logger");
-        this.inbox = new Inbox(me, -1L);
+        this.inbox = new Inbox(me);
+        this.backlog = new Backlog(-1L);
     }
 
     /**
@@ -77,7 +83,7 @@ public final class TableEstate implements Estate {
             newest[0] = row.getLong("newest");
             return newest[0];
         }));
-        inbox = new Inbox(me, newest[0]);
+        backlog = new Backlog(newest[0]);
         nextId.set(newest[0] + 1);
     }
 
@@ -110,7 +116,7 @@ public final class TableEstate implements Estate {
      */
     public void poll() {
         List<Heard> arrived = new ArrayList<>();
-        long from = inbox.seen();
+        long from = backlog.seen();
         database.inTransaction(sql -> {
             sql.query(SINCE, statement -> statement.setLong(1, from), row -> {
                 long id = row.getLong("id");
@@ -126,14 +132,16 @@ public final class TableEstate implements Estate {
                     statement ->
                             statement.setLong(1, clock.instant().minus(keepFor).toEpochMilli()));
         });
-        for (Heard one : inbox.sift(arrived)) {
+        // The mark moves for every row, our own included, and then our own are dropped. A message skipped
+        // for being this server's own is still a message that has been dealt with.
+        for (Heard one : inbox.notMine(backlog.unseen(arrived))) {
             tellEverybody(one.what(), one.about());
         }
     }
 
     /** The newest change this server has dealt with, which the doctor reports as a sign of life. */
     public long lastSeen() {
-        return inbox.seen();
+        return backlog.seen();
     }
 
     @Override

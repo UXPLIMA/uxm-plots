@@ -39,6 +39,12 @@ dependencies {
     // on a server that does not have them.
     compileOnly(libs.placeholderapi)
 
+    // Lettuce backs the redis transport, and it is a soft dependency the same way uxmLib treats it:
+    // compileOnly here, constructed only when an address is configured, caught if the class is not
+    // there. A server that never writes a redis address ships and loads exactly as it did before, and
+    // one that does adds io.lettuce:lettuce-core to its own server.
+    compileOnly(libs.lettuce.core)
+
     // Paper is compileOnly for the jar, because the server provides it. A test still has to
     // link against it: a fake that implements a uxmLib port sees Location and Entity in the
     // signatures it has to write out.

@@ -92,6 +92,7 @@ import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.network.AloneEstate;
+import com.uxplima.plots.adapter.outbound.network.ChannelEstate;
 import com.uxplima.plots.adapter.outbound.network.TableEstate;
 import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
@@ -1150,6 +1151,42 @@ final class PluginModule {
     }
 
     /**
+     * The channel transport, or a server on its own when the library for it is not here.
+     *
+     * <p>Lettuce is a soft dependency, the way PlaceholderAPI is: touched only past a guard, and its
+     * absence costs the network rather than the plugin. An operator who wrote a Redis address and did not
+     * install the library gets one line in the console saying exactly that, and a server that works.
+     *
+     * <p>The address is never in that line. It is a credential the same way a webhook is.
+     */
+    private Estate overRedis(PluginSettings.Network network, org.slf4j.Logger logger) {
+        try {
+            io.lettuce.core.RedisClient client = io.lettuce.core.RedisClient.create(network.redisUri());
+            ChannelEstate channel = new ChannelEstate(
+                    new com.uxplima.uxmlib.redis.LettuceRedisBus(client, line -> logger.warn("event=redis {}", line)),
+                    network.channel(),
+                    nameOnTheWire(network),
+                    logger);
+            channel.start();
+            return channel;
+        } catch (NoClassDefFoundError missing) {
+            logger.warn("event=redis_library_missing note=add io.lettuce:lettuce-core to run the redis transport");
+            return new AloneEstate();
+        } catch (RuntimeException wrong) {
+            // Never the address, and never the failure's own words: a bad URI puts it in the message.
+            logger.warn("event=redis_unreachable reason={}", wrong.getClass().getSimpleName());
+            return new AloneEstate();
+        }
+    }
+
+    /** What this server calls itself on the wire, made up when the operator named nothing. */
+    private String nameOnTheWire(PluginSettings.Network network) {
+        return network.name().isBlank()
+                ? plugin.getServer().getPort() + "-" + java.util.UUID.randomUUID()
+                : network.name();
+    }
+
+    /**
      * Tell the other servers something changed, if there are any.
      *
      * <p>One place that checks, because the estate is built partway through the wiring and every caller
@@ -1444,17 +1481,13 @@ final class PluginModule {
         // run for ever and costs one method call per change.
         PluginSettings.Network network = settings.current().network();
         Estate others;
-        if (network.alone()) {
+        if (network.overRedis()) {
+            others = overRedis(network, plugin.getSLF4JLogger());
+        } else if (network.alone()) {
             others = new AloneEstate();
         } else {
             TableEstate table = new TableEstate(
-                    opened,
-                    network.name().isBlank()
-                            ? plugin.getServer().getPort() + "-" + java.util.UUID.randomUUID()
-                            : network.name(),
-                    Clock.systemUTC(),
-                    network.keepFor(),
-                    plugin.getSLF4JLogger());
+                    opened, nameOnTheWire(network), Clock.systemUTC(), network.keepFor(), plugin.getSLF4JLogger());
             table.start();
             this.estatePoll = scheduler.asyncTimer(network.every(), network.every(), handle -> table.poll());
             others = table;
