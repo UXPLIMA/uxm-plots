@@ -724,6 +724,22 @@ public enum Keys implements MessageKey {
                     + " <value>/plot sell cancel<body>."),
     PLOT_SALE_UNLISTED("plot.sale.unlisted", "<tag:'PLOTS'> <body>The sign is down."),
     PLOT_SALE_NOT_FOR_SALE("plot.sale.not-for-sale", "<etag:'ERROR'> <body>This plot is not for sale."),
+    PLOT_SALE_NOT_READY(
+            "plot.sale.not-ready",
+            "<etag:'ERROR'> <body>This plot is for sale, and <value><currency><body> cannot be used on this server"
+                    + " yet. Tell an operator."),
+    PLOT_SALE_SELLER_AWAY(
+            "plot.sale.seller-away",
+            "<etag:'ERROR'> <body>The seller is not online, and <value><currency><body> cannot reach them. Nothing"
+                    + " was taken."),
+    PLOT_SALE_SELLER_UNPAID(
+            "plot.sale.seller-unpaid",
+            "<etag:'ERROR'> <body>The seller could not be paid, so the plot stayed theirs and your"
+                    + " <value><price><body> is back."),
+    PLOT_SALE_STUCK(
+            "plot.sale.stuck",
+            "<etag:'ERROR'> <body>The seller could not be paid and your <value><price><body> did not come"
+                    + " back. Tell an operator."),
     PLOT_SALE_YOUR_OWN("plot.sale.your-own", "<etag:'ERROR'> <body>You are looking at your own sign."),
     PLOT_SALE_AT_LIMIT("plot.sale.at-limit", "<etag:'ERROR'> <body>You hold <value><limit><body> plots already."),
     PLOT_SALE_NOT_ENOUGH(

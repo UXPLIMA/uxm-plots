@@ -119,9 +119,11 @@ public final class PlotSales {
         Money price = sale.get().price();
         Currency currency = currencies.find(price.currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
+            // The plot is for sale. What is wrong is the server, and a buyer told the sign is down walks
+            // away while the one person who could fix it hears the wrong complaint.
             messages.send(
                     buyer,
-                    Keys.PLOT_SALE_NOT_FOR_SALE,
+                    Keys.PLOT_SALE_NOT_READY,
                     Text.placeholder("currency", price.currency().id()));
             logger.warn(
                     "event=sale_currency_missing plot={} currency={}",
@@ -133,7 +135,13 @@ public final class PlotSales {
         if (!currency.paysOffline() && server.getPlayer(seller) == null) {
             // The seller cannot be reached and the money lives inside a player. Refused before anything is
             // taken: a sale nobody was paid for is a plot taken off somebody for nothing.
-            messages.send(buyer, Keys.PLOT_SALE_NOT_FOR_SALE);
+            //
+            // Told as what it is. This one comes back by itself when the seller logs in, so a buyer who
+            // reads it waits, and a buyer told the plot is not for sale never looks at the sign again.
+            messages.send(
+                    buyer,
+                    Keys.PLOT_SALE_SELLER_AWAY,
+                    Text.placeholder("currency", currency.id().id()));
             return;
         }
         new Payments(scheduler).charge(buyer, currency, price, taken -> {
@@ -161,7 +169,14 @@ public final class PlotSales {
                 // back. Handed straight back rather than remembered as owed: a second ledger of what the
                 // plugin owes people is the one that goes wrong.
                 logger.warn("event=sale_seller_unpaid plot={} seller={}", plot, seller);
-                payments.pay(buyer, currency, price, given -> messages.send(buyer, Keys.PLOT_SALE_NOT_FOR_SALE));
+                payments.pay(
+                        buyer,
+                        currency,
+                        price,
+                        given -> messages.send(
+                                buyer,
+                                given ? Keys.PLOT_SALE_SELLER_UNPAID : Keys.PLOT_SALE_STUCK,
+                                Text.placeholder("price", price.toString())));
                 return;
             }
             SellPlot.Outcome outcome = selling.buy(buyer.getUniqueId(), plot, paid -> true);
