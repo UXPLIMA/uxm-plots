@@ -2,6 +2,7 @@ package com.uxplima.plots.application;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
@@ -24,8 +25,25 @@ public final class BanFromPlot {
 
     private final PlotRepository plots;
 
-    public BanFromPlot(PlotRepository plots) {
+    /**
+     * Whether this player is somebody an owner may not shut out.
+     *
+     * <p>Requirement twelve, second half. The first half already held: the access layer asks for the
+     * bypass node before it asks about a ban, so a member of staff was never actually kept out. <b>What
+     * was missing is that the ban went through anyway.</b> The owner was told it worked, and it had not;
+     * the plot's banned list carried a moderator's name, which that moderator can read; and an owner who
+     * did not want to be moderated could put every one of them on it.
+     *
+     * <p>A seam rather than the server, because this is the application layer and permissions belong to
+     * the platform. <b>It answers no for a player who is not online</b>, which is the honest limit: an
+     * absent player holds nothing this plugin can read. A ban written while they are away is still a ban
+     * that does nothing when they come back, because the access layer asks the node and not the list.
+     */
+    private final Predicate<UUID> cannotBeShutOut;
+
+    public BanFromPlot(PlotRepository plots, Predicate<UUID> cannotBeShutOut) {
         this.plots = Objects.requireNonNull(plots, "plots");
+        this.cannotBeShutOut = Objects.requireNonNull(cannotBeShutOut, "cannotBeShutOut");
     }
 
     /** What happened. */
@@ -46,6 +64,9 @@ public final class BanFromPlot {
 
         /** They were already banned. */
         record AlreadyBanned(Plot plot, UUID player) implements Outcome {}
+
+        /** They hold the node that reads every plot, so a ban on them would say something untrue. */
+        record TheyAreStaff(Plot plot, UUID player) implements Outcome {}
     }
 
     public Outcome run(UUID actor, PlotId id, UUID player) {
@@ -63,6 +84,9 @@ public final class BanFromPlot {
         }
         if (plot.isOwner(player)) {
             return new Outcome.TheOwner(plot);
+        }
+        if (cannotBeShutOut.test(player)) {
+            return new Outcome.TheyAreStaff(plot, player);
         }
         if (plot.isBanned(player)) {
             return new Outcome.AlreadyBanned(plot, player);

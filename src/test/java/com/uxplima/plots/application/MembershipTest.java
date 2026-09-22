@@ -33,7 +33,10 @@ final class MembershipTest {
     private final FakePlotRepository plots = new FakePlotRepository();
     private final GrantTrust grant = new GrantTrust(plots);
     private final RevokeTrust revoke = new RevokeTrust(plots);
-    private final BanFromPlot ban = new BanFromPlot(plots);
+    /** Who holds the node that reads every plot, which the tests below set when they mean to. */
+    private final java.util.Set<UUID> staff = new java.util.HashSet<>();
+
+    private final BanFromPlot ban = new BanFromPlot(plots, staff::contains);
     private final LiftBan lift = new LiftBan(plots);
     private final RenamePlot rename = new RenamePlot(plots);
 
@@ -176,6 +179,19 @@ final class MembershipTest {
             given(plot().withBan(stranger));
 
             assertThat(ban.run(owner, id, stranger)).isInstanceOf(BanFromPlot.Outcome.AlreadyBanned.class);
+        }
+
+        @Test
+        @DisplayName("an owner may not shut out somebody who reads every plot")
+        void theownerMayNotBanStaff() {
+            // The ban never kept them out: the access layer asks for the node before it asks about a ban.
+            // What it did was write a moderator's name onto the plot's banned list and tell the owner it
+            // had worked, which an owner who does not want to be moderated can do to every one of them.
+            given(Plot.claimedBy(id, owner, NOW));
+            staff.add(stranger);
+
+            assertThat(ban.run(owner, id, stranger)).isInstanceOf(BanFromPlot.Outcome.TheyAreStaff.class);
+            assertThat(plots.find(id).orElseThrow().isBanned(stranger)).isFalse();
             assertThat(plots.writes).isZero();
         }
 

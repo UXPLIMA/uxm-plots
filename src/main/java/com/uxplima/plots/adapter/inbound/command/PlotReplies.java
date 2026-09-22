@@ -153,6 +153,9 @@ public final class PlotReplies {
             case BanFromPlot.Outcome.TheOwner owner -> messages.send(player, Keys.PLOT_BAN_THE_OWNER);
             case BanFromPlot.Outcome.AlreadyBanned already ->
                 messages.send(player, Keys.PLOT_BAN_ALREADY, Text.placeholder("player", names.of(already.player())));
+            case BanFromPlot.Outcome.TheyAreStaff staff ->
+                messages.send(
+                        player, Keys.PLOT_BAN_THEY_ARE_STAFF, Text.placeholder("player", names.of(staff.player())));
         }
     }
 

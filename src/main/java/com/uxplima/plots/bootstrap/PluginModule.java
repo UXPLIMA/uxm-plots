@@ -956,7 +956,7 @@ final class PluginModule {
                         free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
-                        new BanFromPlot(repository),
+                        new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
                         new LiftBan(repository),
                         new RenamePlot(repository),
                         new SetFlag(repository, worlds, this::levelUnlocksTheFlag),

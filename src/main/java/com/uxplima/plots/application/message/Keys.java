@@ -72,6 +72,10 @@ public enum Keys implements MessageKey {
     PLOT_OWNER_ONLY("plot.owner-only", "<etag:'ERROR'> <body>Only the owner can do that."),
     PLOT_BANNED("plot.banned", "<tag:'PLOTS'> <body><value><player><body> is no longer welcome here."),
     PLOT_BAN_THE_OWNER("plot.ban-the-owner", "<etag:'ERROR'> <body>You cannot ban yourself from your own plot."),
+    PLOT_BAN_THEY_ARE_STAFF(
+            "plot.ban-they-are-staff",
+            "<etag:'ERROR'> <body><value><player><body> reads every plot on this server, so a ban would not"
+                    + " keep them out."),
     PLOT_BAN_ALREADY("plot.ban-already", "<etag:'ERROR'> <body><value><player><body> is already banned."),
     PLOT_UNBANNED("plot.unbanned", "<tag:'PLOTS'> <body><value><player><body> may come in again."),
     PLOT_UNBAN_NOT_BANNED("plot.unban-not-banned", "<etag:'ERROR'> <body><value><player><body> is not banned."),
