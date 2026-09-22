@@ -1119,22 +1119,32 @@ public final class PlotCommand {
             return;
         }
         TagCatalogue.Entry entry = offered.get();
-        if (!entry.freeToAll() && !asking.hasPermission(entry.permission())) {
-            messages.send(asking, Keys.PLOT_TAG_NOT_PERMITTED, Text.placeholder("tag", entry.word()));
-            return;
-        }
-        onThePlotUnder(
-                sender,
-                (player, id) -> wiring.replies()
-                        .listingChanged(
-                                player,
-                                verbs.listing()
-                                        .toggleTag(
-                                                player.getUniqueId(),
-                                                id,
-                                                entry.tag(),
-                                                wiring.tags().maxPerPlot()),
-                                entry.tag()));
+        onThePlotUnder(sender, (player, id) -> {
+            // The one gate every other shelf goes through: free to all, a node, a level, or a purchase.
+            // A tag asked only about the node until today, so an operator could write a price for one,
+            // the till would take the money, the unlock would be written, and the word would still be
+            // refused. Requirement seventy one sells seven shelves and this is the seventh.
+            //
+            // Inside the hop, because the gate reads the unlock store and that is a table.
+            if (!wiring.owning()
+                    .mayUse(
+                            player.getUniqueId(),
+                            new WhatTheyOwn.OnOffer(
+                                    TagCatalogue.KIND, entry.tag().id(), entry.permission(), null))) {
+                messages.send(player, Keys.PLOT_TAG_NOT_PERMITTED, Text.placeholder("tag", entry.word()));
+                return;
+            }
+            wiring.replies()
+                    .listingChanged(
+                            player,
+                            verbs.listing()
+                                    .toggleTag(
+                                            player.getUniqueId(),
+                                            id,
+                                            entry.tag(),
+                                            wiring.tags().maxPerPlot()),
+                            entry.tag());
+        });
     }
 
     /** Read what this plot wears, and what else it could. */

@@ -37,6 +37,15 @@ public final class TagCatalogue {
     public static final int DEFAULT_MAX_PER_PLOT = 4;
 
     /**
+     * The word the shop and the unlock store call a tag badge.
+     *
+     * <p>Requirement seventy one's seventh shelf. A kind is a word in both files and in the store, so a
+     * tag is sold the way a floor is: an operator writes a {@code tag} block in the shop's catalogue and
+     * the entries under it name the ids written here.
+     */
+    public static final String KIND = "tag";
+
+    /**
      * One word, as the file writes it.
      *
      * @param tag the id, which is what is stored and what is typed

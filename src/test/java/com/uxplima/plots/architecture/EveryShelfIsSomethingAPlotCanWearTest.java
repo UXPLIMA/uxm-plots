@@ -247,4 +247,36 @@ final class EveryShelfIsSomethingAPlotCanWearTest {
                         + " whole shape is word, icon, price")
                 .contains("themes {");
     }
+
+    @Test
+    @DisplayName("a tag badge asks the same gate every other shelf asks, so a bought one is worn")
+    void theseventhShelfIsABadge() throws IOException {
+        String tagging = codeOf(Path.of(
+                "src", "main", "java", "com", "uxplima", "plots", "adapter", "inbound", "command", "PlotCommand.java"));
+        int at = tagging.indexOf("public void tag(");
+        assertThat(at).describedAs("there is no tag verb any more").isNotNegative();
+        String verb = tagging.substring(at, tagging.indexOf("public void tags(", at));
+
+        // The last of requirement seventy one's seven, and the one that could be sold and not worn.
+        // A tag asked hasPermission directly, so an operator could price one, the till would take the
+        // money, the unlock would be written, and the word would still be refused. Nothing would say so:
+        // the shop worked, the payment worked, and the badge was the only thing that did not arrive.
+        assertThat(verb)
+                .describedAs("the tag verb asks the node itself instead of the one gate. Every other"
+                        + " shelf goes through mayUse, which reads the node, the level and the purchase.")
+                .contains("mayUse")
+                .doesNotContain("hasPermission");
+        assertThat(verb)
+                .describedAs("a badge is sold under the kind the unlock store speaks, which is the one"
+                        + " the catalogue names")
+                .contains("TagCatalogue.KIND");
+
+        // Allowing it is not offering it. The till sells whatever kind the file names, so a shelf with
+        // no block in the shipped file is a shelf an operator has to guess the name of, and the first
+        // break of this case took the block out and nothing went red.
+        assertThat(Files.readString(SHOP, StandardCharsets.UTF_8))
+                .describedAs("the shipped shop never names the tag shelf, so the seventh of requirement"
+                        + " seventy one's seven exists in our source and nowhere an operator looks")
+                .containsPattern("(?m)^tag \\{");
+    }
 }
