@@ -30,6 +30,10 @@ import org.junit.jupiter.api.Test;
  *
  * <p>So the notice sits after the pause is set, and every path that reaches an already paused plot has
  * returned before it.
+ *
+ * <p>Requirement nineteen: a plot whose redstone exceeds a rate over a window is switched off, its
+ * owner is told, and a staff notice names the plot. All three are one moment, which is why they are
+ * held together here rather than in three places that could drift apart.
  */
 final class ALagNoticeFiresOncePerPauseTest {
 
