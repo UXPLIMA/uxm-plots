@@ -87,6 +87,10 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    PLOT_WORK_HELD(
+            "plot.work.held",
+            "<tag:'PLOTS'> <body>The work on <value><plot><body> is waiting for the server to catch up. It carries on by itself."),
+
     PLOT_BIOME_UNKNOWN(
             "plot.biome.unknown",
             "<etag:'ERROR'> <body>This world has no biome called <value><biome><body>. Try <value>/plot biome list<body>."),

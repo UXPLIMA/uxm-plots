@@ -26,6 +26,36 @@ public final class DirectScheduler implements Scheduler {
     /** How many tasks were handed over in total. */
     public int scheduled;
 
+    /**
+     * Whether a delayed task waits here instead of running at once.
+     *
+     * <p>Off by default, because most tests want the order the plugin asked for and nothing else. A test
+     * of work that retries itself has to turn it on: a retry that runs inside the call that scheduled it
+     * is not a retry, it is a stack overflow.
+     */
+    public boolean holdDelayedWork;
+
+    /** Delayed tasks that have not been let go yet, oldest first. */
+    public final List<Runnable> delayed = new ArrayList<>();
+
+    /** Let every delayed task that is waiting run, once each. */
+    public void letDelayedWorkGo() {
+        List<Runnable> waiting = List.copyOf(delayed);
+        delayed.clear();
+        for (Runnable task : waiting) {
+            task.run();
+        }
+    }
+
+    private TaskHandle runOrHold(Runnable task) {
+        if (holdDelayedWork) {
+            scheduled++;
+            delayed.add(task);
+            return handle();
+        }
+        return run(task);
+    }
+
     /** Run every repeating task once. */
     public void tick() {
         for (Consumer<TaskHandle> timer : List.copyOf(timers)) {
@@ -40,7 +70,7 @@ public final class DirectScheduler implements Scheduler {
 
     @Override
     public TaskHandle globalLater(Duration delay, Runnable task) {
-        return run(task);
+        return runOrHold(task);
     }
 
     @Override
@@ -55,7 +85,7 @@ public final class DirectScheduler implements Scheduler {
 
     @Override
     public TaskHandle regionLater(Location location, Duration delay, Runnable task) {
-        return run(task);
+        return runOrHold(task);
     }
 
     @Override
@@ -70,7 +100,7 @@ public final class DirectScheduler implements Scheduler {
 
     @Override
     public TaskHandle entityLater(Entity entity, Duration delay, Runnable task) {
-        return run(task);
+        return runOrHold(task);
     }
 
     @Override
@@ -85,7 +115,7 @@ public final class DirectScheduler implements Scheduler {
 
     @Override
     public TaskHandle asyncLater(Duration delay, Runnable task) {
-        return run(task);
+        return runOrHold(task);
     }
 
     @Override

@@ -302,14 +302,32 @@ public final class PluginSettings {
      * server that stops for a second, so it goes a batch at a time and this is the batch. Raise it on a
      * server with nobody on it and lower it on one that is full.
      *
+     * <p>A batch is not enough on its own. A batch is a fixed amount of work per turn and a server under
+     * load is a server whose turns are already late, so the plugin also stops between batches while the
+     * tick rate is under the floor. Nothing is cancelled and no cursor is lost: the job waits and goes on.
+     *
      * @param blocksPerBatch how many blocks one batch looks at
+     * @param tpsFloor the tick rate under which no batch runs at all
+     * @param onHeld what a player is told the first time their job is held, as an effect list
      */
-    public record Work(int blocksPerBatch) {
+    public record Work(int blocksPerBatch, double tpsFloor, java.util.List<String> onHeld) {
+
+        /**
+         * The lowest floor an operator may set.
+         *
+         * <p>Under five ticks a second nothing on the server is working, and a plugin pushing half a
+         * million block writes through it is a plugin making sure it stays that way. An operator who wants
+         * the work to go through anyway is asking for a number that cannot be given.
+         */
+        public static final double LOWEST_FLOOR = 5.0d;
 
         public Work {
+            Objects.requireNonNull(onHeld, "onHeld");
+            onHeld = java.util.List.copyOf(onHeld);
             if (blocksPerBatch < 1) {
                 throw new IllegalArgumentException("work.blocks-per-batch must be at least 1, got: " + blocksPerBatch);
             }
+            tpsFloor = Math.max(LOWEST_FLOOR, tpsFloor);
         }
     }
 
@@ -976,7 +994,10 @@ public final class PluginSettings {
     }
 
     private static Work work(HoconConfig config) {
-        return new Work(config.getInt("work.blocks-per-batch", 20000));
+        return new Work(
+                config.getInt("work.blocks-per-batch", 20000),
+                config.getDouble("work.tps-floor", 17.0d),
+                config.getList("work.held", String.class));
     }
 
     private static Redstone redstone(HoconConfig config) {

@@ -51,6 +51,7 @@ import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
+import com.uxplima.plots.adapter.inbound.WorkNotices;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
@@ -368,6 +369,15 @@ final class PluginModule {
 
     /** Built once, because the queue behind it is what makes one job per plot true. */
     private @Nullable PlotOperations operations;
+
+    /**
+     * Told when a job is held for the server.
+     *
+     * <p>Late bound on purpose. The queue is built the first time anything asks for an operation, which is
+     * before the stores that say who owns a plot exist. A held job with nobody to tell says nothing, which
+     * is the right answer during start up: nobody is standing on a plot yet.
+     */
+    private @Nullable WorkNotices workNotices;
 
     /** The wall marker, built with the commands and used again by the sweep that takes plots back. */
     private @Nullable ClaimedWalls claimedWalls;
@@ -1603,8 +1613,20 @@ final class PluginModule {
         if (built != null) {
             return built;
         }
-        PlotWorkQueue queue =
-                new PlotWorkQueue(scheduler, () -> settings.current().work().blocksPerBatch(), plugin.getSLF4JLogger());
+        PlotWorkQueue queue = new PlotWorkQueue(
+                scheduler,
+                () -> settings.current().work().blocksPerBatch(),
+                // A server whose turns are already late gets further behind for as long as it is pushed,
+                // and a plot reset is half a million blocks of pushing.
+                () -> plugin.getServer().getTPS()[0]
+                        >= settings.current().work().tpsFloor(),
+                plot -> {
+                    WorkNotices told = workNotices;
+                    if (told != null) {
+                        told.held(plot);
+                    }
+                },
+                plugin.getSLF4JLogger());
         this.workQueue = queue;
         PlotOperations made = new PlotOperations(plugin.getServer(), queue, scheduler);
         this.operations = made;
@@ -2055,6 +2077,13 @@ final class PluginModule {
                                 (player, at) -> access.decide(player, at, com.uxplima.plots.domain.TrustGrade.BUILD)
                                         .allowed()),
                         plugin);
+        this.workNotices = new WorkNotices(
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                plugin.getServer(),
+                messages,
+                new Effects(plugin.getSLF4JLogger()),
+                scheduler,
+                () -> settings.current().work().onHeld());
         RedstoneLimiter redstone = new RedstoneLimiter(
                 () -> settings.current().protection().redstone(),
                 // Told once per pause. Switching a plot off is half of what an operator needs;
