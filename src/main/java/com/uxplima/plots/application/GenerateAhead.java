@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 
@@ -57,6 +58,26 @@ public final class GenerateAhead {
     /** The worlds that stopped on the last pass because the server was under their floor. */
     private final Map<String, Boolean> waiting = new ConcurrentHashMap<>();
 
+    /** The worlds a member of staff has stopped by hand, until they start them again or the server restarts. */
+    private final Set<String> stopped = ConcurrentHashMap.newKeySet();
+
+    /** What came of stopping or starting a world by hand. */
+    @NullMarked
+    public sealed interface Change {
+
+        /** It will not be asked for another chunk until it is started again. */
+        record Stopped(String world) implements Change {}
+
+        /** It carries on from where it got to. */
+        record Started(String world) implements Change {}
+
+        /** There is no plot world by that name. */
+        record NoSuchWorld(String world) implements Change {}
+
+        /** Its file generates nothing ahead, so there is nothing to stop or start. */
+        record Off(String world) implements Change {}
+    }
+
     public GenerateAhead(PlotWorlds worlds, Chunks chunks, PregenMarks marks, DoubleSupplier ticksPerSecond) {
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.chunks = Objects.requireNonNull(chunks, "chunks");
@@ -74,7 +95,7 @@ public final class GenerateAhead {
         double now = ticksPerSecond.getAsDouble();
         for (PlotWorldSpec world : worlds.all()) {
             PregenPlan plan = world.pregen();
-            if (!plan.runs()) {
+            if (!plan.runs() || stopped.contains(world.world())) {
                 continue;
             }
             if (now < plan.tpsFloor()) {
@@ -86,6 +107,32 @@ public final class GenerateAhead {
             waiting.put(world.world(), Boolean.FALSE);
             batch(world, plan);
         }
+    }
+
+    /**
+     * Stop a world by hand, or start it again.
+     *
+     * <p>For the evening a server needs every tick, without editing the world file and reloading. It lasts
+     * until it is started again or the server restarts: the file is where the lasting answer lives, and a
+     * stop that outlived a restart would be a setting nobody can see.
+     */
+    public Change stop(String world, boolean stopping) {
+        Objects.requireNonNull(world, "world");
+        // Read as a nullable rather than through Optional.get, which this class never calls: a get here is
+        // what waiting on a chunk looks like, and the guard that keeps the fast mode out reads for it.
+        PlotWorldSpec found = worlds.find(world).orElse(null);
+        if (found == null) {
+            return new Change.NoSuchWorld(world);
+        }
+        if (!found.pregen().runs()) {
+            return new Change.Off(world);
+        }
+        if (stopping) {
+            stopped.add(world);
+            return new Change.Stopped(world);
+        }
+        stopped.remove(world);
+        return new Change.Started(world);
     }
 
     /** Write down where every world has got to, which the shutdown does so a restart picks up here. */
@@ -109,7 +156,9 @@ public final class GenerateAhead {
             Pregeneration walk = walkFor(world);
             long at = done.getOrDefault(world.world(), 0L);
             said.add(world.world() + " " + at + " of " + walk.total() + " chunks"
-                    + (Boolean.TRUE.equals(waiting.get(world.world())) ? ", waiting for the server" : ""));
+                    + (stopped.contains(world.world())
+                            ? ", stopped by hand"
+                            : Boolean.TRUE.equals(waiting.get(world.world())) ? ", waiting for the server" : ""));
         }
         return List.copyOf(said);
     }

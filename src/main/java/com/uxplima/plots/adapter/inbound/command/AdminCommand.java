@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.application.GenerateAhead;
 import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.command.Sender;
@@ -55,6 +56,9 @@ public final class AdminCommand {
     /** The marked plots as a window, for the same reason and on the same bench. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow;
 
+    /** Generating the worlds ahead of their players, once it has been built. */
+    private final Supplier<java.util.Optional<GenerateAhead>> ahead;
+
     /** The staff bench as a window, over whatever plot the member of staff stands on. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> benchWindow;
 
@@ -90,6 +94,7 @@ public final class AdminCommand {
             java.util.function.Consumer<org.bukkit.entity.Player> queueWindow,
             java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow,
             java.util.function.Consumer<org.bukkit.entity.Player> benchWindow,
+            Supplier<java.util.Optional<GenerateAhead>> ahead,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
             com.uxplima.plots.adapter.inbound.PlotsByName byName) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -107,6 +112,7 @@ public final class AdminCommand {
         this.queueWindow = Objects.requireNonNull(queueWindow, "queueWindow");
         this.inactiveWindow = Objects.requireNonNull(inactiveWindow, "inactiveWindow");
         this.benchWindow = Objects.requireNonNull(benchWindow, "benchWindow");
+        this.ahead = Objects.requireNonNull(ahead, "ahead");
         this.bench = Objects.requireNonNull(bench, "bench");
     }
 
@@ -201,6 +207,43 @@ public final class AdminCommand {
         // The name is looked up in the plot store, so this reads storage and belongs on the async lane.
         scheduler.async(() ->
                 byName.of(staff, written).ifPresent(plot -> desk.get().decideOldestOn(staff, plot, wanted.get())));
+    }
+
+    /**
+     * Stop a world generating ahead of its players, for the evening a server needs every tick.
+     *
+     * <p>Until it is started again or the server restarts. The world file is where the lasting answer lives,
+     * and a stop that outlived a restart would be a setting nobody can see.
+     */
+    @FromConfig(value = "pregen-stop", fallbackName = "pregen stop", description = "Stop a world generating ahead")
+    @Permission("uxmplots.admin.pregen")
+    public void pregenStop(Sender sender, @Arg("world") String world) {
+        pregen(sender, world, true);
+    }
+
+    /** Start a world generating ahead again, from where it got to. */
+    @FromConfig(
+            value = "pregen-start",
+            fallbackName = "pregen start",
+            description = "Start a world generating ahead again")
+    @Permission("uxmplots.admin.pregen")
+    public void pregenStart(Sender sender, @Arg("world") String world) {
+        pregen(sender, world, false);
+    }
+
+    private void pregen(Sender sender, String world, boolean stopping) {
+        ahead.get().ifPresent(generating -> {
+            switch (generating.stop(world, stopping)) {
+                case GenerateAhead.Change.Stopped done ->
+                    messages.send(sender.bukkit(), Keys.ADMIN_PREGEN_STOPPED, Text.placeholder("world", done.world()));
+                case GenerateAhead.Change.Started done ->
+                    messages.send(sender.bukkit(), Keys.ADMIN_PREGEN_STARTED, Text.placeholder("world", done.world()));
+                case GenerateAhead.Change.Off off ->
+                    messages.send(sender.bukkit(), Keys.ADMIN_PREGEN_OFF, Text.placeholder("world", off.world()));
+                case GenerateAhead.Change.NoSuchWorld none ->
+                    messages.send(sender.bukkit(), Keys.WORLD_EDITOR_NO_SUCH, Text.placeholder("world", none.world()));
+            }
+        });
     }
 
     /**

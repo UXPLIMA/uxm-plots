@@ -106,6 +106,15 @@ public enum Keys implements MessageKey {
             "admin.bench.phase-ended",
             "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
     ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
+    ADMIN_PREGEN_STOPPED(
+            "admin.pregen.stopped",
+            "<tag:'PLOTS'> <body><value><world><body> generates nothing ahead until you start it or the server restarts."),
+    ADMIN_PREGEN_STARTED(
+            "admin.pregen.started",
+            "<tag:'PLOTS'> <body><value><world><body> generates ahead again, from where it got to."),
+    ADMIN_PREGEN_OFF(
+            "admin.pregen.off",
+            "<etag:'ERROR'> <body><value><world><body> generates nothing ahead. Set pre-generation in its world file."),
     ADMIN_BENCH_ASK("admin.bench.ask", "<warn>Click again to <value><verb><warn> the plot you are standing on."),
     ADMIN_BENCH_REFUSED("admin.bench.refused", "<etag:'ERROR'> <body><value><verb><body> was refused."),
     ADMIN_BENCH_HANDED_OVER(

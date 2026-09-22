@@ -274,6 +274,9 @@ permissions:
   uxmplots.admin.unlock:
     description: Let go of a contest lock on a plot, or put it back
     default: op
+  uxmplots.admin.pregen:
+    description: Stop or start a world generating ahead of its players, until the server restarts
+    default: op
   uxmplots.admin.pin:
     description: Put a build on the gallery's pinned row, or take it off
     default: op

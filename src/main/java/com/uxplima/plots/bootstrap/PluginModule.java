@@ -3202,6 +3202,7 @@ final class PluginModule {
                             this::openTheQueue,
                             this::openTheInactiveList,
                             this::openTheBench,
+                            () -> java.util.Optional.ofNullable(ahead),
                             holding(new StaffBench(
                                             locations,
                                             directory,

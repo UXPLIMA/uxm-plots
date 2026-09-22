@@ -190,4 +190,32 @@ final class GenerateAheadTest {
             return worlds;
         }
     }
+
+    @Test
+    @DisplayName("a world stopped by hand is asked for nothing, and carries on where it was when started")
+    void stoppedByHand() {
+        GenerateAhead ahead = ahead(Worlds.generatingAhead("creative", PLAN));
+        ahead.tick();
+        int before = asked.size();
+
+        assertThat(ahead.stop("creative", true)).isEqualTo(new GenerateAhead.Change.Stopped("creative"));
+        ahead.tick();
+        assertThat(asked).describedAs("stopped means nothing asked for").hasSize(before);
+        assertThat(ahead.progress()).anyMatch(line -> line.contains("stopped by hand"));
+
+        assertThat(ahead.stop("creative", false)).isEqualTo(new GenerateAhead.Change.Started("creative"));
+        ahead.tick();
+        assertThat(asked)
+                .describedAs("started means the next batch, not the first again")
+                .hasSizeGreaterThan(before);
+    }
+
+    @Test
+    @DisplayName("a world with no such name, or one whose file generates nothing ahead, is said so")
+    void nothingToStop() {
+        GenerateAhead ahead = ahead(Worlds.generatingAhead("creative", PregenPlan.OFF));
+
+        assertThat(ahead.stop("nether", true)).isEqualTo(new GenerateAhead.Change.NoSuchWorld("nether"));
+        assertThat(ahead.stop("creative", true)).isEqualTo(new GenerateAhead.Change.Off("creative"));
+    }
 }
