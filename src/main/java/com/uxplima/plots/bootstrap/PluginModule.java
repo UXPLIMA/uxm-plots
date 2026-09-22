@@ -606,6 +606,9 @@ final class PluginModule {
     /** Held so the doctor can say how many contest places are loaded. */
     private @Nullable SqlContestResultRepository results;
 
+    /** The contest archive, held so the freeze can ask which builds it is photographing. */
+    private @Nullable ContestArchive contestArchive;
+
     /** The timer that notices a contest is over and pays its ladder. */
     private @Nullable TaskHandle settleSweep;
 
@@ -1631,6 +1634,12 @@ final class PluginModule {
                         .name();
     }
 
+    /** Keep the contest archive, so the freeze can hold a build still while its picture is taken. */
+    private ContestArchive keeping(ContestArchive built) {
+        this.contestArchive = built;
+        return built;
+    }
+
     /** Keep the bench's verbs, so the bench window calls the ones the commands call. */
     private StaffBench.Verbs holding(StaffBench.Verbs built) {
         this.benchVerbs = built;
@@ -2369,8 +2378,20 @@ final class PluginModule {
         this.sessions = sessions;
         // The protection layer asks this on every block event, so it reads two maps and a clock and never
         // a database: the entries are in memory, the contests are in memory, and a phase is worked out.
-        ContestFreeze frozen =
-                new ContestFreeze(Objects.requireNonNull(entries, "entries"), contests, Clock.systemUTC());
+        ContestFreeze frozen = new ContestFreeze(
+                Objects.requireNonNull(entries, "entries"),
+                contests,
+                Clock.systemUTC(),
+                (contest, since) -> {
+                    // No result store means nothing can be settled, and a freeze that waited on one
+                    // would never lift. Read as settled.
+                    SqlContestResultRepository stored = results;
+                    return stored == null || stored.settled(contest, since);
+                },
+                plot -> {
+                    ContestArchive keeping = contestArchive;
+                    return keeping == null ? Optional.empty() : keeping.photographing(plot);
+                });
         this.freeze = frozen;
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
@@ -2585,14 +2606,14 @@ final class PluginModule {
                 plugin.getServer(),
                 scheduler,
                 (winner, place) -> telling.tell(winner, Milestone.PLACED, place),
-                new ContestArchive(
+                keeping(new ContestArchive(
                         Objects.requireNonNull(archive, "the archive is built with the stores"),
                         new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
                         operations(scheduler),
                         worlds,
                         scheduler,
                         Clock.systemUTC(),
-                        plugin.getSLF4JLogger())::keep,
+                        plugin.getSLF4JLogger()))::keep,
                 new ContestGroundReturn(
                         Objects.requireNonNull(entries, "entries"),
                         repository,

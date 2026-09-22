@@ -10,6 +10,7 @@ import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.port.ArchiveRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.contest.ArchivedBuild;
 import com.uxplima.plots.domain.contest.ContestResult;
 import com.uxplima.plots.domain.contest.ContestSpec;
@@ -27,8 +28,9 @@ import org.slf4j.Logger;
  * fame that pointed at the plot would be a hall of fame full of empty ground.
  *
  * <p>So the picture is taken here and kept somewhere the plot cannot reach. It is taken as soon as the
- * settlement notices the contest is over, which is the earliest moment there is: the entry unfreezes when
- * judging closes, so anything later is a race against the owner picking up a pickaxe.
+ * settlement notices the contest is over. That used to be a race against the owner picking up a pickaxe,
+ * because the entry unfroze the moment judging closed. The freeze now holds a closed run until it is
+ * settled, and holds a plot for as long as this is photographing it.
  *
  * <p>Only the places the contest actually gave out. A contest with a ladder three deep archives three
  * builds, and a server that runs one a week for five years keeps about a thousand: small enough that
@@ -46,6 +48,14 @@ public final class ContestArchive {
     private final Clock clock;
     private final Logger logger;
 
+    /**
+     * The plots being photographed right now, and for which contest.
+     *
+     * <p>Asked by the freeze, which holds a plot until its picture is taken. Held only for the length of a
+     * picture, so it is empty again a few ticks after a contest settles.
+     */
+    private final java.util.Map<PlotId, String> taking = new java.util.concurrent.ConcurrentHashMap<>();
+
     public ContestArchive(
             ArchiveRepository archive,
             ArchiveFiles files,
@@ -61,6 +71,12 @@ public final class ContestArchive {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /** Which contest is having this plot photographed, while the picture is being taken. */
+    public Optional<String> photographing(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return Optional.ofNullable(taking.get(plot));
     }
 
     /** Keep every place a contest gave out. */
@@ -90,11 +106,19 @@ public final class ContestArchive {
                     result.plot().world());
             return;
         }
-        operations.snapshot(result.plot(), world.get(), taken -> write(contest, result, taken), outcome -> {
-            if (!outcome.finished()) {
-                logger.warn("event=archive_unfinished contest={} place={}", result.contest(), result.place());
-            }
-        });
+        // Held before the picture is asked for, and let go once the blocks are read, whether or not it
+        // finished: the freeze keeps the build still for exactly as long as it is being looked at.
+        taking.put(result.plot(), contest.id());
+        Optional<Integer> started =
+                operations.snapshot(result.plot(), world.get(), taken -> write(contest, result, taken), outcome -> {
+                    taking.remove(result.plot(), contest.id());
+                    if (!outcome.finished()) {
+                        logger.warn("event=archive_unfinished contest={} place={}", result.contest(), result.place());
+                    }
+                });
+        if (started.isEmpty()) {
+            taking.remove(result.plot(), contest.id());
+        }
     }
 
     /**

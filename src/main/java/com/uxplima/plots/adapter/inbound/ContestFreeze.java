@@ -47,7 +47,38 @@ public final class ContestFreeze {
      */
     private final java.util.Set<PlotId> letGo = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    public ContestFreeze(ContestEntryRepository entries, ContestFiles contests, Clock clock) {
+    /** Whether the run of a contest that began at a moment has been settled, which the result store knows. */
+    @FunctionalInterface
+    public interface Settlement {
+        boolean settled(String contest, java.time.Instant since);
+    }
+
+    /**
+     * Whether a closed run has been paid, photographed and let go.
+     *
+     * <p>Requirement sixty three takes the winner's picture at the moment judging closes. The freeze ended at
+     * that moment by the clock, and the settlement that takes the picture comes round once a minute: the
+     * owner had that minute, and the time the picture itself takes, to change the build that won before the
+     * archive saw it. So a closed run stays frozen until it is settled.
+     */
+    private final Settlement settlement;
+
+    /**
+     * Which contest's archive is photographing a plot right now, if any.
+     *
+     * <p>The settlement forgets a run's entries as soon as it has paid them, which is before the picture is
+     * finished. Without this the freeze lifted with the entry, halfway through the picture.
+     */
+    private final java.util.function.Function<PlotId, Optional<String>> archiving;
+
+    public ContestFreeze(
+            ContestEntryRepository entries,
+            ContestFiles contests,
+            Clock clock,
+            Settlement settlement,
+            java.util.function.Function<PlotId, Optional<String>> archiving) {
+        this.settlement = Objects.requireNonNull(settlement, "settlement");
+        this.archiving = Objects.requireNonNull(archiving, "archiving");
         this.entries = Objects.requireNonNull(entries, "entries");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -95,6 +126,10 @@ public final class ContestFreeze {
         if (letGo.contains(plot)) {
             return Optional.empty();
         }
+        Optional<ContestSpec> photographed = archiving.apply(plot).flatMap(contests::find);
+        if (photographed.isPresent()) {
+            return photographed;
+        }
         Optional<ContestEntry> entry = entries.entryOn(plot);
         if (entry.isEmpty()) {
             return Optional.empty();
@@ -106,6 +141,12 @@ public final class ContestFreeze {
             return Optional.empty();
         }
         ContestPhase phase = contest.get().phaseAt(clock.instant());
-        return phase.entriesAreFrozen() ? contest : Optional.empty();
+        if (phase.entriesAreFrozen()) {
+            return contest;
+        }
+        // Closed and not yet settled: judging is over and the picture of what won has not been taken.
+        boolean waiting = phase == ContestPhase.CLOSED
+                && !settlement.settled(contest.get().id(), contest.get().runStartedAt(clock.instant()));
+        return waiting ? contest : Optional.empty();
     }
 }

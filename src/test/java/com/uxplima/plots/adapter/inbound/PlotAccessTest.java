@@ -72,7 +72,9 @@ final class PlotAccessTest {
                                 java.nio.file.Path.of("src", "main", "resources", "contests"),
                                 java.time.ZoneOffset.UTC,
                                 line -> {}),
-                        java.time.Clock.systemUTC()),
+                        java.time.Clock.systemUTC(),
+                        (contest, since) -> true,
+                        plot -> java.util.Optional.empty()),
                 new com.uxplima.plots.adapter.inbound.ContestGround(
                         new NoEntries(), java.util.List::of, java.time.Clock.systemUTC()),
                 new com.uxplima.plots.application.RentPlot(plots, new NoLettings(), java.time.Clock.systemUTC()));

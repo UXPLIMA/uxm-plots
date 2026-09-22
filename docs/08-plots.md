@@ -90,7 +90,9 @@ Three clauses are worth knowing before reading the code:
 
 * **An entry is frozen from the moment building ends until judging closes.** No edit, no
   restore, no template, no reset. Without it an entrant repairs their build while people
-  vote on it, which is the oldest way to win a contest in this market.
+  vote on it, which is the oldest way to win a contest in this market. It stays frozen past
+  the close until the run is settled and the picture of what won has been taken, so the
+  build in the hall of fame is the build people voted on.
 * **A team on handed out ground is asked, never joined.** The plot a contest hands out is
   nobody's, so it cannot say who may build on it. Somebody already on the entry types
   `/contest invite`, and only the player asked may join, onto that entry. On an own plot
