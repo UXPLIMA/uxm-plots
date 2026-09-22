@@ -12,9 +12,38 @@ folia-supported: true
 
 # Optional integrations. The plugin runs fully without any of them, because every
 # third-party symbol is reached only past a plugin-present guard.
+#
+# Every one of them is declared, and required: false is only half of why. The other half is
+# load: BEFORE. Each of these is asked about once, while this plugin is starting, and the answer
+# is kept: a plugin that had not loaded yet answers no, and nothing ever asks again. Not
+# declaring one does not make it optional. It makes it a coin toss.
 dependencies:
   server:
     PlaceholderAPI:
+      load: BEFORE
+      required: false
+
+    # A world editor. Requirement 29 says this plugin never requires one and requirement 30 says
+    # it guards the boundary when one is there, and the second is what needs the line: an edit
+    # goes through no event a listener can see, so the boundary is a hook taken at startup off
+    # WorldEdit's own event bus. Taken before WorldEdit loads, it is not taken at all, and the
+    # server then runs with an editor that walks over every claim on it. Nothing says so: no
+    # error, no warning a player sees, and a doctor line that reads "none" truthfully.
+    WorldEdit:
+      load: BEFORE
+      required: false
+    FastAsyncWorldEdit:
+      load: BEFORE
+      required: false
+
+    # The money. Every price, every tip, every sale and every reward is paid through whichever
+    # economy the server runs, resolved once while this plugin starts. Resolved too early it is
+    # the dummy, which reads every balance as zero and fails every payment, and the operator sees
+    # a shop where nobody can afford anything on a server whose economy is working.
+    Vault:
+      load: BEFORE
+      required: false
+    VaultUnlocked:
       load: BEFORE
       required: false
 
