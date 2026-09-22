@@ -29,10 +29,12 @@ import org.jspecify.annotations.NullMarked;
  * three chances to get the gate wrong, and the one that was wrong would be whichever face an operator
  * happened not to sell.
  *
- * <p><b>No picture is taken first, and that is deliberate.</b> The five verbs that photograph a plot are
- * the five that write over what somebody built. These write one course and leave everything standing on it
- * exactly where it is, so a pattern laid by mistake is undone by laying the old one again, and a snapshot
- * per repaint would fill an operator's disk with pictures of the same build.
+ * <p><b>Three of the four take no picture first, and one of them does.</b> A floor, a wall and a border
+ * write one course each, and each of those courses is part of the shell the generator laid: nothing is
+ * standing in them, so a pattern laid by mistake is undone by laying the old one again and a snapshot per
+ * repaint would fill an operator's disk with pictures of the same build. The ground is the body a plot has
+ * been hollowed out of, so a basement or a mine is inside it, and that is a build like any other. The face
+ * says which it is; this does not decide.
  *
  * <p><b>The gate is asked before the work and never during it.</b> Whether somebody may lay a pattern is a
  * question for the unlock store, which is a database, so it is asked on the async lane rather than on the
@@ -71,6 +73,15 @@ public final class PlotSurfaces {
                     Keys.PLOT_WALL_NONE,
                     Keys.PLOT_WALL_ROW,
                     Keys.PLOT_WALL_ROW_LOCKED),
+            Surface.GROUND,
+            new Words(
+                    Keys.PLOT_GROUND_UNKNOWN,
+                    Keys.PLOT_GROUND_LOCKED,
+                    Keys.PLOT_GROUND_LAYING,
+                    Keys.PLOT_GROUND_DONE,
+                    Keys.PLOT_GROUND_NONE,
+                    Keys.PLOT_GROUND_ROW,
+                    Keys.PLOT_GROUND_ROW_LOCKED),
             Surface.BORDER,
             new Words(
                     Keys.PLOT_BORDER_UNKNOWN,
@@ -81,13 +92,31 @@ public final class PlotSurfaces {
                     Keys.PLOT_BORDER_ROW,
                     Keys.PLOT_BORDER_ROW_LOCKED));
 
+    /**
+     * Photograph a plot and run something once the picture is on the disk.
+     *
+     * <p>A seam rather than the snapshot runner itself, because laying a pattern has nothing to do with
+     * how a picture is written, and a face that knew would be one nobody can test without a folder.
+     */
+    @FunctionalInterface
+    public interface Photograph {
+        void thenRun(PlotId plot, PlotWorldSpec world, Runnable then);
+    }
+
     private final PlotOperations operations;
+    private final Photograph photograph;
     private final WhatTheyOwn owning;
     private final Messages messages;
     private final Scheduler scheduler;
 
-    public PlotSurfaces(PlotOperations operations, WhatTheyOwn owning, Messages messages, Scheduler scheduler) {
+    public PlotSurfaces(
+            PlotOperations operations,
+            Photograph photograph,
+            WhatTheyOwn owning,
+            Messages messages,
+            Scheduler scheduler) {
         this.operations = Objects.requireNonNull(operations, "operations");
+        this.photograph = Objects.requireNonNull(photograph, "photograph");
         this.owning = Objects.requireNonNull(owning, "owning");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -119,8 +148,11 @@ public final class PlotSurfaces {
                 return;
             }
             messages.send(owner, words.laying(), Text.placeholder("pattern", pattern.id()));
-            operations.setSurface(
-                    plot, world, surface, pattern.sequence(), pattern.tile(), done -> told(owner, words, done));
+            if (surface.canBuryABuild()) {
+                photograph.thenRun(plot, world, () -> write(owner, plot, world, surface, pattern, words));
+                return;
+            }
+            write(owner, plot, world, surface, pattern, words);
         });
     }
 
@@ -145,6 +177,18 @@ public final class PlotSurfaces {
                                 "blocks", String.valueOf(pattern.sequence().size())));
             }
         });
+    }
+
+    /**
+     * Hand the plan to the queue.
+     *
+     * <p>Reached two ways: straight through for a face that writes one course of the shell, and from
+     * inside the picture for the one face that reaches into ground somebody may have hollowed out.
+     */
+    private void write(
+            Player owner, PlotId plot, PlotWorldSpec world, Surface surface, BlockPattern pattern, Words words) {
+        operations.setSurface(
+                plot, world, surface, pattern.sequence(), pattern.tile(), done -> told(owner, words, done));
     }
 
     /** Every pattern a world offers for one face, by name, which is what a suggestion draws. */

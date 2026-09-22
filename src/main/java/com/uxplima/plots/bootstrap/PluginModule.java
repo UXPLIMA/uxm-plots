@@ -998,6 +998,7 @@ final class PluginModule {
                         layouts,
                         new com.uxplima.plots.adapter.inbound.PlotSurfaces(
                                 built,
+                                snapshots::takeQuietly,
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 messages,
                                 scheduler),

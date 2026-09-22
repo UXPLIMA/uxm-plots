@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Everything that writes over a plot's blocks photographs it first, and waits for the picture.
  *
- * <p>There are five of these now: a reset, a clear, a release, a restore and a template. Each one writes over
+ * <p>There are six of these now: a reset, a clear, a release, a restore, a template and the ground
+ * under a plot. Each one writes over
  * whatever somebody built, and the only thing between a mistyped name and a month of work is a file on the
  * disk. The rule has been written three times in this repository and the fourth was the one that was going
  * to forget, so it lives here instead of in each of their comments.
@@ -60,7 +61,8 @@ final class EveryOverwriteTakesAPictureTest {
             "adapter/outbound/snapshot/PlotSnapshots.java#public void resetKeepingAPicture(",
                     new String[] {"operations.snapshot(", "reset(player"},
             "adapter/outbound/snapshot/PlotSnapshots.java#public void clearKeepingAPicture(",
-                    new String[] {"operations.snapshot(", "clear(player"});
+                    new String[] {"operations.snapshot(", "clear(player"},
+            "adapter/inbound/PlotSurfaces.java#public void lay(", new String[] {"photograph.thenRun(", "write(owner"});
 
     /** The body of one method, so a call further down the file cannot answer for the one being checked. */
     private static String methodOf(Path file, String signature) throws IOException {

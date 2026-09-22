@@ -87,6 +87,19 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    PLOT_GROUND_UNKNOWN(
+            "plot.ground.unknown",
+            "<etag:'ERROR'> <body>This world has no ground called <value><pattern><body>. Try <value>/plot ground list<body>."),
+    PLOT_GROUND_LOCKED(
+            "plot.ground.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may dig down to yet."),
+    PLOT_GROUND_LAYING(
+            "plot.ground.laying",
+            "<tag:'PLOTS'> <body>Filling the ground with <value><pattern><body>. A picture was taken first."),
+    PLOT_GROUND_DONE("plot.ground.done", "<tag:'PLOTS'> <body>The ground is filled. <muted><changed> blocks."),
+    PLOT_GROUND_NONE("plot.ground.none", "<tag:'PLOTS'> <body>This world offers no grounds of its own."),
+    PLOT_GROUND_ROW("plot.ground.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
+    PLOT_GROUND_ROW_LOCKED("plot.ground.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
+
     PLOT_WALL_UNKNOWN(
             "plot.wall.unknown",
             "<etag:'ERROR'> <body>This world has no wall called <value><pattern><body>. Try <value>/plot wall list<body>."),

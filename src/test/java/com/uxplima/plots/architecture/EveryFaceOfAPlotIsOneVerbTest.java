@@ -16,15 +16,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A plot has three faces an owner may choose the look of, and all three are the same verb.
+ * A plot has four faces an owner may choose the look of, and all four are the same verb.
  *
- * <p>A floor, a wall and a border are one list of materials laid over three shapes. Everything else about
- * them is identical: the same catalogue in the world's file, the same gate, the same plan, the same lane.
- * Written three times they would be three chances to get the gate wrong, and the one that was wrong would
- * be whichever face an operator happened not to sell, which is the one nobody would test.
+ * <p>A floor, a wall, a border and the ground under them are one list of materials laid over four shapes.
+ * Everything else about them is identical: the same catalogue in the world's file, the same gate, the same
+ * plan, the same lane. Written four times they would be four chances to get the gate wrong, and the one
+ * that was wrong would be whichever face an operator happened not to sell, which is the one nobody would
+ * test.
  *
- * <p>So the list is read off {@code Surface}, and a fourth face added on a Tuesday is demanded on the
- * Tuesday: a command, a set of words, a shape, and a block in the shipped world file.
+ * <p>So the list is read off {@code Surface}, and a fifth face added on a Tuesday is demanded on the
+ * Tuesday: a command, a set of words, a shape, and a block in the shipped world file. The fourth face
+ * arrived a day after this guard did, and the guard failed on it before a line of it was written.
  *
  * <p><b>The shape is the part a compiler cannot hold.</b> The switch over the faces is exhaustive, so a
  * missing arm fails to compile; an arm that builds the wrong shape does not. A wall is the body of the ring
@@ -95,7 +97,7 @@ final class EveryFaceOfAPlotIsOneVerbTest {
         assertThat(found)
                 .describedAs("a reader that finds no face would let every test below pass by having"
                         + " nothing to demand, which is how a guard dies quietly")
-                .containsExactly("FLOOR", "WALL", "BORDER");
+                .contains("FLOOR", "WALL", "BORDER", "GROUND");
         return found;
     }
 
@@ -203,6 +205,28 @@ final class EveryFaceOfAPlotIsOneVerbTest {
                 .describedAs("a namespace written as a word here is one namespace wearing three names,"
                         + " and nothing at the call site would look wrong")
                 .doesNotContain("\"");
+    }
+
+    @Test
+    @DisplayName("the face says whether it can bury a build, and nothing else gets a say")
+    void thefaceDecidesWhoPhotographs() throws IOException {
+        String decides = bodyOf(codeOf(FACES), "boolean canBuryABuild()");
+        String lay = bodyOf(codeOf(ADAPTER), "void lay(").replaceAll("\\s+", "");
+
+        assertThat(decides)
+                .describedAs("three of the four write one course of the shell the generator laid and"
+                        + " nothing is standing in those. The ground is the body a plot has been"
+                        + " hollowed out of, so a basement is inside it")
+                .contains("GROUND");
+        assertThat(lay)
+                .describedAs("and the adapter must not name a face. A fifth face that can bury a build"
+                        + " would be added to the enum, and an adapter holding its own list would go on"
+                        + " photographing the old one")
+                .doesNotContain("Surface.");
+        assertThat(lay.indexOf("surface.canBuryABuild()"))
+                .describedAs("asked before the picture, because the picture is what it decides")
+                .isNotNegative()
+                .isLessThan(lay.indexOf("photograph.thenRun("));
     }
 
     /** One arm of the switch, up to the next one or the end. */

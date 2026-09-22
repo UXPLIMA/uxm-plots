@@ -13,6 +13,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.work.BlockPlan;
 import com.uxplima.plots.domain.work.ClearPlan;
 import com.uxplima.plots.domain.work.FloorPlan;
+import com.uxplima.plots.domain.work.GroundPlan;
 import com.uxplima.plots.domain.work.ResetPlan;
 import com.uxplima.plots.domain.work.WallPlan;
 import com.uxplima.plots.domain.world.PlotTerrain;
@@ -221,6 +222,7 @@ public final class PlotOperations {
             case FLOOR -> new FloorPlan(bounds, ground, pattern, tile);
             case WALL -> new WallPlan(bounds, ground, pattern, List.of(), tile);
             case BORDER -> new WallPlan(bounds, ground, List.of(), pattern, tile);
+            case GROUND -> new GroundPlan(bounds, world.layers().bottomY(), ground, pattern, tile);
         };
     }
 

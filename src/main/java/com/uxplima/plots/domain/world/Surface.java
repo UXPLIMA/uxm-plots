@@ -7,12 +7,12 @@ import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * The three faces of a plot an owner may choose the look of.
+ * The four faces of a plot an owner may choose the look of.
  *
- * <p>They are one thing and not three. A floor, a wall and a border are all a list of materials with
- * weights laid over a shape, they all come out of the world's own catalogue, they are all gated the same
- * way, and they are all written by the same plan. Three verbs written separately would be three chances to
- * get the gate wrong, and the one that was wrong would be whichever an operator happened not to sell.
+ * <p>They are one thing and not four. A floor, a wall, a border and the ground under them are all a list of
+ * materials with weights laid over a shape, they all come out of the world's own catalogue, and they are
+ * all gated the same way. Four verbs written separately would be four chances to get the gate wrong, and
+ * the one that was wrong would be whichever an operator happened not to sell.
  *
  * <p>What differs is the shape each one covers, and that is the only place this enum is read: the inside of
  * the plot, the ring around it, and the one course on top of the ring.
@@ -31,7 +31,25 @@ public enum Surface {
     WALL,
 
     /** The one course on top of the ring, which is what somebody walking the road actually sees. */
-    BORDER;
+    BORDER,
+
+    /** Everything under the floor, which is what shows the moment anybody digs. */
+    GROUND;
+
+    /**
+     * Whether writing this face can take down something somebody built.
+     *
+     * <p>Three of the four write a single course, and each of those courses is part of the shell the
+     * generator laid: nothing is standing in them. The ground is the body a plot has been hollowed out of,
+     * so a basement or a mine is inside it, and that is a build like any other.
+     *
+     * <p>It decides one thing and one thing only: whether a picture is taken before the work. A face that
+     * can bury a build and does not photograph first is the difference between losing a minute and losing
+     * a month.
+     */
+    public boolean canBuryABuild() {
+        return this == GROUND;
+    }
 
     /** The word a file writes and a player types. */
     public String id() {

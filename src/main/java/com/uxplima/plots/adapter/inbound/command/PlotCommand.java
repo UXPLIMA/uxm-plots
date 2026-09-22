@@ -919,6 +919,27 @@ public final class PlotCommand {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.BORDER, named));
     }
 
+    /**
+     * Fill what your plot is made of under the floor.
+     *
+     * <p>The one face of the four that photographs first, because it is the one that can bury a build: a
+     * basement and a mine are inside the ground rather than standing on it.
+     */
+    @Subcommand("ground")
+    @Permission("uxmplots.ground")
+    @PlayerOnly
+    public void ground(Sender sender, @Arg("pattern") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.GROUND, named));
+    }
+
+    /** Read what grounds this world offers and which of them are yours. */
+    @Subcommand("ground list")
+    @Permission("uxmplots.ground")
+    @PlayerOnly
+    public void groundList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.GROUND));
+    }
+
     /** Read what borders this world offers and which of them are yours. */
     @Subcommand("border list")
     @Permission("uxmplots.border")

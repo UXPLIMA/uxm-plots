@@ -64,6 +64,9 @@ permissions:
   uxmplots.flag:
     description: Read and change the flags on a plot of yours
     default: true
+  uxmplots.ground:
+    description: Fill what a plot of yours is made of under its floor
+    default: true
   uxmplots.wall:
     description: Build the ring around a plot of yours out of a wall this world offers
     default: true

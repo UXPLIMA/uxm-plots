@@ -151,10 +151,17 @@ final class EveryOperationIsReachableTest {
                 .replaceAll("\\s+", "");
 
         assertThat(body.indexOf("mayLay("))
-                .describedAs("a floor laid and then refused is a floor the owner has and was told they"
+                .describedAs("a pattern laid and then refused is a look the owner has and was told they"
                         + " may not have, which is worse than either answer on its own")
                 .isNotNegative()
-                .isLessThan(body.indexOf("operations.setSurface("));
+                .isLessThan(body.indexOf("write(owner"));
+
+        // And the thing the gate comes before really writes. The call moved out of lay when the ground
+        // face arrived, because that one face writes from inside a picture, and a guard that kept
+        // looking for it in lay would have passed on an empty write.
+        assertThat(bodyOf(codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotSurfaces.java"))), "void write(")
+                        .replaceAll("\\s+", ""))
+                .contains("operations.setSurface(");
     }
 
     @Test
