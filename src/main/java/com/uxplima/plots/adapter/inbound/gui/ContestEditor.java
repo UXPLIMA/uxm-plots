@@ -12,7 +12,6 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
@@ -29,7 +28,6 @@ import com.uxplima.uxmlib.menu.Menus;
 import com.uxplima.uxmlib.menu.property.CatalogTextPrompt;
 import com.uxplima.uxmlib.menu.property.EditableProperty;
 import com.uxplima.uxmlib.menu.property.NumberProperty;
-import com.uxplima.uxmlib.menu.property.PropertyClick;
 import com.uxplima.uxmlib.menu.property.TextProperty;
 import com.uxplima.uxmlib.menu.property.ToggleProperty;
 import com.uxplima.uxmlib.scheduler.Scheduler;
@@ -95,7 +93,7 @@ public final class ContestEditor {
 
     private final ContestFiles contests;
     private final ContestSheet sheet;
-    private final GuiText guiText;
+    private final EditorValues values;
     private final Messages messages;
     private final Scheduler scheduler;
     private final CatalogTextPrompt prompt;
@@ -112,7 +110,7 @@ public final class ContestEditor {
             Messages messages,
             Scheduler scheduler) {
         Objects.requireNonNull(menus, "menus");
-        this.guiText = Objects.requireNonNull(guiText, "guiText");
+        this.values = new EditorValues(Objects.requireNonNull(guiText, "guiText"), Keys.CONTEST_EDITOR_VALUE.path());
         this.contests = Objects.requireNonNull(contests, "contests");
         this.sheet = Objects.requireNonNull(sheet, "sheet");
         this.prompt = Objects.requireNonNull(prompt, "prompt");
@@ -261,7 +259,7 @@ public final class ContestEditor {
             Function<ContestSpec, String> reading,
             List<String> path,
             boolean required) {
-        return shown(new TextProperty(
+        return values.shown(new TextProperty(
                 INPUT_KEY,
                 label.path(),
                 asking.path(),
@@ -276,7 +274,7 @@ public final class ContestEditor {
     /** A yes or no. */
     private EditableProperty switched(
             String id, Keys label, Material icon, Function<ContestSpec, Boolean> reading, List<String> path) {
-        return shown(ToggleProperty.ofBoolean(
+        return values.shown(ToggleProperty.ofBoolean(
                 label.path(),
                 icon,
                 () -> read(id, reading).orElse(Boolean.FALSE),
@@ -296,7 +294,7 @@ public final class ContestEditor {
             Function<ContestSpec, Number> reading,
             List<String> path) {
         EditorLayouts.Steps steps = editor.stepsFor(named, shipped);
-        return shown(new NumberProperty(
+        return values.shown(new NumberProperty(
                 label.path(),
                 icon,
                 () -> read(id, reading).map(Number::longValue).orElse(steps.min()),
@@ -318,7 +316,7 @@ public final class ContestEditor {
     private EditableProperty entryMode(String id, ContestSpec contest) {
         List<EntryMode> offered =
                 contest.ground().isPresent() ? List.of(EntryMode.values()) : List.of(EntryMode.OWN_PLOT);
-        return shown(new ToggleProperty<>(
+        return values.shown(new ToggleProperty<>(
                 Keys.CONTEST_EDITOR_ENTRY_MODE.path(),
                 Material.OAK_DOOR,
                 offered,
@@ -330,7 +328,7 @@ public final class ContestEditor {
 
     /** How often it comes round again. */
     private EditableProperty repeat(String id) {
-        return shown(new ToggleProperty<>(
+        return values.shown(new ToggleProperty<>(
                 Keys.CONTEST_EDITOR_REPEAT.path(),
                 Material.CLOCK,
                 List.of(Repeat.values()),
@@ -403,68 +401,10 @@ public final class ContestEditor {
     }
 
     private Component drawn(Player viewer, Keys key, Map<String, String> placeholders) {
-        return guiText.text(viewer, key.path(), placeholders);
+        return values.drawn(viewer, key.path(), placeholders);
     }
 
-    /** A catalogue line with nothing left of its markup, which is what a plain valued button wants. */
     private String word(Player viewer, Keys key, Map<String, String> placeholders) {
-        return PlainTextComponentSerializer.plainText().serialize(drawn(viewer, key, placeholders));
-    }
-
-    /**
-     * A button whose current value is drawn by one line of ours.
-     *
-     * <p>The engine draws a value it is not handed already painted by putting it through the editor's value
-     * line under the name {@code value}, and {@code value} is a colour role of {@code theme.conf}. The
-     * style pass eats a role when the catalogue loads, long before any value exists, so that name can
-     * never reach the line and the number would simply not be there. {@link Messages} says so in the log,
-     * which is how this was found rather than shipped.
-     *
-     * <p>So the line is drawn here instead, under a name no role owns, and every button of this editor goes
-     * through it: one line, one shape, and no button that reads differently from the ten beside it.
-     */
-    private EditableProperty shown(EditableProperty button) {
-        return new Shown(button);
-    }
-
-    /** {@link #shown}, as a class, because an anonymous one cannot carry the reason. */
-    private final class Shown implements EditableProperty {
-
-        private final EditableProperty button;
-
-        private Shown(EditableProperty button) {
-            this.button = Objects.requireNonNull(button, "button");
-        }
-
-        @Override
-        public String label() {
-            return button.label();
-        }
-
-        @Override
-        public String valueLore(Player viewer) {
-            return button.valueLore(viewer);
-        }
-
-        @Override
-        public Optional<Component> drawnValue(Player viewer) {
-            return Optional.of(
-                    guiText.text(viewer, Keys.CONTEST_EDITOR_VALUE.path(), Map.of("shown", button.valueLore(viewer))));
-        }
-
-        @Override
-        public String action() {
-            return button.action();
-        }
-
-        @Override
-        public Material icon() {
-            return button.icon();
-        }
-
-        @Override
-        public void onClick(PropertyClick click) {
-            button.onClick(click);
-        }
+        return values.word(viewer, key.path(), placeholders);
     }
 }

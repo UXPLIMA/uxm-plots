@@ -188,3 +188,6 @@ permissions:
   uxmplots.admin.reload:
     description: Read the configuration again
     default: op
+  uxmplots.admin.world:
+    description: Set a plot world up in game
+    default: op

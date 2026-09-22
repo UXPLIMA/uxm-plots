@@ -462,6 +462,33 @@ public enum Keys implements MessageKey {
     CONTEST_EDITOR_YES("contest.editor.yes", "yes"),
     CONTEST_EDITOR_NO("contest.editor.no", "no"),
 
+    // The in game world editor. Nothing here names the grid, the ground, the walls, the road or the
+    // biome: those are in the chunks and a window that offered them would invite a change that is
+    // refused anyway. There is no delete line either, because deleting a world's file does not delete
+    // the world.
+    WORLD_EDITOR_TITLE("world.editor.title", "<world>"),
+    WORLD_EDITOR_VALUE("world.editor.value", "<muted>now<body>  <value><shown>"),
+    WORLD_EDITOR_BACK("world.editor.back", "<body>Close"),
+    WORLD_EDITOR_NO_SUCH(
+            "world.editor.no-such", "<etag:'ERROR'> <body>There are no plots in a world called <value><world><body>."),
+    WORLD_EDITOR_MAX_PLOTS("world.editor.max-plots", "<body>Plots one player may hold here"),
+    WORLD_EDITOR_STARTER("world.editor.starter", "<body>The layout a new plot starts with"),
+    WORLD_EDITOR_STARTER_PROMPT(
+            "world.editor.starter-prompt", "<body>Type the name of a kept layout, or nothing for bare ground."),
+    WORLD_EDITOR_PRICE_FIRST("world.editor.price-first", "<body>What the first plot costs"),
+    WORLD_EDITOR_PRICE_FIRST_PROMPT("world.editor.price-first-prompt", "<body>Type an amount. Zero is free."),
+    WORLD_EDITOR_PRICE_STEP("world.editor.price-step", "<body>What each plot after it adds"),
+    WORLD_EDITOR_PRICE_STEP_PROMPT("world.editor.price-step-prompt", "<body>Type an amount."),
+    WORLD_EDITOR_PRICE_CURVE("world.editor.price-curve", "<body>How the price climbs"),
+    WORLD_EDITOR_PRICE_CURVE_VALUE("world.editor.price-curve-value", "<curve>"),
+    WORLD_EDITOR_PRICE_CURRENCY("world.editor.price-currency", "<body>Which money it is priced in"),
+    WORLD_EDITOR_PRICE_CURRENCY_PROMPT(
+            "world.editor.price-currency-prompt",
+            "<body>Type a currency from currencies.conf, or nothing for the first one."),
+    WORLD_EDITOR_REFUND("world.editor.refund", "<body>Per cent given back when a plot is handed in"),
+    WORLD_EDITOR_ENTITY_DEFAULT("world.editor.entity-default", "<body>How many of one kind may stand on a plot"),
+    WORLD_EDITOR_ENTITY_TOTAL("world.editor.entity-total", "<body>How many things in all may stand on a plot"),
+
     PLOT_SESSION_RUNNING(
             "plot.session.running",
             "<tag:'PLOTS'> <body>Open for <value><left><body> more minutes, with <value><guests><body>" + " building."),

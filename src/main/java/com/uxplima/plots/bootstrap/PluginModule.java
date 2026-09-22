@@ -66,6 +66,7 @@ import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
+import com.uxplima.plots.adapter.inbound.gui.WorldEditor;
 import com.uxplima.plots.adapter.inbound.listener.ArrivalListener;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
@@ -128,6 +129,7 @@ import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.adapter.outbound.world.WorldShapes;
+import com.uxplima.plots.adapter.outbound.world.WorldSheet;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowseArchive;
@@ -497,6 +499,9 @@ final class PluginModule {
 
     /** The in game contest editor, held so the command that opens it can reach it once it exists. */
     private @Nullable ContestEditor contestEditor;
+
+    /** The in game world editor, held for the same reason. */
+    private @Nullable WorldEditor worldEditor;
 
     /** The anvil the text prompts borrow, and what takes the input seam's listeners back down. */
     private @Nullable AnvilInput anvil;
@@ -1025,6 +1030,15 @@ final class PluginModule {
                 textInput(words, scheduler),
                 messages,
                 scheduler);
+        this.worldEditor = new WorldEditor(
+                engine,
+                words,
+                worlds,
+                new WorldSheet(plugin.getDataFolder().toPath().resolve(WORLDS), this::sayOnce),
+                new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),
+                textInput(words, scheduler),
+                messages,
+                scheduler);
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1082,6 +1096,14 @@ final class PluginModule {
         ContestEditor open = contestEditor;
         if (open != null) {
             open.open(player, contest);
+        }
+    }
+
+    /** Open the world editor, once the windows exist. The same seam as the contest editor. */
+    private void openWorldEditor(org.bukkit.entity.Player player, String world) {
+        WorldEditor open = worldEditor;
+        if (open != null) {
+            open.open(player, world);
         }
     }
 
@@ -2221,7 +2243,8 @@ final class PluginModule {
                             directory::of,
                             () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
                             this::payTheReporter,
-                            words -> announce(Announcement.REPORT_DECIDED, words)),
+                            words -> announce(Announcement.REPORT_DECIDED, words),
+                            this::openWorldEditor),
                     resolvers,
                     scheduler);
         }

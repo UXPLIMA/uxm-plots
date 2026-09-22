@@ -41,6 +41,9 @@ public final class AdminCommand {
     /** Told when staff decide about a report, so a channel can be told too. */
     private final java.util.function.Consumer<java.util.Map<String, String>> announcing;
 
+    /** Opens the world editor, once the windows exist. */
+    private final java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor;
+
     public AdminCommand(
             PluginSettings settings,
             Messages messages,
@@ -51,7 +54,8 @@ public final class AdminCommand {
             java.util.function.Function<java.util.UUID, String> names,
             Supplier<Reports> reports,
             java.util.function.Consumer<java.util.UUID> payTheReporter,
-            java.util.function.Consumer<java.util.Map<String, String>> announcing) {
+            java.util.function.Consumer<java.util.Map<String, String>> announcing,
+            java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -62,6 +66,7 @@ public final class AdminCommand {
         this.reports = Objects.requireNonNull(reports, "reports");
         this.payTheReporter = Objects.requireNonNull(payTheReporter, "payTheReporter");
         this.announcing = Objects.requireNonNull(announcing, "announcing");
+        this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
     }
 
     /**
@@ -220,6 +225,21 @@ public final class AdminCommand {
                                         .toDays())));
             }
         });
+    }
+
+    /**
+     * Set a plot world up in game.
+     *
+     * <p>The window edits the world's own file and nothing else, so an operator who writes worlds in a
+     * text editor and an operator who clicks them together are editing the same thing. What it does not
+     * offer is the grid, the ground, the walls, the road and the biome: those are already in the chunks,
+     * and a different plot size needs a new world.
+     */
+    @Subcommand("world")
+    @Permission("uxmplots.admin.world")
+    @PlayerOnly
+    public void world(Sender sender, @Arg("world") String world) {
+        worldEditor.accept(sender.player().orElseThrow(), world);
     }
 
     /**
