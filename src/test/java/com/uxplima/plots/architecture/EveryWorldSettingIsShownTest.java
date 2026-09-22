@@ -14,6 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.google.common.base.Splitter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -40,6 +41,20 @@ final class EveryWorldSettingIsShownTest {
 
     private static final Path READER = Path.of(
             "src", "main", "java", "com", "uxplima", "plots", "adapter", "outbound", "world", "PlotWorldFiles.java");
+
+    /** Everything that reads a world file: the reader itself and the codec it hands the shape to. */
+    private static final Path READERS =
+            Path.of("src", "main", "java", "com", "uxplima", "plots", "adapter", "outbound", "world");
+
+    /**
+     * Blocks whose children are the operator's own words rather than settings we name.
+     *
+     * <p>A pattern is called whatever its author called it, a biome entry likewise, a flag block is keyed
+     * by flag names and a per type cap by entity names. Their children cannot be asked to appear in a
+     * reader, so the block is what is asked for and everything under it rides on that.
+     */
+    private static final Set<String> OPERATOR_NAMED =
+            Set.of("patterns", "biomes", "flags", "locked-flags", "per-type", "layers");
 
     private static final Path WORLDS = Path.of("src", "main", "resources", "worlds");
 
@@ -76,6 +91,82 @@ final class EveryWorldSettingIsShownTest {
                         + " setting no operator will find, and the shipped file is the one they copy for"
                         + " every world after the first. Show it, or comment it out with the reason.")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("every key the shipped world file writes is one the reader reads")
+    void everyshippedWorldKeyIsRead() throws IOException {
+        Set<String> read = walkedByEverything();
+        List<String> dead = new ArrayList<>();
+
+        for (Path file : worldFiles()) {
+            ConfigurationNode root =
+                    HoconConfigurationLoader.builder().path(file).build().load();
+            for (String path : leavesOf(root)) {
+                if (isRead(read, path)) {
+                    continue;
+                }
+                dead.add(file.getFileName() + ": " + path);
+            }
+        }
+
+        // The other direction, and the one this file was missing. config.conf has had both since it was
+        // written: a setting the reader reads must be shown, and a key the file shows must be read. The
+        // world file had only the first, so a key an operator writes, tunes and waits on could sit in the
+        // file they copy for every world they ever make, with nothing anywhere to say it does nothing.
+        assertThat(dead)
+                .describedAs("a key the shipped world file writes and no reader reads is a promise the"
+                        + " code does not keep. An operator cannot tell it from a value that did not take"
+                        + " effect, and this is the file every world after the first is copied from.")
+                .isEmpty();
+    }
+
+    /** Whether this key, or a block it sits under, is read. */
+    private static boolean isRead(Set<String> read, String path) {
+        for (String segment : Splitter.on('.').split(path)) {
+            if (OPERATOR_NAMED.contains(segment)) {
+                return true;
+            }
+        }
+        String leaf = path.substring(path.lastIndexOf('.') + 1);
+        return read.contains(leaf);
+    }
+
+    /** Every leaf of a tree, as a dotted path. */
+    private static List<String> leavesOf(ConfigurationNode node) {
+        List<String> found = new ArrayList<>();
+        collect(node, "", found);
+        return found;
+    }
+
+    private static void collect(ConfigurationNode node, String prefix, List<String> into) {
+        if (node.isMap()) {
+            node.childrenMap()
+                    .forEach((name, child) ->
+                            collect(child, prefix.isEmpty() ? name.toString() : prefix + "." + name, into));
+            return;
+        }
+        if (!prefix.isEmpty()) {
+            into.add(prefix);
+        }
+    }
+
+    /** Every name walked by anything that reads a world file. */
+    private static Set<String> walkedByEverything() throws IOException {
+        Set<String> found = new LinkedHashSet<>();
+        try (Stream<Path> files = Files.list(READERS)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                Matcher nodes = NODE.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                while (nodes.find()) {
+                    Matcher names = NAME.matcher(nodes.group(1));
+                    while (names.find()) {
+                        found.add(names.group(1));
+                    }
+                }
+            }
+        }
+        return found;
     }
 
     @Test
