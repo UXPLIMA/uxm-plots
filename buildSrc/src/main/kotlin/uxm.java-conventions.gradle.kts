@@ -146,6 +146,17 @@ tasks.withType<Test>().configureEach {
     // date and the build green without running the guards that read them. The brief is
     // another checkout and may not be there, on a runner for one, so it counts only when it is.
     inputs.dir("docs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documents")
+    // The source as text, not only as classes. A guard reads what the code says, and a change
+    // to a comment or a javadoc can leave the classes byte for byte what they were, so the
+    // task would stay up to date over an edit that guard exists to read. The catalogue too:
+    // a guard reads it, and a line that changes no dependency changes no classpath.
+    inputs.dir("src/main/java").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sources")
+    inputs.file("gradle/libs.versions.toml").withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("catalogue")
+    // And this file, which the guard that holds these lines together reads.
+    inputs.file("buildSrc/src/main/kotlin/uxm.java-conventions.gradle.kts")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("convention")
     inputs.files(listOf(file("../../uxm-briefs/uxm-plots.md")).filter { it.exists() })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("brief")
