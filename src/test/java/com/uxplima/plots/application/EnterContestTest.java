@@ -30,10 +30,14 @@ import org.junit.jupiter.api.Test;
 /**
  * Putting a build into a contest, and taking it out again.
  *
- * <p>The case that carries the design is the last one in the first block: whatever happens, the plot is
- * exactly as owned afterwards as it was before. A plugin that entered a contest by moving the plot would
- * have to move it back, and the code that moves it back runs once a month and loses somebody's build the
- * first time it is wrong.
+ * <p>Requirement forty nine names two entry modes and this is the first of them: the player enters with a
+ * plot they already own. The other is handed out next door, in {@code HandOutAPlotTest}. A contest is one
+ * mode or the other and each refuses the other's ground, which is the last case in the first block below.
+ *
+ * <p>The case that carries the design is the one before it: whatever happens, the plot is exactly as
+ * owned afterwards as it was before. A plugin that entered a contest by moving the plot would have to
+ * move it back, and the code that moves it back runs once a month and loses somebody's build the first
+ * time it is wrong.
  */
 final class EnterContestTest {
 
@@ -165,6 +169,22 @@ final class EnterContestTest {
 
             assertThat(entering.enter(owner, fresh(), plot, null))
                     .isEqualTo(new EnterContest.Outcome.WrongMode(EntryMode.FRESH_PLOT));
+        }
+
+        @Test
+        @DisplayName("refuses a join on ground the contest handed out, which is a gap and not a decision")
+        void refusesAJoinOnHandedOutGround() {
+            // The plot a contest hands out is nobody's, on purpose, so the question join asks of it has
+            // no answer: you may join if you may build, and only the entry lets anybody build there. A
+            // team on a fresh plot contest can therefore never have more than the person who entered it.
+            //
+            // Written down rather than opened, because every member of a team is paid what the place
+            // pays: a join with no gate is a stranger waiting for a good build and being paid for it. The
+            // three ways out each need a decision the brief does not make, so this holds the refusal as
+            // it stands and docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md says why.
+            entries.save(ContestEntry.team("build-off", plot, Set.of(owner), "The Bricklayers", OPENS));
+
+            assertThat(entering.join(friend, fresh(), plot)).isEqualTo(new EnterContest.Outcome.NotClaimed(plot));
         }
     }
 

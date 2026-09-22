@@ -28,6 +28,10 @@ import org.junit.jupiter.api.Test;
 /**
  * Handing every entrant the same square of grass.
  *
+ * <p>Requirement forty nine names two entry modes and this is the second of them: the contest hands every
+ * entrant a fresh equal plot out of an area the operator set aside. The other is entered next door, in
+ * {@code EnterContestTest}. A contest is one mode or the other and each refuses the other's ground.
+ *
  * <p>The cases below are the ones that decide whether a competition is a competition. Two entrants on one
  * plot is two people building over each other. An entrant handed a plot that already has a house on it
  * builds over somebody's month of work. And a pool that keeps handing out after it is empty is a contest
