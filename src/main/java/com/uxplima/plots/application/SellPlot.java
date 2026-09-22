@@ -72,7 +72,22 @@ public final class SellPlot {
     private final PlotLimits limits;
     private final Clock clock;
 
-    public SellPlot(PlotRepository plots, SaleRepository sales, PlotLimits limits, Clock clock) {
+    /**
+     * Told to break up whatever group holds the plot, before it changes hands.
+     *
+     * <p>The same seam a plot given back uses, for the same reason. A merge answers every question about a
+     * member with its root's plot, so a plot sold out of a group was answered by the seller's root: the
+     * buyer stood on land they had paid for and read the seller's name, flags and trust list on it.
+     */
+    private final java.util.function.BiConsumer<UUID, PlotId> unmerge;
+
+    public SellPlot(
+            PlotRepository plots,
+            SaleRepository sales,
+            PlotLimits limits,
+            Clock clock,
+            java.util.function.BiConsumer<UUID, PlotId> unmerge) {
+        this.unmerge = Objects.requireNonNull(unmerge, "unmerge");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.sales = Objects.requireNonNull(sales, "sales");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -174,6 +189,10 @@ public final class SellPlot {
         // Everything the plot was, under a new name. Nothing is forgotten and nothing is reset: the
         // ratings, the visits, the book, the tips and the contest places are all keyed to the plot, and
         // they stay because nothing here goes near them.
+        // Out of its group first, then read again: until it leaves, the plot this was asked about answers as
+        // its group's root, and the root is not what was for sale.
+        unmerge.accept(plot.owner(), id);
+        plot = plots.find(id).orElse(plot);
         Plot sold = plot.ownedBy(buyer, clock.instant());
         plots.save(sold);
         sales.remove(id);

@@ -86,6 +86,16 @@ public final class StaffBench {
     private final PlotWorlds worlds;
     private final PlotSnapshots snapshots;
     private final AbandonPlot abandon;
+
+    /**
+     * Told to break up whatever group holds a plot before it is handed to somebody else.
+     *
+     * <p>A merge answers every question about a member with its root's plot. Handing one member of a group
+     * to somebody wrote their name on its row and changed nothing anybody reads: the plot still answered as
+     * the old owner's root, and the group now held two people's land.
+     */
+    private final java.util.function.BiConsumer<UUID, PlotId> unmerge;
+
     private final ClaimedWalls walls;
     private final ContestFreeze freeze;
     private final com.uxplima.plots.adapter.outbound.contest.ContestFiles contests;
@@ -111,7 +121,9 @@ public final class StaffBench {
             java.time.ZoneId zone,
             Messages messages,
             Scheduler scheduler,
-            Logger logger) {
+            Logger logger,
+            java.util.function.BiConsumer<UUID, PlotId> unmerge) {
+        this.unmerge = Objects.requireNonNull(unmerge, "unmerge");
         this.where = Objects.requireNonNull(where, "where");
         this.directory = Objects.requireNonNull(directory, "directory");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -139,7 +151,9 @@ public final class StaffBench {
                         staff,
                         plot -> withTheWorld(staff, plot, world -> {
                             said(staff, plot, "reset");
-                            messages.send(staff, Keys.ADMIN_BENCH_DONE, Text.placeholder("verb", "reset"));
+                            // No "done" here. The reset has not started yet, and the snapshot runner says how
+                            // it went once it has: a line saying it is done, sent first, is the one that lies
+                            // on the run the picture could not be taken.
                             snapshots.resetKeepingAPicture(staff, plot, world);
                         }));
             }
@@ -190,6 +204,7 @@ public final class StaffBench {
         }
         // Everything the plot was, under a new name. The ratings, the visits, the book, the tips and the
         // contest places are keyed to the plot and nothing here goes near them.
+        unmerge.accept(held.get().owner(), plot);
         plots.save(held.get().ownedBy(owner.get(), held.get().claimedAt()));
         said(staff, plot, "owner=" + owner.get());
         messages.send(

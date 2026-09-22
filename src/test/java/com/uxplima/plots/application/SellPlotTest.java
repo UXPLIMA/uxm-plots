@@ -47,7 +47,11 @@ final class SellPlotTest {
     private final UUID friend = UUID.randomUUID();
     private final UUID banned = UUID.randomUUID();
 
-    private final SellPlot selling = new SellPlot(plots, sales, limits, Clock.fixed(LATER, ZoneOffset.UTC));
+    /** Whose group was broken up, and which plot, in the order it was asked. */
+    private final java.util.List<String> broken = new java.util.ArrayList<>();
+
+    private final SellPlot selling = new SellPlot(
+            plots, sales, limits, Clock.fixed(LATER, ZoneOffset.UTC), (owner, id) -> broken.add(owner + "/" + id));
 
     private Plot claimed() {
         Plot plot = Plot.claimedBy(PLOT, seller, WHEN);
@@ -160,6 +164,9 @@ final class SellPlotTest {
             assertThat(selling.buy(buyer, PLOT, price -> false)).isEqualTo(new SellPlot.Outcome.CannotAfford(PRICE));
             assertThat(plots.find(PLOT).orElseThrow().owner()).isEqualTo(seller);
             assertThat(selling.priceOf(PLOT)).isPresent();
+            assertThat(broken)
+                    .describedAs("a sale that did not happen breaks no group")
+                    .isEmpty();
         }
     }
 
@@ -218,6 +225,30 @@ final class SellPlotTest {
             Plot sold = plots.find(PLOT).orElseThrow();
             assertThat(sold.isOwner(seller)).isFalse();
             assertThat(sold.may(seller, TrustGrade.BUILD)).isFalse();
+        }
+    }
+
+    /**
+     * A plot sold out of a merge leaves it.
+     *
+     * <p>A merge answers every question about a member with its root's plot. A plot sold out of a group went
+     * on answering as the seller's root, so the buyer stood on land they had paid for and read the seller's
+     * name, flags and trust list on it. A plot given back already left its group first, and this is the same.
+     */
+    @Nested
+    @DisplayName("a merged plot")
+    final class Merged {
+
+        @Test
+        @DisplayName("leaves its group before it changes hands, and as the seller's")
+        void leavesItsGroup() {
+            claimed();
+            selling.list(seller, PLOT, PRICE);
+
+            selling.buy(buyer, PLOT, price -> true);
+
+            assertThat(broken).containsExactly(seller + "/" + PLOT);
+            assertThat(plots.find(PLOT).orElseThrow().owner()).isEqualTo(buyer);
         }
     }
 }

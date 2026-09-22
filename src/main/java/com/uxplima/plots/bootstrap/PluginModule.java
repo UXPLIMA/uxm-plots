@@ -892,7 +892,8 @@ final class PluginModule {
                 repository,
                 Objects.requireNonNull(saleRows, "the market is built with the stores"),
                 limits,
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                this::breakUpTheGroup);
         PlotTeleports teleports = new PlotTeleports(plugin.getServer());
         ClaimPlot claim = new ClaimPlot(worlds, repository, limits, Clock.systemUTC());
         FindFreePlot free = new FindFreePlot(repository);
@@ -3277,7 +3278,8 @@ final class PluginModule {
                                             java.time.ZoneId.systemDefault(),
                                             messages,
                                             scheduler,
-                                            plugin.getSLF4JLogger())
+                                            plugin.getSLF4JLogger(),
+                                            this::breakUpTheGroup)
                                     .verbs()),
                             new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
                     resolvers,

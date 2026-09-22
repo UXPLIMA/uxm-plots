@@ -112,4 +112,66 @@ final class OneAnswerForAMergedPlotTest {
                         + " thing having one resolver exists to prevent")
                 .isEqualTo(1);
     }
+
+    /**
+     * Every plot that changes hands leaves its group first.
+     *
+     * <p>A merge answers every question about a member with its root's plot, and asks nobody who owns either.
+     * A plot given back already left its group, and two other ways of changing hands did not: a plot sold,
+     * which went on answering as the seller's root, and a plot the staff bench handed to somebody, whose new
+     * owner's name went on a row nothing read. Found here by the call that writes a new owner, so a fourth
+     * way is held to it too.
+     */
+    @Test
+    @DisplayName("every plot that changes hands leaves its group before the new owner is written")
+    void achangeOfHandsBreaksTheGroup() throws IOException {
+        List<String> kept = new java.util.ArrayList<>();
+        int found = 0;
+        try (Stream<Path> files = Files.walk(MAIN)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String code = Files.readString(file, StandardCharsets.UTF_8)
+                        .replaceAll("(?s)/\\*.*?\\*/", "")
+                        .replaceAll("//[^\\n]*", "");
+                for (int at = code.indexOf(".ownedBy("); at >= 0; at = code.indexOf(".ownedBy(", at + 1)) {
+                    if (!handsOver(code, at + ".ownedBy".length())) {
+                        continue;
+                    }
+                    found++;
+                    int method =
+                            Math.max(code.lastIndexOf("\n    private ", at), code.lastIndexOf("\n    public ", at));
+                    if (!code.substring(Math.max(method, 0), at).contains("unmerge.accept(")) {
+                        kept.add(file.getFileName().toString());
+                    }
+                }
+            }
+        }
+
+        assertThat(found)
+                .describedAs("no change of hands was found, which is a scan that stopped matching")
+                .isPositive();
+        assertThat(kept)
+                .describedAs("a plot handed to a new owner while it is still in a group goes on answering as the"
+                        + " old owner's root. Break the group up first, the way a plot given back does")
+                .isEmpty();
+    }
+
+    /** Whether the call opening at {@code open} takes a second argument, which a new owner and a time is. */
+    private static boolean handsOver(String code, int open) {
+        int depth = 0;
+        for (int index = open; index < code.length(); index++) {
+            char character = code.charAt(index);
+            if (character == '(') {
+                depth++;
+            } else if (character == ')') {
+                depth--;
+                if (depth == 0) {
+                    return false;
+                }
+            } else if (character == ',' && depth == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
 }
