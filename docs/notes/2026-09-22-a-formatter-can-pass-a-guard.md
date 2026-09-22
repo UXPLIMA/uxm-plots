@@ -185,3 +185,29 @@ somebody typed a word.**
 Deleting the check outright, incidentally, does not compile: the field holding the operator's setting
 goes unread and Error Prone refuses it. That is worth knowing and is not a substitute, because the
 version that compiles is the version somebody would actually write.
+
+
+## Eighth: a guard that encodes a shape goes blind when the shape changes
+
+2026-09-22, writing the in game contest editor.
+
+`CentredMenuTitleTest` reads every `.title(` in the plugin and requires `MenuTitles.centre(` to be
+the very next thing after the bracket. That was exact for as long as every window of ours was a spec
+handed a finished component, which was every window until this one.
+
+An editor's builder takes a function of the viewer and the thing being edited, so the centring sits
+inside a lambda and the first thing after the bracket is the lambda's parameters. The guard read a
+centred title as an offender, which is the harmless half. The other half is what matters: it would
+have read an **uncentred** lambda title exactly the same way, so the day somebody quietened the false
+alarm by adding the file to a skip list, the guard would have stopped seeing the defect entirely in
+its new shape.
+
+The fix is to search the whole argument rather than its first characters, and the fix that makes it
+stay fixed is in the guard's own self-check: it now writes four fixtures rather than two, a centred
+and an uncentred one in each of the two shapes.
+
+The lesson is not about titles. **A guard written against one spelling is a guard with an expiry
+date, and nothing announces it.** Every guard here reads source text, so every one of them has this
+in it. What makes it survivable is the self-check beside each one: a guard whose reader is proved
+against both the good and the bad spelling says out loud, on the day a new shape arrives, that it has
+only ever seen the old one.

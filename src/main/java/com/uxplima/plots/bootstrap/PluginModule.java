@@ -58,6 +58,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotSales;
 import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
+import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
@@ -77,6 +78,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Announcements;
+import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
@@ -92,6 +94,7 @@ import com.uxplima.plots.adapter.outbound.ShopWords;
 import com.uxplima.plots.adapter.outbound.SignFile;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
+import com.uxplima.plots.adapter.outbound.contest.ContestSheet;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.network.AloneEstate;
 import com.uxplima.plots.adapter.outbound.network.ChannelEstate;
@@ -181,6 +184,8 @@ import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
 import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
+import com.uxplima.uxmlib.gui.anvil.AnvilInput;
+import com.uxplima.uxmlib.gui.input.TextInputInstaller;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
@@ -489,6 +494,14 @@ final class PluginModule {
 
     private @Nullable ShopMenu shopWindow;
 
+    /** The in game contest editor, held so the command that opens it can reach it once it exists. */
+    private @Nullable ContestEditor contestEditor;
+
+    /** The anvil the text prompts borrow, and what takes the input seam's listeners back down. */
+    private @Nullable AnvilInput anvil;
+
+    private @Nullable Runnable closeTextInput;
+
     /** The ground set aside for looking at a kept build, held so the doctor can say how much is usable. */
     private @Nullable ViewingPlots viewingPlots;
 
@@ -616,6 +629,34 @@ final class PluginModule {
      */
     private void sayOnce(String problem) {
         plugin.getSLF4JLogger().warn(problem);
+    }
+
+    /**
+     * The one way this plugin asks somebody to type a line.
+     *
+     * <p>Built on demand and once, because only the editor needs it. The seam reads
+     * {@code text-input.conf} for whether a prompt is an anvil, a chat line or a sign, so the operator
+     * decides that and not us, and a Bedrock player gets a native form instead of any of the three
+     * without anything here asking which they are.
+     *
+     * <p>Its two listeners come down in {@link #shutdown}. A reload that left them would handle every
+     * chat line twice.
+     */
+    private com.uxplima.uxmlib.menu.property.CatalogTextPrompt textInput(CatalogueWords words, Scheduler scheduler) {
+        AnvilInput anvils = new AnvilInput(plugin);
+        anvils.install();
+        this.anvil = anvils;
+        TextInputInstaller.Installed installed = TextInputInstaller.install(
+                plugin,
+                plugin.getDataFolder().toPath(),
+                anvils,
+                words,
+                scheduler,
+                Log.of(plugin.getLogger()),
+                BedrockDetector.forServer(plugin.getServer()),
+                BedrockScreen.forServer(plugin.getServer()));
+        this.closeTextInput = installed.uninstall();
+        return installed.textInput()::prompt;
     }
 
     /**
@@ -886,12 +927,11 @@ final class PluginModule {
             Scheduler scheduler, Messages messages, PlotRepository repository, PlayerDirectory directory) {
         Guis.install(plugin, scheduler);
         MenuBindings bindings = new MenuBindings();
+        // One resolver for every window of this plugin, the file drawn ones and the editor alike. Two
+        // would be two answers to the same key, and the one nobody reads is the one that drifts.
+        CatalogueWords words = new CatalogueWords(messages, styler());
         MenuRenderer renderer = new MenuRenderer(
-                new ItemRenderer(
-                        new CatalogueWords(messages, styler()),
-                        () -> styler().theme(),
-                        bindings.placeholders(),
-                        IconProviders.defaults()),
+                new ItemRenderer(words, () -> styler().theme(), bindings.placeholders(), IconProviders.defaults()),
                 bindings.conditions());
         Menus engine = new Menus(
                 renderer,
@@ -969,6 +1009,15 @@ final class PluginModule {
                 new SetPersonality(repository, this::mayUse),
                 messages,
                 scheduler);
+        this.contestEditor = new ContestEditor(
+                engine,
+                words,
+                contests,
+                new ContestSheet(plugin.getDataFolder().toPath().resolve(ContestFiles.FOLDER), this::sayOnce),
+                new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),
+                textInput(words, scheduler),
+                messages,
+                scheduler);
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1013,6 +1062,19 @@ final class PluginModule {
         HallOfFameMenu open = hall;
         if (open != null) {
             open.open(player);
+        }
+    }
+
+    /**
+     * Open the contest editor, once the windows exist.
+     *
+     * <p>The same seam as {@link #openHall}: the editor is built with the menus and the command that
+     * opens it is registered before them, and nobody can type a command in between.
+     */
+    private void openContestEditor(org.bukkit.entity.Player player, String contest) {
+        ContestEditor open = contestEditor;
+        if (open != null) {
+            open.open(player, contest);
         }
     }
 
@@ -1936,6 +1998,15 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        contestEditor = null;
+        if (closeTextInput != null) {
+            closeTextInput.run();
+            closeTextInput = null;
+        }
+        if (anvil != null) {
+            anvil.uninstall();
+            anvil = null;
+        }
         if (hereIAm != null) {
             hereIAm.cancel();
             hereIAm = null;
@@ -2124,7 +2195,8 @@ final class PluginModule {
                                     () -> settings.current().votePaid(),
                                     () -> settings.current().voteCapped()),
                             this::openHall,
-                            Objects.requireNonNull(travel, "travel")),
+                            Objects.requireNonNull(travel, "travel"),
+                            this::openContestEditor),
                     resolvers,
                     scheduler);
         }
@@ -2284,6 +2356,10 @@ final class PluginModule {
         // has to guess the grammar of.
         for (String contest : ClasspathFiles.list(getClass().getClassLoader(), ContestFiles.FOLDER)) {
             saveIfAbsent(dataFolder, ContestFiles.FOLDER + "/" + contest);
+        }
+        // The editor layouts. One file per editor, so an operator moves a button without us.
+        for (String editor : ClasspathFiles.list(getClass().getClassLoader(), EditorLayouts.FOLDER)) {
+            saveIfAbsent(dataFolder, EditorLayouts.FOLDER + "/" + editor);
         }
         // The language files are discovered in the jar rather than named in a list here. A plugin gains a
         // language by gaining a file, and a list is the one place that gets forgotten when it does.

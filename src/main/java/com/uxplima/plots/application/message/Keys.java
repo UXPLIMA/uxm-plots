@@ -428,6 +428,40 @@ public enum Keys implements MessageKey {
             "contest.info.judging",
             "<muted>judged<body>  <value><public><body>% by everybody, <value><jury><body>% by a jury"),
 
+    // The in game contest editor. Every line here is a button in a window, so it is a label or a value
+    // and never a sentence. The value line names its value <shown> rather than <value>, because <value>
+    // is a colour role of theme.conf and the style pass eats a role when the catalogue loads, long
+    // before any value exists.
+    CONTEST_EDITOR_TITLE("contest.editor.title", "<contest>"),
+    CONTEST_EDITOR_VALUE("contest.editor.value", "<muted>now<body>  <value><shown>"),
+    CONTEST_EDITOR_BACK("contest.editor.back", "<body>Close"),
+    CONTEST_EDITOR_DELETE("contest.editor.delete", "<bad>Delete this contest"),
+    CONTEST_EDITOR_DELETE_CONFIRM("contest.editor.delete-confirm", "<bad>Delete this contest?"),
+    CONTEST_EDITOR_DELETED(
+            "contest.editor.deleted",
+            "<tag:'PLOTS'> <body><value><contest><body> is gone. What it paid out is still kept."),
+    CONTEST_EDITOR_NOT_WRITTEN(
+            "contest.editor.not-written",
+            "<etag:'ERROR'> <body><value><contest><body> could not be written. The console holds the reason."),
+    CONTEST_EDITOR_NAME("contest.editor.name", "<body>Name"),
+    CONTEST_EDITOR_NAME_PROMPT("contest.editor.name-prompt", "<body>Type the name a player reads."),
+    CONTEST_EDITOR_THEME("contest.editor.theme", "<body>Theme"),
+    CONTEST_EDITOR_THEME_PROMPT("contest.editor.theme-prompt", "<body>Type what they are building."),
+    CONTEST_EDITOR_DESCRIPTION("contest.editor.description", "<body>Description"),
+    CONTEST_EDITOR_DESCRIPTION_PROMPT("contest.editor.description-prompt", "<body>Type the longer words."),
+    CONTEST_EDITOR_HIDE_THEME("contest.editor.hide-theme", "<body>Keep the theme back until building opens"),
+    CONTEST_EDITOR_HIDE_BUILDER("contest.editor.hide-builder", "<body>Judge without the builder's name"),
+    CONTEST_EDITOR_ENTRY_MODE("contest.editor.entry-mode", "<body>What an entrant enters with"),
+    CONTEST_EDITOR_ENTRY_MODE_VALUE("contest.editor.entry-mode-value", "<mode>"),
+    CONTEST_EDITOR_CAPACITY("contest.editor.capacity", "<body>How many may enter"),
+    CONTEST_EDITOR_BUILDING("contest.editor.building", "<body>Hours of building"),
+    CONTEST_EDITOR_LOCKED("contest.editor.locked", "<body>Hours locked before judging"),
+    CONTEST_EDITOR_JUDGING("contest.editor.judging", "<body>Hours of judging"),
+    CONTEST_EDITOR_REPEAT("contest.editor.repeat", "<body>How often it comes round"),
+    CONTEST_EDITOR_REPEAT_VALUE("contest.editor.repeat-value", "<repeat>"),
+    CONTEST_EDITOR_YES("contest.editor.yes", "yes"),
+    CONTEST_EDITOR_NO("contest.editor.no", "no"),
+
     PLOT_SESSION_RUNNING(
             "plot.session.running",
             "<tag:'PLOTS'> <body>Open for <value><left><body> more minutes, with <value><guests><body>" + " building."),

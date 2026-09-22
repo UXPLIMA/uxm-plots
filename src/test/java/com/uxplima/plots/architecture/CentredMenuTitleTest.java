@@ -69,6 +69,22 @@ final class CentredMenuTitleTest {
         assertThat(rawTitles(centred))
                 .describedAs("a title that is centred is not an offender")
                 .isEmpty();
+
+        // The editor's shape: a title is a function of the viewer, so the helper is inside a lambda and
+        // never the first thing after the bracket. Both spellings have to be read the same way.
+        Path rawLambda = Files.writeString(
+                folder.resolve("RawLambda.java"), ".title((viewer, thing) -> words.of(viewer, MenuKeys.TITLE));");
+        Path centredLambda = Files.writeString(
+                folder.resolve("CentredLambda.java"),
+                ".title((viewer, thing) -> MenuTitles.centre(words.of(viewer, MenuKeys.TITLE)));");
+
+        assertThat(rawTitles(rawLambda))
+                .describedAs("a title built in a lambda and never centred is the same defect written"
+                        + " another way, and the guard was blind to it until an editor was written")
+                .isNotEmpty();
+        assertThat(rawTitles(centredLambda))
+                .describedAs("and one that is centred inside its lambda is not an offender")
+                .isEmpty();
     }
 
     private static List<String> rawTitles(Path file) throws IOException {
@@ -79,11 +95,41 @@ final class CentredMenuTitleTest {
             if (isAccessor(text, call.end()) || isScreenTitle(text, call.start()) || isEmbedTitle(text, call.start())) {
                 continue;
             }
-            if (!text.startsWith(CENTRE, call.end())) {
+            if (!argumentOf(text, call.start()).contains(CENTRE)) {
                 offenders.add(file.getFileName() + ", line " + lineOf(text, call.start()));
             }
         }
         return offenders;
+    }
+
+    /**
+     * Everything between a {@code .title(} and the bracket that closes it.
+     *
+     * <p>The centring used to have to be the first thing after the bracket, and that was true for as long
+     * as every window of ours was a spec handed a finished component. An editor is not: its builder takes
+     * a function of the viewer and the thing being edited, so the centring is inside a lambda and the
+     * first thing after the bracket is the lambda's own parameters. The guard read that as a title nobody
+     * centred, which it was not, and would have read an uncentred one the same way.
+     *
+     * <p>So the whole argument is searched rather than its first characters. A title that names the
+     * helper anywhere inside its own brackets is centred; one that does not is not, whatever shape it is
+     * written in.
+     */
+    private static String argumentOf(String text, int dot) {
+        int open = text.indexOf('(', dot);
+        int depth = 0;
+        for (int index = open; index < text.length(); index++) {
+            char character = text.charAt(index);
+            if (character == '(') {
+                depth++;
+            } else if (character == ')') {
+                depth--;
+                if (depth == 0) {
+                    return text.substring(open + 1, index);
+                }
+            }
+        }
+        return text.substring(open);
     }
 
     /** Whether the call reads a title rather than sets one, as {@code feedback.title()} does. */

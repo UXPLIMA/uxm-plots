@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import org.bukkit.entity.Player;
@@ -62,6 +63,7 @@ public final class ContestCommand {
     private final HandOutAPlot handing;
     private final Consumer<Player> hall;
     private final PlotTravel travel;
+    private final BiConsumer<Player, String> editor;
 
     public ContestCommand(
             ContestFiles contests,
@@ -75,7 +77,8 @@ public final class ContestCommand {
             HandOutAPlot handing,
             VotePayouts payouts,
             Consumer<Player> hall,
-            PlotTravel travel) {
+            PlotTravel travel,
+            BiConsumer<Player, String> editor) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -88,6 +91,7 @@ public final class ContestCommand {
         this.payouts = Objects.requireNonNull(payouts, "payouts");
         this.hall = Objects.requireNonNull(hall, "hall");
         this.travel = Objects.requireNonNull(travel, "travel");
+        this.editor = Objects.requireNonNull(editor, "editor");
     }
 
     /**
@@ -184,6 +188,21 @@ public final class ContestCommand {
     @PlayerOnly
     public void hall(Sender sender) {
         hall.accept(sender.player().orElseThrow());
+    }
+
+    /**
+     * Build the contest in game.
+     *
+     * <p>The window edits the contest's own file and nothing else, so an operator who writes contests in a
+     * text editor and an operator who clicks them together are editing the same thing. What they cannot
+     * reach here is what belongs in a file and not in a chest: the reward ladder, the jury and the pool of
+     * fresh plots are lists of lists, and a row of buttons is a worse way to write one than the file is.
+     */
+    @Subcommand("edit")
+    @Permission("uxmplots.contest.edit")
+    @PlayerOnly
+    public void edit(Sender sender, @Arg("contest") String id) {
+        editor.accept(sender.player().orElseThrow(), id);
     }
 
     /**
