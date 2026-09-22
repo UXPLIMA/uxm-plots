@@ -105,6 +105,39 @@ final class CrashItemListenerTest {
     }
 
     @Test
+    @DisplayName("an item put into a frame or onto a stand is taken before it goes on show")
+    void anEntityIsADoor() {
+        ItemStack held = unbreakable();
+        player.getInventory().setItemInMainHand(held);
+        org.bukkit.event.player.PlayerInteractEntityEvent event =
+                org.mockito.Mockito.mock(org.bukkit.event.player.PlayerInteractEntityEvent.class);
+        org.mockito.Mockito.when(event.getPlayer()).thenReturn(player);
+        org.mockito.Mockito.when(event.getHand()).thenReturn(org.bukkit.inventory.EquipmentSlot.HAND);
+
+        listener.onUseOn(event);
+
+        org.mockito.Mockito.verify(event).setCancelled(true);
+        assertThat(player.getInventory().getItemInMainHand().getAmount())
+                .describedAs("the use door saw blocks and air, and a frame on a wall is neither")
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("an ordinary item goes into a frame as it always did")
+    void anOrdinaryItemGoesOnShow() {
+        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 3));
+        org.bukkit.event.player.PlayerInteractEntityEvent event =
+                org.mockito.Mockito.mock(org.bukkit.event.player.PlayerInteractEntityEvent.class);
+        org.mockito.Mockito.when(event.getPlayer()).thenReturn(player);
+        org.mockito.Mockito.when(event.getHand()).thenReturn(org.bukkit.inventory.EquipmentSlot.HAND);
+
+        listener.onUseOn(event);
+
+        org.mockito.Mockito.verify(event, org.mockito.Mockito.never()).setCancelled(true);
+        assertThat(player.getInventory().getItemInMainHand().getAmount()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("an ordinary item is left alone at both doors")
     void ordinaryItemsPass() {
         ItemStack stone = new ItemStack(Material.STONE, 12);

@@ -29,7 +29,8 @@ import org.slf4j.Logger;
 /**
  * Stopping the items that take a server down before they reach anybody.
  *
- * <p>Four doors: putting one down, using one, moving one in an inventory, and dropping one. That is not
+ * <p>Five doors: putting one down, using one on a block or on an entity, moving one in an inventory, and
+ * dropping one. That is not
  * every door there is and it is not meant to be. It is where an item stops being in somebody's hand and
  * starts being something everybody else has to render, which is where the damage happens.
  *
@@ -106,6 +107,20 @@ public final class CrashItemListener implements Listener {
         // The item arriving, which in the creative inventory is one the client wrote itself.
         ItemStack arriving = event.getCursor();
         if (!arriving.getType().isAir() && take(clicking, arriving)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Using one on an entity, which is how an item goes into a frame or onto a stand.
+     *
+     * <p>A frame and a stand are where an item is put on show, drawn for everybody who walks past, and the use
+     * door only saw blocks and air: a crash book hung on a wall was never looked at.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onUseOn(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        ItemStack held = event.getPlayer().getInventory().getItem(event.getHand());
+        if (!held.getType().isAir() && take(event.getPlayer(), held)) {
             event.setCancelled(true);
         }
     }
