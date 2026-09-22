@@ -5,9 +5,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.block.Biome;
 
+import com.uxplima.plots.adapter.outbound.world.Biomes;
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.work.BlockPlan;
@@ -19,6 +22,7 @@ import com.uxplima.plots.domain.work.WallPlan;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.Surface;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -35,9 +39,13 @@ public final class PlotOperations {
     private final Server server;
     private final PlotWorkQueue queue;
 
-    public PlotOperations(Server server, PlotWorkQueue queue) {
+    /** Only the biome verb needs it, to send the plot's chunks again from the regions that own them. */
+    private final Scheduler scheduler;
+
+    public PlotOperations(Server server, PlotWorkQueue queue, Scheduler scheduler) {
         this.server = Objects.requireNonNull(server, "server");
         this.queue = Objects.requireNonNull(queue, "queue");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
     }
 
     /**
@@ -224,6 +232,54 @@ public final class PlotOperations {
             case BORDER -> new WallPlan(bounds, ground, List.of(), pattern, tile);
             case GROUND -> new GroundPlan(bounds, world.layers().bottomY(), ground, pattern, tile);
         };
+    }
+
+    /**
+     * Put one biome on a whole plot.
+     *
+     * <p>Not a plan, because a biome is not what a position is made of. It goes through the same queue all
+     * the same: it is the same walk over the same plot on the same regions, and a verb that ran outside the
+     * queue would be a verb that could run while a reset was halfway through the same ground.
+     *
+     * <p>The chunks are refreshed when it finishes, or everybody standing there keeps seeing the old colour
+     * until they log out. A biome change nobody can see is the same as no biome change.
+     *
+     * @return empty when the world has gone, or when the server has no biome by that name
+     */
+    public Optional<Integer> setBiome(
+            PlotId plot, PlotWorldSpec world, String biome, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        Optional<Biome> wanted = Biomes.named(biome);
+        if (wanted.isEmpty()) {
+            return Optional.empty();
+        }
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        PlotBounds bounds = boundsOf(plot, world);
+        return Optional.of(queue.submit(
+                plot, in, bounds, new SetBiome(bounds, world.layers().topY(), wanted.get()), done -> {
+                    showTheNewColour(in, bounds);
+                    whenDone.accept(done);
+                }));
+    }
+
+    /**
+     * Send the plot's chunks again, so the colour changes for whoever is standing on it.
+     *
+     * <p>Each chunk from the region that owns it, and never from here. This runs on whichever region
+     * finished the last batch of the walk, and reaching into a chunk another thread owns is the one thing
+     * Folia does not forgive.
+     */
+    private void showTheNewColour(World in, PlotBounds bounds) {
+        for (int chunkX = bounds.minX() >> 4; chunkX <= bounds.maxX() >> 4; chunkX++) {
+            for (int chunkZ = bounds.minZ() >> 4; chunkZ <= bounds.maxZ() >> 4; chunkZ++) {
+                int thisX = chunkX;
+                int thisZ = chunkZ;
+                Location corner = new Location(in, (thisX << 4) + 8, 0, (thisZ << 4) + 8);
+                scheduler.region(corner, () -> in.refreshChunk(thisX, thisZ));
+            }
+        }
     }
 
     /**

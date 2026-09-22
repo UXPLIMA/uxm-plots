@@ -1002,6 +1002,11 @@ final class PluginModule {
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 messages,
                                 scheduler),
+                        new com.uxplima.plots.adapter.inbound.PlotBiomes(
+                                built,
+                                Objects.requireNonNull(owning, "the shop is built with the stores"),
+                                messages,
+                                scheduler),
                         new PlotSlots(
                                 new BuyASlot(
                                         Objects.requireNonNull(slots, "the slots are built with the stores"),
@@ -1601,7 +1606,7 @@ final class PluginModule {
         PlotWorkQueue queue =
                 new PlotWorkQueue(scheduler, () -> settings.current().work().blocksPerBatch(), plugin.getSLF4JLogger());
         this.workQueue = queue;
-        PlotOperations made = new PlotOperations(plugin.getServer(), queue);
+        PlotOperations made = new PlotOperations(plugin.getServer(), queue, scheduler);
         this.operations = made;
         return made;
     }

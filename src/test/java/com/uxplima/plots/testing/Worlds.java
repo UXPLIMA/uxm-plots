@@ -72,7 +72,8 @@ public final class Worlds {
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
                 true,
-                java.util.Map.of());
+                java.util.Map.of(),
+                java.util.List.of());
     }
 
     /** A world that offers patterns, which is the one thing a surface test needs it to have. */
@@ -94,7 +95,8 @@ public final class Worlds {
                 plain.gameMode(),
                 plain.pregen(),
                 plain.guardEdits(),
-                patterns);
+                patterns,
+                plain.biomes());
     }
 
     /** A world that puts everybody who walks in into a game mode. */
@@ -116,7 +118,8 @@ public final class Worlds {
                 new ForcedGameMode(mode, List.of(), List.of()),
                 PregenPlan.OFF,
                 true,
-                java.util.Map.of());
+                java.util.Map.of(),
+                java.util.List.of());
     }
 
     /** A world that generates ahead of its players. */
@@ -138,7 +141,8 @@ public final class Worlds {
                 plain.gameMode(),
                 plan,
                 plain.guardEdits(),
-                java.util.Map.of());
+                java.util.Map.of(),
+                java.util.List.of());
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -169,6 +173,7 @@ public final class Worlds {
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
                 true,
-                java.util.Map.of());
+                java.util.Map.of(),
+                java.util.List.of());
     }
 }

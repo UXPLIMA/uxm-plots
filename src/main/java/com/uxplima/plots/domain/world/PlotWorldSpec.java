@@ -57,7 +57,8 @@ public record PlotWorldSpec(
         ForcedGameMode gameMode,
         PregenPlan pregen,
         boolean guardEdits,
-        Map<Surface, List<BlockPattern>> patterns) {
+        Map<Surface, List<BlockPattern>> patterns,
+        List<BiomeChoice> biomes) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -80,6 +81,8 @@ public record PlotWorldSpec(
         Objects.requireNonNull(pregen, "pregen");
         Objects.requireNonNull(patterns, "patterns");
         patterns = Map.copyOf(patterns);
+        Objects.requireNonNull(biomes, "biomes");
+        biomes = List.copyOf(biomes);
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
@@ -159,7 +162,8 @@ public record PlotWorldSpec(
                 gameMode,
                 pregen,
                 guardEdits,
-                patterns);
+                patterns,
+                biomes);
     }
 
     /**
@@ -184,6 +188,22 @@ public record PlotWorldSpec(
         for (BlockPattern pattern : patternsFor(surface)) {
             if (pattern.id().equalsIgnoreCase(id.trim())) {
                 return java.util.Optional.of(pattern);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * The biome an owner asked for, when this world offers one by that name.
+     *
+     * <p>Matched without case, because a player types what they read. A world that offers none hands back
+     * nothing for every name, which is what a world whose operator has written no catalogue does.
+     */
+    public java.util.Optional<BiomeChoice> biomeChoice(String id) {
+        Objects.requireNonNull(id, "id");
+        for (BiomeChoice choice : biomes) {
+            if (choice.id().equalsIgnoreCase(id.trim())) {
+                return java.util.Optional.of(choice);
             }
         }
         return java.util.Optional.empty();

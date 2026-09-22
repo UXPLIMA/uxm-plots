@@ -17,6 +17,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
+import com.uxplima.plots.adapter.inbound.PlotBiomes;
 import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
@@ -215,6 +216,7 @@ public final class PlotCommand {
             PlotMerges merges,
             PlotTemplates templates,
             PlotSurfaces surfaces,
+            PlotBiomes biomes,
             PlotSlots slots,
             PlotShowcase showcase,
             java.util.function.Consumer<Player> boardWindow,
@@ -224,6 +226,7 @@ public final class PlotCommand {
         public Wiring {
             Objects.requireNonNull(showcase, "showcase");
             Objects.requireNonNull(surfaces, "surfaces");
+            Objects.requireNonNull(biomes, "biomes");
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
@@ -930,6 +933,27 @@ public final class PlotCommand {
     @PlayerOnly
     public void ground(Sender sender, @Arg("pattern") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.GROUND, named));
+    }
+
+    /**
+     * Put one of the world's biomes on the plot you are standing on.
+     *
+     * <p>Its own verb and not a fifth face, because a biome is not a pattern: a plot has exactly one, and
+     * it writes no block at all. Nothing is photographed, because there is nothing to lose.
+     */
+    @Subcommand("biome")
+    @Permission("uxmplots.biome")
+    @PlayerOnly
+    public void biome(Sender sender, @Arg("biome") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.biomes().set(player, id, world, named));
+    }
+
+    /** Read what biomes this world offers and which of them are yours. */
+    @Subcommand("biome list")
+    @Permission("uxmplots.biome")
+    @PlayerOnly
+    public void biomeList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.biomes().list(player, world));
     }
 
     /** Read what grounds this world offers and which of them are yours. */

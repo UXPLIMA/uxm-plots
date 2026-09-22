@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.world.BiomeChoice;
 import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.ForcedGameMode;
@@ -176,13 +177,38 @@ public final class PlotWorldFiles implements PlotWorlds {
                     // then lets one command write over all of them is a world whose protection is
                     // decoration, and an operator who wants that has to say so.
                     root.node("guard-edits").getBoolean(true),
-                    patterns(root, fileName)));
+                    patterns(root, fileName),
+                    biomes(root, fileName)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
             problems.accept(fileName + " describes no world we can generate: " + wrong.getMessage());
         }
         return Optional.empty();
+    }
+
+    /**
+     * The biomes this world offers, in the order the operator wrote them.
+     *
+     * <p>A catalogue and not a free field. Every biome the server has is one somebody would type, and most
+     * of them have no business on a creative plot. An entry naming no biome is dropped with a line rather
+     * than stopping the world from loading.
+     */
+    private List<BiomeChoice> biomes(ConfigurationNode root, String fileName) {
+        List<BiomeChoice> offered = new ArrayList<>();
+        for (Map.Entry<Object, ? extends ConfigurationNode> named :
+                root.node("biomes").childrenMap().entrySet()) {
+            String biome = named.getValue().node("biome").getString("");
+            if (biome.isBlank()) {
+                problems.accept(fileName + " offers a biome called '" + named.getKey() + "' that names no biome");
+                continue;
+            }
+            offered.add(new BiomeChoice(
+                    String.valueOf(named.getKey()),
+                    biome,
+                    named.getValue().node("permission").getString("")));
+        }
+        return offered;
     }
 
     /**

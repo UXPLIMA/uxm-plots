@@ -87,6 +87,19 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    PLOT_BIOME_UNKNOWN(
+            "plot.biome.unknown",
+            "<etag:'ERROR'> <body>This world has no biome called <value><biome><body>. Try <value>/plot biome list<body>."),
+    PLOT_BIOME_LOCKED("plot.biome.locked", "<etag:'ERROR'> <body><value><biome><body> is not one you may set yet."),
+    PLOT_BIOME_NOT_ON_THIS_SERVER(
+            "plot.biome.not-on-this-server",
+            "<etag:'ERROR'> <body>This server does not have the biome behind <value><biome><body>. Tell your staff."),
+    PLOT_BIOME_SETTING("plot.biome.setting", "<tag:'PLOTS'> <body>Setting the biome to <value><biome><body>."),
+    PLOT_BIOME_DONE("plot.biome.done", "<tag:'PLOTS'> <body>The biome is set. <muted><changed> columns changed."),
+    PLOT_BIOME_NONE("plot.biome.none", "<tag:'PLOTS'> <body>This world offers no biomes of its own."),
+    PLOT_BIOME_ROW("plot.biome.row", "<body>- <value><biome>"),
+    PLOT_BIOME_ROW_LOCKED("plot.biome.row-locked", "<muted>- <biome> (not yours yet)"),
+
     PLOT_GROUND_UNKNOWN(
             "plot.ground.unknown",
             "<etag:'ERROR'> <body>This world has no ground called <value><pattern><body>. Try <value>/plot ground list<body>."),

@@ -3,13 +3,9 @@ package com.uxplima.plots.adapter.outbound.world;
 import java.util.List;
 import java.util.Objects;
 
-import org.bukkit.NamespacedKey;
 import org.bukkit.block.Biome;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.WorldInfo;
-
-import io.papermc.paper.registry.RegistryAccess;
-import io.papermc.paper.registry.RegistryKey;
 
 /**
  * One biome, everywhere in a plot world.
@@ -37,15 +33,8 @@ public final class SingleBiomeProvider extends BiomeProvider {
      */
     public static SingleBiomeProvider of(String name) {
         Objects.requireNonNull(name, "name");
-        NamespacedKey key = NamespacedKey.fromString(name.trim().toLowerCase(java.util.Locale.ROOT));
-        // Through the registry access rather than the Registry constant, which Paper deprecated: the
-        // constant reads a registry that is fixed at class load, and a biome can come from a data pack.
-        Biome found = key == null
-                ? null
-                : RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME).get(key);
-        if (found == null) {
-            throw new IllegalArgumentException("this server has no biome called \"" + name + "\"");
-        }
+        Biome found = Biomes.named(name)
+                .orElseThrow(() -> new IllegalArgumentException("this server has no biome called \"" + name + "\""));
         return new SingleBiomeProvider(found);
     }
 

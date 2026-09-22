@@ -64,6 +64,9 @@ permissions:
   uxmplots.flag:
     description: Read and change the flags on a plot of yours
     default: true
+  uxmplots.biome:
+    description: Put one of the world's biomes on a plot of yours
+    default: true
   uxmplots.ground:
     description: Fill what a plot of yours is made of under its floor
     default: true
