@@ -600,6 +600,9 @@ public enum Keys implements MessageKey {
     ADMIN_INACTIVE_RELEASE_FAILED(
             "admin.inactive.release-failed",
             "<etag:'ERROR'> <body><value><plot><body> was not released. The console has the reason."),
+    ADMIN_INACTIVE_CAME_BACK(
+            "admin.inactive.came-back",
+            "<tag:'PLOTS'> <body>The owner of <value><plot><body> has come back, so it was not released."),
     // The plot channel. A line is drawn for each listener in their own language rather than rendered
     // once, because a channel is a handful of people and the alternative is everybody reading the
     // plugin's own words in whichever language the console happens to be set to.

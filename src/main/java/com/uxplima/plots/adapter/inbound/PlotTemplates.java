@@ -118,7 +118,9 @@ public final class PlotTemplates {
             messages.send(asking, Keys.PLOT_TEMPLATE_APPLYING, Text.placeholder("name", name));
             // The picture first, and the blocks inside what runs when it is written. A template applied
             // beside a picture rather than after it is a build lost the first time a disk is full.
-            snapshots.takeQuietly(plot, world, () -> putDown(asking, plot, world, layout));
+            // Told when the picture fails too, or the owner waits on "applying" for a template never laid.
+            Runnable failed = () -> messages.send(asking, Keys.PLOT_TEMPLATE_FAILED);
+            snapshots.takeQuietly(plot, world, () -> putDown(asking, plot, world, layout), failed);
         });
     }
 
@@ -156,7 +158,8 @@ public final class PlotTemplates {
                 logger.warn("event=starter_missing world={} name={}", world.world(), name);
                 return;
             }
-            snapshots.takeQuietly(plot, world, () -> putDownQuietly(plot, world, layout));
+            // Nobody to tell: the console already has the line that says why the picture failed.
+            snapshots.takeQuietly(plot, world, () -> putDownQuietly(plot, world, layout), () -> {});
         });
     }
 

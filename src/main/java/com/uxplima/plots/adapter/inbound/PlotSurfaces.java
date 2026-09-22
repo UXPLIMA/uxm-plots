@@ -97,10 +97,13 @@ public final class PlotSurfaces {
      *
      * <p>A seam rather than the snapshot runner itself, because laying a pattern has nothing to do with
      * how a picture is written, and a face that knew would be one nobody can test without a folder.
+     *
+     * <p>{@code failed} runs when the picture was not written, because the owner has already been told the
+     * pattern is being laid and would otherwise wait for a floor that never comes.
      */
     @FunctionalInterface
     public interface Photograph {
-        void thenRun(PlotId plot, PlotWorldSpec world, Runnable then);
+        void thenRun(PlotId plot, PlotWorldSpec world, Runnable then, Runnable failed);
     }
 
     private final PlotOperations operations;
@@ -149,7 +152,11 @@ public final class PlotSurfaces {
             }
             messages.send(owner, words.laying(), Text.placeholder("pattern", pattern.id()));
             if (surface.canBuryABuild()) {
-                photograph.thenRun(plot, world, () -> write(owner, plot, world, surface, pattern, words));
+                photograph.thenRun(
+                        plot,
+                        world,
+                        () -> write(owner, plot, world, surface, pattern, words),
+                        () -> messages.send(owner, Keys.PLOT_SNAPSHOT_FAILED));
                 return;
             }
             write(owner, plot, world, surface, pattern, words);

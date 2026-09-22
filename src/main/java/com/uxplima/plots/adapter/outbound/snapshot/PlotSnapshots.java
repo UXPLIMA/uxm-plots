@@ -207,21 +207,25 @@ public final class PlotSnapshots {
      * where there is nobody to tell and where the picture has to be on disk before the blocks go.
      *
      * <p>{@code then} runs only when the picture was taken and written. A caller that carried on regardless
-     * would be a caller that deletes a build it failed to photograph.
+     * would be a caller that deletes a build it failed to photograph. {@code failed} runs instead when it
+     * was not, so a caller with somebody waiting can tell them: a member of staff who pressed release, or an
+     * owner told a template is on its way, used to hear nothing at all when the picture failed.
      */
-    public void takeQuietly(PlotId plot, PlotWorldSpec world, Runnable then) {
+    public void takeQuietly(PlotId plot, PlotWorldSpec world, Runnable then, Runnable failed) {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(then, "then");
-        operations.snapshot(plot, world, snapshot -> writeThen(plot, snapshot, then), outcome -> {
+        Objects.requireNonNull(failed, "failed");
+        operations.snapshot(plot, world, snapshot -> writeThen(plot, snapshot, then, failed), outcome -> {
             if (!outcome.finished()) {
                 logger.warn("event=snapshot_unfinished plot={} reason=quiet_take", plot);
+                failed.run();
             }
         });
     }
 
     /** The same write, with something to run once the file is on the disk. */
-    private void writeThen(PlotId plot, BlockSnapshot snapshot, Runnable then) {
+    private void writeThen(PlotId plot, BlockSnapshot snapshot, Runnable then, Runnable failed) {
         scheduler.async(() -> {
             try {
                 files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());
@@ -229,6 +233,7 @@ public final class PlotSnapshots {
             } catch (IOException unwritable) {
                 // Nothing runs. A build that could not be photographed is a build that is not taken back.
                 logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
+                failed.run();
             }
         });
     }

@@ -6,12 +6,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.expiry.Dormancy;
 import org.jspecify.annotations.NullMarked;
 
@@ -83,6 +85,28 @@ public final class InactivePlots {
      */
     public List<Dormant> expired() {
         return dormant(Dormancy.State.EXPIRED);
+    }
+
+    /**
+     * The plot as it stands now, when it is still marked: still claimed, and its owner still away.
+     *
+     * <p>Asked at the moment a plot is taken, and not only when the list was drawn. A member of staff works
+     * from a window drawn a minute ago and a release waits for its picture to be written, and in either gap
+     * the owner can log back in. A plot taken from somebody who has just come home is exactly what marking
+     * rather than taking exists to prevent.
+     */
+    public Optional<Dormant> stillExpired(PlotId id) {
+        Objects.requireNonNull(id, "id");
+        Dormancy current = rules.get();
+        if (!current.isOn()) {
+            return Optional.empty();
+        }
+        return plots.find(id).flatMap(plot -> {
+            Instant seen = lastSeen.apply(plot.owner());
+            return current.stateAt(seen, clock.instant()) == Dormancy.State.EXPIRED
+                    ? Optional.of(new Dormant(plot, Dormancy.State.EXPIRED, seen))
+                    : Optional.empty();
+        });
     }
 
     /** Every plot whose owner has been warned and has not come back. */

@@ -84,7 +84,7 @@ public final class PlotRelease {
             if (world.isEmpty()) {
                 continue;
             }
-            release(dormant, world.get(), outcome -> {});
+            release(dormant, world.get(), outcome -> {}, () -> {}, () -> {});
         }
     }
 
@@ -113,19 +113,18 @@ public final class PlotRelease {
         // The picture runs on the regions and the write on the async lane, so the reply comes from inside
         // the release rather than from here: a line saying it is done, sent before it is done, is a line
         // that lies on exactly the run where the picture could not be written.
-        release(dormant, world.get(), outcome -> {
-            if (outcome instanceof AbandonPlot.Outcome.Abandoned) {
-                messages.send(
+        String plot = dormant.plot().id().toString();
+        release(
+                dormant,
+                world.get(),
+                outcome -> messages.send(
                         staff,
-                        Keys.ADMIN_INACTIVE_RELEASED,
-                        Text.placeholder("plot", dormant.plot().id().toString()));
-                return;
-            }
-            messages.send(
-                    staff,
-                    Keys.ADMIN_INACTIVE_RELEASE_FAILED,
-                    Text.placeholder("plot", dormant.plot().id().toString()));
-        });
+                        outcome instanceof AbandonPlot.Outcome.Abandoned
+                                ? Keys.ADMIN_INACTIVE_RELEASED
+                                : Keys.ADMIN_INACTIVE_RELEASE_FAILED,
+                        Text.placeholder("plot", plot)),
+                () -> messages.send(staff, Keys.ADMIN_INACTIVE_CAME_BACK, Text.placeholder("plot", plot)),
+                () -> messages.send(staff, Keys.ADMIN_INACTIVE_RELEASE_FAILED, Text.placeholder("plot", plot)));
     }
 
     /**
@@ -134,25 +133,52 @@ public final class PlotRelease {
      * <p>The owner is read before the abandon rather than from the outcome, because the abandon is what
      * makes them a former owner and the line an operator reads has to name who it was.
      */
-    private void release(InactivePlots.Dormant dormant, PlotWorldSpec world, Consumer<AbandonPlot.Outcome> told) {
+    private void release(
+            InactivePlots.Dormant dormant,
+            PlotWorldSpec world,
+            Consumer<AbandonPlot.Outcome> told,
+            Runnable cameBack,
+            Runnable unphotographed) {
         UUID owner = dormant.plot().owner();
-        snapshots.takeQuietly(dormant.plot().id(), world, () -> {
-            AbandonPlot.Outcome outcome = abandon.run(owner, dormant.plot().id());
-            told.accept(outcome);
-            if (outcome instanceof AbandonPlot.Outcome.Abandoned) {
-                walls.released(dormant.plot().id());
-                logger.info(
-                        "event=plot_released plot={} owner={} last_seen={}",
-                        dormant.plot().id(),
-                        owner,
-                        dormant.lastSeen());
-                return;
-            }
-            logger.warn(
-                    "event=plot_release_refused plot={} owner={} because={}",
+        snapshots.takeQuietly(
+                dormant.plot().id(),
+                world,
+                () -> {
+                    // Asked again now, after the picture and just before the plot goes, because the list this
+                    // came from was drawn earlier. An owner who logged back in in between keeps their plot.
+                    if (inactive.stillExpired(dormant.plot().id())
+                            .filter(now -> now.plot().isOwner(owner))
+                            .isEmpty()) {
+                        logger.info(
+                                "event=plot_release_refused plot={} owner={} because=came_back",
+                                dormant.plot().id(),
+                                owner);
+                        cameBack.run();
+                        return;
+                    }
+                    AbandonPlot.Outcome outcome =
+                            abandon.run(owner, dormant.plot().id());
+                    told.accept(outcome);
+                    written(dormant, owner, outcome);
+                },
+                unphotographed);
+    }
+
+    /** Say in the console what came of taking it, and repaint the wall when it went. */
+    private void written(InactivePlots.Dormant dormant, UUID owner, AbandonPlot.Outcome outcome) {
+        if (outcome instanceof AbandonPlot.Outcome.Abandoned) {
+            walls.released(dormant.plot().id());
+            logger.info(
+                    "event=plot_released plot={} owner={} last_seen={}",
                     dormant.plot().id(),
                     owner,
-                    outcome.getClass().getSimpleName());
-        });
+                    dormant.lastSeen());
+            return;
+        }
+        logger.warn(
+                "event=plot_release_refused plot={} owner={} because={}",
+                dormant.plot().id(),
+                owner,
+                outcome.getClass().getSimpleName());
     }
 }
