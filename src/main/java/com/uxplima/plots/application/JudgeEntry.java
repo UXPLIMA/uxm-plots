@@ -14,6 +14,7 @@ import java.util.function.BiFunction;
 
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.application.port.ContestVoteRepository;
+import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.contest.ContestEntry;
@@ -99,6 +100,16 @@ public final class JudgeEntry {
     private final Clock clock;
 
     /**
+     * The plots, so a vote asks who builds on the one it is about and not only who entered it.
+     *
+     * <p>Requirement sixty says a contest vote has the everyday rating's defences, and the everyday rating
+     * refuses the owner and every trusted member of the plot. The vote asked only the entry's own team, so
+     * the owner's friend on the trust list scored the entry, and so did the owner of a plot a member of it
+     * had entered alone.
+     */
+    private final PlotRepository plots;
+
+    /**
      * @param isJudge whether this player is on the contest's jury, which needs a permission node and so
      *     cannot be answered here. Whether the contest has a jury at all is asked here, because that is
      *     the contest's own file
@@ -108,7 +119,9 @@ public final class JudgeEntry {
             ContestVoteRepository votes,
             Dwell dwell,
             BiFunction<UUID, ContestSpec, Boolean> isJudge,
-            Clock clock) {
+            Clock clock,
+            PlotRepository plots) {
+        this.plots = Objects.requireNonNull(plots, "plots");
         this.entries = Objects.requireNonNull(entries, "entries");
         this.votes = Objects.requireNonNull(votes, "votes");
         this.dwell = Objects.requireNonNull(dwell, "dwell");
@@ -139,7 +152,7 @@ public final class JudgeEntry {
         ContestEntry entry = held.get();
         // Before everything else about the vote. A builder judging their own entry is the failure that
         // makes every other defence pointless, so it is the first question and not the last.
-        if (entry.isBuiltBy(voter)) {
+        if (entry.isBuiltBy(voter) || buildsOn(voter, plot)) {
             return new Outcome.TheirOwn(entry);
         }
         // A judge on a contest with no jury share is a player. Their vote counts publicly rather than
@@ -197,11 +210,22 @@ public final class JudgeEntry {
         Objects.requireNonNull(contest, "contest");
         List<PlotId> judged = votes.judgedBy(contest.id(), voter);
         for (ContestEntry entry : entries.of(contest.id())) {
-            if (!entry.isBuiltBy(voter) && !judged.contains(entry.plot())) {
+            if (!entry.isBuiltBy(voter) && !buildsOn(voter, entry.plot()) && !judged.contains(entry.plot())) {
                 return Optional.of(entry);
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether this voter owns the plot or is trusted on it, whatever the entry's team says.
+     *
+     * <p>Ground a contest handed out is claimed by nobody, so there it is the team alone that answers.
+     */
+    private boolean buildsOn(UUID voter, PlotId plot) {
+        return plots.find(plot)
+                .map(held -> held.isOwner(voter) || held.isMember(voter))
+                .orElse(false);
     }
 
     /** Every entry of a contest with what it scores, best first, which is what a result reads. */

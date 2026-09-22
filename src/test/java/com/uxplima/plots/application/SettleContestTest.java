@@ -85,8 +85,13 @@ final class SettleContestTest {
         }
     };
 
-    private final JudgeEntry judging =
-            new JudgeEntry(entries, votes, (player, where) -> Duration.ofHours(1), (player, contest) -> false, clock);
+    private final JudgeEntry judging = new JudgeEntry(
+            entries,
+            votes,
+            (player, where) -> Duration.ofHours(1),
+            (player, contest) -> false,
+            clock,
+            new FakePlotRepository());
 
     private final SettleContest settling = new SettleContest(judging, results, clock);
 

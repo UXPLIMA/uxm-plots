@@ -57,6 +57,7 @@ final class JudgeEntryTest {
 
     private final FakeContestEntryRepository entries = new FakeContestEntryRepository();
     private final FakeContestVoteRepository votes = new FakeContestVoteRepository();
+    private final FakePlotRepository plots = new FakePlotRepository();
     private final Map<UUID, Duration> stood = new HashMap<>();
 
     private Instant now = JUDGING;
@@ -82,7 +83,8 @@ final class JudgeEntryTest {
                 public Instant instant() {
                     return now;
                 }
-            });
+            },
+            plots);
 
     @Nested
     @DisplayName("the defences")
@@ -97,6 +99,25 @@ final class JudgeEntryTest {
             assertThat(judging.judge(builder, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);
             assertThat(judging.judge(mate, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);
             assertThat(votes.on("build-off", plot)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("refuse the plot's owner and everybody trusted on it, as the everyday rating does")
+        void refuseWhoeverBuildsThere() {
+            // Requirement sixty: the same defences as the everyday rating, which refuses the owner and every
+            // trusted member. A member entered the owner's plot alone, and the owner and a friend on the trust
+            // list were both free to score it.
+            UUID owner = UUID.randomUUID();
+            plots.given(com.uxplima.plots.domain.Plot.claimedBy(plot, owner, OPENS)
+                    .withMember(visitor, Set.of(com.uxplima.plots.domain.TrustGrade.INTERACT)));
+            entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
+
+            assertThat(judging.judge(owner, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);
+            assertThat(judging.judge(visitor, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);
+            assertThat(votes.on("build-off", plot)).isEmpty();
+            assertThat(judging.nextToJudge(owner, contest()))
+                    .describedAs("and the tour does not send them there either")
+                    .isEmpty();
         }
 
         @Test

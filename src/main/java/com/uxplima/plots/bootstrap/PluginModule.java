@@ -1945,7 +1945,7 @@ final class PluginModule {
      *
      * <p>The scorecard is built with the windows and the stores it needs are opened after them, so a
      * window that took the use case as a value would take null. Built per call, which costs nothing: it
-     * holds two stores, a clock and two lambdas and decides everything from its arguments.
+     * holds three stores, a clock and two lambdas and decides everything from its arguments.
      */
     private com.uxplima.plots.application.JudgeEntry judgingNow() {
         return new com.uxplima.plots.application.JudgeEntry(
@@ -1954,7 +1954,8 @@ final class PluginModule {
                 (player, plot) -> Duration.ofSeconds(
                         Objects.requireNonNull(presence, "presence").secondsIn(player, plot)),
                 this::isAJudge,
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"));
     }
 
     /** Put the card for one build in front of somebody, when the windows are up. */
@@ -2546,7 +2547,8 @@ final class PluginModule {
                                 Objects.requireNonNull(votes, "votes"),
                                 (player, plot) -> Duration.ofSeconds(standing.secondsIn(player, plot)),
                                 this::isAJudge,
-                                Clock.systemUTC()),
+                                Clock.systemUTC(),
+                                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores")),
                         Objects.requireNonNull(results, "results"),
                         Clock.systemUTC()),
                 contests,
@@ -3207,7 +3209,8 @@ final class PluginModule {
                                             java.time.Duration.ofSeconds(Objects.requireNonNull(presence, "presence")
                                                     .secondsIn(player, plot)),
                                     this::isAJudge,
-                                    Clock.systemUTC()),
+                                    Clock.systemUTC(),
+                                    Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores")),
                             new HandOutAPlot(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
                             new VotePayouts(
                                     new VoteRewards(
