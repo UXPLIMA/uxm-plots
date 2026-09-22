@@ -33,6 +33,10 @@ final class EveryFailedPaymentIsWrittenDownTest {
 
     private static final String CALL = ".pay(";
 
+    /** One arm of a switch over an answer that means money is owed and held nowhere. */
+    private static final java.util.regex.Pattern STUCK_ARM =
+            java.util.regex.Pattern.compile("case\\s+[\\w.]+\\.Stuck\\s+\\w+\\s*->");
+
     private static final java.util.regex.Pattern WRITES =
             java.util.regex.Pattern.compile("logger\\.warn\\(\\s*\"event=");
 
@@ -63,6 +67,45 @@ final class EveryFailedPaymentIsWrittenDownTest {
         assertThat(silent)
                 .describedAs("a payment whose failure reaches nobody who can repay it by hand. Write a line with"
                         + " the player, the amount and the reason in its answer")
+                .isEmpty();
+    }
+
+    /**
+     * A use case that could not put money back says so as its own answer, and the answer is written down.
+     *
+     * <p>The tip moves money through a port rather than through a payment call, so the case above never
+     * sees it. It answered put back whatever the refund said, on the word that the wallet reported a second
+     * failure, and the wallet reports nothing. It answers stuck now, and whoever says that answer to the
+     * player writes the line.
+     */
+    @Test
+    @DisplayName("every answer that says money is stuck writes a line where it is said")
+    void everyStuckAnswerIsWritten() throws IOException {
+        List<String> silent = new ArrayList<>();
+        int seen = 0;
+        try (Stream<Path> files = Files.walk(INBOUND)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String code = Files.readString(file, StandardCharsets.UTF_8)
+                        .replaceAll("(?s)/\\*.*?\\*/", "")
+                        .replaceAll("//[^\\n]*", "");
+                java.util.regex.Matcher arm = STUCK_ARM.matcher(code);
+                while (arm.find()) {
+                    seen++;
+                    int next = code.indexOf("case ", arm.end());
+                    String body = code.substring(arm.end(), next < 0 ? code.length() : next);
+                    if (!writes(body)) {
+                        silent.add(file.getFileName() + " line " + lineOf(code, arm.start()));
+                    }
+                }
+            }
+        }
+
+        assertThat(seen)
+                .describedAs("no stuck answer is said anywhere, which is a scan that stopped matching")
+                .isPositive();
+        assertThat(silent)
+                .describedAs("money a player is owed and a reply that only tells the player. Write the line")
                 .isEmpty();
     }
 

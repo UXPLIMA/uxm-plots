@@ -90,6 +90,14 @@ public final class TipBuilder {
         /** The take worked and the give did not, so the take was put back. */
         record PutBack(Money amount) implements Outcome {}
 
+        /**
+         * The take worked, the give did not, and putting it back failed as well.
+         *
+         * <p>The visitor is owed the money and nothing in the plugin holds it. Said apart from {@link PutBack},
+         * because that one tells the visitor their money is back, and here it is not.
+         */
+        record Stuck(UUID visitor, PlotId plot, Money amount) implements Outcome {}
+
         /** Nothing refuses and nothing has moved yet. Never said to a player: it is what the money waits on. */
         record Ready(Plot plot, Currency currency, Money amount) implements Outcome {}
     }
@@ -134,9 +142,18 @@ public final class TipBuilder {
             }
             wallets.give(ready.plot().owner(), currency, money, given -> {
                 if (!Boolean.TRUE.equals(given)) {
-                    // Put back, and said as put back whatever the wallet answers: the visitor is owed the
-                    // money either way, and a second failure is the wallet's to report.
-                    wallets.give(visitor, currency, money, back -> then.accept(new Outcome.PutBack(money)));
+                    // Put back, and said as what the wallet answers. This used to say put back whatever the
+                    // answer was, on the word that a second failure was the wallet's to report, and the
+                    // wallet reports nothing: the visitor was told their money was back while it was gone,
+                    // and nobody who could repay it heard a thing.
+                    wallets.give(
+                            visitor,
+                            currency,
+                            money,
+                            back -> then.accept(
+                                    Boolean.TRUE.equals(back)
+                                            ? new Outcome.PutBack(money)
+                                            : new Outcome.Stuck(visitor, id, money)));
                     return;
                 }
                 tips.add(id, money);

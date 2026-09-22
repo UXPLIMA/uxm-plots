@@ -36,6 +36,9 @@ final class FakeCurrency implements Currency {
      */
     @org.jspecify.annotations.Nullable UUID cannotBePaid;
 
+    /** A second account refused, for the case where the refund fails as well as the payment. */
+    @org.jspecify.annotations.Nullable UUID cannotBePaidEither;
+
     FakeCurrency(String id) {
         this.id = new CurrencyId(id);
     }
@@ -94,7 +97,7 @@ final class FakeCurrency implements Currency {
 
     @Override
     public boolean give(UUID player, Money amount) {
-        if (player.equals(cannotBePaid)) {
+        if (player.equals(cannotBePaid) || player.equals(cannotBePaidEither)) {
             return false;
         }
         balances.merge(player, amount.amount(), BigDecimal::add);

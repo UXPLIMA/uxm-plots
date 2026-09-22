@@ -420,6 +420,10 @@ public enum Keys implements MessageKey {
     PLOT_TIP_PUT_BACK(
             "plot.tip.put-back",
             "<etag:'ERROR'> <body>The payment did not go through, so your <value><amount><body> is back."),
+    PLOT_TIP_STUCK(
+            "plot.tip.stuck",
+            "<etag:'ERROR'> <body>The payment did not go through and your <value><amount><body> could not be put"
+                    + " back. The console has a line for an operator to repay it."),
     PLOT_TIP_HEADER("plot.tip.header", "<h:'What this plot has been tipped'>"),
     PLOT_TIP_LINE("plot.tip.line", "<value><amount>"),
     PLOT_TIP_NONE("plot.tip.none", "<dim>nothing yet"),

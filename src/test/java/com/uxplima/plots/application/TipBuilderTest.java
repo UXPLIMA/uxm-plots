@@ -167,6 +167,25 @@ final class TipBuilderTest {
         }
 
         @Test
+        @DisplayName("says the money is stuck, and not back, when putting it back fails too")
+        void saysStuckWhenTheRefundFails() {
+            plots.given(Plot.claimedBy(id, owner, NOW));
+            coins.given(visitor, "100");
+            coins.cannotBePaid = owner;
+            coins.cannotBePaidEither = visitor;
+
+            TipBuilder.Outcome outcome = tip.run(visitor, id, new BigDecimal("25"), "", true);
+
+            // This used to answer PutBack whatever the refund said, so the visitor was told their money was
+            // back while it was gone. The answer carries who, where and how much, which is what the line an
+            // operator repays it from needs.
+            assertThat(outcome)
+                    .isEqualTo(new TipBuilder.Outcome.Stuck(visitor, id, new Money(coins.id(), new BigDecimal("25"))));
+            assertThat(coins.balanceText(visitor)).isEqualTo("75");
+            assertThat(tips.of(id)).isEmpty();
+        }
+
+        @Test
         @DisplayName("refuses the owner and everybody who builds there")
         void refusesTheOnesWhoBuildThere() {
             plots.given(Plot.claimedBy(id, owner, NOW).withMember(member, Set.of(TrustGrade.BUILD)));

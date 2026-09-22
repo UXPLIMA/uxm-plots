@@ -72,10 +72,15 @@ public final class PlotReplies {
      */
     private final java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel;
 
+    /** Where money that went missing is written, because the player it is missing from cannot repay it. */
+    private final org.slf4j.Logger logger;
+
     public PlotReplies(
             Messages messages,
             PlayerDirectory names,
-            java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel) {
+            java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel,
+            org.slf4j.Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.names = Objects.requireNonNull(names, "names");
         this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
@@ -383,6 +388,17 @@ public final class PlotReplies {
                         player,
                         Keys.PLOT_TIP_PUT_BACK,
                         Text.placeholder("amount", back.amount().toString()));
+            case TipBuilder.Outcome.Stuck stuck -> {
+                logger.warn(
+                        "event=tip_refund_failed player={} plot={} amount={}",
+                        stuck.visitor(),
+                        stuck.plot(),
+                        stuck.amount());
+                messages.send(
+                        player,
+                        Keys.PLOT_TIP_STUCK,
+                        Text.placeholder("amount", stuck.amount().toString()));
+            }
             case TipBuilder.Outcome.Ready waiting -> {
                 // Never handed to a player: it is what the money waits on, and the tip answers again once
                 // the money has moved.
