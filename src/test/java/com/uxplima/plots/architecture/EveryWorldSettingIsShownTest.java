@@ -121,15 +121,22 @@ final class EveryWorldSettingIsShownTest {
                 .isEmpty();
     }
 
-    /** Whether this key, or a block it sits under, is read. */
+    /** Whether this key and every block it sits under is read, or it sits under a block the operator names. */
     private static boolean isRead(Set<String> read, String path) {
         for (String segment : Splitter.on('.').split(path)) {
             if (OPERATOR_NAMED.contains(segment)) {
                 return true;
             }
         }
-        String leaf = path.substring(path.lastIndexOf('.') + 1);
-        return read.contains(leaf);
+        // Every segment, not only the leaf. A block the reader never opens is dead even when a key inside it
+        // shares a name with one the reader does know: price { first } is read, and a
+        // resale { first } beside it would pass on the leaf alone.
+        for (String segment : Splitter.on('.').split(path)) {
+            if (!read.contains(segment)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Every leaf of a tree, as a dotted path. */
