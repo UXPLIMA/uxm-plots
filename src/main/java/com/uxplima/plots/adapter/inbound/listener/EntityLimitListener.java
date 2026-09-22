@@ -82,6 +82,59 @@ public final class EntityLimitListener implements Listener {
         }
     }
 
+    /**
+     * A spawn egg, asked about before it is used so the player who used it can be told.
+     *
+     * <p>The mob an egg makes arrives as a spawn with no player on it, so the full plot refused it in silence:
+     * the egg did nothing and nobody said why, which requirement eighteen asks the opposite of.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEgg(org.bukkit.event.player.PlayerInteractEvent event) {
+        org.bukkit.inventory.ItemStack held = event.getItem();
+        org.bukkit.block.Block clicked = event.getClickedBlock();
+        if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || held == null || clicked == null) {
+            return;
+        }
+        Optional<EntityType> hatching = hatchedBy(held.getType());
+        if (hatching.isEmpty()) {
+            return;
+        }
+        Location at = clicked.getRelative(event.getBlockFace()).getLocation();
+        if (isFull(at, hatching.get())) {
+            event.setCancelled(true);
+            tell(event.getPlayer());
+        }
+    }
+
+    /**
+     * Two animals bred, asked about with the player who fed them, so that player is told.
+     *
+     * <p>The same silence as the egg: the calf arrives as a spawn that names nobody.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreed(org.bukkit.event.entity.EntityBreedEvent event) {
+        Entity child = event.getEntity();
+        if (isFull(child.getLocation(), child.getType())) {
+            event.setCancelled(true);
+            tell(event.getBreeder() instanceof Player breeder ? breeder : null);
+        }
+    }
+
+    /** The mob a spawn egg makes, read off its name, or nothing for anything that is not an egg. */
+    static Optional<EntityType> hatchedBy(org.bukkit.Material item) {
+        String name = item.name();
+        if (!name.endsWith("_SPAWN_EGG")) {
+            return Optional.empty();
+        }
+        String mob = name.substring(0, name.length() - "_SPAWN_EGG".length());
+        for (EntityType type : EntityType.values()) {
+            if (type.name().equals(mob)) {
+                return Optional.of(type);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** A painting or an item frame, which arrives as its own event. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onHangingPlace(HangingPlaceEvent event) {

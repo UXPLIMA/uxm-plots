@@ -36,6 +36,9 @@ import org.mockito.Mockito;
  * <p>Requirement eighteen caps what stands on a plot, and the class that does it names its reason: four hundred
  * minecarts. A player putting one down was counted and a creature appearing was counted. A dispenser laying one
  * is neither a player nor a creature, so the machine the limit exists for went through unseen.
+ *
+ * <p>The same requirement asks that the player who caused a refusal is told, and the mobs a player makes, from
+ * an egg or by breeding, were refused without a word. Those two are here too.
  */
 final class VehicleLimitTest {
 
@@ -43,13 +46,13 @@ final class VehicleLimitTest {
 
     private World creative;
     private EntityLimitListener listener;
+    private final Refusals refusals = Mockito.mock(Refusals.class);
 
     @BeforeEach
     void setUp() {
         creative = MockBukkit.mock().addSimpleWorld("creative");
         PlotLocations where = new PlotLocations(worlds());
-        listener = new EntityLimitListener(
-                where, new PlotFlagLookup(where, plots(), (plot, flag) -> false), Mockito.mock(Refusals.class));
+        listener = new EntityLimitListener(where, new PlotFlagLookup(where, plots(), (plot, flag) -> false), refusals);
     }
 
     @AfterEach
@@ -80,6 +83,59 @@ final class VehicleLimitTest {
         listener.onVehicle(laid);
 
         assertThat(laid.isCancelled()).isFalse();
+    }
+
+    /**
+     * The player who caused it is told, which requirement eighteen asks for.
+     *
+     * <p>A spawn egg's mob and a bred calf both arrive as a spawn that names nobody, so a full plot refused them
+     * in silence: the egg did nothing and the animals did not breed, and nobody said why.
+     */
+    @Test
+    @DisplayName("a spawn egg used on a full plot is refused, and its user is told why")
+    void anEggIsRefusedAloud() {
+        creative.spawnEntity(new Location(creative, 10.5d, 64.0d, 10.5d), EntityType.COW);
+        org.mockbukkit.mockbukkit.entity.PlayerMock player =
+                MockBukkit.getMock().addPlayer();
+        org.bukkit.event.player.PlayerInteractEvent used =
+                Mockito.mock(org.bukkit.event.player.PlayerInteractEvent.class);
+        Mockito.when(used.getAction()).thenReturn(org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK);
+        Mockito.when(used.getItem()).thenReturn(new org.bukkit.inventory.ItemStack(org.bukkit.Material.COW_SPAWN_EGG));
+        Mockito.when(used.getClickedBlock()).thenReturn(creative.getBlockAt(10, 63, 10));
+        Mockito.when(used.getBlockFace()).thenReturn(org.bukkit.block.BlockFace.UP);
+        Mockito.when(used.getPlayer()).thenReturn(player);
+
+        listener.onEgg(used);
+
+        Mockito.verify(used).setCancelled(true);
+        Mockito.verify(refusals).sayPlotIsFull(player);
+    }
+
+    @Test
+    @DisplayName("two animals bred on a full plot do not breed, and whoever fed them is told")
+    void breedingIsRefusedAloud() {
+        creative.spawnEntity(new Location(creative, 10.5d, 64.0d, 10.5d), EntityType.COW);
+        org.mockbukkit.mockbukkit.entity.PlayerMock player =
+                MockBukkit.getMock().addPlayer();
+        org.bukkit.entity.LivingEntity calf = Mockito.mock(org.bukkit.entity.LivingEntity.class);
+        Mockito.when(calf.getLocation()).thenReturn(new Location(creative, 10.5d, 64.0d, 10.5d));
+        Mockito.when(calf.getType()).thenReturn(EntityType.COW);
+        org.bukkit.event.entity.EntityBreedEvent bred = Mockito.mock(org.bukkit.event.entity.EntityBreedEvent.class);
+        Mockito.when(bred.getEntity()).thenReturn(calf);
+        Mockito.when(bred.getBreeder()).thenReturn(player);
+
+        listener.onBreed(bred);
+
+        Mockito.verify(bred).setCancelled(true);
+        Mockito.verify(refusals).sayPlotIsFull(player);
+    }
+
+    @Test
+    @DisplayName("an egg is read as the mob it makes, and anything else as no egg at all")
+    void eggsAreRead() {
+        assertThat(EntityLimitListener.hatchedBy(org.bukkit.Material.COW_SPAWN_EGG))
+                .contains(EntityType.COW);
+        assertThat(EntityLimitListener.hatchedBy(org.bukkit.Material.STONE)).isEmpty();
     }
 
     private static Vehicle cart(Location at) {
