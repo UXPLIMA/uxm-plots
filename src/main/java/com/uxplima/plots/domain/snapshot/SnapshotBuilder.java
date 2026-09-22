@@ -57,6 +57,20 @@ public final class SnapshotBuilder {
         accepted++;
     }
 
+    /**
+     * The blocks that follow are in a different chunk from the ones before.
+     *
+     * <p>A run stops here whether or not the material changes. Requirement twenty five asks for it and the
+     * reason is that a run reaching across a chunk line is a run that cannot be read without the chunk
+     * next to it: a picture of one chunk, or a restore of one, needs the file to be cut where the world is.
+     *
+     * <p>It costs one extra run per chunk on a plot of one material, which is nothing against what it buys.
+     */
+    public void newChunk() {
+        closeRun();
+        currentMaterial = -1;
+    }
+
     /** How many blocks have been taken so far. */
     public long accepted() {
         return accepted;

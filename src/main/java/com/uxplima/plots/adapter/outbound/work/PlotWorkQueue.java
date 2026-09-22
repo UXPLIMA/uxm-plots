@@ -210,8 +210,15 @@ public final class PlotWorkQueue {
 
     private void runBatch(Job job) {
         int allowed = Math.max(1, budget.get());
+        // The chunk the batch started in. The region was asked for that block and no other, so a batch
+        // that wandered into the chunk next door would be writing blocks a different thread owns.
+        int chunkX = job.cursor.chunkX();
+        int chunkZ = job.cursor.chunkZ();
         try {
             for (int done = 0; done < allowed && !job.cursor.finished(); done++) {
+                if (job.cursor.chunkX() != chunkX || job.cursor.chunkZ() != chunkZ) {
+                    break;
+                }
                 if (job.task.visit(job.world, job.cursor.x(), job.cursor.y(), job.cursor.z())) {
                     job.changed++;
                 }

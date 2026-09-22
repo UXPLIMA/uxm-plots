@@ -130,4 +130,30 @@ final class BlockSnapshotTest {
             default -> "DIRT";
         };
     }
+
+    @Test
+    @DisplayName("a run stops where the world does, so one chunk can be read without the one beside it")
+    void arunStopsAtAChunkLine() {
+        // Two chunks across and two down, every block the same material. Without the cut this is one run.
+        com.uxplima.plots.domain.PlotBounds across = new com.uxplima.plots.domain.PlotBounds(0, 0, 31, 31);
+        SnapshotBuilder builder = new SnapshotBuilder(across, 0, 0);
+        for (int chunkX = 0; chunkX < 2; chunkX++) {
+            for (int chunkZ = 0; chunkZ < 2; chunkZ++) {
+                builder.newChunk();
+                for (int block = 0; block < 16 * 16; block++) {
+                    builder.accept("STONE");
+                }
+            }
+        }
+
+        BlockSnapshot snapshot = builder.build();
+
+        assertThat(snapshot.runs())
+                .describedAs("a run reaching across a chunk line cannot be read without the chunk next to"
+                        + " it, so a picture of one chunk, or a restore of one, needs the file cut where"
+                        + " the world is")
+                .isEqualTo(4);
+        assertThat(snapshot.materialAt(0, 0, 0)).contains("STONE");
+        assertThat(snapshot.materialAt(31, 0, 31)).contains("STONE");
+    }
 }

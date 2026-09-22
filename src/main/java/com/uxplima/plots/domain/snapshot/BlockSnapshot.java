@@ -128,14 +128,12 @@ public final class BlockSnapshot implements BlockPlan {
     /**
      * Where a position sits in the walk.
      *
-     * <p>The order is the cursor's: up the column, then along z, then along x. Changing one without the
-     * other would read every restored block from the wrong place, and the round trip test is what holds
-     * them together.
+     * <p>Asked of the walk rather than worked out here. This held its own copy of the order once, and the
+     * day the cursor started going chunk by chunk it went on reading the old one: every restored block
+     * would have come back in the wrong place, which is a plot rebuilt inside out rather than an error.
      */
     private long indexOf(int blockX, int y, int blockZ) {
-        long height = highestY - lowestY + 1L;
-        long column = (long) (blockX - bounds.minX()) * bounds.depth() + (blockZ - bounds.minZ());
-        return column * height + (y - lowestY);
+        return com.uxplima.plots.domain.work.BlockWalk.indexOf(bounds, lowestY, highestY, blockX, y, blockZ);
     }
 
     /** Which run holds a place in the walk, found by halving the starts. */

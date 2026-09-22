@@ -24,6 +24,16 @@ public final class ScanIntoSnapshot implements BlockTask {
     private final int lowestY;
     private final int highestY;
 
+    /**
+     * Which chunk the last block came from, so a run can be cut where the world is.
+     *
+     * <p>A number that cannot be a chunk to start with, so the first block of the walk cuts a run that has
+     * nothing in it and costs nothing.
+     */
+    private int lastChunkX = Integer.MIN_VALUE;
+
+    private int lastChunkZ = Integer.MIN_VALUE;
+
     public ScanIntoSnapshot(SnapshotBuilder builder, int lowestY, int highestY) {
         this.builder = Objects.requireNonNull(builder, "builder");
         this.lowestY = lowestY;
@@ -42,6 +52,13 @@ public final class ScanIntoSnapshot implements BlockTask {
 
     @Override
     public boolean visit(World world, int blockX, int y, int blockZ) {
+        int chunkX = blockX >> 4;
+        int chunkZ = blockZ >> 4;
+        if (chunkX != lastChunkX || chunkZ != lastChunkZ) {
+            builder.newChunk();
+            lastChunkX = chunkX;
+            lastChunkZ = chunkZ;
+        }
         builder.accept(world.getBlockAt(blockX, y, blockZ).getType().name());
         return false;
     }
