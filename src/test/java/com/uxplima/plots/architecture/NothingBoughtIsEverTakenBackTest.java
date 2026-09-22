@@ -31,6 +31,9 @@ import org.junit.jupiter.api.Test;
  * <p><b>The money moves before the row is written.</b> The other way round is a shop giving stock away
  * whenever a wallet is briefly unreachable, and because nothing here can take an unlock back, there is no
  * way to undo it afterwards.
+ *
+ * <p>Requirement seventy one: unlocked once and used anywhere, on any plot the player owns, as often as
+ * they like. An unlock that knew a plot would be a purchase they have to make again.
  */
 final class NothingBoughtIsEverTakenBackTest {
 

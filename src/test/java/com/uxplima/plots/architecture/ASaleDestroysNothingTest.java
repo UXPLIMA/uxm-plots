@@ -27,6 +27,9 @@ import org.junit.jupiter.api.Test;
  *
  * <p>So the sale path touches nothing but the plot row and the sign. Everything else is keyed to the plot
  * id and stays because nothing goes near it.
+ *
+ * <p>Requirement seventy: a sale transfers the plot, its members, its settings and its history. This is
+ * that clause, and the abandon beside it is what makes it mean something.
  */
 final class ASaleDestroysNothingTest {
 

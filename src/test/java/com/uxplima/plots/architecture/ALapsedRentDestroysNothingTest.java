@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Test;
  * nothing to move back: the owner has had it all along and the tenant has had a permission. A design where
  * the plot changes hands for the period is one where every failure to change it back is somebody losing
  * their plot.
+ *
+ * <p>Requirement seventy, last clause: rent that lapses freezes building and never destroys the build.
  */
 final class ALapsedRentDestroysNothingTest {
 
