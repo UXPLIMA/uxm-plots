@@ -178,6 +178,6 @@ final class AnEditorWritesBackTheFileItReadTest {
                 .describedAs("if the save went, the three tests above would all pass by nothing ever"
                         + " reaching a disk, which is how a guard dies quietly")
                 .contains("loader.save(")
-                .contains(".set(");
+                .contains("root.node(path.toArray()).set(");
     }
 }

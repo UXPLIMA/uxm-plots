@@ -77,11 +77,15 @@ final class ASaleDestroysNothingTest {
     @Test
     @DisplayName("the abandon still forgets, because the two rules only mean something together")
     void theabandonStillForgets() throws IOException {
+        // The two stores this test is about, named. Asking for `forget(` alone was what this did first,
+        // and nine receivers in this plugin spell that verb: four of them are in the same method, so the
+        // reputation could have stopped being forgotten with this still green.
         assertThat(codeOf(ABANDONING))
                 .describedAs("if this stopped forgetting, a lapsed plot would go back on the market"
                         + " carrying the last owner's reputation, and anybody could claim a five star plot"
                         + " by waiting for one")
-                .contains("forget(");
+                .contains("ratings.forget(id)")
+                .contains("visits.forget(id)");
     }
 
     /** Anything that takes a row away, whatever it is called: {@code x.remove(} or {@code x.delete(}. */
