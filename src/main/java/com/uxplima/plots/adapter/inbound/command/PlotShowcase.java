@@ -143,7 +143,12 @@ public final class PlotShowcase {
         }
         Currency currency = currencies.find(price.get().currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
-            messages.send(buyer, Keys.PLOT_SPONSOR_NOT_FOR_SALE);
+            // A place is for sale. What is wrong is the server, and the operator selling the row is the
+            // one person who can fix it and the last one to hear about it.
+            messages.send(
+                    buyer,
+                    Keys.PLOT_SPONSOR_NOT_READY,
+                    Text.placeholder("currency", price.get().currency().id()));
             logger.warn(
                     "event=sponsor_currency_missing currency={}",
                     price.get().currency().id());

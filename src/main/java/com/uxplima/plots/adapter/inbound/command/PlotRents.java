@@ -135,7 +135,12 @@ public final class PlotRents {
         Money price = offer.get().price();
         Currency currency = currencies.find(price.currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
-            messages.send(tenant, Keys.PLOT_RENT_NOT_FOR_RENT);
+            // The sign is up. What is wrong is the server, and a tenant told the sign is down stops
+            // looking at it while the one person who could fix it hears the wrong complaint.
+            messages.send(
+                    tenant,
+                    Keys.PLOT_RENT_NOT_READY,
+                    Text.placeholder("currency", price.currency().id()));
             logger.warn(
                     "event=rent_currency_missing plot={} currency={}",
                     plot,
@@ -159,7 +164,14 @@ public final class PlotRents {
         payments.payMaybeAway(owner, server, currency, price, ownerPaid -> {
             if (!ownerPaid) {
                 logger.warn("event=rent_owner_unpaid plot={} owner={}", plot, owner);
-                payments.pay(tenant, currency, price, given -> messages.send(tenant, Keys.PLOT_RENT_NOT_FOR_RENT));
+                payments.pay(
+                        tenant,
+                        currency,
+                        price,
+                        given -> messages.send(
+                                tenant,
+                                given ? Keys.PLOT_RENT_OWNER_UNPAID : Keys.PLOT_RENT_STUCK,
+                                Text.placeholder("price", price.toString())));
                 return;
             }
             RentPlot.Outcome outcome = renting.rent(tenant.getUniqueId(), plot, asked -> true);

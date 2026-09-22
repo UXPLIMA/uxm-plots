@@ -765,6 +765,10 @@ public enum Keys implements MessageKey {
                     + " <value><owned><body> of <value><limit><body>."),
     PLOT_SLOT_NEXT("plot.slot.next", "<body>The next costs <value><price><body>."),
     PLOT_SLOT_NOT_FOR_SALE("plot.slot.not-for-sale", "<dim>this server does not sell them."),
+    PLOT_SLOT_NOT_READY(
+            "plot.slot.not-ready",
+            "<etag:'ERROR'> <body>They are for sale, and <value><currency><body> cannot be used on this server"
+                    + " yet. Tell an operator."),
     PLOT_SLOT_BOUGHT(
             "plot.slot.bought",
             "<tag:'PLOTS'> <body>Room for one more. You have bought <value><held><body>, and it cost"
@@ -831,6 +835,18 @@ public enum Keys implements MessageKey {
             "plot.rent.withdrawn",
             "<tag:'PLOTS'> <body>The sign is down. Anybody renting it now keeps what they paid for."),
     PLOT_RENT_NOT_FOR_RENT("plot.rent.not-for-rent", "<etag:'ERROR'> <body>This plot is not up to rent."),
+    PLOT_RENT_NOT_READY(
+            "plot.rent.not-ready",
+            "<etag:'ERROR'> <body>This plot is up to rent, and <value><currency><body> cannot be used on this"
+                    + " server yet. Tell an operator."),
+    PLOT_RENT_OWNER_UNPAID(
+            "plot.rent.owner-unpaid",
+            "<etag:'ERROR'> <body>The owner could not be paid, so nothing was let and your"
+                    + " <value><price><body> is back."),
+    PLOT_RENT_STUCK(
+            "plot.rent.stuck",
+            "<etag:'ERROR'> <body>The owner could not be paid and your <value><price><body> did not come"
+                    + " back. Tell an operator."),
     PLOT_RENT_YOUR_OWN("plot.rent.your-own", "<etag:'ERROR'> <body>You build here already."),
     PLOT_RENT_ALREADY_LET(
             "plot.rent.already-let", "<etag:'ERROR'> <body>Somebody is renting this until <value><until><body>."),
@@ -918,6 +934,10 @@ public enum Keys implements MessageKey {
                     + " <value><free><body> left."),
     PLOT_SPONSOR_NOT_FOR_SALE(
             "plot.showcase.not-for-sale", "<etag:'ERROR'> <body>No sponsored place is for sale here."),
+    PLOT_SPONSOR_NOT_READY(
+            "plot.showcase.not-ready",
+            "<etag:'ERROR'> <body>A sponsored place is for sale, and <value><currency><body> cannot be used on"
+                    + " this server yet. Tell an operator."),
     PLOT_SPONSOR_NOT_ENOUGH(
             "plot.showcase.not-enough", "<etag:'ERROR'> <body>A sponsored place costs <value><price><body>."),
     PLOT_SPONSOR_ROW_FULL(

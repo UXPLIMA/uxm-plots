@@ -92,7 +92,11 @@ public final class PlotSlots {
         }
         Currency currency = currencies.find(price.get().currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
-            messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            // They are for sale. What is wrong is the server, and a buyer told otherwise never asks again.
+            messages.send(
+                    buyer,
+                    Keys.PLOT_SLOT_NOT_READY,
+                    Text.placeholder("currency", price.get().currency().id()));
             logger.warn(
                     "event=slot_currency_missing currency={}",
                     price.get().currency().id());
