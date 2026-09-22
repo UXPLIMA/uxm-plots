@@ -103,6 +103,44 @@ final class PlotChatTest {
         }
     }
 
+    /**
+     * The one line that says a channel is shut, and when it is said again.
+     *
+     * <p>Somebody typing into plot chat on a plot whose owner has shut it is talking to the whole server. They
+     * were told once per session, so the second shut plot they walked into said nothing, and a line they
+     * meant for the four people around them went to everybody online.
+     */
+    @Nested
+    @DisplayName("the closed channel warning")
+    final class Warning {
+
+        @Test
+        @DisplayName("is said once in a shut plot, not once a line")
+        void onceAPlot() {
+            assertThat(chat.tellOnceThatItIsClosed(talker, here)).isTrue();
+            assertThat(chat.tellOnceThatItIsClosed(talker, here)).isFalse();
+        }
+
+        @Test
+        @DisplayName("is said again in the next shut plot they walk into")
+        void againInTheNextOne() {
+            chat.tellOnceThatItIsClosed(talker, here);
+
+            assertThat(chat.tellOnceThatItIsClosed(talker, next))
+                    .describedAs("a different room with its door shut, and a line about to go to the whole server")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("is said again once they have talked in an open one in between")
+        void againAfterAnOpenChannel() {
+            chat.tellOnceThatItIsClosed(talker, here);
+            chat.heardIn(talker);
+
+            assertThat(chat.tellOnceThatItIsClosed(talker, here)).isTrue();
+        }
+    }
+
     /** Presence a test sets by hand, which is what the real tracker is: a map. */
     private static final class Where implements Standing {
 

@@ -119,7 +119,11 @@ final class APlotChannelIsOneRoomWithADoorTest {
                 .isLessThan(cancelled);
         assertThat(listening)
                 .describedAs("and told once, which the branch is what makes")
-                .contains("if(chat.tellOnceThatItIsClosed(speaker.getUniqueId()))");
+                .contains("if(chat.tellOnceThatItIsClosed(speaker.getUniqueId(),plot.get()))");
+        assertThat(listening.indexOf("chat.heardIn(speaker.getUniqueId());"))
+                .describedAs("a line carried by an open channel makes the next shut one news again. Without it"
+                        + " a plot that reopened and shut again says nothing the second time")
+                .isGreaterThan(cancelled);
     }
 
     @Test

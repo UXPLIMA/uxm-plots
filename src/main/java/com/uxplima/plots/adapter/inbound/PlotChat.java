@@ -33,8 +33,14 @@ public final class PlotChat {
     /** Who has their chat pointed at the plot under them. */
     private final Set<UUID> talking = ConcurrentHashMap.newKeySet();
 
-    /** Who has already been told that the channel they are typing into is shut. Cleared when they go. */
-    private final Set<UUID> toldItIsClosed = ConcurrentHashMap.newKeySet();
+    /**
+     * Which shut plot each player was last told about.
+     *
+     * <p>A set of players once, cleared only on a quit, so the warning was said once a session. The second
+     * shut plot somebody walked into said nothing, and a line they meant for the people around them went to
+     * everybody online. Keyed by the plot now, so every shut room says it once.
+     */
+    private final Map<UUID, PlotId> toldItIsClosed = new ConcurrentHashMap<>();
 
     /** Point somebody's chat at the plot they are standing in, or back at the server. */
     public boolean toggle(UUID player) {
@@ -55,15 +61,23 @@ public final class PlotChat {
     /**
      * Whether this player still has to be told that the channel they are typing into is closed.
      *
-     * <p>Once, and then not again until they leave. A player in plot chat on a plot whose owner has shut
-     * the channel is talking to the whole server without knowing it, which is worth one line; a line per
-     * message would be this plugin shouting over the conversation it has just refused to carry.
+     * <p>Once for each shut plot, and again for the same one after they have talked in an open one. A player
+     * in plot chat on a plot whose owner has shut the channel is talking to the whole server without knowing
+     * it, which is worth one line; a line per message would be this plugin shouting over the conversation it
+     * has just refused to carry.
      *
-     * @return whether to say it, which is true the first time and false after
+     * @return whether to say it, which is true the first time in that plot and false after
      */
-    public boolean tellOnceThatItIsClosed(UUID player) {
+    public boolean tellOnceThatItIsClosed(UUID player, PlotId plot) {
         Objects.requireNonNull(player, "player");
-        return toldItIsClosed.add(player);
+        Objects.requireNonNull(plot, "plot");
+        return !plot.equals(toldItIsClosed.put(player, plot));
+    }
+
+    /** A line of theirs went into an open channel, so the next shut one is news again. */
+    public void heardIn(UUID player) {
+        Objects.requireNonNull(player, "player");
+        toldItIsClosed.remove(player);
     }
 
     /** Stop pointing somebody's chat at a plot, which a quit does. */

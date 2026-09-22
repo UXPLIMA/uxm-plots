@@ -74,12 +74,13 @@ public final class PlotChatListener implements Listener {
             // because a message that vanished would read as the server having eaten it. Said once and not
             // once a line: somebody who has been told knows, and a warning per message is the plugin
             // shouting over the conversation it just refused to carry.
-            if (chat.tellOnceThatItIsClosed(speaker.getUniqueId())) {
+            if (chat.tellOnceThatItIsClosed(speaker.getUniqueId(), plot.get())) {
                 messages.send(speaker, Keys.PLOT_CHAT_CLOSED);
             }
             return;
         }
         event.setCancelled(true);
+        chat.heardIn(speaker.getUniqueId());
         String said = PlainTextComponentSerializer.plainText().serialize(event.message());
         say(speaker, plot.get(), said);
     }
