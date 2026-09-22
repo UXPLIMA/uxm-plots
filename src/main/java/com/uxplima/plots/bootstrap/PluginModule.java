@@ -10,8 +10,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -202,6 +205,7 @@ import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.application.port.Shelves;
 import com.uxplima.plots.domain.BuildSession;
+import com.uxplima.plots.domain.GuestbookNote;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.network.Change;
 import com.uxplima.plots.domain.notice.Announcement;
@@ -799,6 +803,24 @@ final class PluginModule {
     }
 
     /**
+     * The note a plot's owner pinned, read off the guestbook's own memory.
+     *
+     * <p>The guestbook store is built after the vocabulary, so it is read when a word is asked for rather
+     * than when the vocabulary is made. Until it exists no plot has a pinned note, which is true: nothing
+     * has been read yet.
+     */
+    private Optional<PlotWords.Pinned> pinnedNoteOf(PlotId plot, Function<UUID, String> names) {
+        SqlGuestbookRepository held = notes;
+        if (held == null) {
+            return Optional.empty();
+        }
+        return held.of(plot).stream()
+                .filter(GuestbookNote::pinned)
+                .findFirst()
+                .map(note -> new PlotWords.Pinned(note.text().value(), names.apply(note.author())));
+    }
+
+    /**
      * The one way this plugin asks somebody to type a line.
      *
      * <p>Built on demand and once, because only the editor needs it. The seam reads
@@ -926,6 +948,7 @@ final class PluginModule {
                 repository,
                 Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                 honoured,
+                plot -> pinnedNoteOf(plot, directory::of),
                 Clock.systemUTC());
         PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
         // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places

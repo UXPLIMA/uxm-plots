@@ -53,6 +53,10 @@ import org.jspecify.annotations.Nullable;
  *       or empty when none</td></tr>
  *   <tr><td>{@code %uxmplots_plot_honours_best%}</td><td>the best place it has taken, or empty when
  *       none</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_note_author%}</td><td>who wrote the guestbook note its owner pinned, or
+ *       empty when none is pinned</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_note%}</td><td>the guestbook note its owner pinned, or empty when none
+ *       is pinned</td></tr>
  *   <tr><td>{@code %uxmplots_owned%}</td><td>how many plots this player holds anywhere</td></tr>
  *   <tr><td>{@code %uxmplots_owned_here%}</td><td>how many they hold in the world they are standing in</td></tr>
  *   <tr><td>{@code %uxmplots_limit%}</td><td>how many they may hold anywhere, or empty when uncapped</td></tr>

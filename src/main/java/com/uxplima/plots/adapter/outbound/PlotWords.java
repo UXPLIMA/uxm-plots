@@ -55,14 +55,38 @@ public final class PlotWords {
     /** What each plot has won, already walked. A word never walks the archive: see PlotHonours. */
     private final PlotHonours honours;
 
+    /** The note its owner pinned, already in memory. A word never reads the guestbook's table. */
+    private final Function<PlotId, Optional<Pinned>> pinned;
+
     private final Clock clock;
     private final Map<String, Function<GalleryCard, String>> answers;
 
-    public PlotWords(PlotCardSource cards, PlotRepository plots, PlotLevels levels, PlotHonours honours, Clock clock) {
+    /**
+     * The note a plot's owner pinned, as a sign draws it.
+     *
+     * @param text what the visitor wrote, which the guestbook has already refused markup in
+     * @param author the name of whoever wrote it
+     */
+    public record Pinned(String text, String author) {
+
+        public Pinned {
+            Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(author, "author");
+        }
+    }
+
+    public PlotWords(
+            PlotCardSource cards,
+            PlotRepository plots,
+            PlotLevels levels,
+            PlotHonours honours,
+            Function<PlotId, Optional<Pinned>> pinned,
+            Clock clock) {
         this.cards = Objects.requireNonNull(cards, "cards");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.levels = Objects.requireNonNull(levels, "levels");
         this.honours = Objects.requireNonNull(honours, "honours");
+        this.pinned = Objects.requireNonNull(pinned, "pinned");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.answers = built();
     }
@@ -156,6 +180,14 @@ public final class PlotWords {
             // for ever. Whatever draws it decides what to say instead.
             return left.isPresent() ? String.valueOf(left.getAsLong()) : "";
         });
+        // The note the owner pinned, which requirement 44 lets a plot's sign show. Empty when none is pinned,
+        // so a line about it is dropped rather than drawn empty. Last on purpose: a sign fills its words in
+        // this order, and a visitor's note that happened to spell another word's name must find nothing
+        // left to fill.
+        map.put(
+                "plot_note_author",
+                card -> pinned.apply(card.id()).map(Pinned::author).orElse(""));
+        map.put("plot_note", card -> pinned.apply(card.id()).map(Pinned::text).orElse(""));
         // Kept in the order it was written rather than copied into an immutable map, because Map.copyOf
         // salts its walk order per run and this list is what a window and a set of docs are read in.
         return java.util.Collections.unmodifiableMap(map);

@@ -76,6 +76,23 @@ final class SignFileTest {
         }
 
         @Test
+        @DisplayName("that name only empty words are not drawn, whatever else the operator wrote around them")
+        void aLineAboutNothingIsDropped(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(
+                    folder,
+                    "lines = [\"won %plot_honours% times, best %plot_honours_best%\","
+                            + " \"tipped %plot_tips%\", \"level %plot_level%, %plot_tips%\"]\n");
+
+            // The shipped sign wrote both of the first two, and on a plot that had won nothing and been
+            // tipped nothing it drew "won  times, best" and "tipped" under every such build.
+            assertThat(plainLinesOf(
+                            file,
+                            Map.of("plot_honours", "", "plot_honours_best", "", "plot_tips", "", "plot_level", "3")))
+                    .describedAs("a line with one word that answered is still a line about something")
+                    .containsExactly("level 3, ");
+        }
+
+        @Test
         @DisplayName("keep a word the vocabulary does not answer, so a typo is visible rather than silent")
         void unknownWord(@TempDir Path folder) throws IOException {
             SignFile file = fileOf(folder, "lines = [\"<body>%plot_ownr%\"]\n");

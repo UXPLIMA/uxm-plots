@@ -50,6 +50,9 @@ final class PlotWordsTest {
     private final InMemoryVisits visits = new InMemoryVisits();
     private final InMemoryTips tips = new InMemoryTips();
 
+    /** The notes owners have pinned, by plot, which is what the guestbook's memory answers. */
+    private final java.util.Map<PlotId, PlotWords.Pinned> pinned = new java.util.HashMap<>();
+
     private final PlotWords words = new PlotWords(
             new PlotCardSource(
                     plots,
@@ -78,6 +81,7 @@ final class PlotWordsTest {
                     () -> com.uxplima.plots.domain.level.LevelWeights.DEFAULT),
             new com.uxplima.plots.application.PlotHonours(
                     java.util.List::of, java.util.List::of, plot -> java.util.Optional.empty()),
+            plot -> java.util.Optional.ofNullable(pinned.get(plot)),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Nested
@@ -104,6 +108,30 @@ final class PlotWordsTest {
             assertThat(words.of(id, "plot_votes")).isEqualTo("1");
             assertThat(words.of(id, "plot_visits")).isEqualTo("7");
             assertThat(words.of(id, "plot_age_days")).isEqualTo("20");
+        }
+
+        @Test
+        @DisplayName("shows the note its owner pinned, and nothing when none is pinned")
+        void showsThePinnedNote() {
+            plots.given(Plot.claimedBy(id, owner, CLAIMED));
+
+            assertThat(words.of(id, "plot_note"))
+                    .describedAs("empty, so a sign drops the line rather than drawing it bare")
+                    .isEmpty();
+            assertThat(words.of(id, "plot_note_author")).isEmpty();
+
+            pinned.put(id, new PlotWords.Pinned("The arches are wonderful", "Mehmet"));
+
+            assertThat(words.of(id, "plot_note")).isEqualTo("The arches are wonderful");
+            assertThat(words.of(id, "plot_note_author")).isEqualTo("Mehmet");
+        }
+
+        @Test
+        @DisplayName("a note is filled last, so one that spells another word's name stays as written")
+        void theNoteIsFilledLast() {
+            assertThat(words.names())
+                    .describedAs("a sign fills its words in this order, so the visitor's own text comes last")
+                    .endsWith("plot_note");
         }
 
         @Test

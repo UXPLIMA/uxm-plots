@@ -254,12 +254,37 @@ public final class SignFile {
         Objects.requireNonNull(words, "words");
         List<Component> drawn = new ArrayList<>();
         for (String line : lines) {
+            if (namesOnlyEmptyWords(line, words)) {
+                continue;
+            }
             String filled = fill(line, words);
             if (hasWords(filled)) {
                 drawn.add(com.uxplima.uxmlib.text.Text.mini(filled));
             }
         }
         return List.copyOf(drawn);
+    }
+
+    /**
+     * Whether every word this line names came back empty.
+     *
+     * <p>The line is judged by its words, not by what is left after filling them. "won %plot_honours% times"
+     * on a plot that has won nothing fills to "won  times", which has letters in it and is still a line about
+     * nothing: it floated on every plot that had not won, and "tipped" on every plot nobody had tipped. A
+     * line naming no word of ours is the operator's own text and is always drawn, and a word we do not know
+     * is not counted, so a typo stays visible rather than hiding its line.
+     */
+    private static boolean namesOnlyEmptyWords(String line, java.util.Map<String, String> words) {
+        boolean namesOne = false;
+        for (java.util.Map.Entry<String, String> word : words.entrySet()) {
+            if (line.contains("%" + word.getKey() + "%")) {
+                if (!word.getValue().isEmpty()) {
+                    return false;
+                }
+                namesOne = true;
+            }
+        }
+        return namesOne;
     }
 
     /**
