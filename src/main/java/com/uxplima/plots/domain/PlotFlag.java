@@ -108,6 +108,19 @@ public enum PlotFlag {
     /** Whether a player takes damage from a fall here. */
     FALL_DAMAGE(false),
 
+    /**
+     * Whether anybody may fly here.
+     *
+     * <p>On, because a plot world is somewhere people build and building from the air is most of how it
+     * is done. An owner turning it off is asking visitors to walk their build the way it is meant to be
+     * seen, which is the one thing a gallery plot can ask for that a screenshot cannot.
+     *
+     * <p>Requirement thirteen names it and this plugin had thirty one of its thirty two. It is the only
+     * one of them that is not about a block or a mob, so none of the listeners that read the others had a
+     * place for it and nobody noticed it was missing.
+     */
+    FLY(true),
+
     /** Whether an item frame or a painting may be used. */
     ITEM_FRAME_USE(true),
 

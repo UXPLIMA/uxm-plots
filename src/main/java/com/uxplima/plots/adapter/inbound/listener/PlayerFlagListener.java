@@ -40,6 +40,11 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Nothing here says anything either. A flag is not a refusal, and a line every time a player falls on a
  * plot where fall damage is off would be worse than the damage.
+ *
+ * <p>Flying is the odd one and it needs two doors. Refusing the moment somebody presses the key stops
+ * anybody taking off on a plot that forbids it, and it is all a flag that only ever fired on an event
+ * could do; somebody already in the air who flies in from the road next door would sail over the whole
+ * build. So the arrival is watched too, behind a boolean that is false for everybody who is walking.
  */
 public final class PlayerFlagListener implements Listener {
 
@@ -47,6 +52,66 @@ public final class PlayerFlagListener implements Listener {
 
     public PlayerFlagListener(PlotFlagLookup flags) {
         this.flags = Objects.requireNonNull(flags, "flags");
+    }
+
+    /**
+     * Taking off where flying is off.
+     *
+     * <p>Cancelled rather than undone, so nobody leaves the ground at all: a player who was allowed up
+     * and then pulled down falls, and falling is not what the owner asked for.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onTakeOff(org.bukkit.event.player.PlayerToggleFlightEvent event) {
+        if (!event.isFlying()) {
+            // Landing is always allowed. A flag that stopped somebody coming down would be a flag that
+            // left them in the air on a plot that forbids being in the air.
+            return;
+        }
+        Player player = event.getPlayer();
+        if (mayFly(player)) {
+            return;
+        }
+        event.setCancelled(true);
+    }
+
+    /**
+     * Flying in from somewhere that allows it.
+     *
+     * <p>The one flag that needs a move event, and the cost is one boolean for everybody who is walking.
+     * A flag that only refused take off would be a flag anybody sails straight over by starting next
+     * door, which on a grid is every plot.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFlyIn(org.bukkit.event.player.PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        if (!player.isFlying() || !event.hasChangedBlock()) {
+            return;
+        }
+        if (mayFly(player)) {
+            return;
+        }
+        player.setFlying(false);
+        player.setAllowFlight(false);
+    }
+
+    /**
+     * Whether this player may be in the air where they are.
+     *
+     * <p>Staff holding the bypass are past it, the way they are past every other refusal: somebody
+     * working on a build they do not own arrives by flying to it, and dropping them out of the sky over
+     * somebody's roof is not a way to police a flag.
+     *
+     * <p>A game mode that flies is not asked about. That is the server's own answer and this plugin does
+     * not overrule it: a creative world is one where everybody flies, and an owner who turns this off in
+     * one has turned off something the world already gave away.
+     */
+    private boolean mayFly(Player player) {
+        org.bukkit.Location standing = player.getLocation();
+        return standing == null
+                || player.hasPermission(com.uxplima.plots.adapter.inbound.PlotAccess.BYPASS)
+                || player.getGameMode() == org.bukkit.GameMode.CREATIVE
+                || player.getGameMode() == org.bukkit.GameMode.SPECTATOR
+                || !flags.isOff(standing, PlotFlag.FLY);
     }
 
     /**
