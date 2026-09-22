@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.BoardSigns;
+import com.uxplima.plots.adapter.inbound.ClaimedWalls;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestArchive;
 import com.uxplima.plots.adapter.inbound.ContestBossBar;
@@ -367,6 +368,9 @@ final class PluginModule {
 
     /** Built once, because the queue behind it is what makes one job per plot true. */
     private @Nullable PlotOperations operations;
+
+    /** The wall marker, built with the commands and used again by the sweep that takes plots back. */
+    private @Nullable ClaimedWalls claimedWalls;
 
     /** Held so the doctor can say how many plots are being worked on. */
     private @Nullable PlotWorkQueue workQueue;
@@ -775,6 +779,8 @@ final class PluginModule {
         FindFreePlot free = new FindFreePlot(repository);
         RequireOwner owner = new RequireOwner(repository);
         PlotOperations built = operations(scheduler);
+        ClaimedWalls wallMarks = new ClaimedWalls(worlds, built, plugin.getSLF4JLogger());
+        this.claimedWalls = wallMarks;
         PlotSnapshots snapshots = new PlotSnapshots(
                 built,
                 new SnapshotFiles(plugin.getDataFolder().toPath().resolve(SNAPSHOTS)),
@@ -871,6 +877,7 @@ final class PluginModule {
                                         "player", directory.of(claimedBy(plot, repository))));
                     }
                 },
+                wallMarks,
                 plugin.getSLF4JLogger());
         return new PlotCommand(
                 messages,
@@ -1996,6 +2003,7 @@ final class PluginModule {
                         Objects.requireNonNull(tips, "tips")),
                 Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
                 worlds,
+                Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
                 () -> settings.current().expiry(),
                 plugin.getSLF4JLogger());
         this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());

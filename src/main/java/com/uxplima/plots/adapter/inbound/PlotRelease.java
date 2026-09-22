@@ -32,6 +32,7 @@ public final class PlotRelease {
     private final AbandonPlot abandon;
     private final PlotSnapshots snapshots;
     private final PlotWorlds worlds;
+    private final ClaimedWalls walls;
     private final Supplier<Dormancy> rules;
     private final Logger logger;
 
@@ -40,12 +41,14 @@ public final class PlotRelease {
             AbandonPlot abandon,
             PlotSnapshots snapshots,
             PlotWorlds worlds,
+            ClaimedWalls walls,
             Supplier<Dormancy> rules,
             Logger logger) {
         this.inactive = Objects.requireNonNull(inactive, "inactive");
         this.abandon = Objects.requireNonNull(abandon, "abandon");
         this.snapshots = Objects.requireNonNull(snapshots, "snapshots");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.walls = Objects.requireNonNull(walls, "walls");
         this.rules = Objects.requireNonNull(rules, "rules");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -80,6 +83,7 @@ public final class PlotRelease {
         snapshots.takeQuietly(dormant.plot().id(), world, () -> {
             AbandonPlot.Outcome outcome = abandon.run(owner, dormant.plot().id());
             if (outcome instanceof AbandonPlot.Outcome.Abandoned) {
+                walls.released(dormant.plot().id());
                 logger.info(
                         "event=plot_released plot={} owner={} last_seen={}",
                         dormant.plot().id(),

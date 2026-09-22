@@ -50,6 +50,9 @@ public final class PlotPurchases {
      */
     private final java.util.function.Consumer<com.uxplima.plots.domain.PlotId> starter;
 
+    /** The top course of the wall, which is what says from the road that this plot is taken. */
+    private final com.uxplima.plots.adapter.inbound.ClaimedWalls walls;
+
     private final Logger logger;
 
     public PlotPurchases(
@@ -60,6 +63,7 @@ public final class PlotPurchases {
             PlotReplies replies,
             Messages messages,
             java.util.function.Consumer<com.uxplima.plots.domain.PlotId> starter,
+            com.uxplima.plots.adapter.inbound.ClaimedWalls walls,
             Logger logger) {
         this.claim = Objects.requireNonNull(claim, "claim");
         this.abandon = Objects.requireNonNull(abandon, "abandon");
@@ -68,6 +72,7 @@ public final class PlotPurchases {
         this.replies = Objects.requireNonNull(replies, "replies");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.starter = Objects.requireNonNull(starter, "starter");
+        this.walls = Objects.requireNonNull(walls, "walls");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -76,10 +81,13 @@ public final class PlotPurchases {
      *
      * <p>Here rather than at each call site. There are two ways to claim a plot today and there will be
      * more, and a starter layout applied by the callers is a starter layout the third caller forgets.
+     *
+     * <p>The wall goes with it, for the same reason and in the same place.
      */
     private void started(ClaimPlot.Outcome outcome) {
         if (outcome instanceof ClaimPlot.Outcome.Claimed taken) {
             starter.accept(taken.plot().id());
+            walls.claimed(taken.plot().id());
         }
     }
 
@@ -147,8 +155,13 @@ public final class PlotPurchases {
         PriceOfNextPlot.Answer refund = prices.forRefund(seller.getUniqueId(), id.world());
         AbandonPlot.Outcome outcome = abandon.run(seller.getUniqueId(), id);
         then.accept(outcome);
-        if (!(outcome instanceof AbandonPlot.Outcome.Abandoned)
-                || !(refund instanceof PriceOfNextPlot.Answer.Costs costs)) {
+        if (!(outcome instanceof AbandonPlot.Outcome.Abandoned)) {
+            return;
+        }
+        // Before the refund and not with it. A world that refunds nothing still has to stop saying the
+        // plot is taken, and a wall repainted inside the money branch would be a wall only paid worlds get.
+        walls.released(id);
+        if (!(refund instanceof PriceOfNextPlot.Answer.Costs costs)) {
             return;
         }
         payments.pay(seller, costs.currency(), costs.amount(), paid -> {
