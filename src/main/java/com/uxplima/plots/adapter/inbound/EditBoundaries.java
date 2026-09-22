@@ -41,7 +41,21 @@ public final class EditBoundaries implements EditBoundary {
     private final PlotRepository plots;
     private final Consumer<Edit> refusal;
 
-    public EditBoundaries(PlotWorlds worlds, PlotRepository plots, Consumer<Edit> refusal) {
+    /**
+     * Whether a plot is an entry being judged.
+     *
+     * <p>Requirement fifty three freezes an entry against every edit until judging closes, and a world
+     * editor's edit is the one no listener sees: the owner, who may build on their own plot, could fill or
+     * paste over their entry while people voted on it. Asked here like every other way onto the blocks.
+     */
+    private final java.util.function.Predicate<PlotId> judged;
+
+    public EditBoundaries(
+            PlotWorlds worlds,
+            PlotRepository plots,
+            Consumer<Edit> refusal,
+            java.util.function.Predicate<PlotId> judged) {
+        this.judged = Objects.requireNonNull(judged, "judged");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.refusal = Objects.requireNonNull(refusal, "refusal");
@@ -64,7 +78,13 @@ public final class EditBoundaries implements EditBoundary {
             // A road. Nobody builds there by hand and nobody edits there either.
             return false;
         }
-        Plot plot = plots.find(new PlotId(edit.world(), at.get())).orElse(null);
+        PlotId id = new PlotId(edit.world(), at.get());
+        if (judged.test(id)) {
+            // Before the plot's own rights, because this refuses the owner too, and the owner is the one
+            // the freeze exists to stop.
+            return false;
+        }
+        Plot plot = plots.find(id).orElse(null);
         if (plot == null) {
             // Unclaimed. A player with no plot rights has no edit, and an edit over empty ground is the
             // cheapest way there is to take a hundred plots nobody has claimed yet.

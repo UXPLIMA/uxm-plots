@@ -41,8 +41,12 @@ final class EditBoundariesTest {
 
     private final List<UUID> told = new ArrayList<>();
 
+    /** The plots being judged, which a test sets to freeze one. */
+    private final java.util.Set<PlotId> judged = new java.util.HashSet<>();
+
     private EditBoundaries boundaries(Plot... claimed) {
-        return new EditBoundaries(new OneWorld(SPEC), new These(List.of(claimed)), edit -> told.add(edit.player()));
+        return new EditBoundaries(
+                new OneWorld(SPEC), new These(List.of(claimed)), edit -> told.add(edit.player()), judged::contains);
     }
 
     @Test
@@ -52,6 +56,17 @@ final class EditBoundariesTest {
 
         assertThat(boundaries.mayChange(edit(OWNER, "creative", false), 3, 64, 3))
                 .isTrue();
+    }
+
+    @Test
+    @DisplayName("the owner may not edit their own plot while it is being judged")
+    void aJudgedEntryIsFrozenToEditsToo() {
+        EditBoundaries boundaries = boundaries(plot(0, 0));
+        judged.add(PlotId.of("creative", 0, 0));
+
+        assertThat(boundaries.mayChange(edit(OWNER, "creative", false), 3, 64, 3))
+                .describedAs("a fill over an entry while people vote on it is the repair the freeze forbids")
+                .isFalse();
     }
 
     @Test
@@ -137,8 +152,8 @@ final class EditBoundariesTest {
                 SPEC.visitPolicy(),
                 java.util.Map.of(),
                 java.util.List.of());
-        EditBoundaries boundaries =
-                new EditBoundaries(new OneWorld(unguarded), new These(List.of()), edit -> told.add(edit.player()));
+        EditBoundaries boundaries = new EditBoundaries(
+                new OneWorld(unguarded), new These(List.of()), edit -> told.add(edit.player()), judged::contains);
 
         assertThat(boundaries.mayChange(edit(GUEST, "creative", false), 3, 64, 3))
                 .describedAs("a server that runs its own arrangement asked for it, and this is where they" + " say so")

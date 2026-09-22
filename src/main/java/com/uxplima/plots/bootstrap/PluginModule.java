@@ -2697,7 +2697,8 @@ final class PluginModule {
         editing.install(new EditBoundaries(
                 worlds,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
-                edit -> tellThemTheEditStopped(scheduler, refusals, edit)));
+                edit -> tellThemTheEditStopped(scheduler, refusals, edit),
+                Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen));
         this.editGuard = editing;
         PlotFlagLookup flagLookup = new PlotFlagLookup(
                 locations,

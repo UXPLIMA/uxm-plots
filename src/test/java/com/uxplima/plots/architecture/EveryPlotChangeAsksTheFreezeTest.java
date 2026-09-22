@@ -33,8 +33,14 @@ final class EveryPlotChangeAsksTheFreezeTest {
 
     private static final Path INBOUND = Path.of("src", "main", "java", "com", "uxplima", "plots", "adapter", "inbound");
 
-    /** The two gates, and what each of them must ask. */
-    private static final List<String> GATES = List.of("PlotAccess.java", "OwnerGate.java");
+    /**
+     * The gates, and what each of them must ask.
+     *
+     * <p>Two, then three. A world editor's edit goes through no listener, so the boundary that holds it is a
+     * gate of its own, and it asked who may build and not whether the plot was being judged: the owner could
+     * fill or paste over their entry while people voted on it.
+     */
+    private static final List<String> GATES = List.of("PlotAccess.java", "OwnerGate.java", "EditBoundaries.java");
 
     @Test
     @DisplayName("both gates onto a plot's blocks ask the contest freeze")
@@ -43,7 +49,9 @@ final class EveryPlotChangeAsksTheFreezeTest {
 
         for (String gate : GATES) {
             String source = Files.readString(INBOUND.resolve(gate), StandardCharsets.UTF_8);
-            if (!source.contains("freeze.isFrozen(") && !source.contains("freeze.frozenBy(")) {
+            if (!source.contains("freeze.isFrozen(")
+                    && !source.contains("freeze.frozenBy(")
+                    && !source.contains("judged.test(")) {
                 silent.add(gate);
             }
         }
