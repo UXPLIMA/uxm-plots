@@ -19,6 +19,15 @@ public interface ReportRepository {
     /** The open report this person has already filed about this plot, when they have. */
     Optional<Report> openBy(PlotId plot, UUID reporter);
 
+    /**
+     * When this person last filed a report about anything, when they ever have.
+     *
+     * <p>About anything, and whether or not it has been decided, because the wait between reports is
+     * about the person and not about a plot. One who is turned away from a plot they already reported
+     * and files about the next plot along is the case it exists for.
+     */
+    Optional<Instant> lastFiledBy(UUID reporter);
+
     /** One report, named by the plot, who filed it and when. */
     Optional<Report> find(PlotId plot, UUID reporter, Instant filedAt);
 

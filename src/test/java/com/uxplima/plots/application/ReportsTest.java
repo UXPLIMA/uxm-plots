@@ -23,10 +23,16 @@ import org.junit.jupiter.api.Test;
 /**
  * Somebody saying a build is wrong, and a member of staff deciding.
  *
- * <p>The rule that makes the queue usable is one open report per person per plot. Without it one player
- * fills the queue in a minute, and a queue nobody can work through is a queue nobody opens. The rule that
- * keeps it usable a year later is that they may report again once it has been decided, because a build
- * cleaned in March can be wrong again in June.
+ * <p>Requirement seventy nine: a player reports the plot they stand in, with a reason, and the same player
+ * cannot report the same plot twice while the report is open. Without that one player fills the queue in a
+ * minute, and a queue nobody can work through is a queue nobody opens. The rule that keeps it usable a
+ * year later is that they may report again once it has been decided, because a build cleaned in March can
+ * be wrong again in June.
+ *
+ * <p><b>And there is a wait between reports, which for a long time there was not.</b> One open report per
+ * plot says nothing about somebody walking down a road filing one report per plot, which is the same queue
+ * full of the same person, and a report found to be right pays its reporter. The wait was read out of the
+ * file, carried in the rules, written about in the shipped comment, and asked of nothing.
  */
 final class ReportsTest {
 
@@ -112,6 +118,84 @@ final class ReportsTest {
             now = NOON.plus(Duration.ofDays(90));
 
             assertThat(reports.file(reporter, plot, "It is wrong again")).isInstanceOf(Reports.Outcome.Filed.class);
+        }
+
+        @Test
+        @DisplayName("makes them wait before the next one, whatever plot it is about")
+        void makesThemWaitBeforeTheNextPlot() {
+            rules = new Reports.Rules(120, List.of(), Duration.ofMinutes(5L));
+            PlotId next = PlotId.of("creative", 2, 2);
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+            plots.given(Plot.claimedBy(next, owner, NOON));
+            reports.file(reporter, plot, "Something is wrong here");
+
+            now = NOON.plus(Duration.ofMinutes(2L));
+
+            // One open report per plot stops nothing here: this is a different plot. Somebody walking down
+            // a road filing one per plot fills the queue on their own, and a report found to be right pays
+            // them for it.
+            assertThat(reports.file(reporter, next, "And here"))
+                    .isEqualTo(new Reports.Outcome.TooSoon(Duration.ofMinutes(3L)));
+            assertThat(reports.open()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("lets them report again once the wait has passed")
+        void letsThemReportAfterTheWait() {
+            rules = new Reports.Rules(120, List.of(), Duration.ofMinutes(5L));
+            PlotId next = PlotId.of("creative", 2, 2);
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+            plots.given(Plot.claimedBy(next, owner, NOON));
+            reports.file(reporter, plot, "Something is wrong here");
+
+            now = NOON.plus(Duration.ofMinutes(5L));
+
+            assertThat(reports.file(reporter, next, "And here")).isInstanceOf(Reports.Outcome.Filed.class);
+        }
+
+        @Test
+        @DisplayName("says the wait rather than the length when both are true")
+        void thewaitIsTheAnswerThatGoverns() {
+            rules = new Reports.Rules(10, List.of(), Duration.ofMinutes(5L));
+            PlotId next = PlotId.of("creative", 2, 2);
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+            plots.given(Plot.claimedBy(next, owner, NOON));
+            reports.file(reporter, plot, "short one");
+
+            now = NOON.plus(Duration.ofMinutes(2L));
+
+            // Both refusals are true and only one of them is the reason nothing can be sent. Told the
+            // reason is too long, they shorten it, send it again, and are told to wait.
+            assertThat(reports.file(reporter, next, "far too many characters"))
+                    .isEqualTo(new Reports.Outcome.TooSoon(Duration.ofMinutes(3L)));
+        }
+
+        @Test
+        @DisplayName("counts the wait from what they filed, so a refusal costs them nothing")
+        void arefusalDoesNotStartTheWait() {
+            rules = new Reports.Rules(10, List.of(), Duration.ofMinutes(5L));
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+
+            assertThat(reports.file(reporter, plot, "far too many characters"))
+                    .isEqualTo(new Reports.Outcome.TooLong(10));
+
+            // Told the reason was too long and then made to wait five minutes to fix a typo is a plugin
+            // arguing with somebody who is trying to help.
+            rules = new Reports.Rules(120, List.of(), Duration.ofMinutes(5L));
+            assertThat(reports.file(reporter, plot, "A reason that fits")).isInstanceOf(Reports.Outcome.Filed.class);
+        }
+
+        @Test
+        @DisplayName("has no wait at all when the operator wrote none")
+        void nowaitWhenItIsZero() {
+            PlotId next = PlotId.of("creative", 2, 2);
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+            plots.given(Plot.claimedBy(next, owner, NOON));
+            reports.file(reporter, plot, "Something is wrong here");
+
+            // Zero is off, the same way the guestbook's is. An operator who wants no wait should not have
+            // to find a second switch.
+            assertThat(reports.file(reporter, next, "And here")).isInstanceOf(Reports.Outcome.Filed.class);
         }
 
         @Test

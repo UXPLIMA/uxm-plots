@@ -510,6 +510,12 @@ public enum Keys implements MessageKey {
     PLOT_REPORT_ALREADY_OPEN(
             "plot.report.already-open",
             "<etag:'ERROR'> <body>You have already reported this build. Staff have not looked at it yet."),
+    // The wait between reports. Seconds rather than minutes, because the shipped wait is five minutes and
+    // a player told to wait "0 minutes" reads it as a refusal with no reason.
+    PLOT_REPORT_TOO_SOON(
+            "plot.report.too-soon",
+            "<etag:'ERROR'> <body>You reported something lately. You may report again in"
+                    + " <value><left><body> seconds."),
     PLOT_REPORT_TOO_LONG(
             "plot.report.too-long", "<etag:'ERROR'> <body>A reason takes <value><limit><body> characters at most."),
     PLOT_REPORT_NOT_ALLOWED("plot.report.not-allowed", "<etag:'ERROR'> <body>That is not something you may write."),

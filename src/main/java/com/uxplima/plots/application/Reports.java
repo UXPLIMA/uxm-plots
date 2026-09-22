@@ -30,6 +30,15 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>Nobody reports their own plot, and neither does anybody who builds on it. A report is a stranger
  * saying something is wrong; an owner who does not like their own build resets it.
+ *
+ * <p><b>And there is a wait between reports.</b> The one open report per plot rule stops somebody filling
+ * the queue about one build; it does nothing about somebody walking down a road filing one report per
+ * plot, which is the same queue full of the same person. It matters more here than it looks, because a
+ * report found to be right pays its reporter: without the wait the queue is a wage.
+ *
+ * <p>The wait was read out of the file, carried in the rules, written about in the shipped comment, and
+ * asked of nothing. An operator who changed it saw no change, which is the one kind of setting worse than
+ * no setting at all.
  */
 @NullMarked
 public final class Reports {
@@ -71,6 +80,9 @@ public final class Reports {
 
         /** They already have an open report about this plot. */
         record AlreadyOpen(Report report) implements Outcome {}
+
+        /** They filed one lately, about this plot or any other, and the wait has not passed. */
+        record TooSoon(Duration left) implements Outcome {}
 
         /** More characters than the operator allows, and this is how many they do. */
         record TooLong(int limit) implements Outcome {}
@@ -115,6 +127,10 @@ public final class Reports {
             return new Outcome.AlreadyOpen(already.get());
         }
         Rules current = rules.get();
+        Optional<Duration> wait = waitLeft(reporter, current, clock.instant());
+        if (wait.isPresent()) {
+            return new Outcome.TooSoon(wait.get());
+        }
         if (written.strip().length() > current.maxLength()) {
             return new Outcome.TooLong(current.maxLength());
         }
@@ -127,6 +143,23 @@ public final class Reports {
         Report filed = Report.filed(plot, reporter, reason, clock.instant());
         reports.save(filed);
         return new Outcome.Filed(filed);
+    }
+
+    /**
+     * How long before they may file again, or nothing when they may now.
+     *
+     * <p>Zero turns it off, the same way the guestbook's does, because an operator who wants no wait
+     * should not have to find a second switch. Measured from the last report they actually filed, so a
+     * refused attempt costs them nothing: being told the reason was too long and then having to wait five
+     * minutes to fix a typo is a plugin arguing with somebody who is trying to help.
+     */
+    private Optional<Duration> waitLeft(UUID reporter, Rules current, Instant now) {
+        if (current.cooldown().isZero() || current.cooldown().isNegative()) {
+            return Optional.empty();
+        }
+        return reports.lastFiledBy(reporter)
+                .map(last -> current.cooldown().minus(Duration.between(last, now)))
+                .filter(left -> !left.isNegative() && !left.isZero());
     }
 
     /**

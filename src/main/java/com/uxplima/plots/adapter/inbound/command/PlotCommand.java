@@ -1292,6 +1292,7 @@ public final class PlotCommand {
             case Reports.Outcome.NotClaimed none -> Keys.PLOT_NOT_CLAIMED;
             case Reports.Outcome.TheirOwn mine -> Keys.PLOT_REPORT_YOUR_OWN;
             case Reports.Outcome.AlreadyOpen open -> Keys.PLOT_REPORT_ALREADY_OPEN;
+            case Reports.Outcome.TooSoon soon -> Keys.PLOT_REPORT_TOO_SOON;
             case Reports.Outcome.TooLong full -> Keys.PLOT_REPORT_TOO_LONG;
             case Reports.Outcome.NotAllowed refused -> Keys.PLOT_REPORT_NOT_ALLOWED;
             // Deciding is the staff bench's, and a player never reaches either of these.
@@ -1301,12 +1302,21 @@ public final class PlotCommand {
         };
     }
 
-    /** The one number a refusal carries, which only the length has. */
+    /**
+     * The numbers a refusal carries.
+     *
+     * <p>Two refusals carry one each and every other carries none, so both placeholders are always
+     * offered and the one the line does not name is empty. A line that named a placeholder nobody
+     * supplied would draw the word itself to the player.
+     */
     private static net.kyori.adventure.text.minimessage.tag.resolver.TagResolver reportPlaceholders(
             Reports.Outcome outcome) {
-        return outcome instanceof Reports.Outcome.TooLong full
-                ? Text.placeholder("limit", String.valueOf(full.limit()))
-                : Text.placeholder("limit", "");
+        String limit = outcome instanceof Reports.Outcome.TooLong full ? String.valueOf(full.limit()) : "";
+        String left = outcome instanceof Reports.Outcome.TooSoon soon
+                ? String.valueOf(Math.max(1L, soon.left().toSeconds()))
+                : "";
+        return net.kyori.adventure.text.minimessage.tag.resolver.TagResolver.resolver(
+                Text.placeholder("limit", limit), Text.placeholder("left", left));
     }
 
     /**

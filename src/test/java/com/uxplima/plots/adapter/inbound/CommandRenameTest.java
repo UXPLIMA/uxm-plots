@@ -182,6 +182,11 @@ final class CommandRenameTest {
         }
 
         @Override
+        public java.util.Optional<java.time.Instant> lastFiledBy(java.util.UUID reporter) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
         public java.util.Optional<com.uxplima.plots.domain.report.Report> find(
                 com.uxplima.plots.domain.PlotId plot, java.util.UUID reporter, java.time.Instant filedAt) {
             return java.util.Optional.empty();

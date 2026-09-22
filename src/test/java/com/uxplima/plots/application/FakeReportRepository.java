@@ -34,6 +34,14 @@ final class FakeReportRepository implements ReportRepository {
     }
 
     @Override
+    public Optional<Instant> lastFiledBy(UUID reporter) {
+        return rows.stream()
+                .filter(report -> report.reporter().equals(reporter))
+                .map(Report::filedAt)
+                .max(Comparator.naturalOrder());
+    }
+
+    @Override
     public Optional<Report> find(PlotId plot, UUID reporter, Instant filedAt) {
         return rows.stream()
                 .filter(report -> report.plot().equals(plot) && report.is(reporter, filedAt))

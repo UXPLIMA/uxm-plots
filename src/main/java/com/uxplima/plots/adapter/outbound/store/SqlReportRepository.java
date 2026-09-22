@@ -105,6 +105,15 @@ public final class SqlReportRepository implements ReportRepository {
     }
 
     @Override
+    public Optional<Instant> lastFiledBy(UUID reporter) {
+        Objects.requireNonNull(reporter, "reporter");
+        return loaded.stream()
+                .filter(report -> report.reporter().equals(reporter))
+                .map(Report::filedAt)
+                .max(Comparator.naturalOrder());
+    }
+
+    @Override
     public Optional<Report> find(PlotId plot, UUID reporter, Instant filedAt) {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(reporter, "reporter");
