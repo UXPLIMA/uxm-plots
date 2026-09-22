@@ -117,7 +117,7 @@ public final class AdminCommand {
         messages.send(sender.bukkit(), Keys.USAGE);
     }
 
-    @Subcommand("reload")
+    @FromConfig(value = "reload", fallbackName = "reload", description = "Read the configuration again")
     @Permission("uxmplots.admin.reload")
     public void reload(Sender sender) {
         long startedAt = System.nanoTime();
@@ -133,7 +133,7 @@ public final class AdminCommand {
         messages.send(sender.bukkit(), Keys.RELOADED, Text.placeholder("ms", String.valueOf(millis)));
     }
 
-    @Subcommand("version")
+    @FromConfig(value = "version", fallbackName = "version", description = "Read the version this server runs")
     @Permission("uxmplots.admin.version")
     public void version(Sender sender) {
         messages.send(sender.bukkit(), Keys.VERSION, Text.placeholder("version", version));
@@ -145,7 +145,7 @@ public final class AdminCommand {
      * <p>Oldest first because a report nobody has looked at for a week is the one a player is still
      * waiting on, and the one filed this morning can wait its turn.
      */
-    @Subcommand("reports")
+    @FromConfig(value = "reports", fallbackName = "reports", description = "Read the report queue")
     @Permission("uxmplots.admin.reports")
     public void reports(Sender sender) {
         // A player gets the window. Requirement eighty asks for a menu and requirement eighty five makes
@@ -182,7 +182,7 @@ public final class AdminCommand {
      * looking at what is wrong with it does not have a timestamp in front of them. Two people who reported
      * the same plot are two reports, and the queue shows the second the moment the first is decided.
      */
-    @Subcommand("report")
+    @FromConfig(value = "report", fallbackName = "report", description = "Decide a report")
     @Permission("uxmplots.admin.report")
     @PlayerOnly
     public void report(Sender sender, @Arg("plot") String written, @Arg("decision") String decision) {
@@ -204,7 +204,10 @@ public final class AdminCommand {
      * <p>Longest first because that is the order somebody works through it: the plot nobody has touched
      * for a year is the one worth freeing, and the one that expired this morning can wait.
      */
-    @Subcommand("inactive")
+    @FromConfig(
+            value = "inactive",
+            fallbackName = "inactive",
+            description = "Read every plot whose owner has stopped coming")
     @Permission("uxmplots.admin.inactive")
     public void inactive(Sender sender) {
         // A player gets the window, for the reason the report queue gets one: requirement seventy eight
@@ -249,7 +252,7 @@ public final class AdminCommand {
      * offer is the grid, the ground, the walls, the road and the biome: those are already in the chunks,
      * and a different plot size needs a new world.
      */
-    @Subcommand("world")
+    @FromConfig(value = "world", fallbackName = "world", description = "Set a plot world up in game")
     @Permission("uxmplots.admin.world")
     @PlayerOnly
     public void world(Sender sender, @Arg("world") String world) {
@@ -263,7 +266,7 @@ public final class AdminCommand {
      * it. The pinned row is the staff's own and it is not the ranking, so pinning a build says it is
      * worth a look and never that it is better than the ones below it.
      */
-    @Subcommand("pin")
+    @FromConfig(value = "pin", fallbackName = "pin", description = "Put a build on the gallery's pinned row")
     @Permission("uxmplots.admin.pin")
     @PlayerOnly
     public void pin(Sender sender) {
@@ -271,7 +274,7 @@ public final class AdminCommand {
     }
 
     /** Take it off the pinned row. */
-    @Subcommand("unpin")
+    @FromConfig(value = "unpin", fallbackName = "unpin", description = "Take a build off the pinned row")
     @Permission("uxmplots.admin.pin")
     @PlayerOnly
     public void unpin(Sender sender) {
@@ -288,7 +291,7 @@ public final class AdminCommand {
      * <p>Standing on the plot rather than naming it. A member of staff dealing with a plot is looking at
      * it, and a coordinate typed from memory is the wrong plot reset.
      */
-    @Subcommand("reset")
+    @FromConfig(value = "reset", fallbackName = "reset", description = "Put any plot back as the generator made it")
     @Permission("uxmplots.admin.reset")
     @PlayerOnly
     public void reset(Sender sender) {
@@ -296,7 +299,7 @@ public final class AdminCommand {
     }
 
     /** Take a picture of the plot you are standing on, whoever owns it. */
-    @Subcommand("snapshot")
+    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Take a picture of any plot")
     @Permission("uxmplots.admin.snapshot")
     @PlayerOnly
     public void snapshot(Sender sender) {
@@ -304,7 +307,7 @@ public final class AdminCommand {
     }
 
     /** Hand the plot you are standing on to somebody else, with everything on it. */
-    @Subcommand("owner")
+    @FromConfig(value = "owner", fallbackName = "owner", description = "Hand any plot to somebody else")
     @Permission("uxmplots.admin.owner")
     @PlayerOnly
     public void owner(
@@ -322,7 +325,7 @@ public final class AdminCommand {
      * <p>The row goes and the blocks stay. Deleting a plot and taking the build down are two decisions,
      * and a bench that did both would be a bench nobody dares use.
      */
-    @Subcommand("delete")
+    @FromConfig(value = "delete", fallbackName = "delete", description = "Take any plot back from its owner")
     @Permission("uxmplots.admin.delete")
     @PlayerOnly
     public void delete(Sender sender) {
@@ -335,7 +338,10 @@ public final class AdminCommand {
      * <p>One word both ways. Somebody who has finished repairing a griefed entry types the same thing
      * they typed to start, which is one fewer word to remember at the moment they are least likely to.
      */
-    @Subcommand("unlock")
+    @FromConfig(
+            value = "unlock",
+            fallbackName = "unlock",
+            description = "Let go of a contest lock on a plot, or put it back")
     @Permission("uxmplots.admin.unlock")
     @PlayerOnly
     public void unlock(Sender sender) {
@@ -348,7 +354,7 @@ public final class AdminCommand {
      * <p>A contest by name rather than the plot they are standing on, because a contest is not anywhere. It
      * is the one verb on the bench that is about a file instead of a square of ground.
      */
-    @Subcommand("phase")
+    @FromConfig(value = "phase", fallbackName = "phase", description = "End the phase a contest is in")
     @Permission("uxmplots.admin.phase")
     @PlayerOnly
     public void phase(Sender sender, @Arg("contest") String contest) {
@@ -365,7 +371,10 @@ public final class AdminCommand {
      * <p>The name is how they take it down again. Planting under a name that already stands replaces it,
      * which is what somebody who has just moved two blocks means.
      */
-    @Subcommand("board plant")
+    @FromConfig(
+            value = "board-plant",
+            fallbackName = "board plant",
+            description = "Plant a board where you are standing")
     @Permission("uxmplots.admin.board")
     @PlayerOnly
     public void plant(Sender sender, @Arg("board") String board, @Arg("name") String name) {
@@ -373,7 +382,7 @@ public final class AdminCommand {
     }
 
     /** Take one down. */
-    @Subcommand("board uproot")
+    @FromConfig(value = "board-uproot", fallbackName = "board uproot", description = "Take a board down")
     @Permission("uxmplots.admin.board")
     @PlayerOnly
     public void uproot(Sender sender, @Arg("name") String name) {
@@ -387,7 +396,7 @@ public final class AdminCommand {
      * who was not watching it had no way to ask again. The checks are read only and one of them opens a
      * connection, so the whole run is on the lane and only the answer comes back.
      */
-    @Subcommand("doctor")
+    @FromConfig(value = "doctor", fallbackName = "doctor", description = "Ask how this plugin is")
     @Permission("uxmplots.admin.doctor")
     public void doctor(Sender sender) {
         messages.send(sender.bukkit(), Keys.DOCTOR_HEADER);

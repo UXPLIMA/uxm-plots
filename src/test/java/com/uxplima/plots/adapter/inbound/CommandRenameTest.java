@@ -78,7 +78,47 @@ final class CommandRenameTest {
 
         // The two collaborators the inactive list needs are never reached: this builds the command node
         // and reads its label, which is the whole of what a rename is.
-        AdminCommand handler = new AdminCommand(
+        AdminCommand handler = adminIn(folder);
+
+        assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
+    }
+
+    @Test
+    @DisplayName("a branch takes its label from the file too, and a branch turned off leaves the tree")
+    void abranchTakesTheConfiguredLabel(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve("commands.conf");
+        Files.writeString(file, """
+                commands {
+                  uxmplots {
+                    name = "uxmplots"
+                    subcommands {
+                      doctor { name = "health", aliases = ["how"] }
+                      reload { enabled = false }
+                    }
+                  }
+                }
+                """, StandardCharsets.UTF_8);
+
+        ConfiguredCommands commands = ConfiguredCommands.load(file);
+        ParamResolvers resolvers = ParamResolvers.withDefaults().replacer(FromConfig.class, commands.replacer());
+
+        // The root was already proved. This is the half that was compiled in until today: a hundred and
+        // four branches carried a bare @Subcommand, so an operator who renamed one in the file got the
+        // old word, and enabled = false left it in the tree. Neither said anything.
+        List<String> branches = AnnotatedCommands.buildNode(adminIn(folder), resolvers).getChildren().stream()
+                .map(com.mojang.brigadier.tree.CommandNode::getName)
+                .toList();
+
+        assertThat(branches).contains("health", "how");
+        assertThat(branches)
+                .describedAs("a branch the file turns off leaves the command tree entirely, which is what"
+                        + " a server that already has a command by that name wants")
+                .doesNotContain("reload");
+    }
+
+    /** The operator command, built with collaborators that do nothing: this is about labels. */
+    private static AdminCommand adminIn(Path folder) throws IOException {
+        return new AdminCommand(
                 settingsIn(folder),
                 messages(),
                 "test",
@@ -107,8 +147,6 @@ final class CommandRenameTest {
                 player -> {},
                 bench(),
                 new com.uxplima.plots.adapter.inbound.PlotsByName(new NoPlots(), messages()));
-
-        assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }
 
     private static PluginSettings settingsIn(Path folder) throws IOException {

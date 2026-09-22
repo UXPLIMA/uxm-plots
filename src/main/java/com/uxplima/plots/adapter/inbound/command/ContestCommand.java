@@ -134,7 +134,7 @@ public final class ContestCommand {
      * standing in the thing they want to enter and asking them to spell its id is asking them to know
      * something they can see.
      */
-    @Subcommand("enter")
+    @FromConfig(value = "enter", fallbackName = "enter", description = "Enter a build into a contest")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void enter(
@@ -272,7 +272,7 @@ public final class ContestCommand {
     }
 
     /** Join the team already entered on the build you are standing on. */
-    @Subcommand("join")
+    @FromConfig(value = "join", fallbackName = "join", description = "Join a team on a contest entry")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void join(Sender sender, @Arg("contest") String id) {
@@ -283,7 +283,7 @@ public final class ContestCommand {
     }
 
     /** Take yourself out of a contest, while it is still taking entries. */
-    @Subcommand("leave")
+    @FromConfig(value = "leave", fallbackName = "leave", description = "Take your build out of a contest")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void leave(Sender sender, @Arg("contest") String id) {
@@ -303,7 +303,7 @@ public final class ContestCommand {
      * plot since. No contest is named, because the window's own filter does that better than an argument
      * would: somebody who wants one contest presses a button rather than remembering its id.
      */
-    @Subcommand("hall")
+    @FromConfig(value = "hall", fallbackName = "hall", description = "Read the hall of fame")
     @Permission("uxmplots.contest.hall")
     @PlayerOnly
     public void hall(Sender sender) {
@@ -318,7 +318,7 @@ public final class ContestCommand {
      * reach here is what belongs in a file and not in a chest: the reward ladder, the jury and the pool of
      * fresh plots are lists of lists, and a row of buttons is a worse way to write one than the file is.
      */
-    @Subcommand("edit")
+    @FromConfig(value = "edit", fallbackName = "edit", description = "Build and change a contest in game")
     @Permission("uxmplots.contest.edit")
     @PlayerOnly
     public void edit(Sender sender, @Arg("contest") String id) {
@@ -332,7 +332,7 @@ public final class ContestCommand {
      * has to be inside a build for the contest's own dwell time before their vote counts, so they are
      * already there.
      */
-    @Subcommand("vote")
+    @FromConfig(value = "vote", fallbackName = "vote", description = "Judge an entry in a contest")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
     public void vote(Sender sender, @Arg("contest") String id, @Arg(value = "stars", min = 1, max = 5) int stars) {
@@ -356,7 +356,7 @@ public final class ContestCommand {
      * <p>Never your own, which the use case decides rather than this: a tour that worked out for itself
      * which entries to offer would be a second opinion about who may judge what.
      */
-    @Subcommand("tour")
+    @FromConfig(value = "tour", fallbackName = "tour", description = "Walk the entries you have not judged")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
     public void tour(Sender sender, @Arg("contest") String id) {
@@ -381,7 +381,7 @@ public final class ContestCommand {
     }
 
     /** How a contest stands, which is kept back until judging closes when the file says so. */
-    @Subcommand("scores")
+    @FromConfig(value = "scores", fallbackName = "scores", description = "Read what a contest has scored so far")
     @Permission("uxmplots.contest")
     public void scores(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);
@@ -455,7 +455,7 @@ public final class ContestCommand {
     }
 
     /** Read what is entered in a contest. */
-    @Subcommand("entries")
+    @FromConfig(value = "entries", fallbackName = "entries", description = "Read what is entered in a contest")
     @Permission("uxmplots.contest")
     public void entries(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);
@@ -590,7 +590,7 @@ public final class ContestCommand {
     }
 
     /** One contest in full: its theme, its times, and how it will be judged. */
-    @Subcommand("info")
+    @FromConfig(value = "info", fallbackName = "info", description = "Read one contest")
     @Permission("uxmplots.contest")
     public void info(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);

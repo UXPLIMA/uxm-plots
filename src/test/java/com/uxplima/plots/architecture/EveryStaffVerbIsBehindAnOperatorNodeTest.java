@@ -46,9 +46,16 @@ final class EveryStaffVerbIsBehindAnOperatorNodeTest {
     /** What the bench is meant to be behind. */
     private static final String PREFIX = "uxmplots.admin.";
 
-    /** A subcommand and whatever sits above it, so a missing permission is visible as a gap. */
-    private static final Pattern VERB =
-            Pattern.compile("(?s)@Subcommand\\(\"([^\"]*)\"\\)(.{0,200}?)public\\s+void\\s+(\\w+)\\s*\\(");
+    /**
+     * A branch and whatever sits above it, so a missing permission is visible as a gap.
+     *
+     * <p>Both spellings. A branch an operator can rename is written {@code @FromConfig(value = "...")}
+     * and the library rewrites it into the {@code @Subcommand} the DSL expects, so the annotation this
+     * scan used to look for is produced at registration and is not in the file. A pattern that knew only
+     * the bare form read no staff verb at all the day they became configurable, and said so by passing.
+     */
+    private static final Pattern VERB = Pattern.compile(
+            "(?s)@(?:Subcommand\\(|FromConfig\\(value\\s*=\\s*)\"([^\"]*)\"[^)]*\\)(.{0,200}?)public\\s+void\\s+(\\w+)\\s*\\(");
 
     /** The node a verb names. */
     private static final Pattern PERMISSION = Pattern.compile("@Permission\\(\"([a-z0-9.]+)\"\\)");

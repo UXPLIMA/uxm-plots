@@ -124,7 +124,10 @@ final class EveryBenchVerbIsWrittenDownTest {
             while (node.find()) {
                 held = node.group(1);
             }
-            if (!around.contains("@Subcommand(") || held.isEmpty()) {
+            // Either spelling: a branch an operator can rename carries @FromConfig and the library
+            // produces the @Subcommand at registration, so the bare form is not in the file.
+            boolean isABranch = around.contains("@Subcommand(") || around.contains("@FromConfig(");
+            if (!isABranch || held.isEmpty()) {
                 unreachable.add(verb + " (no command or no node)");
                 continue;
             }
