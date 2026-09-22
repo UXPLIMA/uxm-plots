@@ -51,6 +51,9 @@ public final class ShopMenu {
     private static final String ACTION_BUY = "plots:shop-buy";
     private static final String ACTION_USE = "plots:shop-use";
 
+    /** The panel's way in: the shop, over the plot the panel is about, so a right click dresses that plot. */
+    private static final String ACTION_OPEN_OVER = "plots:shop-window";
+
     private static final String CONDITION_EMPTY = "plots:shop-empty";
     private static final String CONDITION_BUYABLE = "plots:shop-buyable";
     private static final String CONDITION_USABLE = "plots:shop-usable";
@@ -91,6 +94,13 @@ public final class ShopMenu {
         bindings.pagedList(LIST, this::page);
         bindings.action(ACTION_BUY, this::buy);
         bindings.action(ACTION_USE, this::use);
+        bindings.action(
+                ACTION_OPEN_OVER,
+                context -> context.context()
+                        .subjectRaw()
+                        .filter(PlotId.class::isInstance)
+                        .map(PlotId.class::cast)
+                        .ifPresent(plot -> open(context.viewer(), plot)));
         bindings.condition(
                 CONDITION_EMPTY,
                 (context, arguments) ->
