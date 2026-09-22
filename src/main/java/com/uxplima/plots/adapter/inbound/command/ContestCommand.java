@@ -59,6 +59,14 @@ public final class ContestCommand {
     /** What shows somebody the card for a build, which is what requirement fifty nine calls the tour. */
     private final ShowTheCard card;
 
+    /**
+     * What shows somebody every contest as a window.
+     *
+     * <p>A seam, so the command knows nothing about how a window is drawn. The console has no window, so
+     * it keeps the lines: a list read by a person is a window and a list read by a script is text.
+     */
+    private final java.util.function.Consumer<Player> window;
+
     private final Messages messages;
     private final Clock clock;
     private final EnterContest entering;
@@ -87,10 +95,12 @@ public final class ContestCommand {
             PlotTravel travel,
             BiConsumer<Player, String> editor,
             com.uxplima.plots.application.port.Currencies currencies,
-            ShowTheCard card) {
+            ShowTheCard card,
+            java.util.function.Consumer<Player> window) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.card = Objects.requireNonNull(card, "card");
+        this.window = Objects.requireNonNull(window, "window");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.entering = Objects.requireNonNull(entering, "entering");
@@ -556,6 +566,11 @@ public final class ContestCommand {
     @Subcommand("")
     @Permission("uxmplots.contest")
     public void list(Sender sender) {
+        Optional<Player> viewer = sender.player();
+        if (viewer.isPresent()) {
+            window.accept(viewer.get());
+            return;
+        }
         List<ContestSpec> all = contests.all();
         messages.send(sender.bukkit(), Keys.CONTEST_HEADER);
         if (all.isEmpty()) {

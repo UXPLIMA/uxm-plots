@@ -72,6 +72,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.BoardMenu;
 import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
+import com.uxplima.plots.adapter.inbound.gui.ContestMenu;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
@@ -645,6 +646,9 @@ final class PluginModule {
 
     /** The card a contest entry is scored on, held so the vote tour can put one in front of somebody. */
     private @Nullable ScorecardMenu scorecard;
+
+    /** Every contest as a window, held so the command with no argument can open it. */
+    private @Nullable ContestMenu contestWindow;
 
     /** The menu engine and what it drew, held so the shutdown can take them down again. */
     private @Nullable Menus menus;
@@ -1258,6 +1262,8 @@ final class PluginModule {
                 directory::of,
                 Clock.systemUTC());
         this.scorecard = new ScorecardMenu(bindings, open, this::judgingNow, messages, scheduler);
+        this.contestWindow = new ContestMenu(
+                bindings, open, contests::all, this::judgingNow, messages, scheduler, Clock.systemUTC());
         readWindows();
         for (String unanswered : bindings.validate(open.specs())) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
@@ -1755,6 +1761,14 @@ final class PluginModule {
         }
     }
 
+    /** Show every contest, when the windows are up. */
+    private void openContests(org.bukkit.entity.Player player) {
+        ContestMenu open = contestWindow;
+        if (open != null) {
+            open.open(player);
+        }
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -1767,6 +1781,7 @@ final class PluginModule {
             open.read(BoardMenu.MENU, BoardMenu.ROWS);
             open.read(StaffMenu.MENU, StaffMenu.ROWS);
             open.read(ScorecardMenu.MENU, ScorecardMenu.ROWS);
+            open.read(ContestMenu.MENU, ContestMenu.ROWS);
         }
     }
 
@@ -2908,7 +2923,8 @@ final class PluginModule {
                             Objects.requireNonNull(travel, "travel"),
                             this::openContestEditor,
                             Objects.requireNonNull(money, "money"),
-                            this::showTheCard),
+                            this::showTheCard,
+                            this::openContests),
                     resolvers,
                     scheduler);
         }

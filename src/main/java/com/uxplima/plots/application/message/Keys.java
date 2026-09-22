@@ -243,6 +243,18 @@ public enum Keys implements MessageKey {
             "menu.gallery.tag.description", "Show only the builds wearing this tag. Copy the button for your own."),
     MENU_GALLERY_TAG_CLICK("menu.gallery.tag.click", "Click to filter, right click to clear it"),
     MENU_TITLE_GUESTBOOK("menu.guestbook.title", "Guestbook"),
+    MENU_CONTEST_TITLE("menu.contest.title", "<h:'Contests'>"),
+    MENU_CONTEST_ROW_TITLE("menu.contest.row.title", "<value><contest_name>"),
+    MENU_CONTEST_ROW_PHASE(
+            "menu.contest.row.phase",
+            "<muted>now<body>  <value><contest_phase><body>, <value><contest_left><body> minutes left"),
+    MENU_CONTEST_ROW_THEME("menu.contest.row.theme", "<muted>theme<body>  <value><contest_theme>"),
+    MENU_CONTEST_ENTER_TITLE("menu.contest.enter.title", "Enter one"),
+    MENU_CONTEST_ENTER_CRUMB("menu.contest.enter.crumb", "Stand on the build you want to enter"),
+    MENU_CONTEST_NONE_TITLE("menu.contest.none.title", "No contests yet"),
+    MENU_CONTEST_NONE_CRUMB("menu.contest.none.crumb", "The operator has not written one"),
+    MENU_CONTEST_HALL_TITLE("menu.contest.hall.title", "The hall of fame"),
+    MENU_CONTEST_HALL_CRUMB("menu.contest.hall.crumb", "Every contest this server has closed"),
     MENU_SCORECARD_TITLE("menu.scorecard.title", "<h:'Score this build'>"),
     MENU_SCORECARD_ROW_TITLE("menu.scorecard.row.title", "<value><card_category>"),
     MENU_SCORECARD_ROW_CRUMB("menu.scorecard.row.crumb", "<value><card_stars><body> of 5"),
@@ -425,6 +437,9 @@ public enum Keys implements MessageKey {
     CONTEST_CARD_NEXT(
             "contest.card.next",
             "<tag:'PLOTS'> <body>Type <value>/uxmplots contest tour <contest><body> for the next build."),
+    CONTEST_CARD_HOW_TO_ENTER(
+            "contest.card.how-to-enter",
+            "<tag:'PLOTS'> <body>Stand on the build you want to enter and type <value><command><body>."),
     CONTEST_ENTERED("contest.entered", "<tag:'PLOTS'> <body>Your build is in <value><contest><body>."),
     CONTEST_JOINED("contest.joined", "<tag:'PLOTS'> <body>You have joined the team on this build."),
     CONTEST_WITHDRAWN("contest.withdrawn", "<tag:'PLOTS'> <body>You are out of <value><contest><body>."),
