@@ -8,7 +8,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 
+import org.bukkit.Color;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.Display.Brightness;
+import org.bukkit.entity.TextDisplay.TextAlignment;
 
 import net.kyori.adventure.text.Component;
 
@@ -36,20 +39,51 @@ public final class SignFile {
     /** What the file is called under the plugin's folder. */
     public static final String FILE = "hologram.conf";
 
-    /** Everything about how the sign is drawn, read once and handed to the builder for each one. */
+    /**
+     * Everything about how the sign is drawn, read once and handed to the builder for each one.
+     *
+     * <p><b>The whole appearance block the library offers, which requirement thirty two asks for in those
+     * words.</b> This held six of the thirteen for a long time: the face, the see through, the shadow, the
+     * width, the range and the scale. The other seven were things the library could already do and no
+     * operator of this plugin could ask for, which is the same shape as a shelf with nothing on it.
+     *
+     * <p>Every one of them is null when the operator wrote nothing, and a null is not sent. That is not
+     * tidiness: the library's own defaults are what a hologram gets when nobody says otherwise, and a
+     * plugin that sent a value of its own for each would be this plugin choosing what the library already
+     * chose, and choosing it again on the day the library changes its mind.
+     */
     public record Look(
             Display.Billboard billboard,
             boolean seeThrough,
             boolean textShadow,
             int lineWidth,
             float viewRange,
-            float scale) {
+            float scale,
+            @org.jspecify.annotations.Nullable Float scaleX,
+            @org.jspecify.annotations.Nullable Float scaleY,
+            @org.jspecify.annotations.Nullable Float scaleZ,
+            @org.jspecify.annotations.Nullable Color glow,
+            @org.jspecify.annotations.Nullable Color background,
+            @org.jspecify.annotations.Nullable Byte textOpacity,
+            @org.jspecify.annotations.Nullable Brightness brightness,
+            @org.jspecify.annotations.Nullable TextAlignment alignment,
+            @org.jspecify.annotations.Nullable Float shadowRadius,
+            @org.jspecify.annotations.Nullable Float shadowStrength,
+            float translateX,
+            float translateY,
+            float translateZ,
+            float yaw,
+            float pitch) {
 
         public Look {
             Objects.requireNonNull(billboard, "billboard");
         }
 
         /** Put this on a builder, which is the one place the library's appearance block is set. */
+        private float axis(@org.jspecify.annotations.Nullable Float written) {
+            return written == null ? scale : written;
+        }
+
         public void applyTo(Holograms.Builder builder) {
             Objects.requireNonNull(builder, "builder");
             builder.billboard(billboard)
@@ -57,12 +91,58 @@ public final class SignFile {
                     .textShadow(textShadow)
                     .lineWidth(lineWidth)
                     .viewRange(viewRange)
-                    .scale(scale);
+                    .scale(axis(scaleX), axis(scaleY), axis(scaleZ))
+                    .translation(translateX, translateY, translateZ)
+                    .rotation(yaw, pitch);
+            // Only what the operator wrote. The library's own answer is the right one for everything
+            // else, and sending a value of ours would be choosing it for them twice.
+            if (glow != null) {
+                builder.glow(glow);
+            }
+            if (background != null) {
+                builder.background(background);
+            }
+            if (textOpacity != null) {
+                builder.textOpacity(textOpacity);
+            }
+            if (brightness != null) {
+                builder.brightness(brightness);
+            }
+            if (alignment != null) {
+                builder.alignment(alignment);
+            }
+            if (shadowRadius != null) {
+                builder.shadowRadius(shadowRadius);
+            }
+            if (shadowStrength != null) {
+                builder.shadowStrength(shadowStrength);
+            }
         }
     }
 
     /** What is drawn when the file says nothing: a sign that faces the reader and is readable. */
-    private static final Look PLAIN = new Look(Display.Billboard.CENTER, false, true, 200, 1.0f, 1.0f);
+    private static final Look PLAIN = new Look(
+            Display.Billboard.CENTER,
+            false,
+            true,
+            200,
+            1.0f,
+            1.0f,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f,
+            0.0f);
 
     private final Path file;
     private final Consumer<String> problems;
@@ -215,7 +295,98 @@ public final class SignFile {
                 node.node("text-shadow").getBoolean(fallback.textShadow()),
                 node.node("line-width").getInt(fallback.lineWidth()),
                 (float) node.node("view-range").getDouble(fallback.viewRange()),
-                (float) node.node("scale").getDouble(fallback.scale()));
+                (float) node.node("scale").getDouble(fallback.scale()),
+                floatOf(node.node("scale-x"), fallback.scaleX()),
+                floatOf(node.node("scale-y"), fallback.scaleY()),
+                floatOf(node.node("scale-z"), fallback.scaleZ()),
+                colourOf(node.node("glow"), fallback.glow()),
+                colourOf(node.node("background"), fallback.background()),
+                byteOf(node.node("text-opacity"), fallback.textOpacity()),
+                brightnessOf(node.node("brightness"), fallback.brightness()),
+                alignmentOf(node.node("alignment"), fallback.alignment()),
+                floatOf(node.node("shadow-radius"), fallback.shadowRadius()),
+                floatOf(node.node("shadow-strength"), fallback.shadowStrength()),
+                (float) node.node("translate-x").getDouble(fallback.translateX()),
+                (float) node.node("translate-y").getDouble(fallback.translateY()),
+                (float) node.node("translate-z").getDouble(fallback.translateZ()),
+                (float) node.node("yaw").getDouble(fallback.yaw()),
+                (float) node.node("pitch").getDouble(fallback.pitch()));
+    }
+
+    /**
+     * A colour an operator wrote, as {@code #rrggbb}.
+     *
+     * <p>Unwritten is not black. A colour nobody asked for is the library's own answer, and sending black
+     * instead would be this plugin deciding that every sign on every server has a black glow.
+     */
+    private @org.jspecify.annotations.Nullable Color colourOf(
+            ConfigurationNode node, @org.jspecify.annotations.Nullable Color fallback) {
+        String written = node.getString("");
+        if (written.isBlank()) {
+            return fallback;
+        }
+        String wanted = written.trim().startsWith("#") ? written.trim().substring(1) : written.trim();
+        try {
+            return Color.fromRGB(Integer.parseInt(wanted, 16));
+        } catch (IllegalArgumentException notAColour) {
+            problems.accept(FILE + " has a colour it cannot read: " + written);
+            return fallback;
+        }
+    }
+
+    /** How bright the text is held at, which the library wants as a block level and a sky level. */
+    private @org.jspecify.annotations.Nullable Brightness brightnessOf(
+            ConfigurationNode node, @org.jspecify.annotations.Nullable Brightness fallback) {
+        if (node.virtual()) {
+            return fallback;
+        }
+        int block = node.node("block").getInt(-1);
+        int sky = node.node("sky").getInt(-1);
+        if (block < 0 || sky < 0) {
+            problems.accept(FILE + " has a brightness without both a block and a sky level");
+            return fallback;
+        }
+        return new Brightness(Math.min(15, block), Math.min(15, sky));
+    }
+
+    /** Where a line sits in the width the operator gave it. */
+    private @org.jspecify.annotations.Nullable TextAlignment alignmentOf(
+            ConfigurationNode node, @org.jspecify.annotations.Nullable TextAlignment fallback) {
+        String written = node.getString("");
+        if (written.isBlank()) {
+            return fallback;
+        }
+        for (TextAlignment alignment : TextAlignment.values()) {
+            if (alignment.name().equalsIgnoreCase(written.trim())) {
+                return alignment;
+            }
+        }
+        problems.accept(FILE + " has an alignment that is not one we know: " + written);
+        return fallback;
+    }
+
+    /**
+     * A number between nothing at all and a byte, which is a ternary away from a fault.
+     *
+     * <p>Written as an {@code if} and never as {@code virtual() ? fallback : (byte) ...}. A conditional
+     * whose other arm is a primitive is a primitive, so the compiler unboxes the fallback to reach it and
+     * an unwritten key with nothing to fall back on throws instead of staying unwritten.
+     */
+    private static @org.jspecify.annotations.Nullable Byte byteOf(
+            ConfigurationNode node, @org.jspecify.annotations.Nullable Byte fallback) {
+        if (node.virtual()) {
+            return fallback;
+        }
+        return (byte) Math.clamp(node.getInt(255), -1, 255);
+    }
+
+    /** The same, for a number the library wants as a float and does not want at all until it is written. */
+    private static @org.jspecify.annotations.Nullable Float floatOf(
+            ConfigurationNode node, @org.jspecify.annotations.Nullable Float fallback) {
+        if (node.virtual()) {
+            return fallback;
+        }
+        return (float) node.getDouble(0.0d);
     }
 
     private Display.Billboard billboardOf(String written) {
