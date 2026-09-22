@@ -147,6 +147,7 @@ final class CommandRenameTest {
                 player -> {},
                 player -> {},
                 java.util.Optional::empty,
+                List::of,
                 bench(),
                 new com.uxplima.plots.adapter.inbound.PlotsByName(new NoPlots(), messages()));
     }

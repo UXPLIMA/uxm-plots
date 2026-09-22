@@ -187,6 +187,7 @@ import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.ListWorlds;
 import com.uxplima.plots.application.MergePlots;
 import com.uxplima.plots.application.PlotHonours;
 import com.uxplima.plots.application.PlotLevels;
@@ -3203,6 +3204,7 @@ final class PluginModule {
                             this::openTheInactiveList,
                             this::openTheBench,
                             () -> java.util.Optional.ofNullable(ahead),
+                            new ListWorlds(worlds, repository)::rows,
                             holding(new StaffBench(
                                             locations,
                                             directory,

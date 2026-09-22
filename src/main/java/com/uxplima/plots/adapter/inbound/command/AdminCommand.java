@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.GenerateAhead;
 import com.uxplima.plots.application.InactivePlots;
+import com.uxplima.plots.application.ListWorlds;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
@@ -56,6 +57,9 @@ public final class AdminCommand {
     /** The marked plots as a window, for the same reason and on the same bench. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow;
 
+    /** Every plot world the plugin is running, read on the async lane when asked. */
+    private final Supplier<List<ListWorlds.Row>> worldRows;
+
     /** Generating the worlds ahead of their players, once it has been built. */
     private final Supplier<java.util.Optional<GenerateAhead>> ahead;
 
@@ -95,6 +99,7 @@ public final class AdminCommand {
             java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow,
             java.util.function.Consumer<org.bukkit.entity.Player> benchWindow,
             Supplier<java.util.Optional<GenerateAhead>> ahead,
+            Supplier<List<ListWorlds.Row>> worldRows,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
             com.uxplima.plots.adapter.inbound.PlotsByName byName) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -113,6 +118,7 @@ public final class AdminCommand {
         this.inactiveWindow = Objects.requireNonNull(inactiveWindow, "inactiveWindow");
         this.benchWindow = Objects.requireNonNull(benchWindow, "benchWindow");
         this.ahead = Objects.requireNonNull(ahead, "ahead");
+        this.worldRows = Objects.requireNonNull(worldRows, "worldRows");
         this.bench = Objects.requireNonNull(bench, "bench");
     }
 
@@ -207,6 +213,36 @@ public final class AdminCommand {
         // The name is looked up in the plot store, so this reads storage and belongs on the async lane.
         scheduler.async(() ->
                 byName.of(staff, written).ifPresent(plot -> desk.get().decideOldestOn(staff, plot, wanted.get())));
+    }
+
+    /**
+     * Every plot world the plugin is running: its plot and road sizes, how many plots are claimed, and
+     * whether it generates ahead. The list the plugin read, not the folder, so a file that did not parse is
+     * missing here and its reason is in the console.
+     */
+    @FromConfig(
+            value = "world-list",
+            fallbackName = "world list",
+            description = "Read every plot world this server runs")
+    @Permission("uxmplots.admin.world")
+    public void worldList(Sender sender) {
+        scheduler.async(() -> {
+            List<ListWorlds.Row> rows = worldRows.get();
+            messages.send(sender.bukkit(), Keys.ADMIN_WORLD_LIST_HEADER);
+            if (rows.isEmpty()) {
+                messages.send(sender.bukkit(), Keys.ADMIN_WORLD_LIST_NONE);
+                return;
+            }
+            for (ListWorlds.Row row : rows) {
+                messages.send(
+                        sender.bukkit(),
+                        row.generatingAhead() ? Keys.ADMIN_WORLD_LIST_LINE_AHEAD : Keys.ADMIN_WORLD_LIST_LINE,
+                        Text.placeholder("world", row.world()),
+                        Text.placeholder("plot", String.valueOf(row.plotSize())),
+                        Text.placeholder("road", String.valueOf(row.roadSize())),
+                        Text.placeholder("claimed", String.valueOf(row.claimed())));
+            }
+        });
     }
 
     /**

@@ -106,6 +106,17 @@ public enum Keys implements MessageKey {
             "admin.bench.phase-ended",
             "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
     ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
+    ADMIN_WORLD_LIST_HEADER("admin.world-list.header", "<h:'Plot worlds'>"),
+    ADMIN_WORLD_LIST_LINE(
+            "admin.world-list.line",
+            "<value><world><body>  plots <value><plot><body>, roads <value><road><body>, <value><claimed><body> claimed"),
+    ADMIN_WORLD_LIST_LINE_AHEAD(
+            "admin.world-list.line-ahead",
+            "<value><world><body>  plots <value><plot><body>, roads <value><road><body>, <value><claimed><body>"
+                    + " claimed<dim>, generating ahead"),
+    ADMIN_WORLD_LIST_NONE(
+            "admin.world-list.none",
+            "<dim>No plot world is loaded. A world file that did not read says why in the console."),
     ADMIN_PREGEN_STOPPED(
             "admin.pregen.stopped",
             "<tag:'PLOTS'> <body><value><world><body> generates nothing ahead until you start it or the server restarts."),
