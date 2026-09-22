@@ -24,6 +24,8 @@ import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.plots.domain.contest.EntryMode;
 import com.uxplima.uxmlib.command.Sender;
+import com.uxplima.uxmlib.command.annotation.PlayerNames;
+import com.uxplima.uxmlib.command.annotation.SuggestUsing;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
 import com.uxplima.uxmlib.command.annotation.annotations.Permission;
@@ -81,6 +83,14 @@ public final class ContestCommand {
     private final PlotTravel travel;
     private final BiConsumer<Player, String> editor;
 
+    /**
+     * What a player types for one branch of this command, as commands.conf names it.
+     *
+     * <p>Asked of the names the server registered rather than spelt here, because a line telling somebody
+     * what to type is wrong the day an operator renames the branch it names.
+     */
+    private final java.util.function.Function<String, String> lines;
+
     public ContestCommand(
             ContestFiles contests,
             Messages messages,
@@ -97,7 +107,9 @@ public final class ContestCommand {
             BiConsumer<Player, String> editor,
             com.uxplima.plots.application.port.Currencies currencies,
             ShowTheCard card,
-            java.util.function.Consumer<Player> window) {
+            java.util.function.Consumer<Player> window,
+            java.util.function.Function<String, String> lines) {
+        this.lines = Objects.requireNonNull(lines, "lines");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.card = Objects.requireNonNull(card, "card");
@@ -287,15 +299,79 @@ public final class ContestCommand {
         }
     }
 
-    /** Join the team already entered on the build you are standing on. */
+    /**
+     * Join the team already entered on the build you are standing on.
+     *
+     * <p>On a contest that hands out its own ground the build is wherever the pool put it, so the player is
+     * not asked to stand in it: the invitation says which entry, and they are taken there once they are in.
+     */
     @FromConfig(value = "join", fallbackName = "join", description = "Join a team on a contest entry")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void join(Sender sender, @Arg("contest") String id) {
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isPresent() && found.get().mode() == EntryMode.FRESH_PLOT) {
+            Player player = sender.player().orElseThrow();
+            scheduler.async(() -> joinedByInvitation(player, found.get()));
+            return;
+        }
         onTheirPlot(
                 sender,
                 id,
                 (player, contest, plot) -> said(player, entering.join(player.getUniqueId(), contest, plot), contest));
+    }
+
+    /** Join the team somebody asked this player onto, and take them to it. */
+    private void joinedByInvitation(Player player, ContestSpec contest) {
+        Optional<com.uxplima.plots.domain.PlotId> plot = entering.invitedTo(player.getUniqueId(), contest.id());
+        if (plot.isEmpty()) {
+            said(player, new EnterContest.Outcome.NotInvited(contest.id()), contest);
+            return;
+        }
+        EnterContest.Outcome outcome = entering.join(player.getUniqueId(), contest, plot.get());
+        said(player, outcome, contest);
+        if (outcome instanceof EnterContest.Outcome.Joined) {
+            travel.goToPlot(player, plot.get());
+        }
+    }
+
+    /**
+     * Ask somebody onto your team, on a contest that hands out its own ground.
+     *
+     * <p>The plot there is nobody's, so it cannot say who may join the team on it, and a join with no gate
+     * pays a stranger who waits for a good build. Somebody already building the entry asks instead.
+     */
+    @FromConfig(value = "invite", fallbackName = "invite", description = "Ask somebody onto your contest team")
+    @Permission("uxmplots.contest.enter")
+    @PlayerOnly
+    public void invite(
+            Sender sender, @Arg("contest") String id, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
+        Player player = sender.player().orElseThrow();
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+            return;
+        }
+        scheduler.async(() -> {
+            Optional<java.util.UUID> invited = names.idOf(who);
+            if (invited.isEmpty()) {
+                messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
+                return;
+            }
+            EnterContest.Outcome outcome = entering.invite(player.getUniqueId(), found.get(), invited.get());
+            said(player, outcome, found.get());
+            if (outcome instanceof EnterContest.Outcome.Invited) {
+                names.online(invited.get())
+                        .ifPresent(asked -> messages.send(
+                                asked,
+                                Keys.CONTEST_INVITATION,
+                                Text.placeholder("from", player.getName()),
+                                Text.placeholder("contest", found.get().name()),
+                                Text.placeholder(
+                                        "command",
+                                        lines.apply("join") + " " + found.get().id())));
+            }
+        });
     }
 
     /** Take yourself out of a contest, while it is still taking entries. */
@@ -540,6 +616,15 @@ public final class ContestCommand {
             case EnterContest.Outcome.PlotAlreadyEntered taken -> messages.send(player, Keys.CONTEST_PLOT_ENTERED);
             case EnterContest.Outcome.WrongMode mode -> messages.send(player, Keys.CONTEST_WRONG_MODE);
             case EnterContest.Outcome.NotIn out -> messages.send(player, Keys.CONTEST_NOT_IN);
+            case EnterContest.Outcome.Invited invited ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_INVITED,
+                        Text.placeholder("who", names.of(invited.invited())),
+                        Text.placeholder("contest", contest.name()));
+            case EnterContest.Outcome.TheyAreIn in ->
+                messages.send(player, Keys.CONTEST_THEY_ARE_IN, Text.placeholder("who", names.of(in.invited())));
+            case EnterContest.Outcome.NotInvited asked -> messages.send(player, Keys.CONTEST_NOT_INVITED);
         }
     }
 

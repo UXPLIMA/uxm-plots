@@ -494,6 +494,17 @@ public enum Keys implements MessageKey {
     CONTEST_FULL("contest.full", "<etag:'ERROR'> <body>That contest holds <value><capacity><body> entries."),
     CONTEST_ALREADY_IN("contest.already-in", "<etag:'ERROR'> <body>You are already in that contest."),
     CONTEST_NOT_IN("contest.not-in", "<etag:'ERROR'> <body>You are not in that contest."),
+    CONTEST_INVITED(
+            "contest.invited",
+            "<tag:'PLOTS'> <body>You asked <value><who><body> onto your team in <value><contest><body>."),
+    CONTEST_INVITATION(
+            "contest.invitation",
+            "<tag:'PLOTS'> <body><value><from><body> asks you onto their team in <value><contest><body>. Type"
+                    + " <value><command><body> to join."),
+    CONTEST_THEY_ARE_IN("contest.they-are-in", "<etag:'ERROR'> <body><value><who><body> is already in that contest."),
+    CONTEST_NOT_INVITED(
+            "contest.not-invited",
+            "<etag:'ERROR'> <body>Nobody on that team has asked you, so it is not yours to join."),
     CONTEST_NOT_YOURS(
             "contest.not-yours", "<etag:'ERROR'> <body>You do not build here, so this is not yours to enter."),
     CONTEST_PLOT_ENTERED("contest.plot-entered", "<etag:'ERROR'> <body>This build is already entered."),

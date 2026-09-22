@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Requirement fifty is here too, in the part of it this class decides: a team may enter, every member
  * is on the entry, and plot ownership is untouched. What a team is worth at the end is proved where that
- * happens, in {@code SettleContestTest}, and what a team cannot do is written down in
- * {@code docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md}.
+ * happens, in {@code SettleContestTest}. How a team grows on ground the contest handed out, where the plot
+ * cannot say who may build, is the invitation block below.
  *
  * <p>The case that carries the design is the one before it: whatever happens, the plot is exactly as
  * owned afterwards as it was before. A plugin that entered a contest by moving the plot would have to
@@ -177,19 +177,125 @@ final class EnterContestTest {
         }
 
         @Test
-        @DisplayName("refuses a join on ground the contest handed out, which is a gap and not a decision")
+        @DisplayName("refuses a join on ground the contest handed out to somebody nobody asked")
         void refusesAJoinOnHandedOutGround() {
-            // The plot a contest hands out is nobody's, on purpose, so the question join asks of it has
-            // no answer: you may join if you may build, and only the entry lets anybody build there. A
-            // team on a fresh plot contest can therefore never have more than the person who entered it.
-            //
-            // Written down rather than opened, because every member of a team is paid what the place
-            // pays: a join with no gate is a stranger waiting for a good build and being paid for it. The
-            // three ways out each need a decision the brief does not make, so this holds the refusal as
-            // it stands and docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md says why.
+            // The plot a contest hands out is nobody's, so the plot cannot say who may join the team on it.
+            // Opening the gate would pay a stranger who waits for a good build and joins it, so on that
+            // ground a join needs an invitation from somebody on the entry. The block below holds the rest.
             entries.save(ContestEntry.team("build-off", plot, Set.of(owner), "The Bricklayers", owner, OPENS));
 
-            assertThat(entering.join(friend, fresh(), plot)).isEqualTo(new EnterContest.Outcome.NotClaimed(plot));
+            assertThat(entering.join(friend, fresh(), plot))
+                    .isEqualTo(new EnterContest.Outcome.NotInvited("build-off"));
+            assertThat(entries.entryOn(plot).orElseThrow().builders()).containsExactly(owner);
+        }
+    }
+
+    /**
+     * A team on ground the contest handed out.
+     *
+     * <p>This used to be impossible, and {@code docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md}
+     * says why: the plot is nobody's, so a join could ask nobody's consent. Somebody on the entry asks now,
+     * and only the person asked may join, onto that entry and no other.
+     */
+    @Nested
+    @DisplayName("inviting")
+    final class Inviting {
+
+        private void entered() {
+            entries.save(ContestEntry.team("build-off", plot, Set.of(owner), "The Bricklayers", owner, OPENS));
+        }
+
+        @Test
+        @DisplayName("lets the person asked join the team, and the invitation is spent by it")
+        void theOneAskedJoins() {
+            entered();
+
+            assertThat(entering.invite(owner, fresh(), friend))
+                    .isEqualTo(new EnterContest.Outcome.Invited(
+                            entries.entryOn(plot).orElseThrow(), friend));
+            assertThat(entering.invitedTo(friend, "build-off")).contains(plot);
+            assertThat(entering.join(friend, fresh(), plot)).isInstanceOf(EnterContest.Outcome.Joined.class);
+
+            assertThat(entries.entryOn(plot).orElseThrow().builders()).containsExactlyInAnyOrder(owner, friend);
+            assertThat(entering.invitedTo(friend, "build-off")).isEmpty();
+            assertThat(plots.writes).isZero();
+        }
+
+        @Test
+        @DisplayName("lets nobody else in on it, and nobody in on any other entry")
+        void anInvitationIsForOneEntry() {
+            entered();
+            entries.save(ContestEntry.team("build-off", another, Set.of(stranger), "Others", stranger, OPENS));
+            entering.invite(owner, fresh(), friend);
+
+            assertThat(entering.join(stranger, fresh(), plot)).isInstanceOf(EnterContest.Outcome.AlreadyIn.class);
+            assertThat(entering.join(friend, fresh(), another))
+                    .isEqualTo(new EnterContest.Outcome.NotInvited("build-off"));
+            assertThat(entries.entryOn(another).orElseThrow().builders()).containsExactly(stranger);
+        }
+
+        @Test
+        @DisplayName("lapses when whoever sent it has left the entry")
+        void lapsesWithTheSender() {
+            entries.save(
+                    ContestEntry.team("build-off", plot, Set.of(owner, stranger), "The Bricklayers", owner, OPENS));
+            entering.invite(stranger, fresh(), friend);
+            entering.withdraw(stranger, fresh());
+
+            assertThat(entering.join(friend, fresh(), plot))
+                    .isEqualTo(new EnterContest.Outcome.NotInvited("build-off"));
+        }
+
+        @Test
+        @DisplayName("is onto an entry, and does not follow whoever sent it to another team")
+        void followsTheEntryNotTheSender() {
+            UUID captain = UUID.randomUUID();
+            entries.save(
+                    ContestEntry.team("build-off", plot, Set.of(owner, stranger), "The Bricklayers", owner, OPENS));
+            entries.save(ContestEntry.team("build-off", another, Set.of(captain), "Others", captain, OPENS));
+            entering.invite(stranger, fresh(), friend);
+            entering.withdraw(stranger, fresh());
+            entering.invite(captain, fresh(), stranger);
+            entering.join(stranger, fresh(), another);
+
+            // The sender builds the other entry now, and the invitation they sent was onto the first one.
+            assertThat(entering.join(friend, fresh(), another))
+                    .isEqualTo(new EnterContest.Outcome.NotInvited("build-off"));
+            assertThat(entries.entryOn(another).orElseThrow().builders()).containsExactlyInAnyOrder(captain, stranger);
+        }
+
+        @Test
+        @DisplayName("lapses when entries close")
+        void lapsesWithTheEntries() {
+            entered();
+            entering.invite(owner, fresh(), friend);
+
+            now = OPENS.plus(Duration.ofHours(25));
+            assertThat(entering.join(friend, fresh(), plot))
+                    .isEqualTo(new EnterContest.Outcome.NotAccepting(ContestPhase.LOCKED));
+            assertThat(entering.invite(owner, fresh(), stranger))
+                    .isEqualTo(new EnterContest.Outcome.NotAccepting(ContestPhase.LOCKED));
+        }
+
+        @Test
+        @DisplayName("is asked only by somebody on an entry, of somebody who is not on one")
+        void askedByTheInOfTheOut() {
+            entered();
+
+            assertThat(entering.invite(friend, fresh(), stranger))
+                    .isEqualTo(new EnterContest.Outcome.NotIn("build-off"));
+            assertThat(entering.invite(owner, fresh(), owner)).isEqualTo(new EnterContest.Outcome.TheyAreIn(owner));
+        }
+
+        @Test
+        @DisplayName("is refused on an own plot contest, where the plot's trust already answers")
+        void refusedOnOwnPlots() {
+            plots.given(Plot.claimedBy(plot, owner, OPENS));
+            entering.enter(owner, contest(0), plot, "The Bricklayers");
+
+            assertThat(entering.invite(owner, contest(0), friend))
+                    .isEqualTo(new EnterContest.Outcome.WrongMode(EntryMode.OWN_PLOT));
+            assertThat(entering.join(friend, contest(0), plot)).isInstanceOf(EnterContest.Outcome.NotTheirs.class);
         }
     }
 

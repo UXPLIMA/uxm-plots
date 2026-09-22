@@ -2,10 +2,13 @@ package com.uxplima.plots.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.application.port.ContestVoteRepository;
@@ -73,9 +76,21 @@ public final class EnterContest {
         /** This contest hands out its own plots, so a plot cannot be named. */
         record WrongMode(EntryMode mode) implements Outcome {}
 
-        /** They are not in this contest, so there is nothing to withdraw. */
+        /** They are not in this contest, so there is nothing to withdraw and nobody to invite onto. */
         record NotIn(String contest) implements Outcome {}
+
+        /** Somebody on the entry has asked them onto its team. */
+        record Invited(ContestEntry entry, UUID invited) implements Outcome {}
+
+        /** The one they asked is already in this contest, on some entry. */
+        record TheyAreIn(UUID invited) implements Outcome {}
+
+        /** Nobody on that entry has asked them, so the ground is not theirs to join. */
+        record NotInvited(String contest) implements Outcome {}
     }
+
+    /** Asked onto the team on one plot, by somebody who was building it at the time. */
+    private record Invitation(PlotId plot, UUID from) {}
 
     private final ContestEntryRepository entries;
     private final PlotRepository plots;
@@ -92,6 +107,26 @@ public final class EnterContest {
     private final ContestVoteRepository votes;
 
     private final Clock clock;
+
+    /**
+     * Who has been asked onto which team, by contest.
+     *
+     * <p>Requirement fifty says a team may enter, and on a contest that hands out its own ground nobody
+     * could ever join one. A handed out plot is nobody's, so the question a join asks of the plot, may this
+     * person build here, had no answer but the entry itself: you could join if you could build, and you
+     * could build if you had joined. The gate cannot simply be opened, because every member of a team is
+     * paid what the place pays and a stranger who waits for a good build and joins it is paid for it.
+     *
+     * <p>So on that ground the consent is asked of the people instead of the plot: somebody already on the
+     * entry asks, and only the person asked may join. An own plot contest keeps the plot's own answer,
+     * which is the owner's trust.
+     *
+     * <p>Held in memory, one invitation per player per contest, the latest winning. It is spent by the join
+     * it opens, and it lapses on its own when entries close or when whoever sent it leaves the entry,
+     * because both are asked at the join rather than remembered. A restart forgets them, which costs
+     * somebody typing the invite again.
+     */
+    private final Map<UUID, Map<String, Invitation>> invitations = new ConcurrentHashMap<>();
 
     public EnterContest(
             ContestEntryRepository entries, PlotRepository plots, ContestVoteRepository votes, Clock clock) {
@@ -165,7 +200,8 @@ public final class EnterContest {
      *
      * <p>The person joining has to be able to build on the plot, which is the same question the plot
      * already answers. A team is who is being paid, and somebody who cannot put a block down is not
-     * building it.
+     * building it. On ground the contest handed out the plot is nobody's and cannot answer, so there the
+     * person joining has to have been asked by somebody on the entry: see {@link #invite}.
      */
     public Outcome join(UUID player, ContestSpec contest, PlotId plot) {
         Objects.requireNonNull(player, "player");
@@ -184,16 +220,86 @@ public final class EnterContest {
         if (entry.isEmpty() || !entry.get().contest().equals(contest.id())) {
             return new Outcome.NotIn(contest.id());
         }
-        Optional<Plot> held = plots.find(plot);
-        if (held.isEmpty()) {
-            return new Outcome.NotClaimed(plot);
-        }
-        if (!held.get().isOwner(player) && !held.get().may(player, TrustGrade.BUILD)) {
-            return new Outcome.NotTheirs(held.get());
+        if (contest.mode() == EntryMode.FRESH_PLOT) {
+            if (!invitedOnto(player, contest.id(), entry.get())) {
+                return new Outcome.NotInvited(contest.id());
+            }
+        } else {
+            Optional<Plot> held = plots.find(plot);
+            if (held.isEmpty()) {
+                return new Outcome.NotClaimed(plot);
+            }
+            if (!held.get().isOwner(player) && !held.get().may(player, TrustGrade.BUILD)) {
+                return new Outcome.NotTheirs(held.get());
+            }
         }
         ContestEntry joined = entry.get().with(player);
         entries.save(joined);
+        forgetInvitation(player, contest.id());
         return new Outcome.Joined(joined);
+    }
+
+    /**
+     * Ask somebody onto your team, on a contest that hands out its own ground.
+     *
+     * <p>An own plot contest refuses it, because there the plot already answers who may build on it and a
+     * second answer would be one that disagreed with the owner. Asking again replaces the earlier
+     * invitation, so the latest team to ask is the one the player joins.
+     */
+    public Outcome invite(UUID inviter, ContestSpec contest, UUID invited) {
+        Objects.requireNonNull(inviter, "inviter");
+        Objects.requireNonNull(contest, "contest");
+        Objects.requireNonNull(invited, "invited");
+
+        ContestPhase phase = contest.phaseAt(clock.instant());
+        if (!phase.acceptsEntries()) {
+            return new Outcome.NotAccepting(phase);
+        }
+        if (contest.mode() != EntryMode.FRESH_PLOT) {
+            return new Outcome.WrongMode(contest.mode());
+        }
+        Optional<ContestEntry> theirs = entries.entryOf(contest.id(), inviter);
+        if (theirs.isEmpty()) {
+            return new Outcome.NotIn(contest.id());
+        }
+        if (entries.entryOf(contest.id(), invited).isPresent()) {
+            return new Outcome.TheyAreIn(invited);
+        }
+        Invitation invitation = new Invitation(theirs.get().plot(), inviter);
+        invitations.compute(invited, (key, held) -> {
+            Map<String, Invitation> next = held == null ? new HashMap<>() : new HashMap<>(held);
+            next.put(contest.id(), invitation);
+            return Map.copyOf(next);
+        });
+        return new Outcome.Invited(theirs.get(), invited);
+    }
+
+    /**
+     * The plot somebody has been asked onto in one contest, so a join need not be typed standing on it.
+     *
+     * <p>Handed out ground is wherever the pool put it, and asking a player to walk there before they may
+     * join is asking them to find a plot they have never seen.
+     */
+    public Optional<PlotId> invitedTo(UUID player, String contest) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(contest, "contest");
+        return Optional.ofNullable(invitations.getOrDefault(player, Map.of()).get(contest))
+                .map(Invitation::plot);
+    }
+
+    /** Whether an invitation onto this entry holds, from somebody still building it. */
+    private boolean invitedOnto(UUID player, String contest, ContestEntry entry) {
+        Invitation invitation = invitations.getOrDefault(player, Map.of()).get(contest);
+        return invitation != null && invitation.plot().equals(entry.plot()) && entry.isBuiltBy(invitation.from());
+    }
+
+    /** Spend an invitation, leaving the player's others where they were. */
+    private void forgetInvitation(UUID player, String contest) {
+        invitations.computeIfPresent(player, (key, held) -> {
+            Map<String, Invitation> next = new HashMap<>(held);
+            next.remove(contest);
+            return next.isEmpty() ? null : Map.copyOf(next);
+        });
     }
 
     /** Everything entered in one contest, oldest first, which is what a list command draws. */

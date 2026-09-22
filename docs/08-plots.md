@@ -86,11 +86,15 @@ catching up and a contest that opened on Tuesday is not news on Thursday.
 `ContestWatch` looks every thirty seconds, tells Discord what changed, and plays that
 contest's own effect lists to the players on the server.
 
-Two clauses are worth knowing before reading the code:
+Three clauses are worth knowing before reading the code:
 
 * **An entry is frozen from the moment building ends until judging closes.** No edit, no
   restore, no template, no reset. Without it an entrant repairs their build while people
   vote on it, which is the oldest way to win a contest in this market.
+* **A team on handed out ground is asked, never joined.** The plot a contest hands out is
+  nobody's, so it cannot say who may build on it. Somebody already on the entry types
+  `/contest invite`, and only the player asked may join, onto that entry. On an own plot
+  contest the plot's trust answers instead, and an invitation is refused there.
 * **A contest never destroys a plot.** Ground handed out from a pool goes back to the pool
   or stays with its entrant, and the file says which. Nothing is deleted either way.
 

@@ -48,6 +48,17 @@ public final class PlayerDirectory {
         return known == null ? java.util.Optional.empty() : java.util.Optional.of(known.getUniqueId());
     }
 
+    /**
+     * The player, when they are on this server right now.
+     *
+     * <p>For a line that is meant for them now, such as an invitation. Somebody who is not here reads
+     * nothing, and the person who asked is told who they asked either way.
+     */
+    public java.util.Optional<org.bukkit.entity.Player> online(UUID player) {
+        Objects.requireNonNull(player, "player");
+        return java.util.Optional.ofNullable(server.getPlayer(player));
+    }
+
     /** The name, or the id written out when the server has never seen them. */
     public String of(UUID player) {
         Objects.requireNonNull(player, "player");

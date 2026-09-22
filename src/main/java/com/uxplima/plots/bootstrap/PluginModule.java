@@ -3210,7 +3210,8 @@ final class PluginModule {
                             this::openContestEditor,
                             Objects.requireNonNull(money, "money"),
                             this::showTheCard,
-                            this::openContests),
+                            this::openContests,
+                            branch -> commandLine(ContestCommand.KEY, branch)),
                     resolvers,
                     scheduler);
         }

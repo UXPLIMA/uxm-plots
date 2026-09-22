@@ -56,3 +56,23 @@ holds that the other's ground is refused.
 names this note. It is not there because the refusal is right. It is there so that the day
 somebody settles the question, a test fails and says so, rather than the behaviour quietly
 changing under a rule nobody wrote down.
+
+## Resolved
+
+Settled the same day by the first of the three answers: the entrant invites. The loop the owner
+set runs on "decide it yourself", and of the three this is the only one that keeps requirement 50
+true in both modes without opening the hole. Naming the team at entry would have made teams on
+handed out ground a list typed once and never grown, and anybody may join is the hole itself.
+
+`/contest invite <contest> <player>` is typed by anybody already on the entry. It is refused on an
+own plot contest, where the plot's trust already answers and a second answer could only disagree
+with the owner. The player asked types `/contest join <contest>` from anywhere and is taken to the
+plot once they are in.
+
+An invitation is held in memory, one per player per contest, and the latest one wins. It is spent
+by the join it opens. It lapses when entries close and when whoever sent it leaves the entry, and
+both are asked at the join rather than remembered, so there is nothing to sweep. A restart forgets
+them, which costs somebody typing the invite again.
+
+`EnterContestTest.refusesAJoinOnHandedOutGround` failed as this note said it would, and it now
+holds the new refusal: nobody asked, nobody joins. The `inviting` block beside it holds the rest.
