@@ -258,4 +258,50 @@ final class RentPlotTest {
             assertThat(at(WHEN.plus(Duration.ofDays(8))).running(tenant)).isEmpty();
         }
     }
+
+    /**
+     * A tenancy is the landlord's to give, so it ends when the plot stops being theirs.
+     *
+     * <p>Nothing asked. The row named the owner who let the plot and the clock was the only thing read, so a
+     * plot sold, or given back and claimed by somebody else, still had its old tenant building on it: on a
+     * build the new owner never let to anybody, for a price paid to somebody else.
+     */
+    @Nested
+    @DisplayName("when the plot changes hands")
+    final class ChangingHands {
+
+        private final UUID buyer = UUID.randomUUID();
+        private final UUID stranger = UUID.randomUUID();
+
+        private void letAndSold() {
+            offered();
+            at(WHEN).rent(tenant, PLOT, price -> true);
+            plots.save(Plot.claimedBy(PLOT, buyer, WHEN.plus(Duration.ofDays(1))));
+        }
+
+        @Test
+        @DisplayName("the old tenant may no longer build")
+        void theTenantIsOut() {
+            letAndSold();
+
+            assertThat(at(WHEN.plus(Duration.ofDays(2))).isRentedBy(tenant, PLOT))
+                    .describedAs("the buyer let the plot to nobody")
+                    .isFalse();
+            assertThat(at(WHEN.plus(Duration.ofDays(2))).running(tenant)).isEmpty();
+            assertThat(at(WHEN.plus(Duration.ofDays(2))).runningOn(PLOT)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("the new owner's own terms let it to somebody else")
+        void theNewOwnerLetsItAgain() {
+            letAndSold();
+            at(WHEN.plus(Duration.ofDays(2))).offer(buyer, PLOT, PRICE, WEEK);
+
+            assertThat(at(WHEN.plus(Duration.ofDays(2))).rent(stranger, PLOT, price -> true))
+                    .describedAs("the old tenancy is the old owner's, and it holds nothing against the new one")
+                    .isInstanceOf(RentPlot.Outcome.Renting.class);
+            assertThat(at(WHEN.plus(Duration.ofDays(2))).isRentedBy(stranger, PLOT))
+                    .isTrue();
+        }
+    }
 }

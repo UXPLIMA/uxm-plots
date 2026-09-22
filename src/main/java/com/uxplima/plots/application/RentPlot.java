@@ -146,14 +146,29 @@ public final class RentPlot {
         Objects.requireNonNull(id, "id");
         return rents.tenancyOn(id)
                 .filter(tenancy -> tenancy.tenant().equals(player))
-                .map(tenancy -> tenancy.runsAt(clock.instant()))
+                .map(tenancy -> stands(tenancy, clock.instant()))
                 .orElse(false);
+    }
+
+    /**
+     * Whether a tenancy still holds: its period has not run out, and the plot is still its landlord's.
+     *
+     * <p>A tenancy is the landlord's to give. Only the clock was read, so a plot sold, or given back and
+     * claimed by somebody else, still had its old tenant building on it: on a build the new owner never let
+     * to anybody, for a price paid to somebody else. And the old row said the plot was let, so the new
+     * owner's own terms could let it to nobody until the old period ran out.
+     */
+    private boolean stands(Tenancy tenancy, Instant now) {
+        return tenancy.runsAt(now)
+                && plots.find(tenancy.plot())
+                        .map(plot -> plot.isOwner(tenancy.owner()))
+                        .orElse(false);
     }
 
     /** Who is renting a plot right now, when anybody is. */
     public Optional<Tenancy> runningOn(PlotId id) {
         Objects.requireNonNull(id, "id");
-        return rents.tenancyOn(id).filter(tenancy -> tenancy.runsAt(clock.instant()));
+        return rents.tenancyOn(id).filter(tenancy -> stands(tenancy, clock.instant()));
     }
 
     /** What one player is renting right now, which is what a list command draws. */
@@ -161,7 +176,7 @@ public final class RentPlot {
         Objects.requireNonNull(tenant, "tenant");
         Instant now = clock.instant();
         return rents.tenanciesOf(tenant).stream()
-                .filter(tenancy -> tenancy.runsAt(now))
+                .filter(tenancy -> stands(tenancy, now))
                 .toList();
     }
 
@@ -189,7 +204,9 @@ public final class RentPlot {
             return new Outcome.NotForRent(id);
         }
         Instant now = clock.instant();
-        Optional<Tenancy> standing = rents.tenancyOn(id);
+        // A row the previous owner let is not this owner's, so it neither blocks a new tenant nor renews.
+        Optional<Tenancy> standing = rents.tenancyOn(id)
+                .filter(tenancy -> tenancy.owner().equals(held.get().owner()));
         if (standing.isPresent()
                 && standing.get().runsAt(now)
                 && !standing.get().tenant().equals(tenant)) {
