@@ -2306,7 +2306,14 @@ final class PluginModule {
         // A phase is worked out from the clock, so nothing changes at the moment one does and something
         // has to look. This is the cheapest watch in the plugin: a handful of files and a comparison.
         ContestWatch watching = new ContestWatch(
-                contests::all, Objects.requireNonNull(entries, "entries"), toDiscord, Clock.systemUTC());
+                contests::all,
+                Objects.requireNonNull(entries, "entries"),
+                toDiscord,
+                contests::effectsOf,
+                new Effects(plugin.getSLF4JLogger()),
+                scheduler,
+                plugin.getServer(),
+                Clock.systemUTC());
         this.contestWatch = watching;
         this.contestWatchTick = scheduler.asyncTimer(CONTEST_WATCH, CONTEST_WATCH, handle -> watching.sweep());
         // One bar per contest and language rather than per player, and everything in it worked out from

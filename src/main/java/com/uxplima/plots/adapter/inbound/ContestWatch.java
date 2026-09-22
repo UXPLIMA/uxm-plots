@@ -5,13 +5,20 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.bukkit.Server;
+import org.bukkit.entity.Player;
+
 import com.uxplima.plots.adapter.outbound.Announcements;
+import com.uxplima.plots.adapter.outbound.Effects;
+import com.uxplima.plots.adapter.outbound.contest.ContestEffects;
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.notice.Announcement;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -34,6 +41,13 @@ public final class ContestWatch {
     private final Supplier<Iterable<ContestSpec>> contests;
     private final ContestEntryRepository entries;
     private final Announcements announcements;
+
+    /** What each contest does to the server when it moves on, read out of its own file. */
+    private final Function<String, ContestEffects> fanfares;
+
+    private final Effects effects;
+    private final Scheduler scheduler;
+    private final Server server;
     private final Clock clock;
 
     /** What each contest was in last time. Seeded silently, so a restart announces nothing. */
@@ -43,10 +57,18 @@ public final class ContestWatch {
             Supplier<Iterable<ContestSpec>> contests,
             ContestEntryRepository entries,
             Announcements announcements,
+            Function<String, ContestEffects> fanfares,
+            Effects effects,
+            Scheduler scheduler,
+            Server server,
             Clock clock) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.entries = Objects.requireNonNull(entries, "entries");
         this.announcements = Objects.requireNonNull(announcements, "announcements");
+        this.fanfares = Objects.requireNonNull(fanfares, "fanfares");
+        this.effects = Objects.requireNonNull(effects, "effects");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.server = Objects.requireNonNull(server, "server");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -61,12 +83,43 @@ public final class ContestWatch {
                 continue;
             }
             announce(contest, phase, now);
+            play(contest, phase, now);
         }
     }
 
     /** How many contests are being watched, which the doctor reports. */
     public int watching() {
         return lastSeen.size();
+    }
+
+    /**
+     * Run this contest's own effect list for everybody on the server.
+     *
+     * <p>Requirement forty eight: the lists are the contest's, not the plugin's. Two contests on one
+     * server are two events, and an operator who wants a horn for the monthly build off and a single line
+     * for the quiet weekly one writes that in each file.
+     *
+     * <p>Every phase is offered, including the two the Discord line does not carry. Which moments are
+     * worth a fanfare is the operator's call, and an empty list is how they say none.
+     */
+    private void play(ContestSpec contest, ContestPhase phase, Instant now) {
+        java.util.List<String> lines = fanfares.apply(contest.id()).on(phase);
+        if (lines.isEmpty()) {
+            return;
+        }
+        Map<String, String> words = Map.of(
+                "contest", contest.name(),
+                "theme", contest.themeAt(now),
+                "phase", phase.id(),
+                "entries", String.valueOf(entries.of(contest.id()).size()));
+        // The sweep is on the async lane and the roster belongs to the global region, which maintains
+        // it: a player joining is written there. So the hop is one line, and everything a list does to a
+        // player happens on a thread that is allowed to ask.
+        scheduler.global(() -> {
+            for (Player everybody : server.getOnlinePlayers()) {
+                effects.run(everybody, lines, words);
+            }
+        });
     }
 
     private void announce(ContestSpec contest, ContestPhase phase, Instant now) {

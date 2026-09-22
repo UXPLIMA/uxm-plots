@@ -53,15 +53,18 @@ public final class ContestFiles {
 
     private static final String SUFFIX = ".conf";
 
-    /** The map, the order and the ladders, held together so a reader never sees half of a reload. */
+    /** Everything one read produced, held together so a reader never sees half of a reload. */
     private record Snapshot(
-            Map<String, ContestSpec> byId, List<ContestSpec> inOrder, Map<String, RewardLadder> ladders) {}
+            Map<String, ContestSpec> byId,
+            List<ContestSpec> inOrder,
+            Map<String, RewardLadder> ladders,
+            Map<String, ContestEffects> effects) {}
 
     private final Path folder;
     private final ZoneId zone;
     private final Consumer<String> problems;
 
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of(), Map.of());
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of(), Map.of(), Map.of());
 
     public ContestFiles(Path folder, ZoneId zone, Consumer<String> problems) {
         this.folder = Objects.requireNonNull(folder, "folder");
@@ -74,8 +77,9 @@ public final class ContestFiles {
     public void reload() {
         Map<String, ContestSpec> found = new LinkedHashMap<>();
         Map<String, RewardLadder> ladders = new LinkedHashMap<>();
+        Map<String, ContestEffects> fanfares = new LinkedHashMap<>();
         if (!Files.isDirectory(folder)) {
-            snapshot = new Snapshot(Map.of(), List.of(), Map.of());
+            snapshot = new Snapshot(Map.of(), List.of(), Map.of(), Map.of());
             return;
         }
         try (Stream<Path> files = Files.list(folder)) {
@@ -85,12 +89,14 @@ public final class ContestFiles {
                 readOne(file).ifPresent(read -> {
                     found.put(read.contest().id(), read.contest());
                     ladders.put(read.contest().id(), read.ladder());
+                    fanfares.put(read.contest().id(), read.effects());
                 });
             }
         } catch (IOException unreadable) {
             problems.accept("the contests folder at " + folder + " could not be listed: " + unreadable.getMessage());
         }
-        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()), Map.copyOf(ladders));
+        snapshot =
+                new Snapshot(Map.copyOf(found), List.copyOf(found.values()), Map.copyOf(ladders), Map.copyOf(fanfares));
     }
 
     /** Every contest the operator wrote, in the order their files sort. */
@@ -121,8 +127,19 @@ public final class ContestFiles {
         return snapshot.ladders().getOrDefault(id, RewardLadder.NOTHING);
     }
 
-    /** A contest and what it pays, which are read out of one file together. */
-    private record Read(ContestSpec contest, RewardLadder ladder) {}
+    /**
+     * What each contest does to the server when it moves on, or a contest that says nothing.
+     *
+     * <p>Beside the contest rather than on it, like the ladder and for the same reason: what a horn
+     * sounds like is a thing this server does and the domain has no opinion about it.
+     */
+    public ContestEffects effectsOf(String id) {
+        Objects.requireNonNull(id, "id");
+        return snapshot.effects().getOrDefault(id, ContestEffects.NOTHING);
+    }
+
+    /** A contest, what it pays and what it sounds like, which are read out of one file together. */
+    private record Read(ContestSpec contest, RewardLadder ladder, ContestEffects effects) {}
 
     private Optional<Read> readOne(Path file) {
         String fileName = file.getFileName().toString();
@@ -147,7 +164,8 @@ public final class ContestFiles {
                             root.node("capacity").getInt(0),
                             schedule(root, fileName),
                             judging(root)),
-                    RewardLadder.read(root, problems)));
+                    RewardLadder.read(root, problems),
+                    ContestEffects.read(root, fileName, problems)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
