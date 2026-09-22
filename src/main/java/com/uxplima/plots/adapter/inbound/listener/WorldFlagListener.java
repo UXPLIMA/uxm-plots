@@ -70,6 +70,33 @@ public final class WorldFlagListener implements Listener {
         }
     }
 
+    /**
+     * A piston moving, counted with the plot's redstone.
+     *
+     * <p>Requirement nineteen switches off the plot whose redstone runs away, and it counted only current
+     * changing on a wire. A piston clock or a flying machine is the classic lag machine and moves blocks far
+     * more often than it changes current, so the plot doing it was never counted and never paused.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPistonOut(org.bukkit.event.block.BlockPistonExtendEvent event) {
+        if (paused(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** A piston pulling back, counted the same way. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPistonIn(org.bukkit.event.block.BlockPistonRetractEvent event) {
+        if (paused(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Count one moving part against the plot it is in, and say whether that plot is switched off. */
+    private boolean paused(Location at) {
+        return where.plotAt(at).map(plot -> !redstone.allow(plot)).orElse(false);
+    }
+
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onFlow(BlockFromToEvent event) {
         Block from = event.getBlock();
