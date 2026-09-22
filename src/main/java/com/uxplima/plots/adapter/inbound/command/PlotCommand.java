@@ -18,6 +18,7 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
+import com.uxplima.plots.adapter.inbound.PlotFloors;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
@@ -212,6 +213,7 @@ public final class PlotCommand {
             PlotRents rents,
             PlotMerges merges,
             PlotTemplates templates,
+            PlotFloors floors,
             PlotSlots slots,
             PlotShowcase showcase,
             java.util.function.Consumer<Player> boardWindow,
@@ -220,6 +222,7 @@ public final class PlotCommand {
 
         public Wiring {
             Objects.requireNonNull(showcase, "showcase");
+            Objects.requireNonNull(floors, "floors");
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
@@ -835,6 +838,27 @@ public final class PlotCommand {
         onThePlotUnder(
                 sender,
                 (player, id) -> wiring.replies().renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
+    }
+
+    /**
+     * Lay one of the world's floors on the plot you are standing on.
+     *
+     * <p>It does not ask first, unlike a reset. A floor writes one layer and leaves the build standing, so
+     * the worst a mistyped name does is a floor somebody did not want, undone by laying the old one again.
+     */
+    @Subcommand("floor")
+    @Permission("uxmplots.floor")
+    @PlayerOnly
+    public void floor(Sender sender, @Arg("floor") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.floors().lay(player, id, world, named));
+    }
+
+    /** Read what this world offers and which of them are yours. */
+    @Subcommand("floor list")
+    @Permission("uxmplots.floor")
+    @PlayerOnly
+    public void floorList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.floors().list(player, world));
     }
 
     /**

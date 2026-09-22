@@ -7,6 +7,7 @@ import java.util.Set;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.FloorPattern;
 import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWalls;
@@ -69,7 +70,30 @@ public final class Worlds {
                 "",
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
-                true);
+                true,
+                java.util.List.of());
+    }
+
+    /** A world that offers floors, which is the one thing a floor test needs it to have. */
+    public static PlotWorldSpec withFloors(String name, List<FloorPattern> floors) {
+        PlotWorldSpec plain = of(name);
+        return new PlotWorldSpec(
+                plain.world(),
+                plain.grid(),
+                plain.layers(),
+                plain.walls(),
+                plain.roadMaterial(),
+                plain.biome(),
+                plain.maxPlotsPerPlayer(),
+                plain.flagDefaults(),
+                plain.lockedFlags(),
+                plain.entities(),
+                plain.price(),
+                plain.starterTemplate(),
+                plain.gameMode(),
+                plain.pregen(),
+                plain.guardEdits(),
+                floors);
     }
 
     /** A world that puts everybody who walks in into a game mode. */
@@ -90,7 +114,8 @@ public final class Worlds {
                 plain.starterTemplate(),
                 new ForcedGameMode(mode, List.of(), List.of()),
                 PregenPlan.OFF,
-                true);
+                true,
+                java.util.List.of());
     }
 
     /** A world that generates ahead of its players. */
@@ -111,7 +136,8 @@ public final class Worlds {
                 plain.starterTemplate(),
                 plain.gameMode(),
                 plan,
-                plain.guardEdits());
+                plain.guardEdits(),
+                java.util.List.of());
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -141,6 +167,7 @@ public final class Worlds {
                 "",
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
-                true);
+                true,
+                java.util.List.of());
     }
 }

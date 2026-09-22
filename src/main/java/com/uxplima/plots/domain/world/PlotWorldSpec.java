@@ -1,5 +1,6 @@
 package com.uxplima.plots.domain.world;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -55,7 +56,8 @@ public record PlotWorldSpec(
         String starterTemplate,
         ForcedGameMode gameMode,
         PregenPlan pregen,
-        boolean guardEdits) {
+        boolean guardEdits,
+        List<FloorPattern> floors) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -76,6 +78,8 @@ public record PlotWorldSpec(
         Objects.requireNonNull(starterTemplate, "starterTemplate");
         Objects.requireNonNull(gameMode, "gameMode");
         Objects.requireNonNull(pregen, "pregen");
+        Objects.requireNonNull(floors, "floors");
+        floors = List.copyOf(floors);
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
@@ -154,7 +158,24 @@ public record PlotWorldSpec(
                 starterTemplate,
                 gameMode,
                 pregen,
-                guardEdits);
+                guardEdits,
+                floors);
+    }
+
+    /**
+     * The floor an owner asked for, when this world offers one by that name.
+     *
+     * <p>A world that offers none hands back nothing for every name, which is what a world whose operator
+     * has written no catalogue does. Matched without case, because a player types what they read.
+     */
+    public java.util.Optional<FloorPattern> floor(String id) {
+        Objects.requireNonNull(id, "id");
+        for (FloorPattern pattern : floors) {
+            if (pattern.id().equalsIgnoreCase(id.trim())) {
+                return java.util.Optional.of(pattern);
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     /** The settled part of a world, kept apart so a change to it can be refused by name. */

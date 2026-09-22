@@ -116,7 +116,8 @@ final class WorldShapesTest {
                 "starter",
                 com.uxplima.plots.domain.world.ForcedGameMode.NONE,
                 com.uxplima.plots.domain.world.PregenPlan.OFF,
-                true);
+                true,
+                java.util.List.of());
 
         PlotWorldSpec running = shapes.settle(edited);
 

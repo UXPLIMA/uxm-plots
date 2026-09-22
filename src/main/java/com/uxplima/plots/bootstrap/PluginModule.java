@@ -996,6 +996,11 @@ final class PluginModule {
                                 messages,
                                 () -> settings.current().mergeFloor()),
                         layouts,
+                        new com.uxplima.plots.adapter.inbound.PlotFloors(
+                                built,
+                                Objects.requireNonNull(owning, "the shop is built with the stores"),
+                                messages,
+                                scheduler),
                         new PlotSlots(
                                 new BuyASlot(
                                         Objects.requireNonNull(slots, "the slots are built with the stores"),

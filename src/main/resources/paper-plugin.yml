@@ -64,6 +64,9 @@ permissions:
   uxmplots.flag:
     description: Read and change the flags on a plot of yours
     default: true
+  uxmplots.floor:
+    description: Lay one of the world's floors on a plot of yours
+    default: true
   uxmplots.reset:
     description: Put a plot of yours back as it was generated
     default: true

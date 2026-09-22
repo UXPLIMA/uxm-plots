@@ -35,7 +35,8 @@ final class PlotTerrainTest {
             "",
             ForcedGameMode.NONE,
             PregenPlan.OFF,
-            true);
+            true,
+            java.util.List.of());
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 

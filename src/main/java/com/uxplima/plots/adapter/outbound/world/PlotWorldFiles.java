@@ -19,6 +19,7 @@ import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.FloorPattern;
 import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -173,13 +174,47 @@ public final class PlotWorldFiles implements PlotWorlds {
                     // On unless the operator says otherwise. A world that generates its own plots and
                     // then lets one command write over all of them is a world whose protection is
                     // decoration, and an operator who wants that has to say so.
-                    root.node("guard-edits").getBoolean(true)));
+                    root.node("guard-edits").getBoolean(true),
+                    floors(root, fileName)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
             problems.accept(fileName + " describes no world we can generate: " + wrong.getMessage());
         }
         return Optional.empty();
+    }
+
+    /**
+     * The floors this world offers, in the order the operator wrote them.
+     *
+     * <p>A world with no block is a world whose only floor is the one the generator laid, which is every
+     * world until an operator writes a catalogue. An entry this release cannot read is dropped with a line
+     * rather than stopping the world from loading: one bad floor must never cost an operator their world.
+     */
+    private List<FloorPattern> floors(ConfigurationNode root, String fileName) {
+        List<FloorPattern> offered = new ArrayList<>();
+        for (Map.Entry<Object, ? extends ConfigurationNode> named :
+                root.node("floors").childrenMap().entrySet()) {
+            ConfigurationNode written = named.getValue();
+            List<FloorPattern.Weighted> parts = new ArrayList<>();
+            for (ConfigurationNode part : written.node("materials").childrenList()) {
+                String material = part.node("material").getString("");
+                if (!material.isBlank()) {
+                    parts.add(new FloorPattern.Weighted(
+                            material, Math.max(1, part.node("weight").getInt(1))));
+                }
+            }
+            if (parts.isEmpty()) {
+                problems.accept(fileName + " offers a floor called '" + named.getKey() + "' that names no material");
+                continue;
+            }
+            offered.add(new FloorPattern(
+                    String.valueOf(named.getKey()),
+                    parts,
+                    Math.max(1, written.node("tile").getInt(1)),
+                    written.node("permission").getString("")));
+        }
+        return offered;
     }
 
     /**

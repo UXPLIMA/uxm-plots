@@ -78,6 +78,15 @@ public enum Keys implements MessageKey {
     PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
     PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    PLOT_FLOOR_UNKNOWN(
+            "plot.floor.unknown",
+            "<etag:'ERROR'> <body>This world has no floor called <value><floor><body>. Try <value>/plot floor list<body>."),
+    PLOT_FLOOR_LOCKED("plot.floor.locked", "<etag:'ERROR'> <body><value><floor><body> is not one you may lay yet."),
+    PLOT_FLOOR_LAYING("plot.floor.laying", "<tag:'PLOTS'> <body>Laying <value><floor><body>."),
+    PLOT_FLOOR_DONE("plot.floor.done", "<tag:'PLOTS'> <body>The floor is down. <muted><changed> blocks."),
+    PLOT_FLOOR_NONE("plot.floor.none", "<tag:'PLOTS'> <body>This world offers no floors of its own."),
+    PLOT_FLOOR_ROW("plot.floor.row", "<body>- <value><floor><body> <muted>(<blocks> in the repeat)"),
+    PLOT_FLOOR_ROW_LOCKED("plot.floor.row-locked", "<muted>- <floor> (<blocks> in the repeat, not yours yet)"),
     PLOT_RESET_ASK(
             "plot.reset.ask",
             "<warn>This takes everything on this plot down and cannot be undone. Type <value><command><warn> again to go ahead."),
