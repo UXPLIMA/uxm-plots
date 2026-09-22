@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
-import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.port.ArchiveRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotId;
@@ -40,9 +39,24 @@ import org.slf4j.Logger;
 @NullMarked
 public final class ContestArchive {
 
+    /**
+     * Taking the picture: the work queue's snapshot, as a seam.
+     *
+     * <p>So what the archive holds and when it lets go can be proved without a world. The freeze leans on
+     * that hold, and a hold that was never let go would be a winning build frozen for good.
+     */
+    @FunctionalInterface
+    public interface Camera {
+        Optional<Integer> snapshot(
+                PlotId plot,
+                PlotWorldSpec world,
+                java.util.function.Consumer<BlockSnapshot> whenTaken,
+                java.util.function.Consumer<com.uxplima.plots.adapter.outbound.work.PlotWorkQueue.Outcome> whenDone);
+    }
+
     private final ArchiveRepository archive;
     private final ArchiveFiles files;
-    private final PlotOperations operations;
+    private final Camera operations;
     private final PlotWorlds worlds;
     private final Scheduler scheduler;
     private final Clock clock;
@@ -59,7 +73,7 @@ public final class ContestArchive {
     public ContestArchive(
             ArchiveRepository archive,
             ArchiveFiles files,
-            PlotOperations operations,
+            Camera operations,
             PlotWorlds worlds,
             Scheduler scheduler,
             Clock clock,

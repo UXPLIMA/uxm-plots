@@ -2609,7 +2609,7 @@ final class PluginModule {
                 keeping(new ContestArchive(
                         Objects.requireNonNull(archive, "the archive is built with the stores"),
                         new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
-                        operations(scheduler),
+                        operations(scheduler)::snapshot,
                         worlds,
                         scheduler,
                         Clock.systemUTC(),
