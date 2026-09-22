@@ -74,9 +74,22 @@ public record Personality(
         return Optional.ofNullable(hologram);
     }
 
-    /** Whether anything at all has been chosen, which is what decides if a plot needs sending anything. */
+    /** Whether anything at all has been chosen, which is what decides if a plot needs storing at all. */
     public boolean isPlain() {
         return music == null && ambience == null && time == null && weather == null && hologram == null;
+    }
+
+    /**
+     * Whether any of this is something a player standing here is sent.
+     *
+     * <p>Four of the five are, and the hologram theme is not: it changes the sign that everybody outside
+     * the plot reads. Asked apart from {@link #isPlain()} because the two questions stopped being the
+     * same question the day the fifth choice arrived, and the one that noticed was a count in the doctor
+     * saying how many people are being sent something. A plot whose owner had only picked a theme would
+     * have had every visitor counted as being sent something, and sent nothing.
+     */
+    public boolean sendsAnything() {
+        return music != null || ambience != null || time != null || weather != null;
     }
 
     /** The same, with one thing different. A null takes that choice off. */

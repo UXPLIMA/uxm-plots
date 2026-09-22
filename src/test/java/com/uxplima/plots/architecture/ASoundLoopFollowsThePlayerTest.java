@@ -6,6 +6,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -129,6 +132,54 @@ final class ASoundLoopFollowsThePlayerTest {
                 .describedAs("a loop nobody stopped is a sound that follows somebody across the server"
                         + " until they log out")
                 .contains("player.stopSound(");
+    }
+
+    @Test
+    @DisplayName("an hour and a sky are sent to a player and never set on the world")
+    void theworldsOwnHourIsNeverTouched() throws IOException {
+        String feeling = codeOf(FEELING).replaceAll("\\s+", "");
+
+        // Requirement thirty five: time and weather are per plot, sent to the players inside it, and the
+        // server's own never change. The false on setPlayerTime is the whole of the first half: a plot
+        // set to noon is noon there all night rather than an offset that drifts with the world.
+        assertThat(feeling)
+                .describedAs("a plot that made it noon would be a plot that made it noon on the farm next"
+                        + " door, and there is no undoing that for the people who were asleep")
+                .contains("player.setPlayerTime(at,false)")
+                .contains("player::setPlayerWeather");
+
+        List<String> touched = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(MAIN)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String code = codeOf(file).replaceAll("\\s+", "");
+                for (String call : List.of(".setTime(", ".setStorm(", ".setThundering(", ".setFullTime(")) {
+                    if (code.contains(call)) {
+                        touched.add(file.getFileName() + " calls " + call);
+                    }
+                }
+            }
+        }
+
+        assertThat(touched)
+                .describedAs("the server's own time and weather are not this plugin's to change, and the"
+                        + " call that would do it reads exactly like the one that does not")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("what is sent is asked apart from what is chosen, because a theme is chosen and sent to nobody")
+    void whatIsSentIsItsOwnQuestion() throws IOException {
+        String feeling = codeOf(FEELING).replaceAll("\\s+", "");
+
+        // The fifth personality choice is the hologram theme, which changes the sign everybody outside the
+        // plot reads and is sent to nobody inside it. Asking "has this plot chosen anything" here counted
+        // every visitor to such a plot as being sent something, and sent them nothing.
+        assertThat(feeling)
+                .describedAs("a plot whose owner picked only a theme has chosen something and has nothing"
+                        + " to send anybody, and the doctor's count is the only place that showed")
+                .contains("!wanted.sendsAnything()")
+                .doesNotContain("wanted.isPlain()");
     }
 
     @Test

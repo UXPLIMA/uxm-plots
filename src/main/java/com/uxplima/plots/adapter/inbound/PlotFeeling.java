@@ -117,7 +117,7 @@ public final class PlotFeeling {
             if (already != null) {
                 takeBack(player, already.personality());
             }
-            if (where == null || wanted.isPlain()) {
+            if (where == null || !wanted.sendsAnything()) {
                 sent.remove(who);
                 continue;
             }
