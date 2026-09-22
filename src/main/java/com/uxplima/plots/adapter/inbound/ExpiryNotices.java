@@ -58,13 +58,28 @@ public final class ExpiryNotices implements Listener {
     /** When each player was last told, so the schedule is a schedule and not a line a tick. */
     private final Map<UUID, Instant> told = new ConcurrentHashMap<>();
 
+    /**
+     * When somebody logging in was last here before, read before the server calls them online.
+     *
+     * <p><b>The login warning never fired.</b> The server answers anybody online as seen this instant, and
+     * the join is after they are online: every plot of theirs read as active, so a player back after three
+     * months to plots on the staff's list heard nothing. Read at the pre login, where they are not online
+     * yet, and handed to the join.
+     */
+    private final Map<UUID, Instant> seenBefore = new ConcurrentHashMap<>();
+
+    /** When a player was last on the server, as the server keeps it. */
+    private final java.util.function.Function<UUID, Instant> lastSeen;
+
     public ExpiryNotices(
             InactivePlots inactive,
             Server server,
             Messages messages,
             Supplier<Dormancy> rules,
             Scheduler scheduler,
-            Clock clock) {
+            Clock clock,
+            java.util.function.Function<UUID, Instant> lastSeen) {
+        this.lastSeen = Objects.requireNonNull(lastSeen, "lastSeen");
         this.inactive = Objects.requireNonNull(inactive, "inactive");
         this.server = Objects.requireNonNull(server, "server");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -82,7 +97,30 @@ public final class ExpiryNotices implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player arriving = event.getPlayer();
-        scheduler.async(() -> tell(arriving));
+        scheduler.async(() -> arrived(arriving));
+    }
+
+    /** Read when they were last here, while they are still not online. Runs on the login thread. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPreLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent event) {
+        if (event.getLoginResult() == org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.ALLOWED) {
+            remember(event.getUniqueId());
+        }
+    }
+
+    /** Keep when this player was last here, before logging in makes it now. */
+    void remember(UUID player) {
+        seenBefore.put(player, lastSeen.apply(player));
+    }
+
+    /** Tell somebody who has just arrived what their time away did, as it stood before they came back. */
+    void arrived(Player player) {
+        Instant before = seenBefore.remove(player.getUniqueId());
+        tell(
+                player,
+                before == null
+                        ? inactive.waitingFor(player.getUniqueId())
+                        : inactive.waitingFor(player.getUniqueId(), before));
     }
 
     /** Let go of somebody who has left, so the map is bounded by who is online. */
@@ -112,7 +150,7 @@ public final class ExpiryNotices implements Listener {
             }
 
             if (!due.isEmpty()) {
-                scheduler.async(() -> due.forEach(this::tell));
+                scheduler.async(() -> due.forEach(online -> tell(online, inactive.waitingFor(online.getUniqueId()))));
             }
         });
     }
@@ -129,8 +167,7 @@ public final class ExpiryNotices implements Listener {
      * has one thing to do about the first and time for the second, and a line about the second would read
      * as the whole answer.
      */
-    private void tell(Player player) {
-        List<InactivePlots.Dormant> waiting = inactive.waitingFor(player.getUniqueId());
+    private void tell(Player player, List<InactivePlots.Dormant> waiting) {
         if (waiting.isEmpty()) {
             told.remove(player.getUniqueId());
             return;

@@ -122,11 +122,23 @@ public final class InactivePlots {
      */
     public List<Dormant> waitingFor(UUID player) {
         Objects.requireNonNull(player, "player");
+        return waitingFor(player, lastSeen.apply(player));
+    }
+
+    /**
+     * The same, as it stood for somebody last seen at {@code seen}.
+     *
+     * <p>For a player arriving. The server reads anybody online as seen this instant, so asked after they have
+     * logged in, every plot of theirs is active and there is nothing to tell them. What they need to hear is
+     * what their time away did, which is worked out from when they were last here before.
+     */
+    public List<Dormant> waitingFor(UUID player, Instant seen) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(seen, "seen");
         Instant now = clock.instant();
         Dormancy current = rules.get();
         List<Dormant> found = new ArrayList<>();
         for (Plot plot : plots.ownedBy(player)) {
-            Instant seen = lastSeen.apply(player);
             Dormancy.State state = current.stateAt(seen, now);
             if (state != Dormancy.State.ACTIVE) {
                 found.add(new Dormant(plot, state, seen));

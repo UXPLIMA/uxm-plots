@@ -89,4 +89,118 @@ final class ExpiryNoticesTest {
                         "a warning nobody repeats is a warning somebody read while running away from" + " a creeper")
                 .isTrue();
     }
+
+    /**
+     * A player arriving is told what their time away did.
+     *
+     * <p>The server answers anybody online as seen this instant, and the join comes after they are online. So
+     * the login warning read every plot of theirs as active and never said a word: a player back after two
+     * months heard nothing. The fixture holds that rule: {@code InactivePlots} reads an online player as seen
+     * now, and only the pre login knows when they were really last here.
+     */
+    @org.junit.jupiter.api.Nested
+    @DisplayName("a player arriving")
+    final class Arriving {
+
+        private final java.util.Map<UUID, Instant> stored = new java.util.HashMap<>();
+        private final java.util.Map<PlotId, Plot> rows = new java.util.LinkedHashMap<>();
+        private org.mockbukkit.mockbukkit.entity.PlayerMock player;
+        private ExpiryNotices notices;
+
+        @org.junit.jupiter.api.BeforeEach
+        void setUp() {
+            org.mockbukkit.mockbukkit.ServerMock server = org.mockbukkit.mockbukkit.MockBukkit.mock();
+            player = server.addPlayer();
+            PlotId home = PlotId.of("creative", 1, 1);
+            rows.put(home, Plot.claimedBy(home, player.getUniqueId(), Instant.EPOCH));
+            java.time.Clock clock = java.time.Clock.fixed(NOON, java.time.ZoneOffset.UTC);
+            InactivePlots inactive = new InactivePlots(plots(), who -> NOON, () -> RULES, clock);
+            notices = new ExpiryNotices(
+                    inactive,
+                    server,
+                    new com.uxplima.uxmlib.text.message.Messages(
+                            com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(
+                                    java.util.Map.of(), java.util.Locale.ENGLISH),
+                            com.uxplima.uxmlib.text.message.LocaleSource.ofDefault(java.util.Locale.ENGLISH)),
+                    () -> RULES,
+                    new com.uxplima.plots.testing.DirectScheduler(),
+                    clock,
+                    who -> stored.getOrDefault(who, NOON));
+        }
+
+        @org.junit.jupiter.api.AfterEach
+        void tearDown() {
+            org.mockbukkit.mockbukkit.MockBukkit.unmock();
+        }
+
+        @Test
+        @DisplayName("is told, when they were away long enough to be warned")
+        void awayLongEnoughIsTold() {
+            stored.put(player.getUniqueId(), NOON.minus(Duration.ofDays(45)));
+
+            notices.remember(player.getUniqueId());
+            notices.arrived(player);
+
+            assertThat(player.nextComponentMessage())
+                    .describedAs("forty five days away is past the thirty day warning, and they hear it")
+                    .isNotNull();
+        }
+
+        @Test
+        @DisplayName("is told nothing when they were not away long")
+        void notAwayIsNotTold() {
+            stored.put(player.getUniqueId(), NOON.minus(Duration.ofDays(2)));
+
+            notices.remember(player.getUniqueId());
+            notices.arrived(player);
+
+            assertThat(player.nextComponentMessage()).isNull();
+        }
+
+        private com.uxplima.plots.application.port.PlotRepository plots() {
+            return new com.uxplima.plots.application.port.PlotRepository() {
+                @Override
+                public java.util.Optional<Plot> find(PlotId id) {
+                    return java.util.Optional.ofNullable(rows.get(id));
+                }
+
+                @Override
+                public List<Plot> named(String name) {
+                    return List.of();
+                }
+
+                @Override
+                public List<Plot> all() {
+                    return List.copyOf(rows.values());
+                }
+
+                @Override
+                public List<Plot> ownedBy(UUID ownerId) {
+                    return rows.values().stream()
+                            .filter(plot -> plot.isOwner(ownerId))
+                            .toList();
+                }
+
+                @Override
+                public int countIn(UUID ownerId, String world) {
+                    return 0;
+                }
+
+                @Override
+                public int countEverywhere(UUID ownerId) {
+                    return 0;
+                }
+
+                @Override
+                public void save(Plot plot) {
+                    rows.put(plot.id(), plot);
+                }
+
+                @Override
+                public void delete(PlotId id) {
+                    rows.remove(id);
+                }
+            };
+        }
+    }
 }

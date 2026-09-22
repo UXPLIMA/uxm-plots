@@ -548,12 +548,12 @@ public enum Keys implements MessageKey {
     // a plot expires because of when its owner was last seen, which the server already knows.
     PLOT_EXPIRY_WARNING(
             "plot.expiry.warning",
-            "<etag:'ERROR'> <body>You have <value><days><body> days to come back before <value><count><body>"
-                    + " of your plots are marked as abandoned."),
+            "<warn>You were away long enough to be warned: <value><days><warn> more days and <value><count><warn>"
+                    + " of your plots would have been marked as abandoned. Coming back has started the count again."),
     PLOT_EXPIRY_MARKED(
             "plot.expiry.marked",
-            "<etag:'ERROR'> <body><value><count><body> of your plots are marked as abandoned. Speak to a"
-                    + " member of staff."),
+            "<etag:'ERROR'> <body><value><count><body> of your plots were marked as abandoned while you were away."
+                    + " They are yours again now, and staff may have released one already."),
     PLOT_REPORT_FILED("plot.report.filed", "<tag:'PLOTS'> <body>Thank you. Staff will look at this build."),
     PLOT_REPORT_YOUR_OWN(
             "plot.report.your-own", "<etag:'ERROR'> <body>You build here, so this is not yours to report."),

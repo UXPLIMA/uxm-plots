@@ -2649,7 +2649,14 @@ final class PluginModule {
         // three states, the query and both lines, and a player came back after three months to plots on
         // the staff's list having never been told anything.
         ExpiryNotices warning = new ExpiryNotices(
-                away, plugin.getServer(), messages, () -> settings.current().expiry(), scheduler, Clock.systemUTC());
+                away,
+                plugin.getServer(),
+                messages,
+                () -> settings.current().expiry(),
+                scheduler,
+                Clock.systemUTC(),
+                player -> java.time.Instant.ofEpochMilli(
+                        plugin.getServer().getOfflinePlayer(player).getLastSeen()));
         plugin.getServer().getPluginManager().registerEvents(warning, plugin);
         Duration warningEvery = settings.current().expiry().tellEvery();
         this.expiryTell = scheduler.asyncTimer(warningEvery, warningEvery, handle -> warning.sweep());
