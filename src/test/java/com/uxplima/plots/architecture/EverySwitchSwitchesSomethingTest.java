@@ -32,6 +32,9 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The list of switches is read off the record, so a switch added on a Tuesday is demanded on the
  * Tuesday.
+ *
+ * <p>Requirement seventeen: the cross boundary layer, each with its own switch. Thirteen things, thirteen
+ * lines, and the two directions below are what keeps them matched.
  */
 final class EverySwitchSwitchesSomethingTest {
 

@@ -23,6 +23,11 @@ public enum Keys implements MessageKey {
     PLOT_CLAIM_TOTAL_LIMIT(
             "plot.claim-total-limit",
             "<etag:'ERROR'> <body>You hold every plot you may hold, which is <value><limit><body>."),
+    PLOT_ABANDON_ASK(
+            "plot.abandon-ask",
+            "<etag:'ERROR'> <body>This gives the plot away: the build, the ratings, the guestbook and the"
+                    + " tips go with it, and none of it comes back. Type <value><command><body> again to"
+                    + " do it."),
     PLOT_ABANDONED("plot.abandoned", "<tag:'PLOTS'> <body>You gave <value><plot><body> back."),
     PLOT_ABANDON_NOT_OWNER(
             "plot.abandon-not-owner", "<etag:'ERROR'> <body>Only <value><owner><body> can give this plot back."),

@@ -353,10 +353,16 @@ public final class PlotCommand {
     @Permission("uxmplots.abandon")
     @PlayerOnly
     public void abandon(Sender sender) {
-        onThePlotUnder(
-                sender,
-                (player, id) -> wiring.purchases()
-                        .abandon(player, id, outcome -> wiring.replies().abandoned(player, outcome)));
+        onThePlotUnder(sender, (player, id) -> {
+            // Asked twice, the way a clear and a reset are. Those two put a plot back to how the world
+            // made it; this one hands it to whoever claims the square next, with the ratings, the
+            // guestbook, the tips and the whole history going with it, and nothing brings any of it back.
+            if (!wiring.confirmations().confirmed(player.getUniqueId(), "abandon:" + id)) {
+                messages.send(player, Keys.PLOT_ABANDON_ASK, Text.placeholder("command", "/plot abandon"));
+                return;
+            }
+            wiring.purchases().abandon(player, id, outcome -> wiring.replies().abandoned(player, outcome));
+        });
     }
 
     /** Read who owns the plot you are standing on, and who may do what on it. */

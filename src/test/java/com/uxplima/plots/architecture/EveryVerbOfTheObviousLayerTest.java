@@ -38,6 +38,10 @@ import org.junit.jupiter.api.Test;
  * for itself is a twelfth rule, and the rule that is wrong is always the one nobody thought to test. So
  * every handler here asks {@code refuse}, {@code refuse} is the only thing in the whole listener package
  * that asks {@link com.uxplima.plots.adapter.inbound.PlotAccess}, and {@code refuse} really refuses.
+ *
+ * <p>Requirement sixteen names the verbs: building, breaking, interacting, container access, entity
+ * damage, vehicle use, bucket, spawn egg, ender pearl, chorus fruit and item pickup. The list is read off
+ * the brief rather than off the listener, so a verb nobody wired is a verb this reports.
  */
 final class EveryVerbOfTheObviousLayerTest {
 
