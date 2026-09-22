@@ -30,6 +30,12 @@ import org.junit.jupiter.api.Test;
  * <p>Every product in this market stores a rating and none of them checks that the voter ever stood in the
  * build. A plot rated five by one friend from a spawn point outranks a plot rated four by forty players who
  * walked round it, and the front page is then a list of who has friends.
+ *
+ * <p><b>Requirement thirty six's wait is on changing a vote, and it was being applied to giving one.</b>
+ * Requirement thirty nine lets an operator ask for a vote in parts, and a voter who scored the build was
+ * then refused the detail until the wait had passed. On the shipped hour a complete vote on a three part
+ * server took two hours to give. The shipped file names no parts, so nothing on a default server would
+ * ever have shown it.
  */
 final class RatePlotTest {
 
@@ -67,6 +73,23 @@ final class RatePlotTest {
                         + " vote that took it would be a vote the voter believes they gave")
                 .isInstanceOf(RatePlot.Outcome.NoSuchCategory.class);
         assertThat(ratings.find(ID, visitor)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a server that names no parts takes the vote as one number")
+    void nopartsNamedIsOneNumber() {
+        given(Plot.claimedBy(ID, owner, NOW));
+
+        rate.run(visitor, ID, "", new Stars(4), RULES);
+
+        // Which is every server until an operator names one, so this is the shape almost every vote in
+        // this plugin has. No part is named here or anywhere else in the code: what a server rates a
+        // build on is a judgement about that server.
+        assertThat(ratings.find(ID, visitor)).hasValueSatisfying(vote -> {
+            assertThat(vote.byCategory()).isEmpty();
+            assertThat(vote.stars()).isEqualTo(new Stars(4));
+            assertThat(vote.score()).isEqualTo(4.0d);
+        });
     }
 
     @Test
@@ -154,6 +177,77 @@ final class RatePlotTest {
         assertThat(((RatePlot.Outcome.Rated) outcome).changed()).isTrue();
         assertThat(ratings.of(ID)).hasSize(1);
         assertThat(ratings.find(ID, visitor)).map(Rating::stars).contains(new Stars(2));
+    }
+
+    @Test
+    @DisplayName("scoring a part they have not scored is not changing their vote, so there is no wait")
+    void asecondPartIsNotAChange() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail", "theme"));
+
+        rate.run(visitor, ID, "build", new Stars(5), inParts);
+        clock.advance(Duration.ofSeconds(20L));
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "detail", new Stars(3), inParts);
+
+        // The whole of what categories are for. Refused here, the voter scores the build, is told to come
+        // back in an hour for the detail, and does not.
+        assertThat(outcome)
+                .describedAs("a part nobody has scored is the same opinion still being given, and a wait"
+                        + " on it is a wait on giving a vote rather than on changing one")
+                .isInstanceOf(RatePlot.Outcome.Rated.class);
+        assertThat(ratings.find(ID, visitor))
+                .map(Rating::byCategory)
+                .hasValueSatisfying(parts -> assertThat(parts).containsOnlyKeys("build", "detail"));
+    }
+
+    @Test
+    @DisplayName("scoring a part they already scored is changing their vote, so the wait holds")
+    void thesamePartAgainIsAChange() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail"));
+
+        rate.run(visitor, ID, "build", new Stars(5), inParts);
+        clock.advance(Duration.ofMinutes(20L));
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "build", new Stars(1), inParts);
+
+        // The reason the wait exists: nobody sits on a plot moving a rating up and down.
+        assertThat(outcome).isInstanceOf(RatePlot.Outcome.WaitToChange.class);
+        assertThat(ratings.find(ID, visitor))
+                .map(Rating::byCategory)
+                .hasValueSatisfying(parts -> assertThat(parts).containsEntry("build", new Stars(5)));
+    }
+
+    @Test
+    @DisplayName("a number with no part named writes every part, so the wait holds on it")
+    void thewholeVoteAgainIsAChange() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail"));
+
+        rate.run(visitor, ID, "build", new Stars(5), inParts);
+        clock.advance(Duration.ofSeconds(20L));
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "", new Stars(1), inParts);
+
+        // It overwrites the part they scored twenty seconds ago as well as the one they have not, so it is
+        // a change however little of it is new.
+        assertThat(outcome).isInstanceOf(RatePlot.Outcome.WaitToChange.class);
+    }
+
+    @Test
+    @DisplayName("a part that is not a part is answered as that, rather than as a wait")
+    void amistypedPartIsNotAWait() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail"));
+
+        rate.run(visitor, ID, "build", new Stars(5), inParts);
+        clock.advance(Duration.ofSeconds(20L));
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "buidl", new Stars(3), inParts);
+
+        // Told to come back in an hour, they come back in an hour and mistype it again.
+        assertThat(outcome).isInstanceOf(RatePlot.Outcome.NoSuchCategory.class);
     }
 
     @Test

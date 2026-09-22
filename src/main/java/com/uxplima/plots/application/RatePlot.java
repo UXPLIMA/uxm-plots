@@ -29,6 +29,12 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>The dwell time is asked of the caller rather than measured here, because how long somebody has stood
  * somewhere is a question about a server and this is a rule.
+ *
+ * <p><b>The wait is on changing a vote and not on giving one.</b> Requirement thirty six asks for the
+ * wait and requirement thirty nine lets the operator ask for a vote in parts, and the two met here: a
+ * voter who scored the build was refused the detail until the wait had passed, so on the shipped hour a
+ * complete vote on a three part server took two hours to give. Scoring a part nobody has scored is the
+ * same opinion still being given.
  */
 @NullMarked
 public final class RatePlot {
@@ -128,21 +134,42 @@ public final class RatePlot {
         if (stood.compareTo(rules.mustHaveStoodFor()) < 0) {
             return new Outcome.StayLonger(plot, rules.mustHaveStoodFor(), stood);
         }
+        if (!category.isBlank() && !rules.categories().contains(category)) {
+            // Refused rather than written, and asked before the wait, because a voter who mistyped a part
+            // wants to be told they mistyped it. Told to come back in an hour, they come back in an hour
+            // and mistype it again.
+            return new Outcome.NoSuchCategory(plot, category, rules.categories());
+        }
         Optional<Rating> before = ratings.find(id, voter);
-        if (before.isPresent()) {
+        if (before.isPresent() && wouldChangeWhatTheySaid(before.get(), category)) {
             Duration since = Duration.between(before.get().when(), clock.instant());
             if (since.compareTo(rules.waitBeforeChanging()) < 0) {
                 return new Outcome.WaitToChange(plot, rules.waitBeforeChanging().minus(since));
             }
         }
-        if (!category.isBlank() && !rules.categories().contains(category)) {
-            // Refused rather than written. A part nobody asked for is a part no window draws and no
-            // average reads, so a vote that took it would be a vote the voter believes they gave.
-            return new Outcome.NoSuchCategory(plot, category, rules.categories());
-        }
         Rating rating = written(id, voter, category, stars, rules, before.orElse(null));
         ratings.save(rating);
         return new Outcome.Rated(plot, rating, before.isPresent());
+    }
+
+    /**
+     * Whether this would change something they have already said, rather than finish saying it.
+     *
+     * <p>The wait is on changing a vote. Scoring a part they have not scored is not changing anything: it
+     * is the same opinion, still being given. Asking both questions with one {@code find} treated them as
+     * the same thing, and on a server that named three parts with the shipped hour long wait, giving one
+     * complete vote took two hours. The voter scored the build, was told to come back in an hour to score
+     * the detail, and did not.
+     *
+     * <p>That is the whole of what categories are for, so the bug was not the wait being too long. It was
+     * that requirement thirty six's wait had been read as covering requirement thirty nine's parts, and
+     * nobody would find it on the shipped file, which names no parts at all.
+     *
+     * <p>A number given with no part named is a change whatever they said before, because it writes every
+     * part at once.
+     */
+    private static boolean wouldChangeWhatTheySaid(Rating before, String category) {
+        return category.isBlank() || before.byCategory().containsKey(category);
     }
 
     /**
