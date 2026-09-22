@@ -103,6 +103,10 @@ final class ExpiryNoticesTest {
     final class Arriving {
 
         private final java.util.Map<UUID, Instant> stored = new java.util.HashMap<>();
+
+        /** When an owner who is not online was last seen, which is what the server keeps for them. */
+        private final java.util.Map<UUID, Instant> owners = new java.util.HashMap<>();
+
         private final java.util.Map<PlotId, Plot> rows = new java.util.LinkedHashMap<>();
         private org.mockbukkit.mockbukkit.entity.PlayerMock player;
         private ExpiryNotices notices;
@@ -114,7 +118,8 @@ final class ExpiryNoticesTest {
             PlotId home = PlotId.of("creative", 1, 1);
             rows.put(home, Plot.claimedBy(home, player.getUniqueId(), Instant.EPOCH));
             java.time.Clock clock = java.time.Clock.fixed(NOON, java.time.ZoneOffset.UTC);
-            InactivePlots inactive = new InactivePlots(plots(), who -> NOON, () -> RULES, clock);
+            InactivePlots inactive =
+                    new InactivePlots(plots(), who -> owners.getOrDefault(who, NOON), () -> RULES, clock);
             notices = new ExpiryNotices(
                     inactive,
                     server,
@@ -144,6 +149,29 @@ final class ExpiryNoticesTest {
             assertThat(player.nextComponentMessage())
                     .describedAs("forty five days away is past the thirty day warning, and they hear it")
                     .isNotNull();
+        }
+
+        @Test
+        @DisplayName("builds on an absent owner's plot and hears it on the schedule, not every sweep")
+        void aMemberIsToldOnTheSchedule() {
+            UUID away = UUID.randomUUID();
+            PlotId theirs = PlotId.of("creative", 2, 2);
+            rows.put(
+                    theirs,
+                    Plot.claimedBy(theirs, away, Instant.EPOCH)
+                            .withMember(
+                                    player.getUniqueId(), java.util.Set.of(com.uxplima.plots.domain.TrustGrade.BUILD)));
+            owners.put(away, NOON.minus(Duration.ofDays(45)));
+
+            notices.sweep();
+            assertThat(player.nextComponentMessage())
+                    .describedAs("the owner has been gone forty five days and this player builds there")
+                    .isNotNull();
+
+            notices.sweep();
+            assertThat(player.nextComponentMessage())
+                    .describedAs("told once, and not again until the operator's interval has passed")
+                    .isNull();
         }
 
         @Test

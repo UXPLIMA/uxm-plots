@@ -126,6 +126,36 @@ public final class InactivePlots {
     }
 
     /**
+     * The plots this player builds on whose owners have been away long enough to be warned.
+     *
+     * <p>An owner who is online is active, so the in game half of requirement seventy seven can never be
+     * about their own plots. It is about the people building on somebody else's: they are online while the
+     * owner is not, they stand to lose what they built, and they are the ones who can reach the owner or ask
+     * staff before the plot is marked. Members only, not the owner, and nearest to being marked first.
+     */
+    public List<Dormant> buildingOn(UUID member) {
+        Objects.requireNonNull(member, "member");
+        Instant now = clock.instant();
+        Dormancy current = rules.get();
+        if (!current.isOn()) {
+            return List.of();
+        }
+        List<Dormant> found = new ArrayList<>();
+        for (Plot plot : plots.all()) {
+            if (!plot.isMember(member) || plot.isOwner(member)) {
+                continue;
+            }
+            Instant seen = lastSeen.apply(plot.owner());
+            Dormancy.State state = current.stateAt(seen, now);
+            if (state != Dormancy.State.ACTIVE) {
+                found.add(new Dormant(plot, state, seen));
+            }
+        }
+        found.sort(Comparator.comparing(Dormant::lastSeen));
+        return List.copyOf(found);
+    }
+
+    /**
      * The same, as it stood for somebody last seen at {@code seen}.
      *
      * <p>For a player arriving. The server reads anybody online as seen this instant, so asked after they have

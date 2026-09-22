@@ -65,6 +65,26 @@ final class InactivePlotsTest {
     }
 
     @Test
+    @DisplayName("finds the plots somebody builds on whose owners are away, and none of their own")
+    void buildingOnAnAbsentOwnersPlot() {
+        UUID member = UUID.randomUUID();
+        PlotId theirs = PlotId.of("creative", 5, 5);
+        plots.given(Plot.claimedBy(id, owner, NOW.minus(Duration.ofDays(400)))
+                .withMember(member, java.util.Set.of(com.uxplima.plots.domain.TrustGrade.BUILD)));
+        plots.given(Plot.claimedBy(theirs, member, NOW.minus(Duration.ofDays(400))));
+        seen.put(owner, NOW.minus(Duration.ofDays(45)));
+        seen.put(member, NOW.minus(Duration.ofDays(200)));
+
+        assertThat(inactive.buildingOn(member))
+                .describedAs("the owner is away and the member builds there; the member's own plot is not this")
+                .singleElement()
+                .satisfies(dormant -> assertThat(dormant.plot().id()).isEqualTo(id));
+
+        seen.put(owner, NOW.minus(Duration.ofDays(1)));
+        assertThat(inactive.buildingOn(member)).isEmpty();
+    }
+
+    @Test
     @DisplayName("a plot that is not claimed any more is not marked")
     void goneIsNotMarked() {
         assertThat(inactive.stillExpired(id)).isEmpty();

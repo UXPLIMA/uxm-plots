@@ -550,6 +550,14 @@ public enum Keys implements MessageKey {
             "plot.expiry.warning",
             "<warn>You were away long enough to be warned: <value><days><warn> more days and <value><count><warn>"
                     + " of your plots would have been marked as abandoned. Coming back has started the count again."),
+    PLOT_EXPIRY_MEMBER_WARNING(
+            "plot.expiry.member-warning",
+            "<warn><value><count><warn> of the plots you build on belong to owners who have been away. The"
+                    + " nearest is marked as abandoned in <value><days><warn> days unless its owner comes back."),
+    PLOT_EXPIRY_MEMBER_MARKED(
+            "plot.expiry.member-marked",
+            "<etag:'ERROR'> <body><value><count><body> of the plots you build on are marked as abandoned. Ask a"
+                    + " member of staff before one is released."),
     PLOT_EXPIRY_MARKED(
             "plot.expiry.marked",
             "<etag:'ERROR'> <body><value><count><body> of your plots were marked as abandoned while you were away."

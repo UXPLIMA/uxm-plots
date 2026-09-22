@@ -38,9 +38,11 @@ import org.jspecify.annotations.NullMarked;
  * nothing in this plugin looks for those: the guard that would have caught it excused every key whose
  * declaration is long enough to wrap, which these two are.
  *
- * <p><b>In game and at their next login.</b> Both halves matter and they are different people: the one who
- * has just come back after two months needs to hear it before they do anything else, and the one who is on
- * every day while a plot they forgot about ages out needs to hear it again on a schedule the operator sets.
+ * <p><b>In game and at their next login.</b> Both halves matter and they are different people. The owner
+ * who has just come back after two months hears what their time away did before they do anything else. An
+ * owner who is online is active, so the in game half cannot be about their own plots: it is about the people
+ * trusted on somebody else's, who are online while the owner is not and stand to lose what they built. They
+ * hear it again on the schedule the operator sets.
  *
  * <p>Said about the nearest plot rather than about all of them. Somebody who logs in to a list of six
  * warnings closes the chat; one who is told the nearest date does something about it.
@@ -150,7 +152,8 @@ public final class ExpiryNotices implements Listener {
             }
 
             if (!due.isEmpty()) {
-                scheduler.async(() -> due.forEach(online -> tell(online, inactive.waitingFor(online.getUniqueId()))));
+                scheduler.async(
+                        () -> due.forEach(online -> tellMember(online, inactive.buildingOn(online.getUniqueId()))));
             }
         });
     }
@@ -183,6 +186,30 @@ public final class ExpiryNotices implements Listener {
                 Keys.PLOT_EXPIRY_WARNING,
                 Text.placeholder("days", String.valueOf(daysLeft(waiting, rules.get(), clock.instant()))),
                 Text.placeholder("count", String.valueOf(waiting.size())));
+    }
+
+    /**
+     * Somebody trusted on plots whose owners are away, if there are any.
+     *
+     * <p>This used to ask about the player's own plots, and an online owner is active, so it asked a question
+     * whose answer was always nothing: the sweep ran every day on every server and never said a word.
+     */
+    private void tellMember(Player member, List<InactivePlots.Dormant> building) {
+        if (building.isEmpty()) {
+            told.remove(member.getUniqueId());
+            return;
+        }
+        told.put(member.getUniqueId(), clock.instant());
+        long marked = markedIn(building);
+        if (marked > 0) {
+            messages.send(member, Keys.PLOT_EXPIRY_MEMBER_MARKED, Text.placeholder("count", String.valueOf(marked)));
+            return;
+        }
+        messages.send(
+                member,
+                Keys.PLOT_EXPIRY_MEMBER_WARNING,
+                Text.placeholder("days", String.valueOf(daysLeft(building, rules.get(), clock.instant()))),
+                Text.placeholder("count", String.valueOf(building.size())));
     }
 
     /** How many of their plots are already on the staff's list. */
