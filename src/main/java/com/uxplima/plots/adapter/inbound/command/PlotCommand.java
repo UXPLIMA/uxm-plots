@@ -224,6 +224,7 @@ public final class PlotCommand {
             PlotShowcase showcase,
             PlotsByName byName,
             java.util.function.Consumer<Player> boardWindow,
+            java.util.function.Consumer<Player> sessionWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             DoubleSupplier dice) {
 
@@ -233,6 +234,7 @@ public final class PlotCommand {
             Objects.requireNonNull(surfaces, "surfaces");
             Objects.requireNonNull(biomes, "biomes");
             Objects.requireNonNull(boardWindow, "boardWindow");
+            Objects.requireNonNull(sessionWindow, "sessionWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
             Objects.requireNonNull(replies, "replies");
@@ -1293,6 +1295,19 @@ public final class PlotCommand {
                 sender,
                 (player, id) ->
                         wiring.replies().session(player, verbs.sessions().leave(player.getUniqueId(), id)));
+    }
+
+    /**
+     * The sessions that are open, as a window a player joins from.
+     *
+     * <p>Requirement forty six says a player joins from a menu. The join below is for somebody already
+     * standing on the plot; this is for everybody else.
+     */
+    @FromConfig(value = "sessions", fallbackName = "sessions", description = "See the sessions you can join")
+    @Permission("uxmplots.session")
+    @PlayerOnly
+    public void sessions(Sender sender) {
+        wiring.sessionWindow().accept(player(sender));
     }
 
     /** Ask whether this plot is open, and for how much longer. */

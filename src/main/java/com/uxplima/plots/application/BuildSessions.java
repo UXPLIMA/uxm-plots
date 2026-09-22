@@ -215,6 +215,26 @@ public final class BuildSessions {
     }
 
     /**
+     * Every session running now, the one with the most time left first.
+     *
+     * <p>This is what a player joins from. Requirement forty six says they join from a menu, and a menu can
+     * only offer what it can list. The longest to run comes first because it is the one worth walking to:
+     * a session with two minutes left is over by the time anybody arrives.
+     *
+     * <p>Read off the clock like {@link #running}, so a session that ended a moment ago is not offered even
+     * if the sweep has not been round yet.
+     */
+    public List<BuildSession> allOpen() {
+        Instant now = clock.instant();
+        return open.values().stream()
+                .filter(session -> session.isOpen(now))
+                .sorted(java.util.Comparator.comparing(
+                                (BuildSession session) -> session.opened().plus(session.length()))
+                        .reversed())
+                .toList();
+    }
+
+    /**
      * Drop the sessions that have run out, and say which they were.
      *
      * <p>The rights are already gone by the time this runs: {@link #running} answers off the clock. The

@@ -83,6 +83,7 @@ import com.uxplima.plots.adapter.inbound.gui.InactiveMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ScorecardMenu;
+import com.uxplima.plots.adapter.inbound.gui.SessionsMenu;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.StaffMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
@@ -420,6 +421,9 @@ final class PluginModule {
 
     /** The marked plots as a window, which is the other half of the same bench. */
     private @Nullable InactiveMenu inactiveWindow;
+
+    /** The open building sessions as a window, which requirement 46 says a player joins from. */
+    private @Nullable SessionsMenu sessionsWindow;
 
     /** Releasing a marked plot, built long after the windows are and handed over once it exists. */
     private @Nullable PlotRelease releasing;
@@ -1144,6 +1148,7 @@ final class PluginModule {
                                 plugin.getSLF4JLogger())),
                         new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
                         this::openBoards,
+                        this::openSessions,
                         words -> announce(Announcement.REPORT_FILED, words),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
@@ -1312,6 +1317,15 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
+        this.sessionsWindow = new SessionsMenu(
+                bindings,
+                open,
+                Objects.requireNonNull(sessions, "the sessions are built with the stores"),
+                new PlotReplies(messages, directory, this::levelUnlocksTheFlag),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                scheduler,
+                directory::of,
+                Clock.systemUTC());
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1452,6 +1466,14 @@ final class PluginModule {
                 lanes.global(signs::redraw);
             }
         });
+    }
+
+    /** Show the open building sessions, once the windows exist. The same seam as the boards. */
+    private void openSessions(org.bukkit.entity.Player player) {
+        SessionsMenu open = sessionsWindow;
+        if (open != null) {
+            open.open(player);
+        }
     }
 
     /** Show the boards, once the windows exist. The same seam as the hall. */
@@ -1843,6 +1865,7 @@ final class PluginModule {
             open.read(ScorecardMenu.MENU, ScorecardMenu.ROWS);
             open.read(ContestMenu.MENU, ContestMenu.ROWS);
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
+            open.read(SessionsMenu.MENU, SessionsMenu.ROWS);
         }
     }
 

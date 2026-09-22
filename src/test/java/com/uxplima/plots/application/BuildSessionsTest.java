@@ -232,4 +232,36 @@ final class BuildSessionsTest {
             assertThat(sessions.count()).isZero();
         }
     }
+
+    @Nested
+    @DisplayName("listing them")
+    final class Listing {
+
+        @Test
+        @DisplayName("offers every running session, the one with the most time left first")
+        void longestFirst() {
+            PlotId second = PlotId.of("creative", 3, 4);
+            plots.given(Plot.claimedBy(id, owner, NOON));
+            plots.given(Plot.claimedBy(second, other, NOON));
+            sessions.open(owner, id, Duration.ofMinutes(20));
+            sessions.open(other, second, Duration.ofMinutes(90));
+
+            assertThat(sessions.allOpen())
+                    .extracting(com.uxplima.plots.domain.BuildSession::plot)
+                    .containsExactly(second, id);
+        }
+
+        @Test
+        @DisplayName("never offers one that has run out, whether or not the sweep has been round")
+        void noneThatEnded() {
+            plots.given(Plot.claimedBy(id, owner, NOON));
+            sessions.open(owner, id, Duration.ofMinutes(20));
+
+            now = NOON.plus(Duration.ofMinutes(21));
+
+            assertThat(sessions.allOpen())
+                    .describedAs("a player who walks to a session that ended is a player told no at the door")
+                    .isEmpty();
+        }
+    }
 }
