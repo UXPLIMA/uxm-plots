@@ -139,6 +139,89 @@ final class EntryListenerTest {
                 .isFalse();
     }
 
+    @Test
+    @DisplayName("a closed plot is closed to walking, not only to the visit command")
+    void aclosedPlotIsClosedToWalking() {
+        plots.given(Plot.claimedBy(PLOT, owner, Instant.EPOCH)
+                .withListing(com.uxplima.plots.domain.PlotListing.DEFAULT.withPolicy(
+                        com.uxplima.plots.domain.VisitPolicy.CLOSED)));
+
+        PlayerMoveEvent move = new PlayerMoveEvent(walker, at(9, 3), at(7, 3));
+        listener.onMove(move);
+
+        assertThat(move.isCancelled())
+                .describedAs("a policy one command enforces is a policy with three ways round it: walk"
+                        + " over the wall, throw a pearl over it, or eat a chorus fruit through it")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a trusted only plot admits the crew and nobody else")
+    void atrustedOnlyPlotAdmitsTheCrew() {
+        plots.given(Plot.claimedBy(PLOT, owner, Instant.EPOCH)
+                .withListing(com.uxplima.plots.domain.PlotListing.DEFAULT.withPolicy(
+                        com.uxplima.plots.domain.VisitPolicy.TRUSTED)));
+
+        PlayerMoveEvent stranger = new PlayerMoveEvent(walker, at(9, 3), at(7, 3));
+        listener.onMove(stranger);
+
+        assertThat(stranger.isCancelled()).isTrue();
+
+        plots.given(plots.find(PLOT)
+                .orElseThrow()
+                .withMember(walker.getUniqueId(), java.util.Set.of(com.uxplima.plots.domain.TrustGrade.INTERACT)));
+        PlayerMoveEvent crew = new PlayerMoveEvent(walker, at(9, 3), at(7, 3));
+        listener.onMove(crew);
+
+        assertThat(crew.isCancelled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a banned player cannot walk in either")
+    void abannedPlayerCannotWalkIn() {
+        plots.given(Plot.claimedBy(PLOT, owner, Instant.EPOCH).withBan(walker.getUniqueId()));
+
+        PlayerMoveEvent move = new PlayerMoveEvent(walker, at(9, 3), at(7, 3));
+        listener.onMove(move);
+
+        assertThat(move.isCancelled())
+                .describedAs(
+                        "a ban keeps a player out whatever else they hold, and walking is something" + " they hold")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("an ender pearl is a wall hop with extra steps")
+    void anenderPearlIsStopped() {
+        plots.given(Plot.claimedBy(PLOT, owner, Instant.EPOCH)
+                .withListing(com.uxplima.plots.domain.PlotListing.DEFAULT.withPolicy(
+                        com.uxplima.plots.domain.VisitPolicy.CLOSED)));
+
+        org.bukkit.event.player.PlayerTeleportEvent pearl = new org.bukkit.event.player.PlayerTeleportEvent(
+                walker, at(9, 3), at(3, 3), org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.ENDER_PEARL);
+        listener.onTeleport(pearl);
+
+        assertThat(pearl.isCancelled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a chorus fruit is the same question asked another way")
+    void achorusFruitIsStopped() {
+        // CONSUMABLE_EFFECT is what a chorus fruit arrives as now: the cause of its own name is
+        // deprecated for removal. The listener names no cause at all, which is why it did not have to
+        // change when the server renamed one.
+        plots.given(Plot.claimedBy(PLOT, owner, Instant.EPOCH).withFlag(PlotFlag.ENTRY, false));
+
+        org.bukkit.event.player.PlayerTeleportEvent fruit = new org.bukkit.event.player.PlayerTeleportEvent(
+                walker,
+                at(9, 3),
+                at(3, 3),
+                org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT);
+        listener.onTeleport(fruit);
+
+        assertThat(fruit.isCancelled()).isTrue();
+    }
+
     private Location at(int x, int z) {
         return new Location(creative, x + 0.5d, 64.0d, z + 0.5d);
     }
