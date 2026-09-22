@@ -81,6 +81,8 @@ import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.InactiveMenu;
+import com.uxplima.plots.adapter.inbound.gui.MemberMenu;
+import com.uxplima.plots.adapter.inbound.gui.MembersMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ScorecardMenu;
@@ -1329,6 +1331,16 @@ final class PluginModule {
                 new PlotReplies(messages, directory, this::levelUnlocksTheFlag),
                 scheduler,
                 this::levelUnlocksTheFlag);
+        // The same: held by their bindings, reached from the panel and from each other.
+        MembersMenu.Verbs trusting = new MembersMenu.Verbs(
+                new GrantTrust(repository),
+                new RevokeTrust(repository),
+                // The same staff rule the command keeps: an owner may not ban somebody who bypasses.
+                new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
+                new LiftBan(repository),
+                new PlotReplies(messages, directory, this::levelUnlocksTheFlag));
+        new MembersMenu(bindings, open, repository, trusting, scheduler, directory::of);
+        new MemberMenu(bindings, open, repository, trusting, scheduler, directory::of);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
                 open,
@@ -1879,6 +1891,8 @@ final class PluginModule {
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
             open.read(SessionsMenu.MENU, SessionsMenu.ROWS);
             open.read(FlagsMenu.MENU, FlagsMenu.ROWS);
+            open.read(MembersMenu.MENU, MembersMenu.ROWS);
+            open.read(MemberMenu.MENU, MemberMenu.ROWS);
         }
     }
 
