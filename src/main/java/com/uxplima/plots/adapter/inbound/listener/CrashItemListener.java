@@ -29,9 +29,14 @@ import org.slf4j.Logger;
 /**
  * Stopping the items that take a server down before they reach anybody.
  *
- * <p>Three doors: putting one down, using one, and moving one in an inventory. That is not every door
- * there is and it is not meant to be. It is where an item stops being in somebody's hand and starts being
- * something everybody else has to render, which is where the damage happens.
+ * <p>Four doors: putting one down, using one, moving one in an inventory, and dropping one. That is not
+ * every door there is and it is not meant to be. It is where an item stops being in somebody's hand and
+ * starts being something everybody else has to render, which is where the damage happens.
+ *
+ * <p>Dropping was not one of them, and it is the plainest case of the sentence above: a dropped item is drawn
+ * for everybody standing near it. And the inventory door read only the item already in the slot, while the
+ * creative inventory, which every plot world hands out, puts a new item there from the cursor: a client could
+ * write any item it liked into its own inventory and the check looked at what the slot held before.
  *
  * <p><b>The item is taken rather than the event refused.</b> Cancelling a click leaves the book in the
  * hotbar and the next click is the same event again, which on a busy server is the same check a hundred
@@ -96,6 +101,26 @@ public final class CrashItemListener implements Listener {
         ItemStack held = event.getCurrentItem();
         if (held != null && take(clicking, held)) {
             event.setCancelled(true);
+            return;
+        }
+        // The item arriving, which in the creative inventory is one the client wrote itself.
+        ItemStack arriving = event.getCursor();
+        if (!arriving.getType().isAir() && take(clicking, arriving)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Dropping one, which puts it in front of everybody standing near.
+     *
+     * <p>The dropped item is removed rather than the drop refused. Refusing hands it straight back to the
+     * inventory it came from, and the next drop is the same event again.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDrop(org.bukkit.event.player.PlayerDropItemEvent event) {
+        org.bukkit.entity.Item dropped = event.getItemDrop();
+        if (take(event.getPlayer(), dropped.getItemStack())) {
+            dropped.remove();
         }
     }
 
