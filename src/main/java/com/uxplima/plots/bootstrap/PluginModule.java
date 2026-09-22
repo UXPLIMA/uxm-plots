@@ -1241,13 +1241,16 @@ final class PluginModule {
                 new SetPersonality(repository, this::mayUse),
                 messages,
                 scheduler);
+        // One prompt for both editors. Each build installs an anvil listener and a chat listener and keeps
+        // one handle to take them down, so a second build would leave the first pair running past shutdown.
+        com.uxplima.uxmlib.menu.property.CatalogTextPrompt typed = textInput(words, scheduler);
         this.contestEditor = new ContestEditor(
                 engine,
                 words,
                 contests,
                 new ContestSheet(plugin.getDataFolder().toPath().resolve(ContestFiles.FOLDER), this::sayOnce),
                 new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),
-                textInput(words, scheduler),
+                typed,
                 messages,
                 scheduler);
         this.worldEditor = new WorldEditor(
@@ -1256,7 +1259,7 @@ final class PluginModule {
                 worlds,
                 new WorldSheet(plugin.getDataFolder().toPath().resolve(WORLDS), this::sayOnce),
                 new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),
-                textInput(words, scheduler),
+                typed,
                 messages,
                 scheduler);
         this.boardWindow = new BoardMenu(
