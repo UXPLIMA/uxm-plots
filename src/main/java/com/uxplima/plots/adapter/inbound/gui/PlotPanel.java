@@ -93,11 +93,21 @@ public final class PlotPanel {
     private final PlotWorlds worlds;
     private final Buttons buttons;
 
-    public PlotPanel(MenuBindings bindings, Windows windows, PlotRepository plots, PlotWorlds worlds, Buttons buttons) {
+    /** Whether a plot has earned its own answer for a flag its world locks, so the tile tells the truth. */
+    private final java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel;
+
+    public PlotPanel(
+            MenuBindings bindings,
+            Windows windows,
+            PlotRepository plots,
+            PlotWorlds worlds,
+            Buttons buttons,
+            java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.buttons = Objects.requireNonNull(buttons, "buttons");
+        this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
         Objects.requireNonNull(bindings, "bindings");
 
         bindings.action(
@@ -178,7 +188,7 @@ public final class PlotPanel {
         if (flag.isEmpty() || world.isEmpty()) {
             return false;
         }
-        return PlotFlags.valueOf(flag.get(), plotOf(context), world.get());
+        return PlotFlags.valueOf(flag.get(), plotOf(context), world.get(), unlockedByLevel);
     }
 
     private Optional<PlotId> idOf(MenuContext context) {

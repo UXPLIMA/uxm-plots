@@ -25,13 +25,28 @@ final class PlotFlagsTest {
 
     private final Plot plot = Plot.claimedBy(PlotId.of("creative", 0, 0), UUID.randomUUID(), NOW);
 
+    /**
+     * A server where no level has unlocked anything, which is every server until an operator writes one.
+     *
+     * <p>A method rather than a constant, because a saved lambda is a thing the analyser reads as wanting
+     * to be one. It reads the same at the call site and that is the whole of what it is for.
+     */
+    private static boolean nothingUnlocked(PlotId which, PlotFlag flag) {
+        return false;
+    }
+
     @Test
     @DisplayName("a flag nobody touched is what the flag ships as")
     void theShippedValueAnswersLast() {
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(plot), world(Map.of(), Set.of())))
+        assertThat(PlotFlags.valueOf(
+                        PlotFlag.PVP, Optional.of(plot), world(Map.of(), Set.of()), PlotFlagsTest::nothingUnlocked))
                 .isEqualTo(PlotFlag.PVP.shippedDefault())
                 .isFalse();
-        assertThat(PlotFlags.valueOf(PlotFlag.REDSTONE, Optional.of(plot), world(Map.of(), Set.of())))
+        assertThat(PlotFlags.valueOf(
+                        PlotFlag.REDSTONE,
+                        Optional.of(plot),
+                        world(Map.of(), Set.of()),
+                        PlotFlagsTest::nothingUnlocked))
                 .isTrue();
     }
 
@@ -40,7 +55,8 @@ final class PlotFlagsTest {
     void theWorldBeatsTheShippedValue() {
         PlotWorldSpec survival = world(Map.of(PlotFlag.PVP, true), Set.of());
 
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(plot), survival)).isTrue();
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(plot), survival, PlotFlagsTest::nothingUnlocked))
+                .isTrue();
     }
 
     @Test
@@ -49,7 +65,7 @@ final class PlotFlagsTest {
         PlotWorldSpec survival = world(Map.of(PlotFlag.PVP, true), Set.of());
         Plot peaceful = plot.withFlag(PlotFlag.PVP, false);
 
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(peaceful), survival))
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(peaceful), survival, PlotFlagsTest::nothingUnlocked))
                 .isFalse();
     }
 
@@ -59,7 +75,22 @@ final class PlotFlagsTest {
         PlotWorldSpec locked = world(Map.of(PlotFlag.PVP, false), Set.of(PlotFlag.PVP));
         Plot wantsPvp = plot.withFlag(PlotFlag.PVP, true);
 
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(wantsPvp), locked))
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(wantsPvp), locked, PlotFlagsTest::nothingUnlocked))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("a level opens the lock for the plot that earned it, and for no other")
+    void alevelOpensTheLock() {
+        // Requirement fourteen and requirement seventy five meet here. SetFlag lets a plot that earned the
+        // unlock write the flag and saves it; before this, the answer was the world's anyway, so the flag
+        // was stored, shown as set, and did nothing at all.
+        PlotWorldSpec locked = world(Map.of(PlotFlag.PVP, false), Set.of(PlotFlag.PVP));
+        Plot earned = plot.withFlag(PlotFlag.PVP, true);
+
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(earned), locked, (which, flag) -> true))
+                .isTrue();
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(earned), locked, PlotFlagsTest::nothingUnlocked))
                 .isFalse();
     }
 
@@ -70,9 +101,11 @@ final class PlotFlagsTest {
         Plot loud = plot.withFlag(PlotFlag.MOB_SPAWNING, false);
         PlotWorldSpec withMobs = world(Map.of(PlotFlag.MOB_SPAWNING, true), Set.of());
 
-        assertThat(PlotFlags.valueOf(PlotFlag.MOB_SPAWNING, Optional.of(quiet), withMobs))
+        assertThat(PlotFlags.valueOf(
+                        PlotFlag.MOB_SPAWNING, Optional.of(quiet), withMobs, PlotFlagsTest::nothingUnlocked))
                 .isTrue();
-        assertThat(PlotFlags.valueOf(PlotFlag.MOB_SPAWNING, Optional.of(loud), withMobs))
+        assertThat(PlotFlags.valueOf(
+                        PlotFlag.MOB_SPAWNING, Optional.of(loud), withMobs, PlotFlagsTest::nothingUnlocked))
                 .isFalse();
     }
 
@@ -81,7 +114,8 @@ final class PlotFlagsTest {
     void anUnclaimedPlotFollowsItsWorld() {
         PlotWorldSpec survival = world(Map.of(PlotFlag.PVP, true), Set.of());
 
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.empty(), survival)).isTrue();
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.empty(), survival, PlotFlagsTest::nothingUnlocked))
+                .isTrue();
     }
 
     @Test
@@ -91,7 +125,7 @@ final class PlotFlagsTest {
         Plot changed = plot.withFlag(PlotFlag.PVP, false).withFlag(PlotFlag.PVP, null);
 
         assertThat(changed.flag(PlotFlag.PVP)).isEmpty();
-        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(changed), survival))
+        assertThat(PlotFlags.valueOf(PlotFlag.PVP, Optional.of(changed), survival, PlotFlagsTest::nothingUnlocked))
                 .isTrue();
     }
 

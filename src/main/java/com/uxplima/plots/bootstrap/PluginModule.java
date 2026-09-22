@@ -828,7 +828,7 @@ final class PluginModule {
             PlotLimits limits,
             PlayerDirectory directory,
             PlotLocations locations) {
-        PlotReplies replies = new PlotReplies(messages, directory);
+        PlotReplies replies = new PlotReplies(messages, directory, this::levelUnlocksTheFlag);
         // One of these, shared by the sell verb, the market list and the buy verb. Two would be two
         // answers to what a plot is up for.
         SellPlot selling = new SellPlot(
@@ -1175,7 +1175,13 @@ final class PluginModule {
                 repository,
                 worlds,
                 new PlotPanel.Buttons(
-                        gate, taking, confirmations, new PlotReplies(messages, directory), messages, scheduler));
+                        gate,
+                        taking,
+                        confirmations,
+                        new PlotReplies(messages, directory, this::levelUnlocksTheFlag),
+                        messages,
+                        scheduler),
+                this::levelUnlocksTheFlag);
         this.gallery = new GalleryMenu(
                 bindings,
                 open,
@@ -1256,7 +1262,7 @@ final class PluginModule {
                 bindings,
                 open,
                 Objects.requireNonNull(guestbook, "the guestbook is built while the commands are"),
-                new PlotReplies(messages, directory),
+                new PlotReplies(messages, directory, this::levelUnlocksTheFlag),
                 messages,
                 scheduler,
                 directory::of,
@@ -2357,7 +2363,9 @@ final class PluginModule {
                 edit -> tellThemTheEditStopped(scheduler, refusals, edit)));
         this.editGuard = editing;
         PlotFlagLookup flagLookup = new PlotFlagLookup(
-                locations, Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"));
+                locations,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                this::levelUnlocksTheFlag);
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);

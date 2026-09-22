@@ -59,7 +59,7 @@ final class EntryListenerTest {
         walker = server.addPlayer();
         PlotLocations where = new PlotLocations(new OneWorld());
         listener = new EntryListener(
-                new PlotFlagLookup(where, plots),
+                new PlotFlagLookup(where, plots, (plot, flag) -> false),
                 (player, at) -> where.plotAt(at)
                         .flatMap(plots::find)
                         .map(plot -> plot.may(player.getUniqueId(), com.uxplima.plots.domain.TrustGrade.BUILD))

@@ -64,9 +64,21 @@ public final class PlotReplies {
     private final Messages messages;
     private final PlayerDirectory names;
 
-    public PlotReplies(Messages messages, PlayerDirectory names) {
+    /**
+     * Whether a plot has earned its own answer for a flag its world locks.
+     *
+     * <p>A reply that said a flag was on while the protection layer read it as off would be the worst of
+     * the two, because the owner acts on what they were told.
+     */
+    private final java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel;
+
+    public PlotReplies(
+            Messages messages,
+            PlayerDirectory names,
+            java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.names = Objects.requireNonNull(names, "names");
+        this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
     }
 
     /** What a claim ended as. */
@@ -189,7 +201,7 @@ public final class PlotReplies {
     public void flagSet(Player player, SetFlag.Outcome outcome, PlotWorldSpec world) {
         switch (outcome) {
             case SetFlag.Outcome.Set set -> {
-                boolean now = PlotFlags.valueOf(set.flag(), java.util.Optional.of(set.plot()), world);
+                boolean now = PlotFlags.valueOf(set.flag(), java.util.Optional.of(set.plot()), world, unlockedByLevel);
                 messages.send(
                         player,
                         set.value() == null ? Keys.PLOT_FLAG_CLEARED : Keys.PLOT_FLAG_SET,
@@ -216,7 +228,7 @@ public final class PlotReplies {
     public void flags(Player player, java.util.Optional<Plot> plot, PlotWorldSpec world) {
         messages.send(player, Keys.PLOT_FLAG_HEADER);
         for (PlotFlag flag : PlotFlag.values()) {
-            boolean value = PlotFlags.valueOf(flag, plot, world);
+            boolean value = PlotFlags.valueOf(flag, plot, world, unlockedByLevel);
             messages.send(
                     player,
                     value ? Keys.PLOT_FLAG_ON : Keys.PLOT_FLAG_OFF,

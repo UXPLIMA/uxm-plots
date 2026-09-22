@@ -31,9 +31,22 @@ public final class PlotFlagLookup {
     private final PlotLocations where;
     private final PlotRepository plots;
 
-    public PlotFlagLookup(PlotLocations where, PlotRepository plots) {
+    /**
+     * Whether a plot has earned its own answer for a flag its world locks.
+     *
+     * <p>Every reader in this plugin comes through here, so this is the one place the question has to be
+     * answered. Without it a plot that earned the unlock had the flag written, shown as set, and ignored
+     * by everything that reads it.
+     */
+    private final java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel;
+
+    public PlotFlagLookup(
+            PlotLocations where,
+            PlotRepository plots,
+            java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel) {
         this.where = Objects.requireNonNull(where, "where");
         this.plots = Objects.requireNonNull(plots, "plots");
+        this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
     }
 
     /** Whether {@code flag} is on at {@code location}. */
@@ -42,9 +55,10 @@ public final class PlotFlagLookup {
         Objects.requireNonNull(flag, "flag");
         return switch (where.at(location)) {
             case PlotLocations.Where.NotAPlotWorld none -> true;
-            case PlotLocations.Where.OnARoad road -> PlotFlags.valueOf(flag, Optional.empty(), road.world());
+            case PlotLocations.Where.OnARoad road ->
+                PlotFlags.valueOf(flag, Optional.empty(), road.world(), unlockedByLevel);
             case PlotLocations.Where.InAPlot inside ->
-                PlotFlags.valueOf(flag, plots.find(inside.plot()), inside.world());
+                PlotFlags.valueOf(flag, plots.find(inside.plot()), inside.world(), unlockedByLevel);
         };
     }
 
@@ -59,7 +73,7 @@ public final class PlotFlagLookup {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(flag, "flag");
         return where.worldOf(plot)
-                .map(world -> PlotFlags.valueOf(flag, plots.find(plot), world))
+                .map(world -> PlotFlags.valueOf(flag, plots.find(plot), world, unlockedByLevel))
                 .orElse(true);
     }
 
