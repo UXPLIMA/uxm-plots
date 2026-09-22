@@ -23,11 +23,20 @@ import org.jspecify.annotations.NullMarked;
 public final class PlotScores {
 
     private final RatingRepository ratings;
+
+    /** When each visitor was last here, which decays into the trending score the way a vote does. */
+    private final com.uxplima.plots.application.port.VisitRepository visits;
+
     private final Supplier<PluginSettings.RatingRules> rules;
     private final Clock clock;
 
-    public PlotScores(RatingRepository ratings, Supplier<PluginSettings.RatingRules> rules, Clock clock) {
+    public PlotScores(
+            RatingRepository ratings,
+            Supplier<PluginSettings.RatingRules> rules,
+            Clock clock,
+            com.uxplima.plots.application.port.VisitRepository visits) {
         this.ratings = Objects.requireNonNull(ratings, "ratings");
+        this.visits = Objects.requireNonNull(visits, "visits");
         this.rules = Objects.requireNonNull(rules, "rules");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -35,6 +44,11 @@ public final class PlotScores {
     /** What people think of this plot, and how much anybody has thought about it lately. */
     public PlotScore of(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        return PlotScore.of(ratings.of(plot), clock.instant(), rules.get().trendingHalfLife());
+        return PlotScore.of(
+                ratings.of(plot),
+                visits.lastVisitsTo(plot),
+                clock.instant(),
+                rules.get().trendingHalfLife(),
+                rules.get().trendingVisitWeight());
     }
 }

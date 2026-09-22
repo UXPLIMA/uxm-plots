@@ -25,7 +25,7 @@ final class PlotScoreTest {
     @Test
     @DisplayName("the average is what people said, and the count is what it is worth")
     void theAverageAndTheCount() {
-        PlotScore score = PlotScore.of(List.of(rating(5, NOW), rating(3, NOW)), NOW, WEEK);
+        PlotScore score = PlotScore.of(List.of(rating(5, NOW), rating(3, NOW)), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(score.votes()).isEqualTo(2);
         assertThat(score.average()).isEqualTo(4.0d);
@@ -35,7 +35,7 @@ final class PlotScoreTest {
     @Test
     @DisplayName("a plot nobody has rated has no average rather than a bad one")
     void nothingIsNotZeroStars() {
-        PlotScore score = PlotScore.of(List.of(), NOW, WEEK);
+        PlotScore score = PlotScore.of(List.of(), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(score.votes()).isZero();
         assertThat(score.rated()).isFalse();
@@ -46,8 +46,8 @@ final class PlotScoreTest {
     @Test
     @DisplayName("one five does not beat forty fours, because the count is shown beside the average")
     void onefiveIsNotARank() {
-        PlotScore lonely = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
-        PlotScore loved = PlotScore.of(manyFours(40), NOW, WEEK);
+        PlotScore lonely = PlotScore.of(List.of(rating(5, NOW)), List.of(), NOW, WEEK, 0.5d);
+        PlotScore loved = PlotScore.of(manyFours(40), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(lonely.average()).isGreaterThan(loved.average());
         assertThat(lonely.votes()).isLessThan(loved.votes());
@@ -59,9 +59,10 @@ final class PlotScoreTest {
     @Test
     @DisplayName("a vote halves in weight over one half life")
     void avoteHalvesWithAge() {
-        PlotScore fresh = PlotScore.of(List.of(rating(4, NOW)), NOW, WEEK);
-        PlotScore week = PlotScore.of(List.of(rating(4, NOW.minus(WEEK))), NOW, WEEK);
-        PlotScore fortnight = PlotScore.of(List.of(rating(4, NOW.minus(WEEK.multipliedBy(2L)))), NOW, WEEK);
+        PlotScore fresh = PlotScore.of(List.of(rating(4, NOW)), List.of(), NOW, WEEK, 0.5d);
+        PlotScore week = PlotScore.of(List.of(rating(4, NOW.minus(WEEK))), List.of(), NOW, WEEK, 0.5d);
+        PlotScore fortnight =
+                PlotScore.of(List.of(rating(4, NOW.minus(WEEK.multipliedBy(2L)))), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(week.trending()).isCloseTo(fresh.trending() / 2.0d, org.assertj.core.data.Offset.offset(0.001d));
         assertThat(fortnight.trending())
@@ -69,10 +70,37 @@ final class PlotScoreTest {
     }
 
     @Test
+    @DisplayName("a visit trends too, and an old visit trends less than a new one")
+    void avisitTrends() {
+        // Requirement thirty eight asks for two things to decay and only one of them used to. A new build
+        // has no votes; visits are the only signal it has in its first hour, and a front page built from
+        // votes alone could only be reached by builds that were already being seen.
+        PlotScore unseen = PlotScore.of(List.of(), List.of(), NOW, WEEK, 0.5d);
+        PlotScore walkedThrough = PlotScore.of(List.of(), List.of(NOW, NOW), NOW, WEEK, 0.5d);
+        PlotScore lastYear = PlotScore.of(List.of(), List.of(NOW.minus(Duration.ofDays(365L))), NOW, WEEK, 0.5d);
+
+        assertThat(walkedThrough.trending()).isGreaterThan(unseen.trending());
+        assertThat(lastYear.trending()).isLessThan(walkedThrough.trending());
+        assertThat(unseen.trending()).isZero();
+    }
+
+    @Test
+    @DisplayName("what a visit is worth is the operator's, and nothing is a choice they may make")
+    void thevisitWeightIsTheOperators() {
+        // Zero is a server whose gallery is a rating board, and it has to be reachable: a setting that
+        // cannot be turned off is a setting the operator did not choose.
+        PlotScore counted = PlotScore.of(List.of(), List.of(NOW), NOW, WEEK, 2.0d);
+        PlotScore ignored = PlotScore.of(List.of(), List.of(NOW), NOW, WEEK, 0.0d);
+
+        assertThat(counted.trending()).isGreaterThan(0.0d);
+        assertThat(ignored.trending()).isZero();
+    }
+
+    @Test
     @DisplayName("five people yesterday beat fifty people two years ago")
     void recentBeatsOld() {
-        PlotScore recent = PlotScore.of(manyFives(5, NOW.minusSeconds(86_400L)), NOW, WEEK);
-        PlotScore ancient = PlotScore.of(manyFives(50, NOW.minus(Duration.ofDays(730L))), NOW, WEEK);
+        PlotScore recent = PlotScore.of(manyFives(5, NOW.minusSeconds(86_400L)), List.of(), NOW, WEEK, 0.5d);
+        PlotScore ancient = PlotScore.of(manyFives(50, NOW.minus(Duration.ofDays(730L))), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(ancient.votes()).isGreaterThan(recent.votes());
         assertThat(recent.trending()).isGreaterThan(ancient.trending());
@@ -81,7 +109,8 @@ final class PlotScoreTest {
     @Test
     @DisplayName("the average never drifts, because the total is kept rather than a running mean")
     void theaverageNeverDrifts() {
-        PlotScore score = PlotScore.of(List.of(rating(1, NOW), rating(2, NOW), rating(2, NOW)), NOW, WEEK);
+        PlotScore score =
+                PlotScore.of(List.of(rating(1, NOW), rating(2, NOW), rating(2, NOW)), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(score.total()).isEqualTo(5L);
         assertThat(score.average()).isEqualTo(5.0d / 3.0d);
@@ -90,15 +119,15 @@ final class PlotScoreTest {
     @Test
     @DisplayName("a half life of nothing is refused rather than dividing by zero")
     void ahalfLifeOfNothingIsRefused() {
-        assertThatThrownBy(() -> PlotScore.of(List.of(rating(5, NOW)), NOW, Duration.ZERO))
+        assertThatThrownBy(() -> PlotScore.of(List.of(rating(5, NOW)), List.of(), NOW, Duration.ZERO, 0.5d))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("a rating from the future counts as new rather than as more than new")
     void afutureRatingIsNotWorthMore() {
-        PlotScore ahead = PlotScore.of(List.of(rating(5, NOW.plusSeconds(600L))), NOW, WEEK);
-        PlotScore now = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+        PlotScore ahead = PlotScore.of(List.of(rating(5, NOW.plusSeconds(600L))), List.of(), NOW, WEEK, 0.5d);
+        PlotScore now = PlotScore.of(List.of(rating(5, NOW)), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(ahead.trending()).isEqualTo(now.trending());
     }
@@ -112,8 +141,8 @@ final class PlotScoreTest {
     @Test
     @DisplayName("one five is worth less than forty fours, which the plain average gets backwards")
     void pullsASingleVoteTowardsThePrior() {
-        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
-        PlotScore fortyFours = PlotScore.of(manyFours(40), NOW, WEEK);
+        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), List.of(), NOW, WEEK, 0.5d);
+        PlotScore fortyFours = PlotScore.of(manyFours(40), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(oneFive.average()).isGreaterThan(fortyFours.average());
         assertThat(oneFive.weightedAverage(5, 3.0d)).isLessThan(fortyFours.weightedAverage(5, 3.0d));
@@ -122,7 +151,7 @@ final class PlotScoreTest {
     @Test
     @DisplayName("stops pulling once enough people have voted")
     void letsALargeVoteCountSpeakForItself() {
-        PlotScore many = PlotScore.of(manyFours(500), NOW, WEEK);
+        PlotScore many = PlotScore.of(manyFours(500), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(many.weightedAverage(5, 3.0d)).isCloseTo(many.average(), within(0.01d));
     }
@@ -130,7 +159,7 @@ final class PlotScoreTest {
     @Test
     @DisplayName("is the plain average when the operator asked for no weighting")
     void obeysAZeroConfidence() {
-        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), NOW, WEEK);
+        PlotScore oneFive = PlotScore.of(List.of(rating(5, NOW)), List.of(), NOW, WEEK, 0.5d);
 
         assertThat(oneFive.weightedAverage(0, 3.0d)).isEqualTo(oneFive.average());
         assertThat(PlotScore.NONE.weightedAverage(0, 3.0d)).isZero();
@@ -151,7 +180,11 @@ final class PlotScoreTest {
         parts.put("theme", new Stars(3));
 
         PlotScore score = PlotScore.of(
-                List.of(Rating.scored(PLOT, UUID.randomUUID(), parts, NOW)), NOW, java.time.Duration.ofDays(7L));
+                List.of(Rating.scored(PLOT, UUID.randomUUID(), parts, NOW)),
+                List.of(),
+                NOW,
+                java.time.Duration.ofDays(7L),
+                0.5d);
 
         assertThat(score.votes())
                 .describedAs("three parts are three rows in a table and one person in an average. Counting"
@@ -174,8 +207,10 @@ final class PlotScoreTest {
                 List.of(
                         Rating.scored(PLOT, UUID.randomUUID(), one, NOW),
                         Rating.scored(PLOT, UUID.randomUUID(), two, NOW)),
+                List.of(),
                 NOW,
-                java.time.Duration.ofDays(7L));
+                java.time.Duration.ofDays(7L),
+                0.5d);
 
         assertThat(score.byCategory())
                 .describedAs("each part is divided by the votes on that part. Dividing by the votes on the"

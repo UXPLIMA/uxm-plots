@@ -20,6 +20,15 @@ public interface VisitRepository {
     /** Note that {@code visitor} was at {@code plot}. A second visit updates the time and the count. */
     void record(PlotId plot, UUID visitor, Instant when);
 
+    /**
+     * When each visitor was last on this plot, one instant per visitor.
+     *
+     * <p>For the trending score, which decays a visit the way it decays a vote. Only the last visit of
+     * each player is kept, which is also all that should count: a player who walks in and out twenty
+     * times has not made a build twenty times as interesting.
+     */
+    java.util.List<java.time.Instant> lastVisitsTo(PlotId plot);
+
     /** How many different people have been to this plot. */
     int visitorsOf(PlotId plot);
 

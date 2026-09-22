@@ -858,7 +858,8 @@ final class PluginModule {
         PlotScores scores = new PlotScores(
                 Objects.requireNonNull(ratings, "ratings"),
                 () -> settings.current().rating(),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                Objects.requireNonNull(visits, "visits"));
         AbandonPlot giveBack = new AbandonPlot(
                 repository,
                 Objects.requireNonNull(ratings, "ratings"),

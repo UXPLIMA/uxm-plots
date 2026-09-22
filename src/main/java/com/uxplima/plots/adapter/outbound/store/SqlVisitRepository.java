@@ -85,6 +85,14 @@ public final class SqlVisitRepository implements VisitRepository {
     }
 
     @Override
+    public java.util.List<Instant> lastVisitsTo(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return loaded.getOrDefault(plot, Map.of()).values().stream()
+                .map(Seen::lastAt)
+                .toList();
+    }
+
+    @Override
     public int visitorsOf(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
         return loaded.getOrDefault(plot, Map.of()).size();

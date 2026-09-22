@@ -404,7 +404,10 @@ public final class PluginSettings {
      *
      * @param mustHaveStoodFor how long somebody has to have been standing in a plot before they may rate it
      * @param waitBeforeChanging how long before they may change what they said
-     * @param trendingHalfLife how long it takes a vote to count half as much towards what is trending
+     * @param trendingHalfLife how long it takes a vote or a visit to count half as much towards trending
+     * @param trendingVisitWeight what one fresh visit is worth beside one star of one fresh vote. A server
+     *     where building is the point and one where visiting is the point want different numbers, and
+     *     neither of them is ours to choose
      * @param confidenceVotes how many votes a plot needs before its own average carries most of the weight
      *     in the gallery's rating order. Below it the average is pulled towards {@code confidenceAverage},
      *     so one friend saying five does not put a plot above every build on the server.
@@ -414,6 +417,7 @@ public final class PluginSettings {
             Duration mustHaveStoodFor,
             Duration waitBeforeChanging,
             Duration trendingHalfLife,
+            double trendingVisitWeight,
             int confidenceVotes,
             double confidenceAverage,
             java.util.List<String> categories) {
@@ -424,6 +428,9 @@ public final class PluginSettings {
             Objects.requireNonNull(trendingHalfLife, "trendingHalfLife");
             if (trendingHalfLife.isZero() || trendingHalfLife.isNegative()) {
                 throw new IllegalArgumentException("rating.trending-half-life-days has to be a length of time");
+            }
+            if (trendingVisitWeight < 0.0d) {
+                throw new IllegalArgumentException("rating.trending-visit-weight cannot be " + trendingVisitWeight);
             }
             if (confidenceVotes < 0) {
                 throw new IllegalArgumentException("rating.confidence-votes cannot be " + confidenceVotes);
@@ -1029,6 +1036,7 @@ public final class PluginSettings {
                 Duration.ofSeconds(config.getLong("rating.must-have-stood-for-seconds", 30L)),
                 Duration.ofSeconds(config.getLong("rating.wait-before-changing-seconds", 3600L)),
                 Duration.ofDays(config.getLong("rating.trending-half-life-days", 7L)),
+                config.getDouble("rating.trending-visit-weight", 0.5d),
                 config.getInt("rating.confidence-votes", 5),
                 config.getDouble("rating.confidence-average", 3.0d),
                 config.getList("rating.categories", String.class));

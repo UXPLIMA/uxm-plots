@@ -53,10 +53,12 @@ final class PlotWordsTest {
                                     java.time.Duration.ofSeconds(30),
                                     java.time.Duration.ofHours(1),
                                     java.time.Duration.ofDays(7),
+                                    0.5d,
                                     5,
                                     3.0d,
                                     java.util.List.of()),
-                            Clock.fixed(NOW, ZoneOffset.UTC)),
+                            Clock.fixed(NOW, ZoneOffset.UTC),
+                            visits),
                     visits,
                     new NoTips(),
                     who -> who.equals(owner) ? "Ayse" : "Somebody"),
@@ -238,6 +240,12 @@ final class PlotWordsTest {
         @Override
         public void record(PlotId plot, UUID visitor, Instant when) {
             rows.merge(plot, 1, Integer::sum);
+        }
+
+        @Override
+        public java.util.List<java.time.Instant> lastVisitsTo(PlotId plot) {
+
+            return java.util.List.of();
         }
 
         @Override

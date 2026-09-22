@@ -225,6 +225,12 @@ final class VisitCounterTest {
         }
 
         @Override
+        public java.util.List<java.time.Instant> lastVisitsTo(PlotId plot) {
+
+            return java.util.List.of();
+        }
+
+        @Override
         public int visitorsOf(PlotId plot) {
             List<String> found = new ArrayList<>();
             for (String key : rows.keySet()) {

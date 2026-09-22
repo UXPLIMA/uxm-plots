@@ -44,6 +44,12 @@ final class FakeForgetting implements RatingRepository, VisitRepository {
     }
 
     @Override
+    public java.util.List<java.time.Instant> lastVisitsTo(PlotId plot) {
+
+        return java.util.List.of();
+    }
+
+    @Override
     public int visitorsOf(PlotId plot) {
         return 0;
     }

@@ -91,14 +91,28 @@ public record PlotScore(int votes, double total, double trending, Map<String, Do
     }
 
     /**
-     * Work out the score of a set of ratings as of {@code now}.
+     * Work out the score of a set of ratings and visits as of {@code now}.
      *
-     * @param halfLife how long it takes a vote to count half as much towards trending
+     * <p>Requirement thirty eight asks for two things to decay and only one of them used to: a recent vote
+     * and <b>a recent visit</b> weigh more than an old one, so a new build can reach the front page. A new
+     * build has no votes. Visits are the only signal it has in its first hour, and trending built from
+     * votes alone was a front page that could only be reached by builds that were already being seen.
+     *
+     * @param seen when each visitor was last on the plot, one instant per visitor
+     * @param halfLife how long it takes a vote or a visit to count half as much towards trending
+     * @param visitWeight what one fresh visit is worth beside one star of one fresh vote. The operator's,
+     *     because a server where building is the point and one where visiting is the point want different
+     *     numbers, and neither of them is ours to choose
      */
-    public static PlotScore of(Collection<Rating> ratings, Instant now, Duration halfLife) {
+    public static PlotScore of(
+            Collection<Rating> ratings, Collection<Instant> seen, Instant now, Duration halfLife, double visitWeight) {
         Objects.requireNonNull(ratings, "ratings");
+        Objects.requireNonNull(seen, "seen");
         Objects.requireNonNull(now, "now");
         Objects.requireNonNull(halfLife, "halfLife");
+        if (visitWeight < 0.0d) {
+            throw new IllegalArgumentException("a visit cannot be worth less than nothing, got " + visitWeight);
+        }
         if (halfLife.isZero() || halfLife.isNegative()) {
             throw new IllegalArgumentException("a half life has to be a length of time, got " + halfLife);
         }
@@ -123,6 +137,13 @@ public record PlotScore(int votes, double total, double trending, Map<String, Do
                 partTotals.merge(part, (double) given.value(), Double::sum);
                 partVotes.merge(part, 1, Integer::sum);
             });
+        }
+        for (Instant when : seen) {
+            // The same curve as a vote, so one number decides how fast the front page forgets. Two would
+            // be two settings an operator has to keep in step, and the one they forget is this one.
+            double ageSeconds =
+                    Math.max(0.0d, (double) Duration.between(when, now).toSeconds());
+            trending += visitWeight * Math.pow(0.5d, ageSeconds / halfLifeSeconds);
         }
         Map<String, Double> byCategory = new LinkedHashMap<>();
         partTotals.forEach((part, sum) -> byCategory.put(part, sum / partVotes.getOrDefault(part, 1)));
