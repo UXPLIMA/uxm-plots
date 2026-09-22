@@ -383,6 +383,10 @@ public final class PlotReplies {
                         player,
                         Keys.PLOT_TIP_PUT_BACK,
                         Text.placeholder("amount", back.amount().toString()));
+            case TipBuilder.Outcome.Ready waiting -> {
+                // Never handed to a player: it is what the money waits on, and the tip answers again once
+                // the money has moved.
+            }
         }
     }
 

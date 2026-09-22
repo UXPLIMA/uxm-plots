@@ -70,7 +70,8 @@ final class EveryWayAPlayerIsPaidStillPaysTest {
         ways.put(
                 "a tip",
                 Map.entry(
-                        MAIN.resolve(Path.of("application", "TipBuilder.java")), "currency.give(plot.owner(), money)"));
+                        MAIN.resolve(Path.of("application", "TipBuilder.java")),
+                        "wallets.give(ready.plot().owner(), currency, money,"));
         return ways;
     }
 

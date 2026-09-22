@@ -6,7 +6,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.application.port.Wallets;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
@@ -46,7 +49,42 @@ final class TipBuilderTest {
 
     private TipBuilder.Rules rules = new TipBuilder.Rules(BigDecimal.ONE, new BigDecimal("1000"));
 
-    private final TipBuilder tip = new TipBuilder(plots, tips, new FakeCurrencies(coins, diamonds), () -> rules);
+    /**
+     * The wallets, moving money at once and on this thread. The order the tip moves money in is the tip's
+     * own and is what these cases hold; which lane each movement happens on is {@code Payments}' question.
+     */
+    private static final Wallets AT_ONCE = new Wallets() {
+        @Override
+        public void take(UUID who, Currency currency, Money amount, Consumer<Boolean> then) {
+            then.accept(currency.take(who, amount));
+        }
+
+        @Override
+        public void give(UUID who, Currency currency, Money amount, Consumer<Boolean> then) {
+            then.accept(currency.give(who, amount));
+        }
+
+        @Override
+        public void balance(UUID who, Currency currency, Consumer<Money> then) {
+            then.accept(currency.balanceOf(who));
+        }
+    };
+
+    private final TipBuilder builder =
+            new TipBuilder(plots, tips, new FakeCurrencies(coins, diamonds), () -> rules, AT_ONCE);
+
+    /** The tip, asked and answered in one call, which is what every case below reads. */
+    private final Tipping tip = new Tipping();
+
+    private final class Tipping {
+
+        TipBuilder.Outcome run(UUID who, PlotId plot, BigDecimal amount, String named, boolean online) {
+            java.util.concurrent.atomic.AtomicReference<TipBuilder.Outcome> said =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            builder.run(who, plot, amount, named, online, said::set);
+            return java.util.Objects.requireNonNull(said.get(), "the tip answered nothing");
+        }
+    }
 
     @Nested
     @DisplayName("a tip that goes through")

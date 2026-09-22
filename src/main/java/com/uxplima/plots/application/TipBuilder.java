@@ -4,12 +4,14 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.application.port.Currencies;
 import com.uxplima.plots.application.port.Currency;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.TipRepository;
+import com.uxplima.plots.application.port.Wallets;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
@@ -87,6 +89,9 @@ public final class TipBuilder {
 
         /** The take worked and the give did not, so the take was put back. */
         record PutBack(Money amount) implements Outcome {}
+
+        /** Nothing refuses and nothing has moved yet. Never said to a player: it is what the money waits on. */
+        record Ready(Plot plot, Currency currency, Money amount) implements Outcome {}
     }
 
     private final PlotRepository plots;
@@ -94,11 +99,16 @@ public final class TipBuilder {
     private final Currencies currencies;
     private final Supplier<Rules> rules;
 
-    public TipBuilder(PlotRepository plots, TipRepository tips, Currencies currencies, Supplier<Rules> rules) {
+    /** Where the money moves: never here, because two players may be two regions. */
+    private final Wallets wallets;
+
+    public TipBuilder(
+            PlotRepository plots, TipRepository tips, Currencies currencies, Supplier<Rules> rules, Wallets wallets) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.tips = Objects.requireNonNull(tips, "tips");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.rules = Objects.requireNonNull(rules, "rules");
+        this.wallets = Objects.requireNonNull(wallets, "wallets");
     }
 
     /**
@@ -106,8 +116,37 @@ public final class TipBuilder {
      *
      * @param named which currency, or blank for the one the file puts first
      * @param online whether the owner is reachable right now, which only the caller can know
+     * @param then what came of it, which may be said a tick later on another thread
      */
-    public Outcome run(UUID visitor, PlotId id, BigDecimal amount, String named, boolean online) {
+    public void run(UUID visitor, PlotId id, BigDecimal amount, String named, boolean online, Consumer<Outcome> then) {
+        Objects.requireNonNull(then, "then");
+        Outcome refused = refusal(visitor, id, amount, named, online);
+        if (!(refused instanceof Outcome.Ready ready)) {
+            then.accept(refused);
+            return;
+        }
+        Money money = ready.amount();
+        Currency currency = ready.currency();
+        wallets.take(visitor, currency, money, taken -> {
+            if (!Boolean.TRUE.equals(taken)) {
+                wallets.balance(visitor, currency, held -> then.accept(new Outcome.NotEnough(held)));
+                return;
+            }
+            wallets.give(ready.plot().owner(), currency, money, given -> {
+                if (!Boolean.TRUE.equals(given)) {
+                    // Put back, and said as put back whatever the wallet answers: the visitor is owed the
+                    // money either way, and a second failure is the wallet's to report.
+                    wallets.give(visitor, currency, money, back -> then.accept(new Outcome.PutBack(money)));
+                    return;
+                }
+                tips.add(id, money);
+                then.accept(new Outcome.Tipped(ready.plot(), money));
+            });
+        });
+    }
+
+    /** Everything that is asked before any money moves, or {@link Outcome.Ready} when nothing refuses. */
+    private Outcome refusal(UUID visitor, PlotId id, BigDecimal amount, String named, boolean online) {
         Objects.requireNonNull(visitor, "visitor");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(amount, "amount");
@@ -142,15 +181,7 @@ public final class TipBuilder {
             // be reached would be paying for nothing, and that is the failure nobody forgives.
             return new Outcome.OwnerAway(currency);
         }
-        if (!currency.take(visitor, money)) {
-            return new Outcome.NotEnough(currency.balanceOf(visitor));
-        }
-        if (!currency.give(plot.owner(), money)) {
-            currency.give(visitor, money);
-            return new Outcome.PutBack(money);
-        }
-        tips.add(id, money);
-        return new Outcome.Tipped(plot, money);
+        return new Outcome.Ready(plot, currency, money);
     }
 
     /** The currency somebody named, or the one the file puts first when they named none. */

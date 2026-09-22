@@ -1030,7 +1030,9 @@ final class PluginModule {
                                 repository,
                                 Objects.requireNonNull(tips, "tips"),
                                 Objects.requireNonNull(money, "money"),
-                                () -> settings.current().tips()),
+                                () -> settings.current().tips(),
+                                new com.uxplima.plots.adapter.inbound.PaymentWallets(
+                                        new com.uxplima.plots.adapter.inbound.Payments(scheduler), plugin.getServer())),
                         Objects.requireNonNull(sessions, "sessions"),
                         Objects.requireNonNull(following, "following is built with the stores"),
                         new SetPersonality(repository, this::mayUse),

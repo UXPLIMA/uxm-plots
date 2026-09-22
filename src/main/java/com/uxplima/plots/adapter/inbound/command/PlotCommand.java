@@ -1495,9 +1495,10 @@ public final class PlotCommand {
                     .find(id)
                     .map(plot -> player.getServer().getPlayer(plot.owner()) != null)
                     .orElse(false);
-            TipBuilder.Outcome outcome = verbs.tip().run(player.getUniqueId(), id, written, currency, ownerOnline);
-            wiring.replies().tipped(player, outcome);
-            tellTheBuilder(player, outcome);
+            verbs.tip().run(player.getUniqueId(), id, written, currency, ownerOnline, outcome -> {
+                wiring.replies().tipped(player, outcome);
+                tellTheBuilder(player, outcome);
+            });
         });
     }
 

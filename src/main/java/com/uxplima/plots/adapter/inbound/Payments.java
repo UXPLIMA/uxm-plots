@@ -126,6 +126,47 @@ public final class Payments {
         });
     }
 
+    /**
+     * Read what somebody who may not be here holds, and say it on the async lane.
+     *
+     * <p>A balance is read where the money lives, for the same reason it is moved there: counting the
+     * diamonds in an inventory is reading that inventory. Nobody found reads as nothing held, which is what
+     * a currency that cannot reach them would say anyway.
+     */
+    public void balanceMaybeAway(
+            java.util.UUID who,
+            org.bukkit.Server server,
+            Currency currency,
+            Consumer<com.uxplima.plots.domain.Money> then) {
+        Objects.requireNonNull(who, "who");
+        Objects.requireNonNull(server, "server");
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(then, "then");
+        java.util.function.Supplier<com.uxplima.plots.domain.Money> reading = () -> currency.balanceOf(who);
+        if (currency.paysOffline()) {
+            // Through a supplier, the way every other off-lane path here moves money, and for the same
+            // reason: the condition that makes the async lane safe is the one line above.
+            offLane(reading, then);
+            return;
+        }
+        scheduler.global(() -> {
+            Player here = server.getPlayer(who);
+            if (here == null) {
+                scheduler.async(() -> then.accept(com.uxplima.plots.domain.Money.zero(currency.id())));
+                return;
+            }
+            scheduler.entity(here, () -> {
+                com.uxplima.plots.domain.Money held = reading.get();
+                scheduler.async(() -> then.accept(held));
+            });
+        });
+    }
+
+    /** Read money that does not live inside a player, which is the only kind the async lane may touch. */
+    private <T> void offLane(java.util.function.Supplier<T> reading, Consumer<T> then) {
+        scheduler.async(() -> then.accept(reading.get()));
+    }
+
     /** Move money that does not live inside a player, which is the only kind the async lane may touch. */
     private void offLane(java.util.function.BooleanSupplier moving, Consumer<Boolean> then) {
         scheduler.async(() -> then.accept(moving.getAsBoolean()));

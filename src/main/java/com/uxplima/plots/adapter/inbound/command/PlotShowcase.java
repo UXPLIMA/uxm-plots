@@ -154,7 +154,8 @@ public final class PlotShowcase {
                     price.get().currency().id());
             return;
         }
-        new Payments(scheduler).charge(buyer, currency, price.get(), paid -> {
+        Payments payments = new Payments(scheduler);
+        payments.charge(buyer, currency, price.get(), paid -> {
             if (!Boolean.TRUE.equals(paid)) {
                 messages.send(
                         buyer,
@@ -166,8 +167,16 @@ public final class PlotShowcase {
             if (!(outcome instanceof FeaturePlots.Outcome.Showing)) {
                 // The row filled up between the check and the money. The place is not theirs, so the
                 // money goes back: a shop that took the money and gave nothing is the complaint that gets
-                // a plugin refunded.
-                currency.give(buyer.getUniqueId(), price.get());
+                // a plugin refunded. Back through the same seam it left by, because this callback is on
+                // the async lane and a refund in diamonds is a write to the buyer's inventory.
+                payments.pay(buyer, currency, price.get(), back -> {
+                    if (!Boolean.TRUE.equals(back)) {
+                        logger.warn(
+                                "event=sponsor_refund_failed player={} amount={}", buyer.getUniqueId(), price.get());
+                    }
+                    said(buyer, outcome, Keys.PLOT_SPONSORED, plot);
+                });
+                return;
             }
             said(buyer, outcome, Keys.PLOT_SPONSORED, plot);
         });
