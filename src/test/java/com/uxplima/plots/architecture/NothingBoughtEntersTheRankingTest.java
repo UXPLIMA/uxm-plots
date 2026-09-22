@@ -30,6 +30,10 @@ import org.junit.jupiter.api.Test;
  * com.uxplima.plots.application.BrowsePlots} does not know the rows exist: it is not given them, it does
  * not name them, and it has no way to ask for them. The rows are their own lists with their own store, and
  * the sort, filter and search buttons name the ranking's list and cannot reach them.
+ *
+ * <p>Requirement forty two: a pinned row the staff fills, a separate sponsored row a player pays for,
+ * labelled, and never mixed with the merit ranking. The brief calls that separation a decision rather
+ * than a detail, and the sentence quoted above is its own.
  */
 final class NothingBoughtEntersTheRankingTest {
 
