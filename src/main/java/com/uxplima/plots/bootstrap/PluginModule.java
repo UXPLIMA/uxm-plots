@@ -220,6 +220,8 @@ import com.uxplima.uxmlib.command.annotation.ParamResolvers;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
 import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
+import com.uxplima.uxmlib.content.ContentHooks;
+import com.uxplima.uxmlib.content.Operands;
 import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
 import com.uxplima.uxmlib.gui.anvil.AnvilInput;
@@ -2006,6 +2008,11 @@ final class PluginModule {
 
     /** Build the graph and register everything that the server must see. */
     void wire() {
+        // What a skill plugin says a player's level is, so a line an operator writes can compare one:
+        // {if=%mcmmo_level_mining% >= 50}. uxmLib is relocated into this jar, so the source is this
+        // plugin's alone and one another plugin of ours installed never reaches here. Installed before
+        // the runner below exists, so no list is ever read without it.
+        Operands.readingSkills(ContentHooks.skillLevels(plugin.getServer()));
         Scheduler scheduler = new PaperScheduler(plugin);
         // One runner, wired once. Every seam the action engine offers is wired here, so a verb an
         // operator writes reaches the server instead of being discarded by a seam nobody filled in.
@@ -2755,6 +2762,8 @@ final class PluginModule {
      * not a task that runs while the server is already tearing the plugin down.
      */
     void shutdown() {
+        // The skill source holds this server's plugins, and a reload that kept it would read the old ones.
+        Operands.forgetEverything();
         if (unpublish != null) {
             unpublish.run();
             unpublish = null;

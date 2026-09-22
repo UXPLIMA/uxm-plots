@@ -58,6 +58,14 @@ dependencies:
       load: BEFORE
       required: false
 
+    # The skill plugin whose level an operator's line may compare, as %mcmmo_level_<skill>%. It is
+    # read off the skill plugin itself, so the line works without PlaceholderAPI. The source is
+    # built while this plugin starts, and a skill plugin that had not loaded yet is one it never
+    # finds: the comparison then reads the token as written and is never true.
+    mcMMO:
+      load: BEFORE
+      required: false
+
 permissions:
   # What a player has by default. A verb a player is meant to have is granted here, and the
   # default decides more than access: the library reads it, and a node that is granted refuses

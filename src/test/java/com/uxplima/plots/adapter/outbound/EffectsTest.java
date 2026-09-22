@@ -9,11 +9,15 @@ import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.UUID;
 
 import com.uxplima.plots.application.port.Currencies;
 import com.uxplima.plots.application.port.Currency;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.testing.DirectScheduler;
+import com.uxplima.uxmlib.content.Operands;
+import com.uxplima.uxmlib.content.SkillLevels;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -57,6 +61,38 @@ final class EffectsTest {
     @AfterEach
     void tearDown() {
         MockBukkit.unmock();
+    }
+
+    @Test
+    @DisplayName("a skill level an operator compares is read off the skill plugin, not left as the token")
+    void askillLevelIsRead() {
+        Operands.readingSkills(new SkillLevels() {
+            @Override
+            public boolean active() {
+                return true;
+            }
+
+            @Override
+            public OptionalInt levelOf(UUID player, String skill) {
+                return "mining".equals(skill) ? OptionalInt.of(60) : OptionalInt.empty();
+            }
+        });
+        try {
+            effects.run(
+                    player,
+                    List.of(
+                            "[message] {if=%mcmmo_level_mining% >= 50} reached",
+                            "[message] {if=%mcmmo_level_mining% >= 70} beyond"));
+
+            assertThat(player.nextMessage())
+                    .describedAs("sixty is at least fifty, which a token read as written never is")
+                    .contains("reached");
+            assertThat(player.nextMessage())
+                    .describedAs("and sixty is not seventy, so the comparison is a comparison")
+                    .isNull();
+        } finally {
+            Operands.forgetEverything();
+        }
     }
 
     @Test

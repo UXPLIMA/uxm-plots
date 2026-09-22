@@ -65,6 +65,9 @@ final class NothingIsRequiredAndNothingIsAskedAboutTooEarlyTest {
         seams.put("com.uxplima.uxmlib.hook.placeholder", List.of("PlaceholderAPI"));
         seams.put("com.uxplima.uxmlib.hook.economy", List.of("Vault", "VaultUnlocked"));
         seams.put("com.uxplima.uxmlib.hook.edit", List.of("WorldEdit", "FastAsyncWorldEdit"));
+        // The content hooks decide about several plugins, and this plugin calls only the skill source, which
+        // decides about the skill plugin. TheSkillSourceIsThisPluginsOwnTest asks the library for that list.
+        seams.put("com.uxplima.uxmlib.content", List.of("mcMMO"));
         return Map.copyOf(seams);
     }
 
@@ -136,10 +139,12 @@ final class NothingIsRequiredAndNothingIsAskedAboutTooEarlyTest {
         List<String> unknown = new ArrayList<>();
 
         for (String seam : seamsInUse()) {
-            // Only the hook and bedrock families talk to another plugin. The rest of the library is the
-            // menu engine, the scheduler, the storage pool and the rest, and none of them asks a server
-            // what else is installed.
-            if ((seam.startsWith("com.uxplima.uxmlib.hook") || seam.startsWith("com.uxplima.uxmlib.bedrock"))
+            // Only the hook, bedrock and content families talk to another plugin. The rest of the library
+            // is the menu engine, the scheduler, the storage pool and the rest, and none of them asks a
+            // server what else is installed.
+            if ((seam.startsWith("com.uxplima.uxmlib.hook")
+                            || seam.startsWith("com.uxplima.uxmlib.bedrock")
+                            || seam.startsWith("com.uxplima.uxmlib.content"))
                     && !seams.containsKey(seam)) {
                 unknown.add(seam);
             }
