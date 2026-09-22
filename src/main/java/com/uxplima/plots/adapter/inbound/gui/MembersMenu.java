@@ -1,5 +1,7 @@
 package com.uxplima.plots.adapter.inbound.gui;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,10 +16,12 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.application.BanFromPlot;
+import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.RevokeTrust;
 import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.TrustGrade;
@@ -63,11 +67,24 @@ public final class MembersMenu {
     private static final String ACTION_MEMBER = "plots:member-open";
     private static final String ACTION_LIFT = "plots:ban-lift";
 
+    /** Open the plot to others for the minutes the file writes after it: {@code plots:session-open:30}. */
+    private static final String ACTION_SESSION_OPEN = "plots:session-open";
+
+    private static final String ACTION_SESSION_CLOSE = "plots:session-close";
+
     private static final String CONDITION_EMPTY = "plots:members-empty";
 
     private static final String PLACEHOLDER_NAME = "member_name";
     private static final String PLACEHOLDER_KIND = "member_kind";
     private static final String PLACEHOLDER_GRADES = "member_grades";
+
+    /** Whether the plot this window is about has a session open, which picks the session tile's block. */
+    private static final String PLACEHOLDER_SESSION = "plot_session";
+
+    private static final String PLACEHOLDER_SESSION_LEFT = "plot_session_left";
+
+    private static final String SESSION_OPEN = "open";
+    private static final String SESSION_CLOSED = "closed";
 
     private static final String KIND_MEMBER = "member";
     private static final String KIND_BANNED = "banned";
@@ -97,19 +114,25 @@ public final class MembersMenu {
     private final Windows windows;
     private final PlotRepository plots;
     private final Verbs verbs;
+    private final BuildSessions sessions;
     private final Scheduler scheduler;
+    private final Clock clock;
 
     public MembersMenu(
             MenuBindings bindings,
             Windows windows,
             PlotRepository plots,
             Verbs verbs,
+            BuildSessions sessions,
             Scheduler scheduler,
-            Function<UUID, String> names) {
+            Function<UUID, String> names,
+            Clock clock) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
+        this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.clock = Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(bindings, "bindings");
         Function<UUID, String> directory = Objects.requireNonNull(names, "names");
 
@@ -122,6 +145,17 @@ public final class MembersMenu {
         bindings.action(
                 ACTION_MEMBER, context -> windows.open(context.viewer(), MemberMenu.MENU, context.entry(Row.class)));
         bindings.action(ACTION_LIFT, this::lift);
+        bindings.action(ACTION_SESSION_OPEN, this::openSession);
+        bindings.action(ACTION_SESSION_CLOSE, this::closeSession);
+        bindings.placeholder(
+                PLACEHOLDER_SESSION,
+                context -> idOf(context).flatMap(sessions::running).isPresent() ? SESSION_OPEN : SESSION_CLOSED);
+        bindings.placeholder(
+                PLACEHOLDER_SESSION_LEFT,
+                context -> idOf(context)
+                        .flatMap(sessions::running)
+                        .map(this::minutesLeft)
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_NAME,
                 context ->
@@ -168,6 +202,51 @@ public final class MembersMenu {
             verbs.replies().lifted(viewer, verbs.lift().run(viewer.getUniqueId(), row.plot(), row.player()));
             scheduler.entity(viewer, control::refresh);
         });
+    }
+
+    /**
+     * Open the plot for the minutes the file wrote after the action.
+     *
+     * <p>A file that wrote no number, or not a whole one, opens nothing: a length is the operator's to
+     * choose, and a default picked here would be one they did not. The use case the command calls refuses a
+     * length past the operator's longest and a plot that is not the viewer's own.
+     */
+    private void openSession(MenuActionContext context) {
+        Player viewer = context.viewer();
+        Optional<PlotId> id = idOf(context.context());
+        MenuControl control = context.control();
+        long minutes;
+        try {
+            minutes = Long.parseLong(context.arg().trim());
+        } catch (NumberFormatException notANumber) {
+            return;
+        }
+        if (id.isEmpty() || minutes < 1L) {
+            return;
+        }
+        Duration length = Duration.ofMinutes(minutes);
+        scheduler.async(() -> {
+            verbs.replies().session(viewer, sessions.open(viewer.getUniqueId(), id.get(), length));
+            scheduler.entity(viewer, control::refresh);
+        });
+    }
+
+    /** Close the plot's session early. */
+    private void closeSession(MenuActionContext context) {
+        Player viewer = context.viewer();
+        MenuControl control = context.control();
+        idOf(context.context())
+                .ifPresent(id -> scheduler.async(() -> {
+                    verbs.replies().session(viewer, sessions.close(viewer.getUniqueId(), id));
+                    scheduler.entity(viewer, control::refresh);
+                }));
+    }
+
+    private String minutesLeft(BuildSession session) {
+        return String.valueOf(Math.max(
+                0L,
+                Duration.between(clock.instant(), session.opened().plus(session.length()))
+                        .toMinutes()));
     }
 
     private static String gradesOf(Row row) {

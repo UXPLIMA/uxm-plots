@@ -1339,7 +1339,15 @@ final class PluginModule {
                 new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
                 new LiftBan(repository),
                 new PlotReplies(messages, directory, this::levelUnlocksTheFlag));
-        new MembersMenu(bindings, open, repository, trusting, scheduler, directory::of);
+        new MembersMenu(
+                bindings,
+                open,
+                repository,
+                trusting,
+                Objects.requireNonNull(sessions, "the sessions are built with the stores"),
+                scheduler,
+                directory::of,
+                Clock.systemUTC());
         new MemberMenu(bindings, open, repository, trusting, scheduler, directory::of);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
