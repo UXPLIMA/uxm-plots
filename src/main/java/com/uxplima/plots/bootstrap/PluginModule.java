@@ -1407,7 +1407,13 @@ final class PluginModule {
                 directory::of,
                 Clock.systemUTC());
         this.scorecard = new ScorecardMenu(
-                bindings, open, this::judgingNow, messages, scheduler, () -> commandLine(ContestCommand.KEY, "tour"));
+                bindings,
+                open,
+                this::judgingNow,
+                messages,
+                scheduler,
+                () -> commandLine(ContestCommand.KEY, "tour"),
+                voter -> votePayouts().forVote(voter));
         this.contestWindow = new ContestMenu(
                 bindings,
                 open,
@@ -1956,6 +1962,24 @@ final class PluginModule {
                 this::isAJudge,
                 Clock.systemUTC(),
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"));
+    }
+
+    /**
+     * What a vote is paid, for the command and the scorecard alike.
+     *
+     * <p>One method so the two ways of voting cannot pay differently: the scorecard, where the tour sends
+     * every voter, paid nobody at all. Built when asked, because the stores open after the windows and the
+     * cap is counted off the votes themselves, so there is nothing to hold.
+     */
+    private VotePayouts votePayouts() {
+        return new VotePayouts(
+                new VoteRewards(
+                        Objects.requireNonNull(votes, "the votes are built with the stores"),
+                        () -> settings.current().voteReward(),
+                        Clock.systemUTC()),
+                effects(),
+                () -> settings.current().votePaid(),
+                () -> settings.current().voteCapped());
     }
 
     /** Put the card for one build in front of somebody, when the windows are up. */
@@ -3212,14 +3236,7 @@ final class PluginModule {
                                     Clock.systemUTC(),
                                     Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores")),
                             new HandOutAPlot(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
-                            new VotePayouts(
-                                    new VoteRewards(
-                                            Objects.requireNonNull(votes, "votes"),
-                                            () -> settings.current().voteReward(),
-                                            Clock.systemUTC()),
-                                    effects(),
-                                    () -> settings.current().votePaid(),
-                                    () -> settings.current().voteCapped()),
+                            votePayouts(),
                             this::openHall,
                             Objects.requireNonNull(travel, "travel"),
                             this::openContestEditor,

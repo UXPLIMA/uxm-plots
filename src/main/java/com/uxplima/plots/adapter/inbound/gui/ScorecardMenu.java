@@ -100,6 +100,9 @@ public final class ScorecardMenu {
     /** What a player types for the next build, as commands.conf names it. */
     private final java.util.function.Supplier<String> tourCommand;
 
+    /** Pays a voter for a vote that was not there before, the same seam the command pays through. */
+    private final java.util.function.Consumer<Player> paid;
+
     /** Which card each viewer has open, so a click knows what it is scoring. */
     private final Map<UUID, Card> open = new ConcurrentHashMap<>();
 
@@ -109,7 +112,9 @@ public final class ScorecardMenu {
             java.util.function.Supplier<JudgeEntry> judging,
             Messages messages,
             Scheduler scheduler,
-            java.util.function.Supplier<String> tourCommand) {
+            java.util.function.Supplier<String> tourCommand,
+            java.util.function.Consumer<Player> paid) {
+        this.paid = Objects.requireNonNull(paid, "paid");
         this.tourCommand = Objects.requireNonNull(tourCommand, "tourCommand");
         this.windows = Objects.requireNonNull(windows, "windows");
         this.judging = Objects.requireNonNull(judging, "judging");
@@ -249,8 +254,17 @@ public final class ScorecardMenu {
         }
         Map<String, Stars> sending = Map.copyOf(draft);
         viewer.closeInventory();
-        scheduler.async(
-                () -> replied(viewer, judging.get().judge(viewer.getUniqueId(), card.contest(), card.plot(), sending)));
+        scheduler.async(() -> replied(
+                viewer, judging.get().judge(viewer.getUniqueId(), card.contest(), card.plot(), sending), sending));
+    }
+
+    /** The stars a card gave, as one number: the only one, or the average of the categories. */
+    private static String starsGiven(Map<String, Stars> given) {
+        double average =
+                given.values().stream().mapToInt(Stars::value).average().orElse(0.0d);
+        return average == Math.rint(average)
+                ? String.valueOf((int) average)
+                : String.valueOf(Math.round(average * 10.0d) / 10.0d);
     }
 
     /** Go to the next build on the tour, which is the card's own way out. */
@@ -269,13 +283,22 @@ public final class ScorecardMenu {
     }
 
     /** What came of sending the card, in the words the command already uses. */
-    private void replied(Player viewer, JudgeEntry.Outcome outcome) {
+    private void replied(Player viewer, JudgeEntry.Outcome outcome, Map<String, Stars> given) {
         switch (outcome) {
-            case JudgeEntry.Outcome.Judged judged ->
+            case JudgeEntry.Outcome.Judged judged -> {
+                // What they gave, which this used to fill with how many votes the entry has: "you gave this
+                // entry 14 out of five" to the fourteenth voter.
                 messages.send(
                         viewer,
                         judged.changed() ? Keys.CONTEST_JUDGE_CHANGED : Keys.CONTEST_JUDGED,
-                        Text.placeholder("stars", String.valueOf(judged.score().votes())));
+                        Text.placeholder("stars", starsGiven(given)));
+                // Paid for a new vote and not a changed one, as the command pays. The card is where the tour
+                // sends every voter, and it paid nobody, so requirement sixty one held only for somebody who
+                // typed their vote instead.
+                if (!judged.changed()) {
+                    paid.accept(viewer);
+                }
+            }
             case JudgeEntry.Outcome.NotJudging phase ->
                 messages.send(
                         viewer,
