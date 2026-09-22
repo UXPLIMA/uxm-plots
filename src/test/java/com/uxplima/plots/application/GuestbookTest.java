@@ -42,7 +42,11 @@ final class GuestbookTest {
     private Instant now = NOON;
     private Guestbook.Rules rules = new Guestbook.Rules(120, List.of(), Duration.ofHours(1), 50);
 
-    private final Guestbook guestbook = new Guestbook(plots, notes, () -> rules, new Clock() {
+    /** What the server's own filter says. Everything through, until a test says otherwise. */
+    private com.uxplima.plots.application.port.NoteFilter filter =
+            com.uxplima.plots.application.port.NoteFilter.EVERYTHING;
+
+    private final Guestbook guestbook = new Guestbook(plots, notes, () -> rules, () -> filter, new Clock() {
 
         @Override
         public ZoneOffset getZone() {
@@ -245,5 +249,66 @@ final class GuestbookTest {
             assertThat(guestbook.remove(owner, id, visitor, NOON)).isInstanceOf(Guestbook.Outcome.NoSuchNote.class);
             assertThat(guestbook.pin(owner, id, visitor, NOON)).isInstanceOf(Guestbook.Outcome.NoSuchNote.class);
         }
+    }
+
+    @Test
+    @DisplayName("a note the server's own filter would not have is held back and nothing is written")
+    void afilterMayRefuse() {
+        plots.given(Plot.claimedBy(id, owner, NOON));
+        filter = note -> java.util.Optional.empty();
+
+        Guestbook.Outcome outcome = guestbook.sign(visitor, id, "something the filter will not have");
+
+        assertThat(outcome).isInstanceOf(Guestbook.Outcome.HeldBack.class);
+        assertThat(guestbook.of(id))
+                .describedAs(
+                        "held back means not written. A note refused and stored is a note the owner" + " reads anyway")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("what is kept is what the filter handed back, not what the visitor typed")
+    void whatIsKeptIsWhatCameBack() {
+        plots.given(Plot.claimedBy(id, owner, NOON));
+        filter = note -> java.util.Optional.of("cleaned up");
+
+        guestbook.sign(visitor, id, "as it was typed");
+
+        assertThat(guestbook.of(id))
+                .singleElement()
+                .satisfies(note -> assertThat(note.text().value())
+                        .describedAs("checking the typed line and then storing it is a filter that cleans"
+                                + " nothing, and both lines are right there and either one compiles")
+                        .isEqualTo("cleaned up"));
+    }
+
+    @Test
+    @DisplayName("a filter that cleans a forbidden word out lets the note through")
+    void thefilterIsAskedFirst() {
+        plots.given(Plot.claimedBy(id, owner, NOON));
+        rules = new Guestbook.Rules(64, java.util.List.of("badger"), java.time.Duration.ZERO, 10);
+        filter = note -> java.util.Optional.of(note.replace("badger", "friend"));
+
+        Guestbook.Outcome outcome = guestbook.sign(visitor, id, "hello badger");
+
+        assertThat(outcome)
+                .describedAs("asked after the operator's list, a filter could never clean anything: the"
+                        + " note would already have been refused for the word it was about to take out")
+                .isInstanceOf(Guestbook.Outcome.Written.class);
+        assertThat(guestbook.of(id))
+                .singleElement()
+                .satisfies(note -> assertThat(note.text().value()).isEqualTo("hello friend"));
+    }
+
+    @Test
+    @DisplayName("with nothing registered, a note is written as it was typed")
+    void withoutAFilterNothingChanges() {
+        plots.given(Plot.claimedBy(id, owner, NOON));
+
+        guestbook.sign(visitor, id, "as it was typed");
+
+        assertThat(guestbook.of(id))
+                .singleElement()
+                .satisfies(note -> assertThat(note.text().value()).isEqualTo("as it was typed"));
     }
 }

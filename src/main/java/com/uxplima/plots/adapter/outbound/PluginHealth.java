@@ -77,6 +77,22 @@ public final class PluginHealth {
     }
 
     /**
+     * Whether anything on this server reads a guestbook note before it is written.
+     *
+     * <p>Worth a line because a hook is invisible from inside the game. An operator who installed a
+     * filtering plugin and sees nothing here has installed it and it is not registering itself, and there
+     * is no other way to find that out short of typing something rude on somebody's plot.
+     */
+    public static HealthCheck noteFilter(Supplier<java.util.Optional<String>> filteredBy) {
+        return check(
+                "guestbook filter",
+                () -> filteredBy
+                        .get()
+                        .map(plugin -> HealthResult.ok("notes are read by " + plugin + " before they are written"))
+                        .orElseGet(() -> HealthResult.ok("nothing is filtering notes, so they are written as typed")));
+    }
+
+    /**
      * Which worlds put people into a game mode.
      *
      * <p>Never a failure and never a warning. It is here because it is the setting an operator forgets

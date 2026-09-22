@@ -97,6 +97,7 @@ import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
+import com.uxplima.plots.adapter.outbound.NoteFilters;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
@@ -377,6 +378,8 @@ final class PluginModule {
     private @Nullable RedstoneLimiter redstone;
 
     /** Built once, because the queue behind it is what makes one job per plot true. */
+    private @Nullable NoteFilters noteFilters;
+
     private @Nullable PlotOperations operations;
 
     /**
@@ -934,6 +937,7 @@ final class PluginModule {
                                 repository,
                                 Objects.requireNonNull(notes, "notes"),
                                 () -> settings.current().guestbook(),
+                                noteFilters()::current,
                                 Clock.systemUTC())),
                         new TipBuilder(
                                 repository,
@@ -1642,6 +1646,22 @@ final class PluginModule {
         return made;
     }
 
+    /**
+     * The hook a filtering plugin registers itself through, built once and asked per note.
+     *
+     * <p>Held here rather than passed around, because the doctor asks it the same question a guestbook
+     * does: whether anybody is filtering at all.
+     */
+    private NoteFilters noteFilters() {
+        NoteFilters built = this.noteFilters;
+        if (built != null) {
+            return built;
+        }
+        NoteFilters made = new NoteFilters(plugin.getServer());
+        this.noteFilters = made;
+        return made;
+    }
+
     /** The plot worlds this server runs, read from the folder beside the configuration. */
     PlotWorlds worlds() {
         return worlds;
@@ -2203,6 +2223,7 @@ final class PluginModule {
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
                 PluginHealth.worlds(worlds::count),
                 PluginHealth.worldShapes(worlds::refusedShapes),
+                PluginHealth.noteFilter(noteFilters()::filteredBy),
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),

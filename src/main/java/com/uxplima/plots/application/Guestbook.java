@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.application.port.GuestbookRepository;
+import com.uxplima.plots.application.port.NoteFilter;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.GuestbookNote;
 import com.uxplima.plots.domain.NoteText;
@@ -91,6 +92,16 @@ public final class Guestbook {
          */
         record NotAllowed(String why) implements Outcome {}
 
+        /**
+         * The server's own filter would not have it.
+         *
+         * <p>Its own answer rather than the one above, because the two are refusals by different people.
+         * The operator's word list is the operator saying no and the line can say which word; a filter is
+         * somebody else's plugin saying no and this plugin does not know why, so the line does not pretend
+         * to.
+         */
+        record HeldBack() implements Outcome {}
+
         /** The owner may keep the book; this player may not. */
         record NotYours(Plot plot) implements Outcome {}
 
@@ -101,12 +112,20 @@ public final class Guestbook {
     private final PlotRepository plots;
     private final GuestbookRepository notes;
     private final Supplier<Rules> rules;
+    private final Supplier<NoteFilter> filter;
+
     private final Clock clock;
 
-    public Guestbook(PlotRepository plots, GuestbookRepository notes, Supplier<Rules> rules, Clock clock) {
+    public Guestbook(
+            PlotRepository plots,
+            GuestbookRepository notes,
+            Supplier<Rules> rules,
+            Supplier<NoteFilter> filter,
+            Clock clock) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.notes = Objects.requireNonNull(notes, "notes");
         this.rules = Objects.requireNonNull(rules, "rules");
+        this.filter = Objects.requireNonNull(filter, "filter");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -136,9 +155,16 @@ public final class Guestbook {
         if (written.strip().length() > current.maxLength()) {
             return new Outcome.TooLong(current.maxLength());
         }
+        // Asked before the operator's own list and before anything is written. Whatever it hands back is
+        // what is kept: checking the typed line and then storing it is a filter that cleans nothing, and
+        // it is the shape this goes wrong in, because both lines are right there and either compiles.
+        Optional<String> allowed = filter.get().passed(written);
+        if (allowed.isEmpty()) {
+            return new Outcome.HeldBack();
+        }
         NoteText text;
         try {
-            text = NoteText.of(written, current.maxLength(), current.forbidden());
+            text = NoteText.of(allowed.get(), current.maxLength(), current.forbidden());
         } catch (IllegalArgumentException refused) {
             return new Outcome.NotAllowed(Objects.requireNonNullElse(refused.getMessage(), ""));
         }

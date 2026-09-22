@@ -312,6 +312,7 @@ public final class PlotReplies {
             case Guestbook.Outcome.TooLong full ->
                 messages.send(player, Keys.PLOT_NOTE_TOO_LONG, Text.placeholder("limit", String.valueOf(full.limit())));
             case Guestbook.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOTE_NOT_ALLOWED);
+            case Guestbook.Outcome.HeldBack filtered -> messages.send(player, Keys.PLOT_GUESTBOOK_HELD_BACK);
             case Guestbook.Outcome.NotYours theirs -> messages.send(player, Keys.PLOT_NOTE_NOT_YOURS);
             case Guestbook.Outcome.NoSuchNote gone -> messages.send(player, Keys.PLOT_NOTE_NO_SUCH);
         }
