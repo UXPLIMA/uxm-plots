@@ -49,6 +49,7 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.SellPlot;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.SetPersonality;
@@ -144,7 +145,8 @@ public final class PlotCommand {
             TipBuilder tip,
             BuildSessions sessions,
             Following follow,
-            SetPersonality feel) {
+            SetPersonality feel,
+            SellPlot sell) {
 
         public Verbs {
             Objects.requireNonNull(claim, "claim");
@@ -169,6 +171,7 @@ public final class PlotCommand {
             Objects.requireNonNull(sessions, "sessions");
             Objects.requireNonNull(follow, "follow");
             Objects.requireNonNull(feel, "feel");
+            Objects.requireNonNull(sell, "sell");
         }
     }
 
@@ -204,6 +207,7 @@ public final class PlotCommand {
             Shop shop,
             ShopOpener shopWindow,
             WhatTheyOwn owning,
+            PlotSales sales,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -231,6 +235,7 @@ public final class PlotCommand {
             Objects.requireNonNull(outline, "outline");
             Objects.requireNonNull(shop, "shop");
             Objects.requireNonNull(shopWindow, "shopWindow");
+            Objects.requireNonNull(sales, "sales");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -445,18 +450,64 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.shop().show(asking, kind.get()));
     }
 
-    /** Buy one thing. It is yours for good, on every plot you will ever hold. */
+    /**
+     * Buy something.
+     *
+     * <p>Two things, told apart by how much was typed, because they are the same word in English and a
+     * player standing on a plot with a sign on it types {@code /plot buy} and means the plot.
+     *
+     * <p>With nothing after it: the plot you are standing on, if its owner has put it up for sale. With a
+     * kind and an entry: that thing out of the shop, which is yours for good on every plot you will ever
+     * hold.
+     */
     @Subcommand("buy")
     @Permission("uxmplots.shop")
     @PlayerOnly
-    public void buy(Sender sender, @Arg("kind") String written, @Arg("entry") String id) {
+    public void buy(
+            Sender sender,
+            @Arg(value = "kind", optional = true, def = "") String written,
+            @Arg(value = "entry", optional = true, def = "") String id) {
         Player asking = player(sender);
+        if (written.isBlank()) {
+            onThePlotUnder(sender, (player, plot) -> wiring.sales().buy(player, plot));
+            return;
+        }
         Optional<Kind> kind = Kind.parse(written);
-        if (kind.isEmpty()) {
+        if (kind.isEmpty() || id.isBlank()) {
             messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
             return;
         }
         scheduler.async(() -> wiring.shop().buy(asking, kind.get(), id));
+    }
+
+    /**
+     * Put the plot you are standing on up for sale, or take the sign down.
+     *
+     * <p>A sale moves the plot: the build, the members, the bans, the settings and everything anybody ever
+     * said about it. Nothing is forgotten and nothing is reset, which is the difference between selling a
+     * plot and abandoning one.
+     */
+    @Subcommand("sell")
+    @Permission("uxmplots.sell")
+    @PlayerOnly
+    public void sell(
+            Sender sender,
+            @Arg("price") String price,
+            @Arg(value = "currency", optional = true, def = "") String currency) {
+        if ("cancel".equalsIgnoreCase(price.trim())) {
+            onThePlotUnder(sender, (player, plot) -> wiring.sales().unlist(player, plot));
+            return;
+        }
+        onThePlotUnder(sender, (player, plot) -> wiring.sales().list(player, plot, price, currency));
+    }
+
+    /** Read which plots are on the market. */
+    @Subcommand("market")
+    @Permission("uxmplots.sell")
+    @PlayerOnly
+    public void market(Sender sender) {
+        Player asking = player(sender);
+        scheduler.async(() -> wiring.sales().market(asking));
     }
 
     /** Read what you own, which is everything you have bought, on every plot you hold. */

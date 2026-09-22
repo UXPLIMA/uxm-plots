@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many plots are on the market.
+     *
+     * <p>The one number here that can go down in the ordinary course of things, because a sign is not part
+     * of a plot's history: it is a thing its owner said this week.
+     */
+    public static HealthCheck market(IntSupplier listed) {
+        return check("market", () -> HealthResult.ok(listed.getAsInt() + " plots for sale"));
+    }
+
+    /**
      * How much the shop offers and how much players have bought.
      *
      * <p>Both numbers only ever climb, because nothing deletes an unlock and an operator who takes an

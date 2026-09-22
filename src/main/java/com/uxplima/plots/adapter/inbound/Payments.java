@@ -45,13 +45,52 @@ public final class Payments {
         move(payee, currency, () -> currency.give(payee.getUniqueId(), amount), then);
     }
 
+    /**
+     * Give {@code amount} to somebody who may not be here, and say on the async lane whether it happened.
+     *
+     * <p>The other {@code pay} needs a player because it is paying somebody who just did something. This
+     * one is for paying somebody who is not in the conversation: the seller of a plot, who may be asleep.
+     *
+     * <p>A currency that lives inside a player cannot reach one who is away, and the caller has to have
+     * decided what to do about that before it gets here. This says no rather than guessing: the money has
+     * not moved, and a caller that treated that as a yes would be a caller giving a plot away.
+     */
+    public void payMaybeAway(
+            java.util.UUID payee, org.bukkit.Server server, Currency currency, Money amount, Consumer<Boolean> then) {
+        Objects.requireNonNull(payee, "payee");
+        Objects.requireNonNull(server, "server");
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(then, "then");
+        if (currency.paysOffline()) {
+            // Through the same supplier every other path here uses. One shape moving money on the async
+            // lane rather than two, and the condition that makes it safe is the one line above.
+            offLane(() -> currency.give(payee, amount), then);
+            return;
+        }
+        // It lives in the player, so the player has to be found before it can move, and the roster belongs
+        // to the global region.
+        scheduler.global(() -> {
+            Player here = server.getPlayer(payee);
+            if (here == null) {
+                scheduler.async(() -> then.accept(false));
+                return;
+            }
+            pay(here, currency, amount, then);
+        });
+    }
+
+    /** Move money that does not live inside a player, which is the only kind the async lane may touch. */
+    private void offLane(java.util.function.BooleanSupplier moving, Consumer<Boolean> then) {
+        scheduler.async(() -> then.accept(moving.getAsBoolean()));
+    }
+
     private void move(
             Player who, Currency currency, java.util.function.BooleanSupplier moving, Consumer<Boolean> then) {
         Objects.requireNonNull(who, "who");
         Objects.requireNonNull(currency, "currency");
         Objects.requireNonNull(then, "then");
         if (currency.paysOffline()) {
-            scheduler.async(() -> then.accept(moving.getAsBoolean()));
+            offLane(moving, then);
             return;
         }
         // It lives in the player, so it moves on the player's own lane, and the answer goes back to the

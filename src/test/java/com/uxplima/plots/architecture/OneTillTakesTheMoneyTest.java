@@ -83,9 +83,13 @@ final class OneTillTakesTheMoneyTest {
                     continue;
                 }
                 String code = codeOf(file);
-                // The call and the outcome type both, because a second buyer might ignore what it was
-                // told and a second reader might never call it. Either alone is a second purchase path.
-                if (code.contains("WhatTheyOwn.Bought") || code.contains(".buy(")) {
+                // The two calls that buy a decoration, and the outcome type, because a second buyer might
+                // ignore what it was told and a second reader might never call it. Named exactly rather
+                // than as any ".buy(", because a plot sale is also a purchase and is not this one.
+                if (code.contains("WhatTheyOwn.Bought")
+                        || code.contains("owning.buy(")
+                        || code.contains("shop.buy(")
+                        || code.contains("shop().buy(")) {
                     elsewhere.add(file.getFileName().toString());
                 }
             }

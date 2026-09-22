@@ -49,6 +49,7 @@ import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
+import com.uxplima.plots.adapter.inbound.command.PlotSales;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
@@ -94,6 +95,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlReportRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlSaleRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlUnlockRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
@@ -126,6 +128,7 @@ import com.uxplima.plots.application.RenamePlot;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
+import com.uxplima.plots.application.SellPlot;
 import com.uxplima.plots.application.SetFlag;
 import com.uxplima.plots.application.SetListing;
 import com.uxplima.plots.application.SetPersonality;
@@ -364,6 +367,9 @@ final class PluginModule {
     /** What each player owns, held so the doctor can count it and every gate can ask it. */
     private @Nullable SqlUnlockRepository unlocks;
 
+    /** Which plots are on the market, held so the doctor can count them. */
+    private @Nullable SqlSaleRepository saleRows;
+
     /** The three ways of being allowed to use something, held so the commands and the gates agree. */
     private @Nullable WhatTheyOwn owning;
 
@@ -538,6 +544,13 @@ final class PluginModule {
             PlayerDirectory directory,
             PlotLocations locations) {
         PlotReplies replies = new PlotReplies(messages, directory);
+        // One of these, shared by the sell verb, the market list and the buy verb. Two would be two
+        // answers to what a plot is up for.
+        SellPlot selling = new SellPlot(
+                repository,
+                Objects.requireNonNull(saleRows, "the market is built with the stores"),
+                limits,
+                Clock.systemUTC());
         PlotTeleports teleports = new PlotTeleports(plugin.getServer());
         ClaimPlot claim = new ClaimPlot(worlds, repository, limits, Clock.systemUTC());
         FindFreePlot free = new FindFreePlot(repository);
@@ -639,7 +652,8 @@ final class PluginModule {
                                 () -> settings.current().tips()),
                         Objects.requireNonNull(sessions, "sessions"),
                         Objects.requireNonNull(following, "following is built with the stores"),
-                        new SetPersonality(repository, this::mayUse)),
+                        new SetPersonality(repository, this::mayUse),
+                        selling),
                 new PlotCommand.Wiring(
                         locations,
                         repository,
@@ -681,6 +695,14 @@ final class PluginModule {
                                 scheduler),
                         this::openShop,
                         Objects.requireNonNull(owning, "the shop is built with the stores"),
+                        new PlotSales(
+                                selling,
+                                Objects.requireNonNull(money, "money"),
+                                directory,
+                                messages,
+                                plugin.getServer(),
+                                scheduler,
+                                plugin.getSLF4JLogger()),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -1134,6 +1156,9 @@ final class PluginModule {
         SqlUnlockRepository bought = new SqlUnlockRepository(opened, plugin.getSLF4JLogger());
         bought.load();
         this.unlocks = bought;
+        SqlSaleRepository market = new SqlSaleRepository(opened, plugin.getSLF4JLogger());
+        market.load();
+        this.saleRows = market;
         // One of these, shared by the shop's till, the shop's list and every gate that asks whether
         // somebody may use a thing. Two would be two answers to one question.
         this.owning = new WhatTheyOwn(bought, this::holds, Clock.systemUTC());
@@ -1401,6 +1426,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.market(() -> {
+                    SqlSaleRepository market = saleRows;
+                    return market == null ? 0 : market.size();
+                }),
                 PluginHealth.shop(feelings::size, () -> {
                     SqlUnlockRepository bought = unlocks;
                     return bought == null ? 0 : bought.size();

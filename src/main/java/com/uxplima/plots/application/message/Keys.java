@@ -531,6 +531,31 @@ public enum Keys implements MessageKey {
     PLOT_FOLLOW_LINE_MUTED("plot.follow.line-muted", "<dim>- <player> (muted)"),
     PLOT_FOLLOW_NONE("plot.follow.none", "<dim>nobody yet"),
 
+    // Selling a plot to another player. A sale moves the plot: the build, the members, the bans, the
+    // settings and everything keyed to it. Nothing is forgotten and nothing is reset.
+    PLOT_SALE_LISTED(
+            "plot.sale.listed",
+            "<tag:'PLOTS'> <body>This plot is up for <value><price><body>. Take the sign down with"
+                    + " <value>/plot sell cancel<body>."),
+    PLOT_SALE_UNLISTED("plot.sale.unlisted", "<tag:'PLOTS'> <body>The sign is down."),
+    PLOT_SALE_NOT_FOR_SALE("plot.sale.not-for-sale", "<etag:'ERROR'> <body>This plot is not for sale."),
+    PLOT_SALE_YOUR_OWN("plot.sale.your-own", "<etag:'ERROR'> <body>You are looking at your own sign."),
+    PLOT_SALE_AT_LIMIT("plot.sale.at-limit", "<etag:'ERROR'> <body>You hold <value><limit><body> plots already."),
+    PLOT_SALE_NOT_ENOUGH(
+            "plot.sale.not-enough", "<etag:'ERROR'> <body>This plot costs <value><price><body>. Nothing was taken."),
+    PLOT_SALE_BOUGHT(
+            "plot.sale.bought",
+            "<tag:'PLOTS'> <body>This plot is yours for <value><price><body>. Everything on it came with" + " it."),
+    PLOT_SALE_SOLD(
+            "plot.sale.sold", "<tag:'PLOTS'> <body><value><player><body> bought your plot for <value><price><body>."),
+    PLOT_SALE_PRICE_UNREADABLE(
+            "plot.sale.price-unreadable", "<etag:'ERROR'> <body>A price is a number, such as <value>250<body>."),
+    PLOT_SALE_NO_SUCH_CURRENCY(
+            "plot.sale.no-such-currency", "<etag:'ERROR'> <body>This server has no money called <value><input><body>."),
+    PLOT_SALE_HEADER("plot.sale.header", "<h:'Plots for sale'>"),
+    PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
+    PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
+
     // The shop. Everything in it is bought once and used anywhere, on every plot the buyer will ever
     // hold, so nothing here says anything about a plot.
     SHOP_HEADER("shop.header", "<h:'What you may put on a plot'>"),
