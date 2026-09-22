@@ -297,3 +297,32 @@ rewrite the block reader matched nothing, because the formatter had already wrap
 is hole one again, in the editing rather than in the guard: **after any edit that matched text, read
 back the thing you meant to change.** A replace that silently did nothing is indistinguishable from
 one that worked until something fails three steps later.
+
+
+## Twelfth: a fence that cannot fail, twice in one afternoon
+
+2026-09-22, writing `EverySettingReachesSomethingTest`.
+
+The fence says every setting an operator writes reaches something that acts on it. It is the third of
+three: a setting the code reads and no file shows, a setting a file shows and no code reads, and this
+one, a setting read into a record and never taken out of it. That third gap is where
+`cross-boundary.dispensers` lived for months while both of the other fences were green.
+
+Writing it needed two corrections and both were found by breaking it, not by reading it.
+
+**A doctor line is a report, not an act.** The first version searched the whole plugin for anything
+naming the setting, and the composition root names several of them in health checks. A break that took
+the dispenser switch back out passed, because the doctor still mentioned it. Reporting a setting is
+not obeying it. The guard now cuts `healthChecks` out of the composition root before it looks at it.
+
+**A copy call is not a reading.** The second version let a record's own body vouch for a component,
+which is right for `Network.transport`, read by `isSql()`, and wrong for anything with a copy method:
+`PlotWorldSpec.withShape` names all fifteen of its components inside one constructor call and looks at
+none of them. Every component of every record with a copy would have passed for free. The guard now
+strips the record's own `new X(...)` calls out of the body before searching.
+
+Both are the same mistake in different clothes, and it is the one this document keeps returning to:
+**a fence is only worth what its break is worth, and a fence nobody has broken is a fence nobody has
+read.** Neither of these would have been found by re-reading the test. Both took ninety seconds of
+breaking it on purpose, and the second only appeared because the first fix was applied and the break
+was run again rather than assumed fixed.
