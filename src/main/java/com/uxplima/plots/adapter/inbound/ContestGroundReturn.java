@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -39,10 +38,21 @@ import org.slf4j.Logger;
 @NullMarked
 public final class ContestGroundReturn {
 
+    /**
+     * Putting a plot back the way the generator made it.
+     *
+     * <p>A seam rather than the work queue itself, so what is and is not cleared can be proved without a
+     * world. The composition root binds it to the queue's reset.
+     */
+    @FunctionalInterface
+    public interface Ground {
+        void reset(PlotId plot, PlotWorldSpec world, java.util.function.Consumer<Boolean> finished);
+    }
+
     private final ContestEntryRepository entries;
     private final PlotRepository plots;
     private final PlotWorlds worlds;
-    private final PlotOperations operations;
+    private final Ground operations;
     private final Clock clock;
     private final Logger logger;
 
@@ -50,7 +60,7 @@ public final class ContestGroundReturn {
             ContestEntryRepository entries,
             PlotRepository plots,
             PlotWorlds worlds,
-            PlotOperations operations,
+            Ground operations,
             Clock clock,
             Logger logger) {
         this.entries = Objects.requireNonNull(entries, "entries");
@@ -130,15 +140,26 @@ public final class ContestGroundReturn {
         plots.save(given);
     }
 
-    /** Put a plot back the way the generator made it, so the next contest can use it. */
+    /**
+     * Put a plot back the way the generator made it, so the next contest can use it.
+     *
+     * <p>Only when nobody holds it. A pool plot somebody claimed while the contest ran, which the hand out
+     * refuses and a staff command can still do, was reset with the rest: the ground went back to the pool
+     * with that person's build on it and came out of the reset as grass. Leaving it with the entrant already
+     * asked this, and the answer that destroys something was the one that did not.
+     */
     private void clear(PlotId plot) {
+        if (plots.find(plot).isPresent()) {
+            logger.warn("event=contest_ground_already_claimed plot={}", plot);
+            return;
+        }
         Optional<PlotWorldSpec> world = worlds.find(plot.world());
         if (world.isEmpty()) {
             logger.warn("event=contest_ground_world_missing plot={}", plot);
             return;
         }
-        operations.reset(plot, world.get(), false, outcome -> {
-            if (!outcome.finished()) {
+        operations.reset(plot, world.get(), finished -> {
+            if (!Boolean.TRUE.equals(finished)) {
                 logger.warn("event=contest_ground_not_cleared plot={}", plot);
             }
         });

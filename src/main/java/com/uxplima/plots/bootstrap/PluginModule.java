@@ -2562,7 +2562,8 @@ final class PluginModule {
                         Objects.requireNonNull(entries, "entries"),
                         repository,
                         worlds,
-                        operations(scheduler),
+                        (plot, world, finished) -> operations(scheduler)
+                                .reset(plot, world, false, outcome -> finished.accept(outcome.finished())),
                         Clock.systemUTC(),
                         plugin.getSLF4JLogger())::settle,
                 this::forgetTheRun,
