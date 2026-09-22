@@ -99,7 +99,8 @@ final class ABanNeverNamesSomebodyItCannotKeepOutTest {
         // worked.
         assertThat(root)
                 .describedAs("the ban and the protection have to be talking about the same people")
-                .contains("newBanFromPlot(repository,who->holds(who,PlotAccess.BYPASS))");
+                // Up to the node and no further: the ban takes a way to put somebody out after it as well.
+                .contains("newBanFromPlot(repository,who->holds(who,PlotAccess.BYPASS),");
         assertThat(bodyOf(codeOf(ACCESS), "public Decision decide(Player player, Location location")
                         .replaceAll("\\s+", ""))
                 .describedAs("and the access layer still lets that node through before it reads a ban,"

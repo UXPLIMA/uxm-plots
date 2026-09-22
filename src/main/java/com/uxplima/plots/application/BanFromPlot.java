@@ -41,7 +41,19 @@ public final class BanFromPlot {
      */
     private final Predicate<UUID> cannotBeShutOut;
 
-    public BanFromPlot(PlotRepository plots, Predicate<UUID> cannotBeShutOut) {
+    /**
+     * Told to put a newly banned player out of the plot, if they are standing in it.
+     *
+     * <p>Requirement twelve: a ban keeps a player out. The entrance refuses a banned player on the way in,
+     * and walking about inside is not coming in, so somebody banned while they stood in the build stayed in
+     * it, watching, for as long as they liked. A seam, because where somebody stands and how they are moved
+     * are the server's.
+     */
+    private final java.util.function.BiConsumer<UUID, PlotId> putOut;
+
+    public BanFromPlot(
+            PlotRepository plots, Predicate<UUID> cannotBeShutOut, java.util.function.BiConsumer<UUID, PlotId> putOut) {
+        this.putOut = Objects.requireNonNull(putOut, "putOut");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.cannotBeShutOut = Objects.requireNonNull(cannotBeShutOut, "cannotBeShutOut");
     }
@@ -93,6 +105,7 @@ public final class BanFromPlot {
         }
         Plot changed = plot.withBan(player);
         plots.save(changed);
+        putOut.accept(player, changed.id());
         return new Outcome.Banned(changed, player);
     }
 }

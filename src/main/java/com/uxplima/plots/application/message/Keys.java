@@ -584,6 +584,7 @@ public enum Keys implements MessageKey {
     ADMIN_REPORT_NO_SUCH("admin.report.no-such", "<etag:'ERROR'> <body>There is no open report on that plot."),
     ADMIN_REPORT_ALREADY_DECIDED(
             "admin.report.already-decided", "<etag:'ERROR'> <body>Somebody has already decided that one."),
+    PLOT_BANNED_OUT("plot.banned-out", "<etag:'ERROR'> <body>The owner has banned you from that plot."),
     ADMIN_REPORT_YOUR_OWN(
             "admin.report.your-own", "<etag:'ERROR'> <body>You filed that report, so somebody else decides it."),
     ADMIN_REPORT_UNKNOWN_DECISION(

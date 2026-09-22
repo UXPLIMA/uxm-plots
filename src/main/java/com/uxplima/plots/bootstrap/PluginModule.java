@@ -1020,7 +1020,7 @@ final class PluginModule {
                         free,
                         new GrantTrust(repository),
                         new RevokeTrust(repository),
-                        new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
+                        new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS), this::putOut),
                         new LiftBan(repository),
                         new RenamePlot(repository),
                         new SetFlag(repository, worlds, this::levelUnlocksTheFlag),
@@ -1377,7 +1377,7 @@ final class PluginModule {
                 new GrantTrust(repository),
                 new RevokeTrust(repository),
                 // The same staff rule the command keeps: an owner may not ban somebody who bypasses.
-                new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
+                new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS), this::putOut),
                 new LiftBan(repository),
                 new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()));
         this.membersWindow = new MembersMenu(
@@ -1632,6 +1632,31 @@ final class PluginModule {
         return "/" + held.entryOf(root, root).name() + " "
                 + held.entryOf(ConfiguredCommands.branchKey(root, branch), branch)
                         .name();
+    }
+
+    /**
+     * Put somebody just banned out of the plot, if they are standing in it.
+     *
+     * <p>Built when a ban is made, because the presence map and the resolver are opened with the stores and
+     * the ban verbs are built before them.
+     */
+    private void putOut(java.util.UUID player, PlotId plot) {
+        PlotPresence here = presence;
+        PlotRepository resolved = resolvedPlots;
+        Scheduler lane = lanes;
+        Messages words = messages;
+        if (here == null || resolved == null || lane == null || words == null) {
+            return;
+        }
+        new com.uxplima.plots.adapter.inbound.PlotEviction(
+                        plugin.getServer(),
+                        here,
+                        resolved,
+                        worlds,
+                        lane,
+                        words,
+                        org.bukkit.entity.Player::teleportAsync)
+                .putOut(player, plot);
     }
 
     /** Keep the contest archive, so the freeze can hold a build still while its picture is taken. */

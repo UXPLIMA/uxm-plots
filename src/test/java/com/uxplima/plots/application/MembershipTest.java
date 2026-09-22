@@ -36,7 +36,11 @@ final class MembershipTest {
     /** Who holds the node that reads every plot, which the tests below set when they mean to. */
     private final java.util.Set<UUID> staff = new java.util.HashSet<>();
 
-    private final BanFromPlot ban = new BanFromPlot(plots, staff::contains);
+    /** Who was put out of which plot, as the ban asked. */
+    private final java.util.List<String> putOut = new java.util.ArrayList<>();
+
+    private final BanFromPlot ban =
+            new BanFromPlot(plots, staff::contains, (who, where) -> putOut.add(who + "/" + where));
     private final LiftBan lift = new LiftBan(plots);
     private final RenamePlot rename = new RenamePlot(plots);
 
@@ -158,6 +162,22 @@ final class MembershipTest {
 
             assertThat(ban.run(manager, id, stranger)).isInstanceOf(BanFromPlot.Outcome.NotTheOwner.class);
             assertThat(ban.run(owner, id, stranger)).isInstanceOf(BanFromPlot.Outcome.Banned.class);
+        }
+
+        @Test
+        @DisplayName("a ban puts them out, and a ban refused puts nobody out")
+        void abanPutsThemOut() {
+            given(plot());
+
+            assertThat(ban.run(manager, id, stranger)).isInstanceOf(BanFromPlot.Outcome.NotTheOwner.class);
+            assertThat(putOut)
+                    .describedAs("a ban that did not happen moves nobody")
+                    .isEmpty();
+
+            ban.run(owner, id, stranger);
+            assertThat(putOut)
+                    .describedAs("requirement twelve: a ban keeps a player out, including one standing inside")
+                    .containsExactly(stranger + "/" + id);
         }
 
         @Test
