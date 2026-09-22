@@ -62,6 +62,7 @@ import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
+import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
@@ -150,6 +151,7 @@ import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.BuildSession;
+import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.uxmlib.bedrock.BedrockDetector;
@@ -1418,6 +1420,17 @@ final class PluginModule {
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(
+                        new CrashItemListener(
+                                locations,
+                                messages,
+                                new Effects(plugin.getSLF4JLogger()),
+                                () -> settings.current().items(),
+                                () -> settings.current().itemTaken(),
+                                plugin.getSLF4JLogger()),
+                        plugin);
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
                         new ForbiddenBlockListener(
                                 flagLookup,
                                 refusals,
@@ -1495,6 +1508,7 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.crashItems(() -> settings.current().items().on().size(), ItemRule.values().length),
                 PluginHealth.templates(
                         () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).count()),
                 PluginHealth.merges(() -> {

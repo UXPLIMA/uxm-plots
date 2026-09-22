@@ -556,6 +556,12 @@ public enum Keys implements MessageKey {
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
+    // The items that take a server down rather than grief a build. Taken rather than refused: a
+    // cancelled click leaves the book in the hotbar and the next click is the same event again.
+    PLOT_ITEM_TAKEN(
+            "plot.item.taken",
+            "<etag:'ERROR'> <body>That item was taken: <value><rule><body>. It would have crashed" + " somebody."),
+
     // Templates: a layout an operator keeps and hands out. Applying one writes over everything on a
     // plot, so the plot is photographed first and the blocks go down only once the picture is written.
     PLOT_TEMPLATE_HEADER("plot.template.header", "<h:'Layouts you can put down'>"),

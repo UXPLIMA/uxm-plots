@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many of the crash item rules are switched on.
+     *
+     * <p>Zero is not a warning. It is the shipped file and it is a decision: a server that wants none of
+     * this leaves them all off, and the check costs one boolean on the busiest event it has.
+     */
+    public static HealthCheck crashItems(IntSupplier on, int howMany) {
+        return check("crash items", () -> HealthResult.ok(on.getAsInt() + " of " + howMany + " rules on"));
+    }
+
+    /**
      * How many layouts the operator keeps.
      *
      * <p>Counted off the folder rather than off anything held, so an operator who drops a file in gets a

@@ -19,6 +19,8 @@ import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.expiry.Dormancy;
+import com.uxplima.plots.domain.safety.ItemLimits;
+import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
@@ -76,6 +78,8 @@ public final class PluginSettings {
             int ambienceCount,
             int signRadius,
             int mergeFloor,
+            ItemLimits items,
+            java.util.List<String> itemTaken,
             VoteRewards.Rules voteReward,
             java.util.List<String> votePaid,
             java.util.List<String> voteCapped) {
@@ -439,6 +443,8 @@ public final class PluginSettings {
                 config.getInt("personality.ambience-particles", 3),
                 config.getInt("personality.sign-radius-plots", 2),
                 config.getInt("merge.most-plots", 4),
+                items(config),
+                config.getList("crash-items.on-taken", String.class),
                 voteReward(config),
                 config.getList("contests.vote-reward.effects", String.class),
                 config.getList("contests.vote-reward.when-capped", String.class));
@@ -616,6 +622,29 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * Which crash item rules are asked, and what counts as too much.
+     *
+     * <p>A rule that is not switched on is not in the set, so it is never asked and costs nothing. That is
+     * requirement twenty one: every one of these switches off on its own.
+     */
+    private static ItemLimits items(HoconConfig config) {
+        java.util.Set<ItemRule> on = new java.util.LinkedHashSet<>();
+        for (ItemRule rule : ItemRule.values()) {
+            if (config.getBoolean("crash-items.rules." + rule.id(), false)) {
+                on.add(rule);
+            }
+        }
+        return new ItemLimits(
+                on,
+                config.getInt("crash-items.book-characters", 12_000),
+                config.getInt("crash-items.book-pages", 50),
+                config.getInt("crash-items.firework-explosions", 12),
+                config.getInt("crash-items.potion-effects", 8),
+                config.getInt("crash-items.potion-level", 10),
+                config.getDouble("crash-items.attribute", 100.0d));
     }
 
     /**
