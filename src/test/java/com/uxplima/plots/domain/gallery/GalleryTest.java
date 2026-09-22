@@ -224,7 +224,8 @@ final class GalleryTest {
     }
 
     private static GalleryCard rated(GalleryCard card, int votes, long total) {
-        return like(card, card.listing(), card.claimedAt(), new PlotScore(votes, total, votes), card.visitors());
+        return like(
+                card, card.listing(), card.claimedAt(), PlotScore.of(votes, (double) total, votes), card.visitors());
     }
 
     private static GalleryCard visited(GalleryCard card, int visitors) {

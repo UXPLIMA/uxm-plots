@@ -142,8 +142,50 @@ final class PlotScoreTest {
         assertThatThrownBy(() -> PlotScore.NONE.weightedAverage(-1, 3.0d)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @org.junit.jupiter.api.DisplayName("a vote in parts counts once, at the mean of what they gave")
+    void avoteInPartsCountsOnce() {
+        java.util.Map<String, Stars> parts = new java.util.LinkedHashMap<>();
+        parts.put("build", new Stars(5));
+        parts.put("detail", new Stars(4));
+        parts.put("theme", new Stars(3));
+
+        PlotScore score = PlotScore.of(
+                List.of(Rating.scored(PLOT, UUID.randomUUID(), parts, NOW)), NOW, java.time.Duration.ofDays(7L));
+
+        assertThat(score.votes())
+                .describedAs("three parts are three rows in a table and one person in an average. Counting"
+                        + " the parts is how one friend comes to count three times, and it is what every"
+                        + " product in this market does the moment it adds categories")
+                .isEqualTo(1);
+        assertThat(score.average()).isEqualTo(4.0d);
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("a part nobody has scored is absent rather than a zero")
+    void anunscoredPartIsAbsent() {
+        java.util.Map<String, Stars> one = new java.util.LinkedHashMap<>();
+        one.put("build", new Stars(5));
+        one.put("detail", new Stars(5));
+        java.util.Map<String, Stars> two = new java.util.LinkedHashMap<>();
+        two.put("build", new Stars(3));
+
+        PlotScore score = PlotScore.of(
+                List.of(
+                        Rating.scored(PLOT, UUID.randomUUID(), one, NOW),
+                        Rating.scored(PLOT, UUID.randomUUID(), two, NOW)),
+                NOW,
+                java.time.Duration.ofDays(7L));
+
+        assertThat(score.byCategory())
+                .describedAs("each part is divided by the votes on that part. Dividing by the votes on the"
+                        + " plot would read every unscored part as a zero, and a plot whose operator added"
+                        + " a fourth category yesterday would drop a star overnight")
+                .containsExactly(java.util.Map.entry("build", 4.0d), java.util.Map.entry("detail", 5.0d));
+    }
+
     private static Rating rating(int stars, Instant when) {
-        return new Rating(PLOT, UUID.randomUUID(), new Stars(stars), when);
+        return Rating.plain(PLOT, UUID.randomUUID(), new Stars(stars), when);
     }
 
     private static List<Rating> manyFours(int count) {

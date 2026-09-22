@@ -2,6 +2,9 @@ package com.uxplima.plots.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,13 +46,28 @@ public final class RatePlot {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** The two numbers an operator sets. */
+    /**
+     * The two numbers an operator sets, and the parts they ask a vote to be given in.
+     *
+     * <p>No category is named here or anywhere else in this plugin. Build, detail and theme are what the
+     * brief offers as examples and they are examples: what a server rates a build on is a judgement about
+     * that server, and a plugin that shipped three of them would have made it.
+     *
+     * @param categories what a vote is given in, in the order every window draws them, or empty for one
+     *     number
+     */
     @NullMarked
-    public record Rules(Duration mustHaveStoodFor, Duration waitBeforeChanging) {
+    public record Rules(Duration mustHaveStoodFor, Duration waitBeforeChanging, List<String> categories) {
 
         public Rules {
             Objects.requireNonNull(mustHaveStoodFor, "mustHaveStoodFor");
             Objects.requireNonNull(waitBeforeChanging, "waitBeforeChanging");
+            categories = List.copyOf(Objects.requireNonNull(categories, "categories"));
+        }
+
+        /** Whether this server asks for a vote in parts at all. */
+        public boolean inParts() {
+            return !categories.isEmpty();
         }
     }
 
@@ -74,11 +92,23 @@ public final class RatePlot {
 
         /** They rated it lately and may not change it yet. */
         record WaitToChange(Plot plot, Duration left) implements Outcome {}
+
+        /** They named a part this server does not ask for. */
+        record NoSuchCategory(Plot plot, String named, List<String> asked) implements Outcome {}
     }
 
-    /** Rate {@code id} at {@code stars}, and say what happened. */
-    public Outcome run(UUID voter, PlotId id, Stars stars, Rules rules) {
+    /**
+     * Rate {@code id} at {@code stars}, in one part or in all of them.
+     *
+     * <p>A server that asks for no parts takes the number as the whole vote. A server that asks for parts
+     * and is given no part takes the number as every part at once, which is what somebody who just wants
+     * to say five means; naming one part changes that part and leaves the rest of their vote alone.
+     *
+     * @param category the part they are scoring, or blank for the whole vote
+     */
+    public Outcome run(UUID voter, PlotId id, String category, Stars stars, Rules rules) {
         Objects.requireNonNull(voter, "voter");
+        Objects.requireNonNull(category, "category");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(stars, "stars");
         Objects.requireNonNull(rules, "rules");
@@ -105,8 +135,45 @@ public final class RatePlot {
                 return new Outcome.WaitToChange(plot, rules.waitBeforeChanging().minus(since));
             }
         }
-        Rating rating = new Rating(id, voter, stars, clock.instant());
+        if (!category.isBlank() && !rules.categories().contains(category)) {
+            // Refused rather than written. A part nobody asked for is a part no window draws and no
+            // average reads, so a vote that took it would be a vote the voter believes they gave.
+            return new Outcome.NoSuchCategory(plot, category, rules.categories());
+        }
+        Rating rating = written(id, voter, category, stars, rules, before.orElse(null));
         ratings.save(rating);
         return new Outcome.Rated(plot, rating, before.isPresent());
+    }
+
+    /**
+     * The vote as it will be written.
+     *
+     * <p>One opinion, however many parts it has. A part they have scored before is replaced and the rest
+     * of what they said stands, because changing your mind about the detail of a build is not changing
+     * your mind about the build.
+     */
+    private Rating written(
+            PlotId id,
+            UUID voter,
+            String category,
+            Stars stars,
+            Rules rules,
+            @org.jspecify.annotations.Nullable Rating before) {
+        if (!rules.inParts()) {
+            return Rating.plain(id, voter, stars, clock.instant());
+        }
+        if (!category.isBlank()) {
+            Rating standing = before != null && !before.byCategory().isEmpty()
+                    ? before
+                    : Rating.scored(id, voter, Map.of(category, stars), clock.instant());
+            return standing.scoring(category, stars, clock.instant());
+        }
+        // No part named on a server that asks for parts: they said one number about the whole build, so
+        // every part gets it.
+        Map<String, Stars> all = new LinkedHashMap<>();
+        for (String part : rules.categories()) {
+            all.put(part, stars);
+        }
+        return Rating.scored(id, voter, all, clock.instant());
     }
 }

@@ -54,7 +54,8 @@ final class PlotWordsTest {
                                     java.time.Duration.ofHours(1),
                                     java.time.Duration.ofDays(7),
                                     5,
-                                    3.0d),
+                                    3.0d,
+                                    java.util.List.of()),
                             Clock.fixed(NOW, ZoneOffset.UTC)),
                     visits,
                     new NoTips(),
@@ -80,7 +81,7 @@ final class PlotWordsTest {
                     .renamedTo(PlotName.of("Cathedral", 32))
                     .withMember(friend, java.util.Set.of(TrustGrade.BUILD))
                     .withBan(stranger));
-            ratings.given(new Rating(id, friend, new Stars(4), NOW));
+            ratings.given(Rating.plain(id, friend, new Stars(4), NOW));
             visits.given(id, 7);
 
             assertThat(words.of(id, "plot_id")).isEqualTo("creative:3;4");

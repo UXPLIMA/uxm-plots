@@ -539,6 +539,12 @@ public final class PlotReplies {
                         Keys.PLOT_RATE_WAIT,
                         Text.placeholder(
                                 "left", String.valueOf(Math.max(1L, wait.left().toMinutes()))));
+            case RatePlot.Outcome.NoSuchCategory wrong ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RATE_NO_SUCH_PART,
+                        Text.placeholder("named", wrong.named()),
+                        Text.placeholder("asked", String.join(", ", wrong.asked())));
         }
     }
 
@@ -668,7 +674,13 @@ public final class PlotReplies {
         sendScore(player, score);
     }
 
-    /** The one line that says what people think of it, or that nobody has said. */
+    /**
+     * What people think of it, or that nobody has said.
+     *
+     * <p>One line for the whole, and one more for each part a server asks for. A part nobody has scored
+     * is not drawn: it has no average, and drawing a zero beside four real numbers would read as a part
+     * everybody hated.
+     */
     private void sendScore(Player player, PlotScore score) {
         if (!score.rated()) {
             messages.send(player, Keys.PLOT_INFO_UNRATED);
@@ -679,6 +691,12 @@ public final class PlotReplies {
                 Keys.PLOT_INFO_RATING,
                 Text.placeholder("average", String.format(java.util.Locale.ROOT, "%.1f", score.average())),
                 Text.placeholder("votes", String.valueOf(score.votes())));
+        score.byCategory()
+                .forEach((part, average) -> messages.send(
+                        player,
+                        Keys.PLOT_INFO_RATING_PART,
+                        Text.placeholder("part", part),
+                        Text.placeholder("average", String.format(java.util.Locale.ROOT, "%.1f", average))));
     }
 
     private Component membersOf(Player reader, Plot plot) {

@@ -340,7 +340,8 @@ public final class PluginSettings {
             Duration waitBeforeChanging,
             Duration trendingHalfLife,
             int confidenceVotes,
-            double confidenceAverage) {
+            double confidenceAverage,
+            java.util.List<String> categories) {
 
         public RatingRules {
             Objects.requireNonNull(mustHaveStoodFor, "mustHaveStoodFor");
@@ -939,7 +940,8 @@ public final class PluginSettings {
                 Duration.ofSeconds(config.getLong("rating.wait-before-changing-seconds", 3600L)),
                 Duration.ofDays(config.getLong("rating.trending-half-life-days", 7L)),
                 config.getInt("rating.confidence-votes", 5),
-                config.getDouble("rating.confidence-average", 3.0d));
+                config.getDouble("rating.confidence-average", 3.0d),
+                config.getList("rating.categories", String.class));
     }
 
     private static SnapshotRules snapshots(HoconConfig config) {

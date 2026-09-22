@@ -180,6 +180,11 @@ public enum Keys implements MessageKey {
     PLOT_RATE_WAIT(
             "plot.rate.wait",
             "<etag:'ERROR'> <body>You rated this lately. You may change it in <value><left><body> minutes."),
+    PLOT_RATE_NO_SUCH_PART(
+            "plot.rate.no-such-part",
+            "<etag:'ERROR'> <body>There is no <value><named><body> to rate here. This server asks for"
+                    + " <value><asked><body>."),
+    PLOT_INFO_RATING_PART("plot.info.rating-part", "<muted><part><body>  <value><average><body> out of five"),
     PLOT_RATE_OUT_OF_RANGE("plot.rate.out-of-range", "<etag:'ERROR'> <body>A rating is one to five."),
     PLOT_INFO_RATING("plot.info.rating", "<muted>rating<body>  <value><average><body> out of five <muted>(<votes>)"),
     PLOT_INFO_UNRATED("plot.info.unrated", "<muted>rating<body>  <dim>nobody has said"),

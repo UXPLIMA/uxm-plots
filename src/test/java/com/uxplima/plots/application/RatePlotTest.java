@@ -35,7 +35,8 @@ final class RatePlotTest {
 
     private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
     private static final PlotId ID = PlotId.of("creative", 1, 1);
-    private static final RatePlot.Rules RULES = new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L));
+    private static final RatePlot.Rules RULES =
+            new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of());
 
     private final UUID owner = UUID.randomUUID();
     private final UUID member = UUID.randomUUID();
@@ -53,11 +54,41 @@ final class RatePlotTest {
     }
 
     @Test
+    @DisplayName("a part nobody asked for is refused rather than written")
+    void apartNobodyAskedForIsRefused() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail"));
+
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "scale", new Stars(4), inParts);
+
+        assertThat(outcome)
+                .describedAs("a part nobody asked for is a part no window draws and no average reads, so a"
+                        + " vote that took it would be a vote the voter believes they gave")
+                .isInstanceOf(RatePlot.Outcome.NoSuchCategory.class);
+        assertThat(ratings.find(ID, visitor)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("naming no part on a server that asks for parts says the same number about every one")
+    void nopartNamedScoresThemAll() {
+        given(Plot.claimedBy(ID, owner, NOW));
+        RatePlot.Rules inParts =
+                new RatePlot.Rules(Duration.ofSeconds(30L), Duration.ofHours(1L), List.of("build", "detail"));
+
+        rate.run(visitor, ID, "", new Stars(4), inParts);
+
+        assertThat(ratings.find(ID, visitor))
+                .map(com.uxplima.plots.domain.Rating::byCategory)
+                .hasValueSatisfying(parts -> assertThat(parts).containsOnlyKeys("build", "detail"));
+    }
+
+    @Test
     @DisplayName("a visitor who stayed long enough may rate it")
     void avisitorMayRate() {
         given(Plot.claimedBy(ID, owner, NOW));
 
-        RatePlot.Outcome outcome = rate.run(visitor, ID, new Stars(4), RULES);
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "", new Stars(4), RULES);
 
         assertThat(outcome).isInstanceOf(RatePlot.Outcome.Rated.class);
         assertThat(ratings.find(ID, visitor)).map(Rating::stars).contains(new Stars(4));
@@ -68,7 +99,7 @@ final class RatePlotTest {
     void theOwnerCannotRateTheirOwn() {
         given(Plot.claimedBy(ID, owner, NOW));
 
-        assertThat(rate.run(owner, ID, new Stars(5), RULES)).isInstanceOf(RatePlot.Outcome.YourOwn.class);
+        assertThat(rate.run(owner, ID, "", new Stars(5), RULES)).isInstanceOf(RatePlot.Outcome.YourOwn.class);
         assertThat(ratings.saved).isZero();
     }
 
@@ -77,7 +108,7 @@ final class RatePlotTest {
     void amemberCannotRate() {
         given(Plot.claimedBy(ID, owner, NOW).withMember(member, Set.of(TrustGrade.BUILD)));
 
-        assertThat(rate.run(member, ID, new Stars(5), RULES)).isInstanceOf(RatePlot.Outcome.YouBuildHere.class);
+        assertThat(rate.run(member, ID, "", new Stars(5), RULES)).isInstanceOf(RatePlot.Outcome.YouBuildHere.class);
         assertThat(ratings.saved).isZero();
     }
 
@@ -87,7 +118,7 @@ final class RatePlotTest {
         given(Plot.claimedBy(ID, owner, NOW));
         stood = 5L;
 
-        RatePlot.Outcome outcome = rate.run(visitor, ID, new Stars(5), RULES);
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "", new Stars(5), RULES);
 
         assertThat(outcome).isInstanceOf(RatePlot.Outcome.StayLonger.class);
         RatePlot.Outcome.StayLonger stay = (RatePlot.Outcome.StayLonger) outcome;
@@ -100,10 +131,10 @@ final class RatePlotTest {
     @DisplayName("changing a vote too soon is refused, and says how long is left")
     void changingTooSoonIsRefused() {
         given(Plot.claimedBy(ID, owner, NOW));
-        rate.run(visitor, ID, new Stars(5), RULES);
+        rate.run(visitor, ID, "", new Stars(5), RULES);
 
         clock.advance(Duration.ofMinutes(20L));
-        RatePlot.Outcome outcome = rate.run(visitor, ID, new Stars(1), RULES);
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "", new Stars(1), RULES);
 
         assertThat(outcome).isInstanceOf(RatePlot.Outcome.WaitToChange.class);
         assertThat(((RatePlot.Outcome.WaitToChange) outcome).left()).isEqualTo(Duration.ofMinutes(40L));
@@ -114,10 +145,10 @@ final class RatePlotTest {
     @DisplayName("changing a vote after the wait replaces it rather than adding one")
     void changingLaterReplaces() {
         given(Plot.claimedBy(ID, owner, NOW));
-        rate.run(visitor, ID, new Stars(5), RULES);
+        rate.run(visitor, ID, "", new Stars(5), RULES);
 
         clock.advance(Duration.ofHours(2L));
-        RatePlot.Outcome outcome = rate.run(visitor, ID, new Stars(2), RULES);
+        RatePlot.Outcome outcome = rate.run(visitor, ID, "", new Stars(2), RULES);
 
         assertThat(outcome).isInstanceOf(RatePlot.Outcome.Rated.class);
         assertThat(((RatePlot.Outcome.Rated) outcome).changed()).isTrue();
@@ -128,7 +159,7 @@ final class RatePlotTest {
     @Test
     @DisplayName("a plot nobody owns has nothing to judge")
     void anUnclaimedPlotHasNothingToJudge() {
-        assertThat(rate.run(visitor, ID, new Stars(5), RULES)).isEqualTo(new RatePlot.Outcome.NotClaimed(ID));
+        assertThat(rate.run(visitor, ID, "", new Stars(5), RULES)).isEqualTo(new RatePlot.Outcome.NotClaimed(ID));
     }
 
     /** Ratings in a map, one per player per plot. */

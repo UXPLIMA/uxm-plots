@@ -3,6 +3,9 @@ package com.uxplima.plots.domain;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import org.jspecify.annotations.NullMarked;
@@ -23,25 +26,36 @@ import org.jspecify.annotations.NullMarked;
  * @param votes how many people have said something
  * @param total the sum of what they said, so the average never drifts through repeated rounding
  * @param trending the decayed weight of those votes
+ * @param byCategory what each part of a vote averages, when the operator asks for parts, with a part
+ *     nobody has scored simply absent
  */
 @NullMarked
-public record PlotScore(int votes, long total, double trending) {
+public record PlotScore(int votes, double total, double trending, Map<String, Double> byCategory) {
 
     /** A plot nobody has rated. */
-    public static final PlotScore NONE = new PlotScore(0, 0L, 0.0d);
+    public static final PlotScore NONE = new PlotScore(0, 0.0d, 0.0d, Map.of());
 
     public PlotScore {
+        Objects.requireNonNull(byCategory, "byCategory");
+        // The order an operator wrote their parts in is the order every window draws them in, and
+        // Map.copyOf makes no promise about the order it hands its entries back.
+        byCategory = Collections.unmodifiableMap(new LinkedHashMap<>(byCategory));
         if (votes < 0) {
             throw new IllegalArgumentException("a plot cannot have " + votes + " votes");
         }
-        if (votes == 0 && total != 0) {
+        if (votes == 0 && total != 0.0d) {
             throw new IllegalArgumentException("no votes cannot add up to " + total);
         }
     }
 
+    /** A score with no parts, which is what a server that names no categories has. */
+    public static PlotScore of(int votes, double total, double trending) {
+        return new PlotScore(votes, total, trending, Map.of());
+    }
+
     /** The average, or zero when nobody has voted. Zero is outside the one to five range on purpose. */
     public double average() {
-        return votes == 0 ? 0.0d : (double) total / votes;
+        return votes == 0 ? 0.0d : total / votes;
     }
 
     /** Whether anybody has said anything, which decides whether an average is worth drawing. */
@@ -89,16 +103,29 @@ public record PlotScore(int votes, long total, double trending) {
             throw new IllegalArgumentException("a half life has to be a length of time, got " + halfLife);
         }
         int votes = 0;
-        long total = 0;
+        double total = 0.0d;
         double trending = 0.0d;
         double halfLifeSeconds = (double) halfLife.toSeconds();
+        // Each part's own running total and its own count. Dividing a part by the number of votes on the
+        // plot rather than by the number on that part would read every unscored part as a zero, and a
+        // plot whose operator added a fourth category yesterday would drop a star overnight.
+        Map<String, Double> partTotals = new LinkedHashMap<>();
+        Map<String, Integer> partVotes = new LinkedHashMap<>();
         for (Rating rating : ratings) {
+            // One vote, however many parts it has. Counting the parts instead is how one person comes to
+            // count three times, and it is the thing every product in this market does wrong.
             votes++;
-            total += rating.stars().value();
+            total += rating.score();
             double ageSeconds =
                     Math.max(0.0d, (double) Duration.between(rating.when(), now).toSeconds());
-            trending += rating.stars().value() * Math.pow(0.5d, ageSeconds / halfLifeSeconds);
+            trending += rating.score() * Math.pow(0.5d, ageSeconds / halfLifeSeconds);
+            rating.byCategory().forEach((part, given) -> {
+                partTotals.merge(part, (double) given.value(), Double::sum);
+                partVotes.merge(part, 1, Integer::sum);
+            });
         }
-        return new PlotScore(votes, total, trending);
+        Map<String, Double> byCategory = new LinkedHashMap<>();
+        partTotals.forEach((part, sum) -> byCategory.put(part, sum / partVotes.getOrDefault(part, 1)));
+        return new PlotScore(votes, total, trending, byCategory);
     }
 }

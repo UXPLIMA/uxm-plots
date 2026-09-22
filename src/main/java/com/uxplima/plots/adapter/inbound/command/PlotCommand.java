@@ -371,6 +371,22 @@ public final class PlotCommand {
     @Permission("uxmplots.rate")
     @PlayerOnly
     public void rate(Sender sender, @Arg(value = "stars", min = 1, max = 5) int stars) {
+        rate(sender, "", stars);
+    }
+
+    /**
+     * Say what you think of one part of it, on a server that asks for parts.
+     *
+     * <p>The parts are the operator's words and this plugin names none of them, so the argument is a word
+     * rather than a choice: a list of choices would be a list this plugin holds, and it holds none.
+     *
+     * <p>Naming no part on a server that asks for them says the same number about every part, which is
+     * what somebody who just wants to say five means.
+     */
+    @Subcommand("rate part")
+    @Permission("uxmplots.rate")
+    @PlayerOnly
+    public void rate(Sender sender, @Arg("part") String part, @Arg(value = "stars", min = 1, max = 5) int stars) {
         Player asking = player(sender);
         Optional<Stars> given = Stars.parse(stars);
         if (given.isEmpty()) {
@@ -386,6 +402,7 @@ public final class PlotCommand {
                                         .run(
                                                 player.getUniqueId(),
                                                 id,
+                                                part,
                                                 given.get(),
                                                 new RatePlot.Rules(
                                                         settings.current()
@@ -393,7 +410,10 @@ public final class PlotCommand {
                                                                 .mustHaveStoodFor(),
                                                         settings.current()
                                                                 .rating()
-                                                                .waitBeforeChanging()))));
+                                                                .waitBeforeChanging(),
+                                                        settings.current()
+                                                                .rating()
+                                                                .categories()))));
     }
 
     /**
