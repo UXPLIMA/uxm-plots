@@ -23,7 +23,21 @@ public enum Kind {
     TIME,
 
     /** What the sky is doing here, sent to the people inside. */
-    WEATHER;
+    WEATHER,
+
+    /**
+     * Which of the operator's hologram themes the sign over this plot is drawn in.
+     *
+     * <p>The odd one of the five and the reason it is here rather than in a record of its own: it is not
+     * sent to anybody. The other four are a thing each player standing in the plot is shown, and this one
+     * changes the sign everybody outside it reads. What makes it the same kind of thing is who chooses it
+     * and where the choice comes from: the owner picks a name out of the operator's catalogue, the same
+     * way they pick a disc, and requirement seventy one sells it on the same shelf.
+     *
+     * <p>The theme itself is in {@code hologram.conf} beside the appearance it overrides, because a theme
+     * is six values and a catalogue entry is one name. The entry names the theme.
+     */
+    HOLOGRAM;
 
     /** The id a file, a command and a database column write. */
     public String id() {

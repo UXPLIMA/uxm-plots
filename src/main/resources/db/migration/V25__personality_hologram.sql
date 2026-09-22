@@ -1,0 +1,11 @@
+-- Which of the operator's hologram themes the sign over a plot is drawn in.
+--
+-- The fifth thing a plot can be given a personality by, and the only one of the five that is not sent
+-- to a player. The other four are a disc, a particle, an hour and a sky, each shown to whoever is
+-- standing in the plot; this one changes the sign that everybody outside it reads.
+--
+-- A name and not an appearance. The theme is six values and it lives in hologram.conf beside the
+-- appearance it overrides; this column says which of them the owner picked. A name that is not a
+-- theme any more is the plot quietly going back to the server's own look, which is what happens to
+-- every other choice when the operator takes an entry out of the catalogue.
+ALTER TABLE uxmplots_personality ADD COLUMN hologram VARCHAR(64) NULL;

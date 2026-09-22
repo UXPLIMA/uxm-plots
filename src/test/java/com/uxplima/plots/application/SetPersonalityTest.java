@@ -118,7 +118,7 @@ final class SetPersonalityTest {
             Plot plot = claimed();
             // As if the operator had offered "vintage" last month and taken it off since. The row is still
             // on the plot, and an owner who could not take it off would be stuck with it for good.
-            plots.save(plot.withPersonality(new Personality("vintage", null, null, null)));
+            plots.save(plot.withPersonality(new Personality("vintage", null, null, null, null)));
 
             assertThat(setting.set(owner, PLOT, Kind.MUSIC, null)).isInstanceOf(SetPersonality.Outcome.Changed.class);
             assertThat(personality().chosenMusic()).isEmpty();

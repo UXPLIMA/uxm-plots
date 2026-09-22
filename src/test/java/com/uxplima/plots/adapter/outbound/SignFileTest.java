@@ -163,4 +163,78 @@ final class SignFileTest {
             assertThat(said).isNotEmpty();
         }
     }
+
+    @Nested
+    @DisplayName("the themes")
+    final class Themes {
+
+        @Test
+        @DisplayName("change what they say and keep the rest of what the operator wrote")
+        void changeOneThing(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(folder, """
+                    lines = ["<body>hello"]
+                    appearance { billboard = "FIXED", line-width = 120, scale = 1.0 }
+                    themes {
+                      big { scale = 2.0 }
+                    }
+                    """);
+
+            // Requirement seventy one sells these, so an operator writing one number means one number. A
+            // theme read against nothing would be a theme that quietly forgets the line width they set
+            // for every sign on the server.
+            assertThat(file.appearanceOf("big").scale()).isEqualTo(2.0f);
+            assertThat(file.appearanceOf("big").lineWidth()).isEqualTo(120);
+            assertThat(file.appearanceOf("big").billboard()).isEqualTo(org.bukkit.entity.Display.Billboard.FIXED);
+        }
+
+        @Test
+        @DisplayName("are what a plot wears, and the operator's own look is what it wears without one")
+        void theoperatorsLookIsTheDefault(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(folder, """
+                    lines = ["<body>hello"]
+                    appearance { scale = 1.0 }
+                    themes {
+                      big { scale = 2.0 }
+                    }
+                    """);
+
+            assertThat(file.appearanceOf(null).scale()).isEqualTo(1.0f);
+            assertThat(file.appearanceOf("").scale()).isEqualTo(1.0f);
+            assertThat(file.themes()).containsExactly("big");
+        }
+
+        @Test
+        @DisplayName("a name nothing answers is a choice that is no longer on offer, not a fault")
+        void anunknownThemeIsTheDefault(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(folder, """
+                    lines = ["<body>hello"]
+                    appearance { scale = 1.4, line-width = 120 }
+                    themes {
+                      big { scale = 2.0 }
+                    }
+                    """);
+
+            // The operator took an entry out of the catalogue and somebody's plot still names it. Every
+            // other personality choice goes quietly back to the server's own answer in that case, and a
+            // sign that refused to draw would be the one place it did not.
+            //
+            // The operator's numbers are deliberately not the shipped ones. A first version of this used
+            // a scale of one, which is what a sign falls to when it falls all the way to the plainest
+            // look, so a break that fell past the operator's own appearance passed it.
+            assertThat(file.appearanceOf("gone").scale()).isEqualTo(1.4f);
+            assertThat(file.appearanceOf("gone").lineWidth()).isEqualTo(120);
+        }
+
+        @Test
+        @DisplayName("a file with no themes block has no themes, which is every file until somebody writes one")
+        void nothemesIsFine(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(folder, """
+                    lines = ["<body>hello"]
+                    appearance { scale = 1.4 }
+                    """);
+
+            assertThat(file.themes()).isEmpty();
+            assertThat(file.appearanceOf("big").scale()).isEqualTo(1.4f);
+        }
+    }
 }

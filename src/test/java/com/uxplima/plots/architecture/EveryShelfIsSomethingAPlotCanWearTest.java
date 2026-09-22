@@ -7,8 +7,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -184,5 +186,65 @@ final class EveryShelfIsSomethingAPlotCanWearTest {
                         + " worst of the three answers it could give")
                 .contains("Kind.parse(row.kind())")
                 .contains("Keys.SHOP_USED_ELSEWHERE");
+    }
+
+    @Test
+    @DisplayName("the seventh shelf is worn, which is a sign drawn in the theme its owner picked")
+    void thesignWearsTheThemeItsOwnerPicked() throws IOException {
+        String signs = codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotSigns.java")));
+
+        // Hologram themes are the seventh of requirement seventy one's kinds and the one that is not a
+        // face of a plot or a thing sent to a player. Sold and never worn is the shape this guard is
+        // named after: an entry an operator prices, a player buys and a sign that goes on looking exactly
+        // as it did.
+        assertThat(signs)
+                .describedAs("a theme a plot cannot wear is a shelf selling nothing, and nothing anywhere"
+                        + " would say so: the purchase is recorded, the menu ticks it, and the sign is"
+                        + " the same sign")
+                .contains("file.appearanceOf(themeOn(id))");
+        assertThat(signs)
+                .describedAs("and the theme is the plot's own choice rather than anything the sign works"
+                        + " out for itself")
+                .contains("plot.personality().chosenHologram()");
+    }
+
+    @Test
+    @DisplayName("every catalogue requirement eighty four names is a file that ships")
+    void everycatalogueIsAFile() throws IOException {
+        // Requirement eighty four names seven and CONTRACT.md section twenty draws the line they are on:
+        // a catalogue is what a server has, and a server is not this plugin. Each of the seven is a block
+        // an operator opens and edits, and none of them is a list in Java.
+        Map<String, String> named = new LinkedHashMap<>();
+        named.put("tags", "catalogues/tags.conf:tags = [");
+        named.put("floor patterns", "worlds/creative.conf:  floor {");
+        named.put("borders", "worlds/creative.conf:  border {");
+        named.put("walls", "worlds/creative.conf:  wall {");
+        named.put("discs", "catalogues/personality.conf:music {");
+        named.put("ambiences", "catalogues/personality.conf:ambience {");
+        named.put("hologram themes", "catalogues/personality.conf:hologram {");
+
+        List<String> missing = new ArrayList<>();
+        for (Map.Entry<String, String> one : named.entrySet()) {
+            String[] where = one.getValue().split(":", 2);
+            String file =
+                    Files.readString(Path.of("src", "main", "resources").resolve(where[0]), StandardCharsets.UTF_8);
+            if (!file.contains(where[1])) {
+                missing.add(one.getKey() + " is not a block in " + where[0]);
+            }
+        }
+
+        assertThat(missing)
+                .describedAs("a catalogue that moved into Java is a catalogue an operator cannot change,"
+                        + " and the seventh of these did not exist at all until the shop had a shelf with"
+                        + " nothing on it")
+                .isEmpty();
+
+        // And the hologram themes themselves, which are the one catalogue split over two files: a theme
+        // is six numbers and a catalogue entry is one name, so the numbers sit beside the appearance they
+        // are read against and the entry names them.
+        assertThat(Files.readString(Path.of("src", "main", "resources", "hologram.conf"), StandardCharsets.UTF_8))
+                .describedAs("putting the six in the shop's file would be a second grammar in a file whose"
+                        + " whole shape is word, icon, price")
+                .contains("themes {");
     }
 }

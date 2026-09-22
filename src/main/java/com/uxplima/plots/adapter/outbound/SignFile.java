@@ -69,6 +69,15 @@ public final class SignFile {
 
     private volatile List<String> lines = List.of();
     private volatile Look look = PLAIN;
+
+    /**
+     * The themes the operator wrote, by name.
+     *
+     * <p>Beside the appearance rather than in the shop's catalogue, because a theme is six values and a
+     * catalogue entry is one name. The catalogue names one of these; this is what the name means.
+     */
+    private volatile java.util.Map<String, Look> themes = java.util.Map.of();
+
     private volatile double height = 2.5d;
     private volatile boolean enabled;
 
@@ -92,7 +101,17 @@ public final class SignFile {
             // Swapped whole rather than edited, so a sweep halfway through a reload never draws half a
             // sign written half in the old file and half in the new one.
             lines = List.copyOf(read);
-            look = lookOf(root.node("appearance"));
+            Look shipped = lookOf(root.node("appearance"));
+            look = shipped;
+            // Read against the default rather than against nothing, so a theme that says one thing is a
+            // theme that changes one thing. An operator writing "scale = 2" wants a bigger sign, not a
+            // sign that has forgotten everything else they wrote.
+            java.util.Map<String, Look> named = new java.util.LinkedHashMap<>();
+            root.node("themes")
+                    .childrenMap()
+                    .forEach((name, written) -> named.put(
+                            String.valueOf(name).trim().toLowerCase(java.util.Locale.ROOT), lookOf(written, shipped)));
+            themes = java.util.Map.copyOf(named);
             height = root.node("height").getDouble(2.5d);
             enabled = root.node("enabled").getBoolean(true) && !read.isEmpty();
         } catch (IOException unreadable) {
@@ -111,9 +130,29 @@ public final class SignFile {
         return height;
     }
 
-    /** How it is drawn. */
+    /** How it is drawn, when the plot has chosen nothing of its own. */
     public Look appearance() {
         return look;
+    }
+
+    /**
+     * How a sign is drawn on a plot whose owner chose a theme.
+     *
+     * <p>The operator's default when they chose none, and the operator's default when they chose one that
+     * is not on offer any more. A name nothing answers is not an error: it is a choice that has been taken
+     * out of the catalogue, and the sign going back to the server's own look is what every other
+     * personality choice does in the same situation.
+     */
+    public Look appearanceOf(@org.jspecify.annotations.Nullable String theme) {
+        if (theme == null || theme.isBlank()) {
+            return look;
+        }
+        return themes.getOrDefault(theme.trim().toLowerCase(java.util.Locale.ROOT), look);
+    }
+
+    /** Every theme the operator wrote, which the shop and the doctor both want to know about. */
+    public java.util.Set<String> themes() {
+        return themes.keySet();
     }
 
     /** How many lines the operator wrote, which the doctor reports. */
@@ -164,13 +203,19 @@ public final class SignFile {
     }
 
     private Look lookOf(ConfigurationNode node) {
+        return lookOf(node, PLAIN);
+    }
+
+    /** The same, with something other than the plainest look to fall back on line by line. */
+    private Look lookOf(ConfigurationNode node, Look fallback) {
         return new Look(
-                billboardOf(node.node("billboard").getString(Display.Billboard.CENTER.name())),
-                node.node("see-through").getBoolean(false),
-                node.node("text-shadow").getBoolean(true),
-                node.node("line-width").getInt(200),
-                (float) node.node("view-range").getDouble(1.0d),
-                (float) node.node("scale").getDouble(1.0d));
+                billboardOf(
+                        node.node("billboard").getString(fallback.billboard().name())),
+                node.node("see-through").getBoolean(fallback.seeThrough()),
+                node.node("text-shadow").getBoolean(fallback.textShadow()),
+                node.node("line-width").getInt(fallback.lineWidth()),
+                (float) node.node("view-range").getDouble(fallback.viewRange()),
+                (float) node.node("scale").getDouble(fallback.scale()));
     }
 
     private Display.Billboard billboardOf(String written) {

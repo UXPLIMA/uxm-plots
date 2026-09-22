@@ -60,11 +60,11 @@ public final class SqlPlotRepository implements PlotRepository {
     private static final String SELECT_FLAGS = "SELECT world, x, z, flag, value FROM " + FLAG;
     private static final String SELECT_LISTINGS = "SELECT world, x, z, policy, hidden FROM " + LISTING;
     private static final String SELECT_PERSONALITIES =
-            "SELECT world, x, z, music, ambience, time_of, weather FROM " + PERSONALITY;
+            "SELECT world, x, z, music, ambience, time_of, weather, hologram FROM " + PERSONALITY;
     private static final String DELETE_PERSONALITY =
             "DELETE FROM " + PERSONALITY + " WHERE world = ? AND x = ? AND z = ?";
     private static final String INSERT_PERSONALITY = "INSERT INTO " + PERSONALITY
-            + " (world, x, z, music, ambience, time_of, weather) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            + " (world, x, z, music, ambience, time_of, weather, hologram) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
     private static final String SELECT_TAGS = "SELECT world, x, z, tag FROM " + TAG;
 
     private static final String INSERT_PLOT =
@@ -175,7 +175,8 @@ public final class SqlPlotRepository implements PlotRepository {
                                 row.getString("music"),
                                 row.getString("ambience"),
                                 row.getString("time_of"),
-                                row.getString("weather")));
+                                row.getString("weather"),
+                                row.getString("hologram")));
                 return id;
             });
             sql.query(SELECT_TAGS, statement -> {}, row -> {
@@ -357,6 +358,7 @@ public final class SqlPlotRepository implements PlotRepository {
                     statement.setString(5, personality.ambience());
                     statement.setString(6, personality.time());
                     statement.setString(7, personality.weather());
+                    statement.setString(8, personality.hologram());
                 });
             }
             for (PlotTag tag : listing.tags()) {

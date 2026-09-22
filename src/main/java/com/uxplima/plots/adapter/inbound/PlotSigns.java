@@ -158,6 +158,19 @@ public final class PlotSigns {
                 .orElse(false);
     }
 
+    /**
+     * Which theme this plot's owner chose, or nothing.
+     *
+     * <p>Read where the sign is built rather than sent to anybody, which is what makes this the odd one
+     * of the five personality choices: the other four are shown to whoever is standing in the plot and
+     * this one is read by everybody outside it.
+     */
+    private @org.jspecify.annotations.Nullable String themeOn(PlotId id) {
+        return plots.find(id)
+                .flatMap(plot -> plot.personality().chosenHologram())
+                .orElse(null);
+    }
+
     /** Put one up, or redraw the one that is already there. */
     private void draw(PlotId id) {
         List<Component> lines = file.linesFor(words.all(id));
@@ -177,7 +190,10 @@ public final class PlotSigns {
         }
         Holograms.Builder builder = Holograms.builder();
         lines.forEach(builder::line);
-        file.appearance().applyTo(builder);
+        // The theme the owner chose, or the operator's own look when they chose none. Requirement seventy
+        // one sells hologram themes and requirement thirty two says the appearance is the operator's: the
+        // themes are theirs to write and which one a plot wears is the owner's to pick out of them.
+        file.appearanceOf(themeOn(id)).applyTo(builder);
         up.put(id, holograms.spawn(builder, where));
     }
 

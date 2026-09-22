@@ -8,13 +8,18 @@ import org.jspecify.annotations.Nullable;
 /**
  * What a plot feels like to stand in.
  *
- * <p>Four choices, all of them off by default and every one of them a name out of the operator's
- * catalogue rather than a value. The plugin ships no disc, no particle and no hour: it ships the machinery
- * and the operator writes what a server has.
+ * <p>Five choices, all of them off by default and every one of them a name out of the operator's
+ * catalogue rather than a value. The plugin ships no disc, no particle, no hour and no theme: it ships the
+ * machinery and the operator writes what a server has.
  *
- * <p>Nothing here is a fact about the world. Every one of these four is sent to the players standing in the
- * plot, and the world's own time, weather and sound go on exactly as they were. A plot that made it rain
- * would be a plot that made it rain on the farm next door.
+ * <p>Four of the five are sent to the players standing in the plot, and the world's own time, weather and
+ * sound go on exactly as they were. A plot that made it rain would be a plot that made it rain on the farm
+ * next door.
+ *
+ * <p>The fifth is the hologram theme, and it is the other way round: it is not sent to anybody and it
+ * changes the sign that everybody outside the plot reads. It is here because it is the same kind of
+ * choice, made by the owner out of the operator's catalogue, and requirement seventy one sells it on the
+ * same shelf as the other four.
  *
  * <p>Empty means "whatever the server is doing", which is what a plot with nothing chosen should be, and it
  * is also what a plot goes back to when the operator takes an entry out of the catalogue. A name nothing
@@ -25,16 +30,18 @@ public record Personality(
         @Nullable String music,
         @Nullable String ambience,
         @Nullable String time,
-        @Nullable String weather) {
+        @Nullable String weather,
+        @Nullable String hologram) {
 
     /** A plot that sounds and looks like the world around it. */
-    public static final Personality PLAIN = new Personality(null, null, null, null);
+    public static final Personality PLAIN = new Personality(null, null, null, null, null);
 
     public Personality {
         music = blankToNull(music);
         ambience = blankToNull(ambience);
         time = blankToNull(time);
         weather = blankToNull(weather);
+        hologram = blankToNull(hologram);
     }
 
     /** What the owner chose to play here, when they chose anything. */
@@ -57,19 +64,30 @@ public record Personality(
         return Optional.ofNullable(weather);
     }
 
+    /**
+     * Which theme the sign over this plot is drawn in, when the owner chose one.
+     *
+     * <p>Not sent to anybody, unlike the other four. It is read where the sign is built, which is why
+     * nothing in the four that are sent has to know it exists.
+     */
+    public Optional<String> chosenHologram() {
+        return Optional.ofNullable(hologram);
+    }
+
     /** Whether anything at all has been chosen, which is what decides if a plot needs sending anything. */
     public boolean isPlain() {
-        return music == null && ambience == null && time == null && weather == null;
+        return music == null && ambience == null && time == null && weather == null && hologram == null;
     }
 
     /** The same, with one thing different. A null takes that choice off. */
     public Personality with(Kind kind, @Nullable String chosen) {
         Objects.requireNonNull(kind, "kind");
         return switch (kind) {
-            case MUSIC -> new Personality(chosen, ambience, time, weather);
-            case AMBIENCE -> new Personality(music, chosen, time, weather);
-            case TIME -> new Personality(music, ambience, chosen, weather);
-            case WEATHER -> new Personality(music, ambience, time, chosen);
+            case MUSIC -> new Personality(chosen, ambience, time, weather, hologram);
+            case AMBIENCE -> new Personality(music, chosen, time, weather, hologram);
+            case TIME -> new Personality(music, ambience, chosen, weather, hologram);
+            case WEATHER -> new Personality(music, ambience, time, chosen, hologram);
+            case HOLOGRAM -> new Personality(music, ambience, time, weather, chosen);
         };
     }
 
@@ -81,6 +99,7 @@ public record Personality(
             case AMBIENCE -> chosenAmbience();
             case TIME -> chosenTime();
             case WEATHER -> chosenWeather();
+            case HOLOGRAM -> chosenHologram();
         };
     }
 
