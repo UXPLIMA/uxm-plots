@@ -164,14 +164,20 @@ public final class PlotRents {
         payments.payMaybeAway(owner, server, currency, price, ownerPaid -> {
             if (!ownerPaid) {
                 logger.warn("event=rent_owner_unpaid plot={} owner={}", plot, owner);
-                payments.pay(
-                        tenant,
-                        currency,
-                        price,
-                        given -> messages.send(
-                                tenant,
-                                given ? Keys.PLOT_RENT_OWNER_UNPAID : Keys.PLOT_RENT_STUCK,
-                                Text.placeholder("price", price.toString())));
+                payments.pay(tenant, currency, price, given -> {
+                    if (!given) {
+                        // Told to the tenant as stuck, and until now to nobody who could put it right.
+                        logger.warn(
+                                "event=rent_refund_failed plot={} tenant={} price={}",
+                                plot,
+                                tenant.getUniqueId(),
+                                price);
+                    }
+                    messages.send(
+                            tenant,
+                            given ? Keys.PLOT_RENT_OWNER_UNPAID : Keys.PLOT_RENT_STUCK,
+                            Text.placeholder("price", price.toString()));
+                });
                 return;
             }
             RentPlot.Outcome outcome = renting.rent(tenant.getUniqueId(), plot, asked -> true);

@@ -169,14 +169,17 @@ public final class PlotSales {
                 // back. Handed straight back rather than remembered as owed: a second ledger of what the
                 // plugin owes people is the one that goes wrong.
                 logger.warn("event=sale_seller_unpaid plot={} seller={}", plot, seller);
-                payments.pay(
-                        buyer,
-                        currency,
-                        price,
-                        given -> messages.send(
-                                buyer,
-                                given ? Keys.PLOT_SALE_SELLER_UNPAID : Keys.PLOT_SALE_STUCK,
-                                Text.placeholder("price", price.toString())));
+                payments.pay(buyer, currency, price, given -> {
+                    if (!given) {
+                        // Told to the buyer as stuck, and until now to nobody who could put it right.
+                        logger.warn(
+                                "event=sale_refund_failed plot={} buyer={} price={}", plot, buyer.getUniqueId(), price);
+                    }
+                    messages.send(
+                            buyer,
+                            given ? Keys.PLOT_SALE_SELLER_UNPAID : Keys.PLOT_SALE_STUCK,
+                            Text.placeholder("price", price.toString()));
+                });
                 return;
             }
             SellPlot.Outcome outcome = selling.buy(buyer.getUniqueId(), plot, paid -> true);

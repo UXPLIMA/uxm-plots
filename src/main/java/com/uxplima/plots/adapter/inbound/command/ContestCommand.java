@@ -91,6 +91,9 @@ public final class ContestCommand {
      */
     private final java.util.function.Function<String, String> lines;
 
+    /** Where a fee that could not be put back is written, with what an operator needs to repay it by hand. */
+    private final org.slf4j.Logger logger;
+
     public ContestCommand(
             ContestFiles contests,
             Messages messages,
@@ -108,8 +111,10 @@ public final class ContestCommand {
             com.uxplima.plots.application.port.Currencies currencies,
             ShowTheCard card,
             java.util.function.Consumer<Player> window,
-            java.util.function.Function<String, String> lines) {
+            java.util.function.Function<String, String> lines,
+            org.slf4j.Logger logger) {
         this.lines = Objects.requireNonNull(lines, "lines");
+        this.logger = Objects.requireNonNull(logger, "logger");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.card = Objects.requireNonNull(card, "card");
@@ -260,17 +265,41 @@ public final class ContestCommand {
         if (fee.isEmpty()) {
             return;
         }
-        currencies
-                .find(fee.get().currency())
-                .ifPresent(currency -> new com.uxplima.plots.adapter.inbound.Payments(scheduler)
-                        .pay(
-                                player,
-                                currency,
-                                fee.get(),
-                                back -> messages.send(
-                                        player,
-                                        Boolean.TRUE.equals(back) ? Keys.CONTEST_FEE_PUT_BACK : Keys.CONTEST_FEE_STUCK,
-                                        Text.placeholder("fee", fee.get().toString()))));
+        com.uxplima.plots.application.port.Currency currency =
+                currencies.find(fee.get().currency()).orElse(null);
+        if (currency == null) {
+            // Taken a moment ago and gone now, which a reload between the two does. This used to be an
+            // ifPresent, so the refund simply did not happen and nothing anywhere said so.
+            stuck(player, contest, fee.get(), "currency");
+            return;
+        }
+        new com.uxplima.plots.adapter.inbound.Payments(scheduler).pay(player, currency, fee.get(), back -> {
+            if (!Boolean.TRUE.equals(back)) {
+                stuck(player, contest, fee.get(), "refused");
+                return;
+            }
+            messages.send(
+                    player,
+                    Keys.CONTEST_FEE_PUT_BACK,
+                    Text.placeholder("fee", fee.get().toString()));
+        });
+    }
+
+    /**
+     * A fee that did not go back, said to the player and written down for the operator.
+     *
+     * <p>Every other refund in the plugin writes its failure to the console, and this one only told the
+     * player. The player cannot repay themselves, and the operator who can was never told who, how much, or
+     * which contest.
+     */
+    private void stuck(Player player, ContestSpec contest, com.uxplima.plots.domain.Money fee, String reason) {
+        logger.warn(
+                "event=contest_fee_refund_failed player={} contest={} fee={} reason={}",
+                player.getUniqueId(),
+                contest.id(),
+                fee,
+                reason);
+        messages.send(player, Keys.CONTEST_FEE_STUCK, Text.placeholder("fee", fee.toString()));
     }
 
     /** What came of asking a contest for a plot. */

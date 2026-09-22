@@ -3211,7 +3211,8 @@ final class PluginModule {
                             Objects.requireNonNull(money, "money"),
                             this::showTheCard,
                             this::openContests,
-                            branch -> commandLine(ContestCommand.KEY, branch)),
+                            branch -> commandLine(ContestCommand.KEY, branch),
+                            plugin.getSLF4JLogger()),
                     resolvers,
                     scheduler);
         }
