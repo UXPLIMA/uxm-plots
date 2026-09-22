@@ -110,6 +110,7 @@ import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.AllShelves;
 import com.uxplima.plots.adapter.outbound.Announcements;
 import com.uxplima.plots.adapter.outbound.BoardPosts;
+import com.uxplima.plots.adapter.outbound.ContestWords;
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
@@ -2683,7 +2684,11 @@ final class PluginModule {
                                         standing,
                                         repository,
                                         limits,
-                                        Objects.requireNonNull(boards, "the boards are built with the stores"))),
+                                        Objects.requireNonNull(boards, "the boards are built with the stores"),
+                                        new ContestWords(
+                                                contests::all,
+                                                Objects.requireNonNull(entries, "entries"),
+                                                Clock.systemUTC()))),
                         "UXPLIMA",
                         plugin.getPluginMeta().getVersion())
                 .orElse(null);

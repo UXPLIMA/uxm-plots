@@ -118,6 +118,12 @@ final class EveryPlaceholderIsDocumentedTest {
                         + " cannot find it is a broken read rather than a provider without one")
                 .isPositive();
         collect(IN_PROVIDER, provider.substring(from, provider.indexOf("};", from)), found);
+        // The contest fields, answered by ContestWords behind the contest_ prefix. Read off its own list, which
+        // is the list it answers, so a field added there has to be documented here and one taken out cannot
+        // be left in the table.
+        for (String field : com.uxplima.plots.adapter.outbound.ContestWords.FIELDS) {
+            found.add("contest_" + field);
+        }
         return found;
     }
 

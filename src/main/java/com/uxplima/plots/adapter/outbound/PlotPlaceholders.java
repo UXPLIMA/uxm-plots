@@ -57,6 +57,15 @@ import org.jspecify.annotations.Nullable;
  *       empty when none is pinned</td></tr>
  *   <tr><td>{@code %uxmplots_plot_note%}</td><td>the guestbook note its owner pinned, or empty when none
  *       is pinned</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_name%}</td><td>the running contest, which is the one building, locked or
+ *       being judged, and of several the first by id; empty between contests</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_id%}</td><td>its id, as its file is called</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_phase%}</td><td>the phase it is in</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_left%}</td><td>whole minutes until that phase ends</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_entered%}</td><td>true when this player has entered it</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_entries%}</td><td>how many entries it holds</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_<id>_<field>%}</td><td>any of those six, for the contest of that id
+ *       rather than the running one</td></tr>
  *   <tr><td>{@code %uxmplots_owned%}</td><td>how many plots this player holds anywhere</td></tr>
  *   <tr><td>{@code %uxmplots_owned_here%}</td><td>how many they hold in the world they are standing in</td></tr>
  *   <tr><td>{@code %uxmplots_limit%}</td><td>how many they may hold anywhere, or empty when uncapped</td></tr>
@@ -90,6 +99,9 @@ public final class PlotPlaceholders implements PlaceholderProvider {
     /** What a board placeholder starts with: {@code board_rating_1_name}. */
     private static final String BOARD = "board_";
 
+    /** What a contest placeholder starts with: {@code contest_phase}, or {@code contest_autumn_phase}. */
+    private static final String CONTEST = "contest_";
+
     /** How a board placeholder is cut into its three parts. */
     private static final java.util.regex.Pattern PARTS = java.util.regex.Pattern.compile("_");
 
@@ -98,14 +110,21 @@ public final class PlotPlaceholders implements PlaceholderProvider {
     private final PlotRepository plots;
     private final PlotLimits limits;
     private final Leaderboards boards;
+    private final ContestWords contests;
 
     public PlotPlaceholders(
-            PlotWords words, Standing standing, PlotRepository plots, PlotLimits limits, Leaderboards boards) {
+            PlotWords words,
+            Standing standing,
+            PlotRepository plots,
+            PlotLimits limits,
+            Leaderboards boards,
+            ContestWords contests) {
         this.words = Objects.requireNonNull(words, "words");
         this.standing = Objects.requireNonNull(standing, "standing");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.limits = Objects.requireNonNull(limits, "limits");
         this.boards = Objects.requireNonNull(boards, "boards");
+        this.contests = Objects.requireNonNull(contests, "contests");
     }
 
     @Override
@@ -122,6 +141,9 @@ public final class PlotPlaceholders implements PlaceholderProvider {
         }
         if (name.startsWith(BOARD)) {
             return board(name.substring(BOARD.length()));
+        }
+        if (name.startsWith(CONTEST)) {
+            return contests.answer(who, name.substring(CONTEST.length()));
         }
         return switch (name) {
             case "owned" -> String.valueOf(plots.countEverywhere(who));
