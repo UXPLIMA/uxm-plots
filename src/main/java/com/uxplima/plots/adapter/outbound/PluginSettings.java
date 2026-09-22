@@ -579,7 +579,12 @@ public final class PluginSettings {
      * @param size how many lines a board holds
      * @param tipsCurrency which money the tips board counts, because there is no exchange rate here
      */
-    public record Boards(Duration refreshEvery, int size, String tipsCurrency, java.util.List<Integer> honourPoints) {
+    public record Boards(
+            Duration refreshEvery,
+            int size,
+            String tipsCurrency,
+            java.util.List<Integer> honourPoints,
+            String postFormat) {
 
         public Boards {
             Objects.requireNonNull(refreshEvery, "refreshEvery");
@@ -932,7 +937,10 @@ public final class PluginSettings {
                 Duration.ofSeconds(config.getLong("leaderboards.refresh-seconds", 60L)),
                 config.getInt("leaderboards.size", 10),
                 config.getString("leaderboards.tips-currency", ""),
-                config.getList("leaderboards.honour-points", Integer.class));
+                config.getList("leaderboards.honour-points", Integer.class),
+                // Unstyled here and styled in the shipped file. A coloured default in code would be
+                // shipped content that no operator can find to change.
+                config.getString("leaderboards.post-format", "#%place% %name% - %score%"));
     }
 
     private static RatingRules rating(HoconConfig config) {

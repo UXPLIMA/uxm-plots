@@ -47,6 +47,23 @@ public final class AdminCommand {
     /** Pins and unpins the build a staff member is standing in. */
     private final java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning;
 
+    /** Plants a board where a staff member is standing, and takes one down again. */
+    private final Planting planting;
+
+    /**
+     * Planting a board, and taking one down.
+     *
+     * <p>Its own shape rather than a two argument consumer carrying both words in one string. Two things
+     * packed into one argument is a thing somebody unpacks wrongly a year later, and the compiler has no
+     * opinion about it.
+     */
+    @FunctionalInterface
+    public interface Planting {
+
+        /** Plant {@code board} under {@code name}, or take {@code name} down when the board is blank. */
+        void plant(org.bukkit.entity.Player staff, String board, String name);
+    }
+
     public AdminCommand(
             PluginSettings settings,
             Messages messages,
@@ -59,7 +76,8 @@ public final class AdminCommand {
             java.util.function.Consumer<java.util.UUID> payTheReporter,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor,
-            java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning) {
+            java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning,
+            Planting planting) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -72,6 +90,7 @@ public final class AdminCommand {
         this.announcing = Objects.requireNonNull(announcing, "announcing");
         this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
         this.pinning = Objects.requireNonNull(pinning, "pinning");
+        this.planting = Objects.requireNonNull(planting, "planting");
     }
 
     /**
@@ -267,6 +286,31 @@ public final class AdminCommand {
     @PlayerOnly
     public void unpin(Sender sender) {
         pinning.accept(sender.player().orElseThrow(), Boolean.FALSE);
+    }
+
+    /**
+     * Plant a board where you are standing.
+     *
+     * <p>Standing where it goes rather than typing coordinates, because an operator deciding where a
+     * board belongs is looking at the spot. What gets written is a line in {@code boards.conf}, which is
+     * where they move it a block higher afterwards.
+     *
+     * <p>The name is how they take it down again. Planting under a name that already stands replaces it,
+     * which is what somebody who has just moved two blocks means.
+     */
+    @Subcommand("board plant")
+    @Permission("uxmplots.admin.board")
+    @PlayerOnly
+    public void plant(Sender sender, @Arg("board") String board, @Arg("name") String name) {
+        planting.plant(sender.player().orElseThrow(), board, name);
+    }
+
+    /** Take one down. */
+    @Subcommand("board uproot")
+    @Permission("uxmplots.admin.board")
+    @PlayerOnly
+    public void uproot(Sender sender, @Arg("name") String name) {
+        planting.plant(sender.player().orElseThrow(), "", name);
     }
 
     /**

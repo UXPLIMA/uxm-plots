@@ -204,3 +204,6 @@ permissions:
   uxmplots.admin.pin:
     description: Put a build on the gallery's pinned row, or take it off
     default: op
+  uxmplots.admin.board:
+    description: Plant a board where you are standing, and take one down
+    default: op

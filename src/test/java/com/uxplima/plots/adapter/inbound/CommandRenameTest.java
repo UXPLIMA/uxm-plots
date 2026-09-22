@@ -74,7 +74,8 @@ final class CommandRenameTest {
                 player -> {},
                 words -> {},
                 (player, world) -> {},
-                (player, on) -> {});
+                (player, on) -> {},
+                (player, board, name) -> {});
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }

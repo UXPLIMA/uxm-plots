@@ -130,6 +130,22 @@ public final class PluginHealth {
     }
 
     /**
+     * How many boards are standing in the world, and how many lines they are.
+     *
+     * <p>Never a failure. A post in a world the server has not loaded is not drawn and says nothing about
+     * itself, so the count is the only place an operator can see that the board they planted last month
+     * is not up.
+     */
+    public static HealthCheck boardPosts(IntSupplier planted, IntSupplier lines) {
+        return check("boards standing", () -> {
+            int posts = planted.getAsInt();
+            return posts == 0
+                    ? HealthResult.ok("no board is planted in the world")
+                    : HealthResult.ok(posts + " planted, " + lines.getAsInt() + " lines standing");
+        });
+    }
+
+    /**
      * Whether the database answers at all.
      *
      * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and

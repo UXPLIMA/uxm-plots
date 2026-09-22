@@ -403,6 +403,12 @@ public enum Keys implements MessageKey {
     PLOT_BOARD_HEADER("plot.board.header", "<h:'<board>'>"),
     PLOT_BOARD_LINE("plot.board.line", "<value><place><dim>. <value><name><body> <value><score>"),
     PLOT_BOARD_EMPTY("plot.board.empty", "<dim>nothing on this one yet"),
+    PLOT_BOARD_PLANTED(
+            "plot.board.planted",
+            "<tag:'PLOTS'> <body>The board <value><name><body> stands here. Move it in boards.conf."),
+    PLOT_BOARD_NOT_PLANTED(
+            "plot.board.not-planted",
+            "<etag:'ERROR'> <body><value><name><body> could not be written. The console holds the reason."),
     PLOT_BOARD_UNKNOWN(
             "plot.board.unknown",
             "<etag:'ERROR'> <body>There is no board called <value><input><body>. Try <value>rating<body>,"

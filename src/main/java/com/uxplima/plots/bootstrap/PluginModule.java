@@ -15,6 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.uxplima.plots.adapter.inbound.BoardSigns;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestArchive;
 import com.uxplima.plots.adapter.inbound.ContestBossBar;
@@ -84,6 +85,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
 import com.uxplima.plots.adapter.outbound.Announcements;
+import com.uxplima.plots.adapter.outbound.BoardPosts;
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
@@ -199,6 +201,7 @@ import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
 import com.uxplima.uxmlib.gui.anvil.AnvilInput;
 import com.uxplima.uxmlib.gui.input.TextInputInstaller;
+import com.uxplima.uxmlib.hologram.HologramInteractions;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
@@ -622,6 +625,32 @@ final class PluginModule {
     private @Nullable Styler styler;
 
     private @Nullable Messages messages;
+
+    /** The lanes, held so a seam built with the commands can hop off the one it is called on. */
+    private @Nullable Scheduler lanes;
+
+    /** The boards standing in the world, and the file that says where they are. */
+    private @Nullable BoardPosts boardPosts;
+
+    private @Nullable BoardSigns boardSigns;
+
+    private @Nullable TaskHandle boardSignTick;
+
+    /**
+     * How often a planted board is redrawn.
+     *
+     * <p>Not a setting. What a board says changes when the board is rebuilt, which is the operator's own
+     * refresh, and this only decides how soon a redraw follows it.
+     */
+    private static final Duration BOARD_SIGN_TICK = Duration.ofSeconds(10L);
+
+    /**
+     * How far apart the lines of a planted board are, in blocks.
+     *
+     * <p>Not a setting on the command. It is written into the file the command creates, which is where an
+     * operator changes it, and a command with eight arguments is a command nobody types twice.
+     */
+    private static final double BOARD_LINE_HEIGHT = 0.28d;
 
     // The files that were found the last time they were read. A reload reads them again, so a language file
     // written while the server runs becomes a choice without a restart.
@@ -1195,6 +1224,50 @@ final class PluginModule {
         });
     }
 
+    /**
+     * Plant a board where somebody is standing, or take one down.
+     *
+     * <p>A blank board name means take it down, which is the shape the command hands over: one seam
+     * rather than two, because both of them are one write to one file and one redraw.
+     *
+     * <p>On the async lane, because it writes a file, and the redraw hops back to the global region
+     * because a hologram is an entity.
+     */
+    private void plantABoard(org.bukkit.entity.Player staff, String board, String name) {
+        BoardPosts file = boardPosts;
+        BoardSigns signs = boardSigns;
+        Scheduler lanes = this.lanes;
+        if (file == null || signs == null || lanes == null) {
+            return;
+        }
+        org.bukkit.Location where = staff.getLocation();
+        lanes.async(() -> {
+            boolean done = board.isBlank()
+                    ? file.uproot(name)
+                    : com.uxplima.plots.domain.board.BoardKind.parse(board)
+                            .map(kind -> file.plant(new BoardPosts.Post(
+                                    name,
+                                    kind,
+                                    where == null ? "" : where.getWorld().getName(),
+                                    where == null ? 0.0d : where.getX(),
+                                    where == null ? 0.0d : where.getY(),
+                                    where == null ? 0.0d : where.getZ(),
+                                    settings.current().boards().size(),
+                                    BOARD_LINE_HEIGHT,
+                                    "",
+                                    settings.current().boards().postFormat())))
+                            .orElse(false);
+            Objects.requireNonNull(messages, "the words are built first")
+                    .send(
+                            staff,
+                            done ? Keys.PLOT_BOARD_PLANTED : Keys.PLOT_BOARD_NOT_PLANTED,
+                            com.uxplima.uxmlib.text.Text.placeholder("name", name));
+            if (done) {
+                lanes.global(signs::redraw);
+            }
+        });
+    }
+
     /** Show the boards, once the windows exist. The same seam as the hall. */
     private void openBoards(org.bukkit.entity.Player player) {
         BoardMenu open = boardWindow;
@@ -1531,6 +1604,7 @@ final class PluginModule {
     /** Build the graph and register everything that the server must see. */
     void wire() {
         Scheduler scheduler = new PaperScheduler(plugin);
+        this.lanes = scheduler;
         reportLanguageProblems();
 
         FilePlayerLanguages chosen =
@@ -1699,6 +1773,23 @@ final class PluginModule {
                 () -> settings.current().signRadius());
         this.signs = wearing;
         this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
+        // The boards standing in the world, which is the second of the three places a board reaches and
+        // the only one a player meets without asking for it.
+        // The listener that routes a click on a board line. Installed once; the plugin manager takes it
+        // down with everything else this plugin registered when it disables.
+        HologramInteractions clicks = new HologramInteractions(plugin);
+        clicks.install();
+        BoardPosts planted = new BoardPosts(plugin.getDataFolder().toPath().resolve(BoardPosts.FILE), this::sayOnce);
+        this.boardPosts = planted;
+        BoardSigns standingBoards = new BoardSigns(
+                plugin.getServer(),
+                clicks,
+                planted,
+                Objects.requireNonNull(boards, "the boards are built with the commands"),
+                (who, plot) -> scheduler.async(() -> Objects.requireNonNull(travel, "travel is built with the commands")
+                        .goToPlot(who, plot)));
+        this.boardSigns = standingBoards;
+        this.boardSignTick = scheduler.globalTimer(BOARD_SIGN_TICK, BOARD_SIGN_TICK, handle -> standingBoards.redraw());
         // Everything a plot's personality does is sent to a player, so it follows people rather than
         // plots: the tick asks where everybody is and brings what they are being sent into line.
         PlotFeeling felt = new PlotFeeling(
@@ -2013,6 +2104,9 @@ final class PluginModule {
                     return guard.pluginName() + " is here, and " + guarded + " of " + worlds.count()
                             + " worlds hold its edits inside a plot";
                 }),
+                PluginHealth.boardPosts(
+                        () -> boardPosts == null ? 0 : boardPosts.count(),
+                        () -> boardSigns == null ? 0 : boardSigns.standing()),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;
@@ -2233,6 +2327,17 @@ final class PluginModule {
             signSweep.cancel();
             signSweep = null;
         }
+        if (boardSignTick != null) {
+            boardSignTick.cancel();
+            boardSignTick = null;
+        }
+        if (boardSigns != null) {
+            // Taken down before the plugin goes. A board left standing is a row of entities nothing owns,
+            // with a click nothing answers.
+            boardSigns.takeEverythingDown();
+            boardSigns = null;
+        }
+        boardPosts = null;
         if (signs != null) {
             // Taken down before the plugin goes. A hologram left standing is an entity nothing owns,
             // ticking in a chunk nobody is in, until somebody finds it a month later.
@@ -2420,7 +2525,8 @@ final class PluginModule {
                             this::payTheReporter,
                             words -> announce(Announcement.REPORT_DECIDED, words),
                             this::openWorldEditor,
-                            this::pinTheBuildTheyAreIn),
+                            this::pinTheBuildTheyAreIn,
+                            this::plantABoard),
                     resolvers,
                     scheduler);
         }
