@@ -20,6 +20,7 @@ import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
+import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
@@ -210,6 +211,7 @@ public final class PlotCommand {
             PlotSales sales,
             PlotRents rents,
             PlotMerges merges,
+            PlotTemplates templates,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -240,6 +242,7 @@ public final class PlotCommand {
             Objects.requireNonNull(sales, "sales");
             Objects.requireNonNull(rents, "rents");
             Objects.requireNonNull(merges, "merges");
+            Objects.requireNonNull(templates, "templates");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -545,6 +548,37 @@ public final class PlotCommand {
     @PlayerOnly
     public void merge(Sender sender, @Arg("side") String side) {
         onThePlotUnder(sender, (player, plot) -> wiring.merges().merge(player, plot, side));
+    }
+
+    /**
+     * Put a layout the operator keeps down on this plot, or keep this plot as one.
+     *
+     * <p>{@code /plot template} lists them. {@code /plot template <name>} puts one down, which writes over
+     * everything here: the plot is photographed first and the blocks go down only once the picture is
+     * written. {@code /plot template save <name>} keeps this plot as a layout, and that one is behind its
+     * own node because a template is a thing the server hands out.
+     */
+    @Subcommand("template")
+    @Permission("uxmplots.template")
+    @PlayerOnly
+    public void template(
+            Sender sender,
+            @Arg(value = "name", optional = true, def = "") String name,
+            @Arg(value = "as", optional = true, def = "") String as) {
+        Player asking = player(sender);
+        if (name.isBlank()) {
+            wiring.templates().list(asking);
+            return;
+        }
+        if ("save".equalsIgnoreCase(name.trim())) {
+            if (!asking.hasPermission("uxmplots.template.save")) {
+                messages.send(asking, Keys.COMMAND_NO_PERMISSION);
+                return;
+            }
+            onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().save(player, plot, world, as));
+            return;
+        }
+        onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().apply(player, plot, world, name));
     }
 
     /** Break the group up. The builds stay: a house across the seam gets a road through it. */

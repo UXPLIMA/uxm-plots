@@ -83,3 +83,30 @@ as formatted. A list of what is allowed, not a list of what is not.
 And under that, the thing that actually caught all three: **predict how many of a guard's tests will
 fail before you break it, and count the ones that did.** Every one of these guards passed its own suite
 cleanly. The only signal that anything was wrong was a number being smaller than expected.
+
+
+## Fourth: an index in one method against an index in another, again
+
+2026-09-22, proving `EveryOverwriteTakesAPictureTest`.
+
+The guard compares where a picture is taken against where blocks are written. It read both out of the
+whole file. In `PlotTemplates`, the picture is taken in `apply` and the blocks go down in `putDown`,
+which is declared below it, so the write's index was always the larger one whatever `apply` actually
+did. I broke the ordering and the test passed.
+
+Same cause as the shop's, found the same way: a number smaller than the prediction.
+
+The guard now names the method each pair lives in and cuts it out first. It also names the call that
+*starts* the write rather than the call that does it, because the two are in different methods by
+design.
+
+## A second lesson from the same guard
+
+The first version also failed a correct file. `PlotSnapshots.resetKeepingAPicture` has two paths, and
+one of them resets without a picture because the operator turned that setting off. A rule of "the write
+never comes before a picture" is simply not the rule; the rule is "there is a write that happens after
+a picture", and that the write is inside the callback rather than beside it, which is a separate test.
+
+**Read the code the guard is about before writing the assertion.** Two of the four holes in this file
+were found by breaking; this one was found by the guard failing on code that was right, which is the
+cheaper of the two ways.

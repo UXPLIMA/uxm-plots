@@ -103,6 +103,12 @@ permissions:
   uxmplots.contest.hall:
     description: Read the hall of fame
     default: true
+  uxmplots.template:
+    description: Put a layout the operator keeps down on a plot of yours
+    default: true
+  uxmplots.template.save:
+    description: Keep a plot as a layout the server hands out
+    default: op
   uxmplots.merge:
     description: Hold plots of yours as one
     default: true

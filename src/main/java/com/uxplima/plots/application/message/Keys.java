@@ -556,6 +556,23 @@ public enum Keys implements MessageKey {
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
+    // Templates: a layout an operator keeps and hands out. Applying one writes over everything on a
+    // plot, so the plot is photographed first and the blocks go down only once the picture is written.
+    PLOT_TEMPLATE_HEADER("plot.template.header", "<h:'Layouts you can put down'>"),
+    PLOT_TEMPLATE_LINE("plot.template.line", "<body>- <value><name>"),
+    PLOT_TEMPLATE_NONE("plot.template.none", "<dim>the operator keeps none"),
+    PLOT_TEMPLATE_SAVED("plot.template.saved", "<tag:'PLOTS'> <body>Kept as <value><name><body>."),
+    PLOT_TEMPLATE_APPLYING(
+            "plot.template.applying",
+            "<tag:'PLOTS'> <body>Photographing what is here, then putting <value><name><body> down."),
+    PLOT_TEMPLATE_APPLIED("plot.template.applied", "<tag:'PLOTS'> <body>Down. <value><changed><body> blocks changed."),
+    PLOT_TEMPLATE_NO_SUCH(
+            "plot.template.no-such", "<etag:'ERROR'> <body>There is no layout called <value><input><body>."),
+    PLOT_TEMPLATE_BAD_NAME(
+            "plot.template.bad-name",
+            "<etag:'ERROR'> <body>A name is letters, numbers, hyphens and underscores. Not" + " <value><input><body>."),
+    PLOT_TEMPLATE_FAILED("plot.template.failed", "<etag:'ERROR'> <body>That did not work. Nothing was changed."),
+
     // Holding plots as one. Everything about a merged plot is answered by its root, so a merged area
     // has one owner, one trust list, one set of flags and one of everything else.
     PLOT_MERGE_JOINED(

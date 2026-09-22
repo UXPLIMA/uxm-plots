@@ -35,6 +35,7 @@ import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotRelease;
 import com.uxplima.plots.adapter.inbound.PlotSigns;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
+import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.Shop;
@@ -88,6 +89,7 @@ import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
+import com.uxplima.plots.adapter.outbound.snapshot.TemplateFiles;
 import com.uxplima.plots.adapter.outbound.store.MergedPlots;
 import com.uxplima.plots.adapter.outbound.store.SqlArchiveRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
@@ -219,6 +221,9 @@ final class PluginModule {
      * staff delete and a take-back. An archive under that root would go with it, and nothing would say so.
      */
     private static final String ARCHIVE = "archive";
+
+    /** Where the layouts an operator keeps and hands out live. */
+    private static final String TEMPLATES = "templates";
 
     /**
      * How often a viewing plot whose time is up is put back.
@@ -743,6 +748,15 @@ final class PluginModule {
                                 worlds,
                                 messages,
                                 () -> settings.current().mergeFloor()),
+                        new PlotTemplates(
+                                new TemplateFiles(
+                                        plugin.getDataFolder().toPath().resolve(TEMPLATES)),
+                                snapshots,
+                                built,
+                                messages,
+                                scheduler,
+                                Clock.systemUTC(),
+                                plugin.getSLF4JLogger()),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -1481,6 +1495,8 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.templates(
+                        () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).count()),
                 PluginHealth.merges(() -> {
                     SqlMergeRepository joined = merges;
                     return joined == null ? 0 : joined.size();

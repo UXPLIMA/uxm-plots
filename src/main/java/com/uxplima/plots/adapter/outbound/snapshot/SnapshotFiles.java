@@ -18,7 +18,6 @@ import java.util.Optional;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
 import org.jspecify.annotations.NullMarked;
@@ -41,9 +40,6 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 public final class SnapshotFiles {
-
-    /** What is written first, so a file from a later release is refused rather than misread. */
-    private static final int FORMAT = 1;
 
     private static final String SUFFIX = ".snapshot";
 
@@ -74,7 +70,7 @@ public final class SnapshotFiles {
         Path file = into.resolve(name + SUFFIX);
         try (OutputStream out = new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(file)));
                 DataOutputStream data = new DataOutputStream(out)) {
-            writeTo(data, plot, snapshot, takenAt);
+            SnapshotFormat.write(data, plot, snapshot, takenAt);
         }
         dropOldest(plot, keep);
         return name;
@@ -112,7 +108,7 @@ public final class SnapshotFiles {
         }
         try (InputStream in = new GZIPInputStream(new BufferedInputStream(Files.newInputStream(file)));
                 DataInputStream data = new DataInputStream(in)) {
-            return Optional.of(readFrom(data));
+            return Optional.of(SnapshotFormat.read(data));
         }
     }
 
@@ -138,61 +134,6 @@ public final class SnapshotFiles {
         for (int index = keep; index < held.size(); index++) {
             Files.deleteIfExists(folderFor(plot).resolve(held.get(index).name() + SUFFIX));
         }
-    }
-
-    private static void writeTo(DataOutputStream data, PlotId plot, BlockSnapshot snapshot, Instant takenAt)
-            throws IOException {
-        data.writeInt(FORMAT);
-        data.writeUTF(plot.world());
-        data.writeInt(plot.x());
-        data.writeInt(plot.z());
-        data.writeLong(takenAt.toEpochMilli());
-        PlotBounds bounds = snapshot.bounds();
-        data.writeInt(bounds.minX());
-        data.writeInt(bounds.minZ());
-        data.writeInt(bounds.maxX());
-        data.writeInt(bounds.maxZ());
-        data.writeInt(snapshot.lowestY());
-        data.writeInt(snapshot.highestY());
-        data.writeInt(snapshot.palette().size());
-        for (String material : snapshot.palette()) {
-            data.writeUTF(material);
-        }
-        int[] materials = snapshot.runMaterials();
-        int[] lengths = snapshot.runLengths();
-        data.writeInt(materials.length);
-        for (int index = 0; index < materials.length; index++) {
-            data.writeInt(materials[index]);
-            data.writeInt(lengths[index]);
-        }
-    }
-
-    private static BlockSnapshot readFrom(DataInputStream data) throws IOException {
-        int format = data.readInt();
-        if (format != FORMAT) {
-            throw new IOException(
-                    "this snapshot was written in format " + format + " and this release reads " + FORMAT);
-        }
-        data.readUTF();
-        data.readInt();
-        data.readInt();
-        data.readLong();
-        PlotBounds bounds = new PlotBounds(data.readInt(), data.readInt(), data.readInt(), data.readInt());
-        int lowestY = data.readInt();
-        int highestY = data.readInt();
-        int paletteSize = data.readInt();
-        List<String> palette = new ArrayList<>(paletteSize);
-        for (int index = 0; index < paletteSize; index++) {
-            palette.add(data.readUTF());
-        }
-        int runs = data.readInt();
-        int[] materials = new int[runs];
-        int[] lengths = new int[runs];
-        for (int index = 0; index < runs; index++) {
-            materials[index] = data.readInt();
-            lengths[index] = data.readInt();
-        }
-        return new BlockSnapshot(bounds, lowestY, highestY, palette, materials, lengths);
     }
 
     private Path folderFor(PlotId plot) {

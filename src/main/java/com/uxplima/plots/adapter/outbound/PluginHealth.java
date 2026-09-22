@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many layouts the operator keeps.
+     *
+     * <p>Counted off the folder rather than off anything held, so an operator who drops a file in gets a
+     * number that includes it without a reload.
+     */
+    public static HealthCheck templates(IntSupplier kept) {
+        return check("templates", () -> HealthResult.ok(kept.getAsInt() + " layouts kept"));
+    }
+
+    /**
      * How many plots are part of a merge.
      *
      * <p>Counted as plots rather than as groups, because that is the number that matters: it is how much
