@@ -32,6 +32,17 @@ import org.slf4j.helpers.NOPLogger;
  * <p><b>The finished line counts every batch.</b> It counted the last one and reported it as the total, so
  * a reset of half a million blocks told the player it had changed four thousand. Nobody would ever report
  * that as a bug: the number is plausible and the plot is correct.
+ *
+ * <p>Requirement twenty three is the sentence all of this comes from: every block operation runs in chunk
+ * sized batches, on the region scheduler for the chunk it touches, paused when the server is under load,
+ * with the player told at both ends and a second request queued rather than raced.
+ *
+ * <p><b>The region a batch is handed to is the one clause of it that nothing could see.</b> The cursor
+ * walks the plot and the work has to follow it, because a batch handed to one region while writing blocks
+ * in another is writing memory a different thread owns. On Folia that is a crash or a corrupt chunk; on
+ * Paper every region is the same thread, so a plugin that asked for one region for the whole plot would
+ * pass every test there is and every server anybody develops on. So the region asked for is written down
+ * and checked here.
  */
 final class PlotWorkQueueTest {
 
@@ -39,6 +50,18 @@ final class PlotWorkQueueTest {
 
     /** A plot of eight by eight, so one height is sixty four blocks and a batch of ten is seven batches. */
     private static final PlotBounds BOUNDS = Worlds.small("creative").grid().bounds(PLOT.coordinates());
+
+    /**
+     * A plot that is not at the origin, for the cases about where work is sent.
+     *
+     * <p>Plot nought starts at block nought, so a break that handed out a counter as a coordinate matched
+     * the near corner by accident and the first version of those cases passed it. A plot two along and
+     * three up has a corner no counter reaches.
+     */
+    private static final PlotId AWAY = PlotId.of("creative", 2, 3);
+
+    private static final PlotBounds AWAY_BOUNDS =
+            Worlds.small("creative").grid().bounds(AWAY.coordinates());
 
     private final DirectScheduler scheduler = new DirectScheduler();
     private final List<PlotId> held = new ArrayList<>();
@@ -69,6 +92,9 @@ final class PlotWorkQueueTest {
 
         private int visited;
 
+        /** Every block it was handed, in the order it was handed them. */
+        private final List<String> blocks = new ArrayList<>();
+
         @Override
         public int lowestY() {
             return 0;
@@ -82,13 +108,18 @@ final class PlotWorkQueueTest {
         @Override
         public boolean visit(World world, int blockX, int y, int blockZ) {
             visited++;
+            blocks.add(blockX + ":" + y + ":" + blockZ);
             return true;
         }
     }
 
     private TouchEverything submit() {
+        return submitAt(PLOT, BOUNDS);
+    }
+
+    private TouchEverything submitAt(PlotId plot, PlotBounds bounds) {
         TouchEverything task = new TouchEverything();
-        queue.submit(PLOT, world, BOUNDS, task, finished::add);
+        queue.submit(plot, world, bounds, task, finished::add);
         return task;
     }
 
@@ -186,6 +217,48 @@ final class PlotWorkQueueTest {
                         + " redstone pause is said again when the machine is rebuilt")
                 .containsExactly(PLOT, PLOT);
         assertThat(finished).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("each batch is handed to the region that owns the block it is about to write")
+    void eachbatchGoesToItsOwnRegion() {
+        batch = 1;
+        TouchEverything task = submitAt(AWAY, AWAY_BOUNDS);
+
+        assertThat(task.visited).isEqualTo(64);
+
+        // Not a count and not a shape. Every place a region was asked for, against every block that was
+        // then written, in order. A first version of this asked whether the first region was the plot's
+        // near corner and whether the places were all different, and a break that handed out the number
+        // of blocks done so far as an x passed both: the plot under test starts at nought, so the corner
+        // matched by accident and counting up gave sixty four different answers.
+        assertThat(placesAsked())
+                .describedAs("one region for a whole plot passes on Paper, where every region is the same"
+                        + " thread, and writes another thread's memory on Folia")
+                .containsExactlyElementsOf(task.blocks);
+    }
+
+    @Test
+    @DisplayName("a held batch waits on the region of the block it was holding, not somewhere else")
+    void aheldBatchWaitsWhereItStood() {
+        batch = 1;
+        room = () -> false;
+        submitAt(AWAY, AWAY_BOUNDS);
+
+        // Nothing was written, so there is no list of blocks to compare against. The block it stopped at
+        // is the first one in the plot, and that is what it has to be waiting on.
+        assertThat(placesAsked())
+                .describedAs("a job that came back on a different region would come back on a thread that"
+                        + " does not own the block it stopped at")
+                .isNotEmpty()
+                .allMatch(place -> place.equals(AWAY_BOUNDS.minX() + ":" + 0 + ":" + AWAY_BOUNDS.minZ()));
+    }
+
+    /** Every place a region was asked for, written the way a visited block is written. */
+    private List<String> placesAsked() {
+        return scheduler.regions.stream()
+                .map(at -> at.getBlockX() + ":" + at.getBlockY() + ":" + at.getBlockZ())
+                .toList();
     }
 
     @Test

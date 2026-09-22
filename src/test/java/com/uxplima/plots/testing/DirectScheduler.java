@@ -38,6 +38,15 @@ public final class DirectScheduler implements Scheduler {
     /** Delayed tasks that have not been let go yet, oldest first. */
     public final List<Runnable> delayed = new ArrayList<>();
 
+    /**
+     * Every block a region was asked for, in the order it was asked for.
+     *
+     * <p>Kept because which region a piece of work is handed to is the whole of whether it is safe under
+     * Folia, and a test that only checks the work happened would pass on a plugin that did all of it on
+     * one region. A real server would throw; this one would not.
+     */
+    public final List<Location> regions = new ArrayList<>();
+
     /** Let every delayed task that is waiting run, once each. */
     public void letDelayedWorkGo() {
         List<Runnable> waiting = List.copyOf(delayed);
@@ -80,11 +89,13 @@ public final class DirectScheduler implements Scheduler {
 
     @Override
     public TaskHandle region(Location location, Runnable task) {
+        regions.add(location);
         return run(task);
     }
 
     @Override
     public TaskHandle regionLater(Location location, Duration delay, Runnable task) {
+        regions.add(location);
         return runOrHold(task);
     }
 

@@ -108,6 +108,29 @@ final class NoBlockWorkOutrunsTheServerTest {
     }
 
     @Test
+    @DisplayName("one job at a time on one plot, asked before the next is taken off the queue")
+    void onejobAtATimePerPlot() throws IOException {
+        String body = bodyOf(codeOf(QUEUE), "void startNextIfIdle(").replaceAll("\\s+", "");
+
+        // Requirement twenty three asks for a second request to queue rather than race. The behaviour is
+        // tested in PlotWorkQueueTest and the test that names it cannot actually see this: a scheduler
+        // double that runs everything on the calling thread finishes each job before the next line, so a
+        // queue with no idle check passes it. Two jobs interleaving their batches over one plot is a
+        // thing only a real server can do, and what it leaves behind is a plot that is half one operation
+        // and half the other.
+        assertThat(body.indexOf("if(running.containsKey(plot)){return;}"))
+                .describedAs("the question has to be asked before the queue is polled, or a second job is"
+                        + " taken off the queue and then lost, and the plot it was about keeps whatever"
+                        + " the first one left")
+                .isNotNegative()
+                .isLessThan(body.indexOf("queue.pollFirst()"));
+        assertThat(body)
+                .describedAs("and the job that is starting has to be written down as running, or the"
+                        + " question above answers no for every job that follows it")
+                .contains("running.put(plot,next);");
+    }
+
+    @Test
     @DisplayName("an operator cannot set a floor under which nothing works anyway")
     void thefloorHasALowest() throws IOException {
         String body = bodyOf(codeOf(SETTINGS), "public Work {").replaceAll("\\s+", "");
