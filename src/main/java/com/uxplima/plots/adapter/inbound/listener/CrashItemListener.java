@@ -124,12 +124,13 @@ public final class CrashItemListener implements Listener {
         if (broken.isEmpty()) {
             return false;
         }
+        org.bukkit.Material was = stack.getType();
         stack.setAmount(0);
         logger.warn(
                 "event=crash_item_taken player={} rule={} item={}",
                 holder.getName(),
                 broken.get().id(),
-                stack.getType());
+                was);
         if (!effects.run(
                 holder, refusal.get(), java.util.Map.of("rule", broken.get().id()))) {
             messages.send(
