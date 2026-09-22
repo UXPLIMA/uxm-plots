@@ -180,7 +180,7 @@ public final class StaffBench {
     private void hand(Player staff, PlotId plot, String named) {
         Optional<UUID> owner = directory.idOf(named);
         if (owner.isEmpty()) {
-            messages.send(staff, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("input", named));
+            messages.send(staff, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", named));
             return;
         }
         Optional<Plot> held = plots.find(plot);
