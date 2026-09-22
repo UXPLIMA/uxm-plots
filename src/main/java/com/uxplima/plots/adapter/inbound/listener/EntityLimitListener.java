@@ -66,6 +66,22 @@ public final class EntityLimitListener implements Listener {
         tell(event.getPlayer());
     }
 
+    /**
+     * A minecart or a boat, however it arrived.
+     *
+     * <p>A player putting one down is the event above, and a dispenser putting one down is not: it is not a
+     * player and a minecart is not a creature, so neither door counted it. The four hundred minecarts this
+     * class exists for are laid by a dispenser on a clock, and they went through unseen. Nobody is told,
+     * because nobody placed it.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVehicle(org.bukkit.event.vehicle.VehicleCreateEvent event) {
+        Entity vehicle = event.getVehicle();
+        if (isFull(vehicle.getLocation(), vehicle.getType())) {
+            event.setCancelled(true);
+        }
+    }
+
     /** A painting or an item frame, which arrives as its own event. */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onHangingPlace(HangingPlaceEvent event) {
