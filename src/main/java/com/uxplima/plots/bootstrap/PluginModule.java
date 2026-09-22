@@ -883,7 +883,8 @@ final class PluginModule {
         PlotHonours honoured = new PlotHonours(
                 () -> Objects.requireNonNull(archive, "the archive is built with the stores")
                         .all(),
-                () -> settings.current().boards().honourPoints());
+                () -> settings.current().boards().honourPoints(),
+                plot -> repository.find(plot).map(com.uxplima.plots.domain.Plot::owner));
         this.honours = honoured;
         // The one cache in this plugin, and the only thing that changes what it says is its own timer. A
         // board is read several times a second per player by a scoreboard, so it cannot be sorted there.

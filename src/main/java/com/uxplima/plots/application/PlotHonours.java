@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.uxplima.plots.domain.PlotId;
@@ -24,6 +27,17 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>A place the operator has not priced is not an honour. Entering is not an honour either, and a plot
  * that has entered forty contests and placed in none has won nothing.
+ *
+ * <p><b>And an honour is worn by the winner's plot, which stops being the winner's plot.</b> Requirement
+ * fifty eight says the winner's plot carries it for ever, and the archive is keyed by plot: a square on a
+ * grid, which the next player to claim it gets the same id of. Somebody who won a contest, gave the plot
+ * back and let a stranger claim it was handing over a medal with it. The stranger's hologram said the
+ * build had won, their info said the build had won, and the build was gone.
+ *
+ * <p>So a build is worn while one of the people who made it still holds the ground. The archive is not
+ * touched: the hall of fame still lists the build under its real builders for ever, which is the half of
+ * requirement fifty eight that "for ever" is about. This is the other half, and a plot is the winner's
+ * plot only while it is theirs.
  */
 @NullMarked
 public final class PlotHonours {
@@ -50,12 +64,25 @@ public final class PlotHonours {
     private final Supplier<List<ArchivedBuild>> archive;
     private final Supplier<List<Integer>> pointsPerPlace;
 
+    /**
+     * Who holds a plot now, or nobody.
+     *
+     * <p>A function rather than the store, because this class is one walk and a map and has no business
+     * knowing what a repository is. It is read once per archived build on the timer, off a store that is
+     * already in memory, which is the same cost as the walk it is inside.
+     */
+    private final Function<PlotId, Optional<UUID>> heldBy;
+
     /** The last walk. Replaced whole, so a reader never sees half of one. */
     private volatile Map<PlotId, Honour> won = Map.of();
 
-    public PlotHonours(Supplier<List<ArchivedBuild>> archive, Supplier<List<Integer>> pointsPerPlace) {
+    public PlotHonours(
+            Supplier<List<ArchivedBuild>> archive,
+            Supplier<List<Integer>> pointsPerPlace,
+            Function<PlotId, Optional<UUID>> heldBy) {
         this.archive = Objects.requireNonNull(archive, "archive");
         this.pointsPerPlace = Objects.requireNonNull(pointsPerPlace, "pointsPerPlace");
+        this.heldBy = Objects.requireNonNull(heldBy, "heldBy");
     }
 
     /**
@@ -80,11 +107,26 @@ public final class PlotHonours {
                 // board of who enters most.
                 continue;
             }
+            if (!stillTheirs(build)) {
+                // The square changed hands. A plot given back and claimed by somebody else is the same id
+                // and a different holding, and the build that won is not there any more.
+                continue;
+            }
             Honour before = found.getOrDefault(build.plot(), Honour.NONE);
             int best = before.best() == 0 ? build.place() : Math.min(before.best(), build.place());
             found.put(build.plot(), new Honour(before.places() + 1, best, before.points() + worth));
         }
         won = Map.copyOf(found);
+    }
+
+    /**
+     * Whether the ground this build won on is still held by one of the people who made it.
+     *
+     * <p>Unclaimed is not theirs: a plot nobody owns wears nothing, and a hologram over bare ground
+     * saying a contest was won there is the clearest version of this being wrong.
+     */
+    private boolean stillTheirs(ArchivedBuild build) {
+        return heldBy.apply(build.plot()).filter(build.builders()::contains).isPresent();
     }
 
     /** How many plots have won anything, which the doctor reports. */

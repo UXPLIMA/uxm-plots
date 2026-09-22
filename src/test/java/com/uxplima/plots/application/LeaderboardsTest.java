@@ -43,7 +43,7 @@ final class LeaderboardsTest {
 
     /** No contest has ever closed, which is what every board but the honours one is tested against. */
     private static com.uxplima.plots.application.PlotHonours noHonours() {
-        return new com.uxplima.plots.application.PlotHonours(List::of, List::of);
+        return new com.uxplima.plots.application.PlotHonours(List::of, List::of, plot -> java.util.Optional.empty());
     }
 
     @org.junit.jupiter.api.Nested
@@ -89,10 +89,21 @@ final class LeaderboardsTest {
         /** The honours, walked the way production walks them, so the test drives the same class. */
         private com.uxplima.plots.application.PlotHonours honoursOf(
                 List<com.uxplima.plots.domain.contest.ArchivedBuild> archive) {
-            com.uxplima.plots.application.PlotHonours honours =
-                    new com.uxplima.plots.application.PlotHonours(() -> archive, () -> rules.honourPoints());
+            com.uxplima.plots.application.PlotHonours honours = new com.uxplima.plots.application.PlotHonours(
+                    () -> archive, () -> rules.honourPoints(), plot -> java.util.Optional.of(builderOf(plot.x())));
             honours.rebuild();
             return honours;
+        }
+
+        /**
+         * One builder per plot, and they still hold it.
+         *
+         * <p>An honour is worn only while one of the people who made it holds the ground, so a plot whose
+         * two wins were by two different strangers would wear neither. Here the plot is the same
+         * builder's every time, which is what a board of what plots have won is about.
+         */
+        private java.util.UUID builderOf(int x) {
+            return java.util.UUID.nameUUIDFromBytes(("builder-" + x).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
 
         private com.uxplima.plots.domain.contest.ArchivedBuild won(String contest, int place, int x) {
@@ -101,7 +112,7 @@ final class LeaderboardsTest {
                     contest,
                     place,
                     com.uxplima.plots.domain.PlotId.of("creative", x, 0),
-                    java.util.Set.of(java.util.UUID.randomUUID()),
+                    java.util.Set.of(builderOf(x)),
                     null,
                     1.0d,
                     java.time.Instant.EPOCH,
