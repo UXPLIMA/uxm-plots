@@ -634,6 +634,7 @@ public final class PluginSettings {
         return new Dormancy(
                 Duration.ofDays(config.getLong("expiry.warn-after-days", 30L)),
                 Duration.ofDays(config.getLong("expiry.expire-after-days", 90L)),
+                Duration.ofHours(Math.max(1L, config.getLong("expiry.tell-every-hours", 24L))),
                 config.getBoolean("expiry.release-automatically", false));
     }
 

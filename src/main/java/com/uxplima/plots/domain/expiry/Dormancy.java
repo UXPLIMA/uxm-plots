@@ -21,7 +21,7 @@ import java.util.Optional;
  * @param expireAfter how long away before the plot is marked
  * @param releaseAutomatically whether a marked plot is taken back rather than shown to a member of staff
  */
-public record Dormancy(Duration warnAfter, Duration expireAfter, boolean releaseAutomatically) {
+public record Dormancy(Duration warnAfter, Duration expireAfter, Duration tellEvery, boolean releaseAutomatically) {
 
     /** Where a plot's owner has got to. */
     public enum State {
@@ -36,11 +36,15 @@ public record Dormancy(Duration warnAfter, Duration expireAfter, boolean release
         EXPIRED
     }
 
-    /** What ships: warned after a month, marked after three, and nothing taken automatically. */
-    public static final Dormancy DEFAULT = new Dormancy(Duration.ofDays(30), Duration.ofDays(90), false);
+    /**
+     * What ships: warned after a month, marked after three, told about once a day, and nothing taken.
+     */
+    public static final Dormancy DEFAULT =
+            new Dormancy(Duration.ofDays(30), Duration.ofDays(90), Duration.ofHours(24), false);
 
     public Dormancy {
         Objects.requireNonNull(warnAfter, "warnAfter");
+        Objects.requireNonNull(tellEvery, "tellEvery");
         Objects.requireNonNull(expireAfter, "expireAfter");
         if (warnAfter.isNegative() || expireAfter.isNegative()) {
             throw new IllegalArgumentException("a length of absence cannot be negative");

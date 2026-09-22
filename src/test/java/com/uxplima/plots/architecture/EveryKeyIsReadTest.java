@@ -88,8 +88,20 @@ final class EveryKeyIsReadTest {
                 .isEmpty();
     }
 
-    /** One key being declared: the constant, then the path it carries. */
-    private static final Pattern DECLARATION = Pattern.compile("^\\s*[A-Z][A-Z0-9_]*\\(\\s*\"");
+    /**
+     * One key being declared: the constant, the bracket, and the path either on that line or the next.
+     *
+     * <p><b>The path had to be on the same line once, and a long default wraps.</b> The formatter puts
+     * {@code KEY(} on its own line and the string underneath it, so those lines were not recognised as
+     * declarations and were not taken out of the enum before it was searched. The enum then named its own
+     * constant, which counts as a use: <b>every key long enough to wrap was exempt from this test</b>, and
+     * the only reason anybody found out is that a break in another slice removed the one caller of one and
+     * this test went green.
+     *
+     * <p>Teaching it the wrapped shape found five keys nothing sent. Two of them were a requirement that
+     * had never been built.
+     */
+    private static final Pattern DECLARATION = Pattern.compile("^\\s*[A-Z][A-Z0-9_]*\\(\\s*(\"|$)");
 
     /** A path built out of a prefix and an end, as {@code "lobby." + id + ".name"} is. */
     private static final Pattern BUILT =

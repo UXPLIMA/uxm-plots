@@ -71,7 +71,12 @@ public final class PlotChatListener implements Listener {
         }
         if (!flags.isOn(plot.get(), PlotFlag.CHAT)) {
             // The owner has closed the channel. The line goes to the server as usual rather than nowhere,
-            // because a message that vanished would read as the server having eaten it.
+            // because a message that vanished would read as the server having eaten it. Said once and not
+            // once a line: somebody who has been told knows, and a warning per message is the plugin
+            // shouting over the conversation it just refused to carry.
+            if (chat.tellOnceThatItIsClosed(speaker.getUniqueId())) {
+                messages.send(speaker, Keys.PLOT_CHAT_CLOSED);
+            }
             return;
         }
         event.setCancelled(true);

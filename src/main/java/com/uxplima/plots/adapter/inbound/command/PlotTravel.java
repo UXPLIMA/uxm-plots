@@ -152,9 +152,15 @@ public final class PlotTravel {
             return;
         }
         if (held.isPresent() && !held.get().admits(player.getUniqueId()) && !player.hasPermission(PlotAccess.BYPASS)) {
+            // Two refusals rather than one with the policy's name dropped into it. A closed plot is closed
+            // to everybody; a trusted one is open to the people who build there, and somebody who was told
+            // it "is not open to visitors" has been told the wrong thing about a plot they may well be on
+            // the list for.
             messages.send(
                     player,
-                    Keys.PLOT_VISIT_REFUSED,
+                    held.get().listing().policy() == com.uxplima.plots.domain.VisitPolicy.TRUSTED
+                            ? Keys.PLOT_VISIT_TRUSTED_ONLY
+                            : Keys.PLOT_VISIT_REFUSED,
                     Text.placeholder("policy", held.get().listing().policy().id()));
             return;
         }

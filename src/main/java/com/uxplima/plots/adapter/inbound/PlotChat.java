@@ -33,6 +33,9 @@ public final class PlotChat {
     /** Who has their chat pointed at the plot under them. */
     private final Set<UUID> talking = ConcurrentHashMap.newKeySet();
 
+    /** Who has already been told that the channel they are typing into is shut. Cleared when they go. */
+    private final Set<UUID> toldItIsClosed = ConcurrentHashMap.newKeySet();
+
     /** Point somebody's chat at the plot they are standing in, or back at the server. */
     public boolean toggle(UUID player) {
         Objects.requireNonNull(player, "player");
@@ -49,8 +52,23 @@ public final class PlotChat {
         return talking.contains(player);
     }
 
+    /**
+     * Whether this player still has to be told that the channel they are typing into is closed.
+     *
+     * <p>Once, and then not again until they leave. A player in plot chat on a plot whose owner has shut
+     * the channel is talking to the whole server without knowing it, which is worth one line; a line per
+     * message would be this plugin shouting over the conversation it has just refused to carry.
+     *
+     * @return whether to say it, which is true the first time and false after
+     */
+    public boolean tellOnceThatItIsClosed(UUID player) {
+        Objects.requireNonNull(player, "player");
+        return toldItIsClosed.add(player);
+    }
+
     /** Stop pointing somebody's chat at a plot, which a quit does. */
     public void forget(UUID player) {
+        toldItIsClosed.remove(player);
         Objects.requireNonNull(player, "player");
         talking.remove(player);
     }

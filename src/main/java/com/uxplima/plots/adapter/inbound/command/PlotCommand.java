@@ -143,6 +143,7 @@ public final class PlotCommand {
             BrowsePlots browse,
             PriceOfNextPlot price,
             PlotLevels levels,
+            java.util.function.ToIntFunction<java.util.UUID> earnedPlots,
             Reports reports,
             Leaderboards boards,
             Guestbook guestbook,
@@ -168,6 +169,7 @@ public final class PlotCommand {
             Objects.requireNonNull(browse, "browse");
             Objects.requireNonNull(price, "price");
             Objects.requireNonNull(levels, "levels");
+            Objects.requireNonNull(earnedPlots, "earnedPlots");
             Objects.requireNonNull(reports, "reports");
             Objects.requireNonNull(boards, "boards");
             Objects.requireNonNull(guestbook, "guestbook");
@@ -1380,6 +1382,13 @@ public final class PlotCommand {
                     Keys.PLOT_LEVEL_AT,
                     Text.placeholder("level", String.valueOf(level.level())),
                     Text.placeholder("points", String.valueOf(level.points())));
+            // What the ladder has actually given them, which is the half of a level that is not a number.
+            // Counted off their best build, so somebody reading this on a low plot still sees what they
+            // earned: the unlock is theirs and not the plot's.
+            int earned = verbs.earnedPlots().applyAsInt(player.getUniqueId());
+            if (earned > 0) {
+                messages.send(player, Keys.PLOT_LEVEL_EARNED, Text.placeholder("plots", String.valueOf(earned)));
+            }
             if (level.isHighest()) {
                 messages.send(player, Keys.PLOT_LEVEL_HIGHEST);
                 return;

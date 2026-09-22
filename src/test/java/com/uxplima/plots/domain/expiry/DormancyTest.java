@@ -21,7 +21,7 @@ final class DormancyTest {
 
     private static final Instant NOW = Instant.parse("2026-10-05T18:00:00Z");
 
-    private final Dormancy rules = new Dormancy(Duration.ofDays(30), Duration.ofDays(90), false);
+    private final Dormancy rules = new Dormancy(Duration.ofDays(30), Duration.ofDays(90), Duration.ofHours(24), false);
 
     @Nested
     @DisplayName("where an owner has got to")
@@ -52,7 +52,7 @@ final class DormancyTest {
         @Test
         @DisplayName("is active for everybody when the operator turned the whole thing off")
         void obeysAZeroLength() {
-            Dormancy off = new Dormancy(Duration.ofDays(30), Duration.ZERO, false);
+            Dormancy off = new Dormancy(Duration.ofDays(30), Duration.ZERO, Duration.ofHours(24), false);
 
             assertThat(off.isOn()).isFalse();
             assertThat(off.stateAt(NOW.minus(Duration.ofDays(400)), NOW)).isEqualTo(Dormancy.State.ACTIVE);
@@ -61,7 +61,7 @@ final class DormancyTest {
         @Test
         @DisplayName("marks without warning when the operator asked for no warning")
         void obeysAZeroWarning() {
-            Dormancy blunt = new Dormancy(Duration.ZERO, Duration.ofDays(90), false);
+            Dormancy blunt = new Dormancy(Duration.ZERO, Duration.ofDays(90), Duration.ofHours(24), false);
 
             assertThat(blunt.stateAt(NOW.minus(Duration.ofDays(60)), NOW)).isEqualTo(Dormancy.State.ACTIVE);
             assertThat(blunt.stateAt(NOW.minus(Duration.ofDays(90)), NOW)).isEqualTo(Dormancy.State.EXPIRED);
@@ -99,7 +99,8 @@ final class DormancyTest {
         @Test
         @DisplayName("refuses a plot marked before its owner has been warned")
         void refusesAWarningAfterTheMark() {
-            assertThatThrownBy(() -> new Dormancy(Duration.ofDays(90), Duration.ofDays(30), false))
+            assertThatThrownBy(
+                            () -> new Dormancy(Duration.ofDays(90), Duration.ofDays(30), Duration.ofHours(24), false))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("before its owner has been warned");
         }
@@ -107,7 +108,8 @@ final class DormancyTest {
         @Test
         @DisplayName("refuses a length of absence that runs backwards")
         void refusesANegativeLength() {
-            assertThatThrownBy(() -> new Dormancy(Duration.ofDays(-1), Duration.ofDays(30), false))
+            assertThatThrownBy(
+                            () -> new Dormancy(Duration.ofDays(-1), Duration.ofDays(30), Duration.ofHours(24), false))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

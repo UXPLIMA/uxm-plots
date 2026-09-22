@@ -28,6 +28,7 @@ import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.CrossServerVisits;
 import com.uxplima.plots.adapter.inbound.EditBoundaries;
+import com.uxplima.plots.adapter.inbound.ExpiryNotices;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.GameModes;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
@@ -384,6 +385,9 @@ final class PluginModule {
 
     /** The timer that photographs plots somebody has built on. */
     private @Nullable TaskHandle snapshotSweep;
+
+    /** The timer that tells somebody their plots are running out of time. */
+    private @Nullable TaskHandle expiryTell;
 
     /** What the block listener writes into and the sweep above drains. */
     private @Nullable ChangedPlots changedPlots;
@@ -944,6 +948,12 @@ final class PluginModule {
                         holding(new BrowsePlots(Objects.requireNonNull(cards, "cards"))),
                         pricing,
                         Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
+                        // What the ladder has actually given them, worked out the same way the plot limit
+                        // works it out, so the line a player reads and the number they are held to agree.
+                        player -> earnedPlotsBy(
+                                player,
+                                repository,
+                                Objects.requireNonNull(levelling, "the level ladder is built with the stores")),
                         holding(new Reports(
                                 repository,
                                 Objects.requireNonNull(reportsHeld, "reports"),
@@ -2118,6 +2128,14 @@ final class PluginModule {
                 },
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
+        // Requirement seventy seven. Everything it needs was written and nothing called it: the rules, the
+        // three states, the query and both lines, and a player came back after three months to plots on
+        // the staff's list having never been told anything.
+        ExpiryNotices warning = new ExpiryNotices(
+                away, plugin.getServer(), messages, () -> settings.current().expiry(), scheduler, Clock.systemUTC());
+        plugin.getServer().getPluginManager().registerEvents(warning, plugin);
+        Duration warningEvery = settings.current().expiry().tellEvery();
+        this.expiryTell = scheduler.asyncTimer(warningEvery, warningEvery, handle -> warning.sweep());
         PlotRelease releasing = new PlotRelease(
                 away,
                 new AbandonPlot(
@@ -2571,6 +2589,10 @@ final class PluginModule {
         if (sessionSweep != null) {
             sessionSweep.cancel();
             sessionSweep = null;
+        }
+        if (expiryTell != null) {
+            expiryTell.cancel();
+            expiryTell = null;
         }
         if (snapshotSweep != null) {
             snapshotSweep.cancel();
