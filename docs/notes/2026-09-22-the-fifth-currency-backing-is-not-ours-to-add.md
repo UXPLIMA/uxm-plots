@@ -46,3 +46,17 @@ Requirement 66 is not claimed. The rest of it holds and is tested: the file is i
 uxmAuction uses, every price in every shipped file names a currency the file declares, and
 `EveryShippedPriceWorksBareTest` holds that every one of them works on a server with
 nothing installed.
+
+## Resolved
+
+The mechanism arrived in uxmLib as `TreasuryWallet` (in 0.111.0), which is where this note said it
+belonged, and uxmPlots builds on it: a currency whose type is `treasury` is a `TreasuryCurrency`,
+naming the Treasury currency it spends and how long a call may wait. Requirement 66 is claimed by
+`TreasuryCurrencyTest`.
+
+It needed one change the four other backings did not. `Payments` chose a lane from
+`paysOffline()`, which answered two questions at once: can an absent player be reached, and does
+the money live inside the player. Treasury is the one backing where they part. Its API takes a
+player, so an absent one cannot be reached, and it waits on its economy for every answer, so it
+must never move on a region's thread. `Currency.livesInThePlayer()` asks the second question on
+its own, answers as before for every other backing, and `PaymentsLaneTest` holds all three shapes.

@@ -21,6 +21,7 @@ import org.bukkit.Server;
 import com.uxplima.plots.application.port.Currencies;
 import com.uxplima.plots.application.port.Currency;
 import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.uxmlib.condition.wallet.TreasuryWallet;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
@@ -51,6 +52,15 @@ public final class CurrencyFiles implements Currencies {
     private static final String ITEM = "item";
     private static final String EXPERIENCE = "experience";
     private static final String PLACEHOLDER = "placeholder";
+    private static final String TREASURY = "treasury";
+
+    /**
+     * How long one Treasury call may take when the file says nothing, in milliseconds.
+     *
+     * <p>Two seconds is long enough for an economy on a database across a network and short enough that a
+     * stalled one costs a purchase rather than a player waiting. The file may give a slow economy longer.
+     */
+    private static final long TREASURY_WAIT = 2_000L;
 
     /** What an entry with no order written on it is sorted at: after everything that named one. */
     private static final int LAST = Integer.MAX_VALUE;
@@ -170,6 +180,7 @@ public final class CurrencyFiles implements Currencies {
             case ITEM -> item(id, written);
             case EXPERIENCE -> new ExperienceCurrency(id, server);
             case PLACEHOLDER -> placeholder(id, written);
+            case TREASURY -> treasury(id, written);
             default -> notReady(id, "its type is '" + type + "', which this release does not know");
         };
     }
@@ -202,6 +213,18 @@ public final class CurrencyFiles implements Currencies {
             return notReady(id, "it needs all three of balance, give and take written");
         }
         return built;
+    }
+
+    private Currency treasury(CurrencyId id, ConfigurationNode written) {
+        if (server.getPluginManager().getPlugin(TreasuryWallet.PLUGIN) == null) {
+            return notReady(id, "no Treasury economy is installed");
+        }
+        long waitFor = Math.max(1L, written.node("wait-millis").getLong(TREASURY_WAIT));
+        return new TreasuryCurrency(
+                id,
+                TreasuryWallet.ofServer(java.time.Duration.ofMillis(waitFor), System.getLogger("uxmPlots")),
+                server,
+                written.node("treasury-currency").getString("").trim());
     }
 
     private Currency notReady(CurrencyId id, String why) {

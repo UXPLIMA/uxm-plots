@@ -47,6 +47,13 @@ dependencies:
       load: BEFORE
       required: false
 
+    # The other economy API a currency may be backed by, requirement 66's fifth. A currency whose
+    # type is treasury asks for it while this plugin starts, and a Treasury that loads later is one
+    # it never finds: the currency reads as not ready for the life of the server.
+    Treasury:
+      load: BEFORE
+      required: false
+
     # Bedrock is the floor rather than a feature. Floodgate is what turns a window into a native
     # form, and Geyser alone is enough to know a player is on Bedrock even though it cannot draw
     # one. Both have to load first or every window falls through to a chest with nothing saying

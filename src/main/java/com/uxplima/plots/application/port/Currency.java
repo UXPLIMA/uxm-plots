@@ -34,6 +34,19 @@ public interface Currency {
     boolean paysOffline();
 
     /**
+     * Whether this money lives inside the player, so it moves only on the thread of the region ticking them.
+     *
+     * <p>For every currency but one this is the other side of {@link #paysOffline()}: an item and experience
+     * live in the player and cannot reach one who is away, and a balance in a database can and may block. A
+     * Treasury balance is the one that is both: it cannot be reached for an absent player, because its API
+     * takes a player, and it waits on its economy for every answer, so it must never move on a region's
+     * thread. That one says so; everything else answers the way it always did.
+     */
+    default boolean livesInThePlayer() {
+        return !paysOffline();
+    }
+
+    /**
      * Whether this currency counts in whole numbers only.
      *
      * <p>Experience and items do. Half a diamond cannot be paid, and a plugin that accepted the price would

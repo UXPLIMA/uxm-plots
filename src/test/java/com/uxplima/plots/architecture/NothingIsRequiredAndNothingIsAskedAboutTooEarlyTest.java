@@ -68,6 +68,8 @@ final class NothingIsRequiredAndNothingIsAskedAboutTooEarlyTest {
         // The content hooks decide about several plugins, and this plugin calls only the skill source, which
         // decides about the skill plugin. TheSkillSourceIsThisPluginsOwnTest asks the library for that list.
         seams.put("com.uxplima.uxmlib.content", List.of("mcMMO"));
+        // The Treasury wallet, which a currency of type treasury is built on. Asked at start, like Vault.
+        seams.put("com.uxplima.uxmlib.condition.wallet", List.of("Treasury"));
         return Map.copyOf(seams);
     }
 
@@ -144,7 +146,8 @@ final class NothingIsRequiredAndNothingIsAskedAboutTooEarlyTest {
             // server what else is installed.
             if ((seam.startsWith("com.uxplima.uxmlib.hook")
                             || seam.startsWith("com.uxplima.uxmlib.bedrock")
-                            || seam.startsWith("com.uxplima.uxmlib.content"))
+                            || seam.startsWith("com.uxplima.uxmlib.content")
+                            || seam.startsWith("com.uxplima.uxmlib.condition.wallet"))
                     && !seams.containsKey(seam)) {
                 unknown.add(seam);
             }

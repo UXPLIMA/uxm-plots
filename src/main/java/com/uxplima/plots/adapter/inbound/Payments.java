@@ -155,6 +155,12 @@ public final class Payments {
                 scheduler.async(() -> then.accept(com.uxplima.plots.domain.Money.zero(currency.id())));
                 return;
             }
+            if (!currency.livesInThePlayer()) {
+                // Here, and not inside them: a Treasury balance, which waits on its economy and so is read on
+                // the async lane once the player is known to be here to read it for.
+                offLane(reading, then);
+                return;
+            }
             scheduler.entity(here, () -> {
                 com.uxplima.plots.domain.Money held = reading.get();
                 scheduler.async(() -> then.accept(held));
@@ -177,7 +183,7 @@ public final class Payments {
         Objects.requireNonNull(who, "who");
         Objects.requireNonNull(currency, "currency");
         Objects.requireNonNull(then, "then");
-        if (currency.paysOffline()) {
+        if (!currency.livesInThePlayer()) {
             offLane(moving, then);
             return;
         }
