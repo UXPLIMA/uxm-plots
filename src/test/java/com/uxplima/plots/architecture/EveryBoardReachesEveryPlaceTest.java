@@ -174,7 +174,11 @@ final class EveryBoardReachesEveryPlaceTest {
             String words =
                     blockOf(blockOf(Files.readString(catalogue, StandardCharsets.UTF_8), "\nmenu {"), "\n  board {");
             for (String board : everyBoard()) {
-                if (!Pattern.compile("(?m)^\\s*" + board.toLowerCase(java.util.Locale.ROOT) + "\\s*=")
+                // A block with a title, which is what the button's tile draws. This asked for a line of the
+                // board's name, which is a word nothing drew: the tile reads the block's title, and a flat line
+                // there left all six buttons printing their key paths while this passed.
+                if (!Pattern.compile(
+                                "(?m)^\\s*" + board.toLowerCase(java.util.Locale.ROOT) + "\\s*\\{[^}]*\\btitle\\s*=")
                         .matcher(words)
                         .find()) {
                     missing.add(catalogue.getFileName() + ": " + board);
