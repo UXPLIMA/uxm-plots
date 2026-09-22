@@ -103,15 +103,20 @@ final class AsyncLaneAsksNoRegionTest {
      * it is standing in, so the list is only ever coherent where the regions are known, and what a caller
      * does next is read each one.
      *
+     * <p>A command is the same. Paper runs one on the main thread and refuses one from anywhere else, and
+     * Folia runs a console command on the global region. A contest's prize commands were dispatched from the
+     * settlement sweep on the async lane, so the first one threw, and it threw after the result was written:
+     * the places after it were never paid, and a settled contest is never settled again.
+     *
      * <p>The shape that is right costs one hop: read the roster on the global lane, keep the ids, and hand
      * those to the async lane. A caller that then needs something off a player asks that player's own
      * region for it. Both are one line more than the version that is wrong.
      */
     private static final Map<String, Set<String>> GLOBAL_ONLY = Map.of(
             "org.bukkit.Server",
-            Set.of("getOnlinePlayers"),
+            Set.of("getOnlinePlayers", "dispatchCommand"),
             "org.bukkit.Bukkit",
-            Set.of("getOnlinePlayers"),
+            Set.of("getOnlinePlayers", "dispatchCommand"),
             "org.bukkit.World",
             Set.of("getPlayers", "getEntities", "getLivingEntities", "getEntitiesByClass"));
 
@@ -442,7 +447,7 @@ final class AsyncLaneAsksNoRegionTest {
                 if (!isACall(access)) {
                     continue;
                 }
-                if (access.isDeclaredInLambda()) {
+                if (access.isDeclaredInLambda() && !runsWhereItIsWritten(next, access)) {
                     // Written inside a closure, which is how this plugin says "not on this thread".
                     continue;
                 }
@@ -469,6 +474,63 @@ final class AsyncLaneAsksNoRegionTest {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The calls that run the closure they are handed there and then, on the thread that called them.
+     *
+     * <p>Every closure used to read as "not on this thread", which is right for the scheduler and for a
+     * callback of ours and wrong for these. A contest's prize commands were dispatched inside
+     * {@code Optional.ifPresent} on the settlement sweep, which runs on the async lane: the walk stopped at
+     * the closure and never saw the command, and Paper refuses a command from any thread but the main one.
+     */
+    private static final Map<String, Set<String>> SAME_THREAD = Map.of(
+            "java.util.Optional",
+            Set.of("ifPresent", "ifPresentOrElse", "map", "flatMap", "filter", "orElseGet", "or"),
+            "java.lang.Iterable",
+            Set.of("forEach"),
+            "java.util.Collection",
+            Set.of("forEach", "removeIf"),
+            "java.util.List",
+            Set.of("forEach", "removeIf", "replaceAll"),
+            "java.util.Set",
+            Set.of("forEach", "removeIf"),
+            "java.util.Map",
+            Set.of("forEach", "computeIfAbsent", "computeIfPresent", "compute", "merge"),
+            "java.util.stream.Stream",
+            Set.of("forEach", "map", "filter", "flatMap", "anyMatch", "allMatch", "noneMatch", "peek"));
+
+    /**
+     * Whether a call written inside a closure runs on the thread of the method it is written in.
+     *
+     * <p>The innermost call whose argument list holds the line decides, the way the lanes are read above:
+     * a closure handed to {@code ifPresent} runs here, and one handed to the scheduler or to a callback of
+     * ours runs wherever that sends it. A closure with no call around it that can be found is read as it
+     * always was, as somewhere else.
+     */
+    private static boolean runsWhereItIsWritten(JavaCodeUnit unit, JavaAccess<?> access) {
+        int line = access.getLineNumber();
+        int[] innermost = null;
+        boolean here = false;
+        for (JavaAccess<?> around : everyAccessOf(unit)) {
+            if (!isACall(around) || around.equals(access)) {
+                continue;
+            }
+            if (around.getLineNumber() == line
+                    && around.getTarget().getName().equals(access.getTarget().getName())) {
+                continue;
+            }
+            int[] span = spanOf(unit.getOwner(), around.getTarget().getName(), around.getLineNumber())
+                    .orElse(null);
+            if (span == null || line < span[0] || line > span[1]) {
+                continue;
+            }
+            if (innermost == null || span[0] > innermost[0] || (span[0] == innermost[0] && span[1] < innermost[1])) {
+                innermost = span;
+                here = isIn(SAME_THREAD, around.getTargetOwner(), around);
+            }
+        }
+        return here;
     }
 
     /** Whether this access is one of the calls that only a ticking region answers. */

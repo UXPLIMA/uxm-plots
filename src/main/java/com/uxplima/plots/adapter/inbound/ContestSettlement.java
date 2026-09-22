@@ -196,7 +196,11 @@ public final class ContestSettlement {
             give(who, amount, contest, result);
         }
         for (Money whole : pot.all()) {
-            Money share = pot.shareOf(whole.currency(), rung.potShare());
+            // Divided among the team. Every member used to take the whole share, so a team of four placed
+            // first on half the pot was paid twice the pot: money nobody had paid in, which is the one thing
+            // the pot's rounding down exists to prevent.
+            Money share =
+                    pot.shareOf(whole.currency(), rung.potShare(), result.paid().size());
             if (!share.isZero()) {
                 give(who, share, contest, result);
             }
@@ -210,9 +214,15 @@ public final class ContestSettlement {
                     Text.placeholder("place", String.valueOf(result.place())));
             effects.run(online, rung.effects());
         }
-        for (String line : rung.commandsFor(nameOfPlayer(who))) {
-            server.dispatchCommand(server.getConsoleSender(), line);
-        }
+        // On the global region. This runs on the async lane, where Paper refuses a command outright: the
+        // first prize command threw, after the result was written, so every place after it went unpaid and a
+        // settled contest is never settled again.
+        List<String> lines = rung.commandsFor(nameOfPlayer(who));
+        scheduler.global(() -> {
+            for (String line : lines) {
+                server.dispatchCommand(server.getConsoleSender(), line);
+            }
+        });
     }
 
     /**
@@ -225,50 +235,32 @@ public final class ContestSettlement {
     private void give(UUID who, Money amount, ContestSpec contest, ContestResult result) {
         Currency currency = currencies.find(amount.currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
-            logger.warn(
-                    "event=reward_unpayable contest={} place={} player={} amount={} reason=currency",
-                    contest.id(),
-                    result.place(),
-                    who,
-                    amount);
+            unpayable(who, amount, contest, result, "currency");
             return;
         }
-        Player online = server.getPlayer(who);
-        if (online == null) {
-            paidWhileAway(who, amount, currency, contest, result);
+        if (server.getPlayer(who) == null && !currency.paysOffline()) {
+            // A currency that lives inside a player cannot reach one who is asleep. Said, not remembered.
+            unpayable(who, amount, contest, result, "away");
             return;
         }
-        payments.pay(online, currency, amount, paid -> {
+        // Through the seam that knows where money lives. An absent winner used to be paid straight from the
+        // settlement sweep, which runs on the async lane, rather than on the lane the currency moves on.
+        payments.payMaybeAway(who, server, currency, amount, paid -> {
             if (!Boolean.TRUE.equals(paid)) {
-                logger.warn(
-                        "event=reward_unpayable contest={} place={} player={} amount={} reason=refused",
-                        contest.id(),
-                        result.place(),
-                        who,
-                        amount);
+                unpayable(who, amount, contest, result, "refused");
             }
         });
     }
 
-    /** What happens when the winner is not here, which a currency in a database handles and one in a pocket does not. */
-    private void paidWhileAway(UUID who, Money amount, Currency currency, ContestSpec contest, ContestResult result) {
-        if (!currency.paysOffline()) {
-            logger.warn(
-                    "event=reward_unpayable contest={} place={} player={} amount={} reason=away",
-                    contest.id(),
-                    result.place(),
-                    who,
-                    amount);
-            return;
-        }
-        if (!currency.give(who, amount)) {
-            logger.warn(
-                    "event=reward_unpayable contest={} place={} player={} amount={} reason=refused",
-                    contest.id(),
-                    result.place(),
-                    who,
-                    amount);
-        }
+    /** A reward that did not reach its winner, written down with what an operator needs to pay it by hand. */
+    private void unpayable(UUID who, Money amount, ContestSpec contest, ContestResult result, String reason) {
+        logger.warn(
+                "event=reward_unpayable contest={} place={} player={} amount={} reason={}",
+                contest.id(),
+                result.place(),
+                who,
+                amount,
+                reason);
     }
 
     /** What a result is called: the team, or the one builder behind it. */

@@ -42,14 +42,12 @@ final class MoneyMovesWhereItLivesTest {
     /**
      * The files that may move money directly, and the line in each that shows it is on the right thread.
      *
-     * <p>Payments is the seam. The settlement pays a winner who is away only in a currency that pays
-     * offline, which lives in a database and belongs on the async lane. The effect runner runs its lines on
-     * the player's own lane, and its wallet is only ever called from there.
+     * <p>Payments is the seam. The effect runner runs its lines on the player's own lane, and its wallet is
+     * only ever called from there. The contest settlement was here too, for paying a winner who was away,
+     * and it pays through the seam now like everything else.
      */
-    private static final Map<String, String> ALLOWED = Map.of(
-            "Payments.java", "currency.paysOffline()",
-            "ContestSettlement.java", "if (!currency.paysOffline())",
-            "Effects.java", "server.isOwnedByCurrentRegion(player)");
+    private static final Map<String, String> ALLOWED =
+            Map.of("Payments.java", "currency.paysOffline()", "Effects.java", "server.isOwnedByCurrentRegion(player)");
 
     @Test
     @DisplayName("nothing outside the seam moves or reads money directly")

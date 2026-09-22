@@ -168,6 +168,25 @@ final class NothingIsPaidOutOfAPotNobodyPaidIntoTest {
                 .doesNotContain("paidFor(");
     }
 
+    /**
+     * A team divides a share of the pot, and nobody behind it takes the whole of it.
+     *
+     * <p>The settlement paid every member of a place, which is right for the ladder's own money and the rule
+     * this class describes. It paid each of them the whole pot share as well, so a team of four placed first
+     * on half the pot was paid twice the pot. {@code PotTest} holds the arithmetic and this holds that the
+     * settlement asks for it.
+     */
+    @Test
+    @DisplayName("a pot share is divided among the people behind the place")
+    void ateamDividesTheShare() throws IOException {
+        Path settlement = MAIN.resolve(Path.of("adapter", "inbound", "ContestSettlement.java"));
+        String body = bodyOf(codeOf(settlement), "void payOne(").replaceAll("\\s+", "");
+
+        assertThat(body)
+                .describedAs("every member of a team is paid, so each takes their part of the share and not all of it")
+                .contains("pot.shareOf(whole.currency(),rung.potShare(),result.paid().size())");
+    }
+
     @Test
     @DisplayName("a contest with no fee never touches a wallet")
     void nofeeIsNoPayment() throws IOException {

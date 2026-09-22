@@ -56,18 +56,27 @@ public record Pot(Map<CurrencyId, Money> byCurrency) {
     }
 
     /**
-     * What a share of this pot comes to, rounded down.
+     * What one of {@code among} people behind a place takes of that place's share, rounded down.
      *
-     * <p>Down, always. A ladder whose shares add up to a little over one, which is what happens when an
-     * operator writes 0.5, 0.3 and 0.25, would otherwise pay out more than the pot holds. Rounding down
-     * means the last few units stay unpaid, which is the only end of the mistake nobody loses money on.
+     * <p>Down, always, so the fractions of a unit stay unpaid rather than being paid twice. Rounding is not
+     * what keeps a ladder inside the pot: shares that add up past one would still pay out past it, and the
+     * ladder scales those down when it is read.
+     *
+     * <p>A team is paid a share once, divided between its members. Handed to each of them whole, a team of
+     * four on half the pot takes twice the pot, and the pot pays out what nobody paid into it.
      */
-    public Money shareOf(CurrencyId currency, double share) {
+    public Money shareOf(CurrencyId currency, double share, int among) {
         Objects.requireNonNull(currency, "currency");
+        if (among < 1) {
+            throw new IllegalArgumentException("a share is divided among at least one person, got " + among);
+        }
         if (share <= 0.0d) {
             return Money.zero(currency);
         }
         BigDecimal whole = of(currency).amount();
-        return new Money(currency, whole.multiply(BigDecimal.valueOf(share)).setScale(Money.PLACES, RoundingMode.DOWN));
+        return new Money(
+                currency,
+                whole.multiply(BigDecimal.valueOf(share))
+                        .divide(BigDecimal.valueOf(among), Money.PLACES, RoundingMode.DOWN));
     }
 }

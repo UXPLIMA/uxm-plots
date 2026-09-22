@@ -119,7 +119,38 @@ public record RewardLadder(List<Place> places) {
                 problems.accept("a reward place is not one we can pay: " + wrong.getMessage());
             }
         }
-        return new RewardLadder(read);
+        return withinThePot(new RewardLadder(read), problems);
+    }
+
+    /**
+     * The same ladder, with its pot shares scaled down when together they come to more than the pot.
+     *
+     * <p>Each place a rung pays takes its share, so a rung for places four to ten at 0.05 takes 0.35 of the
+     * pot, and a place two rungs hold is paid by the first. The shipped file said a ladder written as 0.5,
+     * 0.3 and 0.25 would pay out less than the pot because shares are rounded down. Rounding drops the
+     * fractions of a unit and nothing more, so that ladder paid out five parts in a hundred that nobody
+     * had paid in. Scaled here so the shares come to the whole pot at most, and the console says so.
+     */
+    private static RewardLadder withinThePot(RewardLadder ladder, java.util.function.Consumer<String> problems) {
+        int last = 0;
+        for (Place rung : ladder.places()) {
+            last = Math.max(last, rung.to());
+        }
+        double total = 0.0d;
+        for (int place = 1; place <= last; place++) {
+            total += ladder.at(place).map(Place::potShare).orElse(0.0d);
+        }
+        if (total <= 1.0d) {
+            return ladder;
+        }
+        problems.accept("the pot shares of the reward places come to " + total
+                + ", which is more than the whole pot, so each is scaled down to fit");
+        List<Place> scaled = new ArrayList<>();
+        for (Place rung : ladder.places()) {
+            scaled.add(new Place(
+                    rung.from(), rung.to(), rung.money(), rung.potShare() / total, rung.commands(), rung.effects()));
+        }
+        return new RewardLadder(scaled);
     }
 
     private static List<Money> money(ConfigurationNode written) {
