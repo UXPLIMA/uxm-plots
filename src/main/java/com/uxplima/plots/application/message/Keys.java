@@ -403,6 +403,17 @@ public enum Keys implements MessageKey {
             "refused.being-judged",
             "<etag:'ERROR'> <body>This build is in a contest that is being judged, so nothing on it may"
                     + " change until that is over."),
+    CONTEST_FEE_PAID("contest.fee.paid", "<tag:'PLOTS'> <body>Entry fee paid: <value><fee><body>."),
+    CONTEST_FEE_NOT_ENOUGH(
+            "contest.fee.not-enough", "<etag:'ERROR'> <body>Entering costs <value><fee><body> and you have less."),
+    CONTEST_FEE_CANNOT_BE_PAID(
+            "contest.fee.cannot-be-paid",
+            "<etag:'ERROR'> <body>This server cannot take <value><currency><body> right now. Nothing was taken."),
+    CONTEST_FEE_PUT_BACK(
+            "contest.fee.put-back", "<tag:'PLOTS'> <body>You are not in, so your <value><fee><body> is back."),
+    CONTEST_FEE_STUCK(
+            "contest.fee.stuck",
+            "<etag:'ERROR'> <body>You are not in and your <value><fee><body> did not come back. Tell your staff."),
     CONTEST_ENTERED("contest.entered", "<tag:'PLOTS'> <body>Your build is in <value><contest><body>."),
     CONTEST_JOINED("contest.joined", "<tag:'PLOTS'> <body>You have joined the team on this build."),
     CONTEST_WITHDRAWN("contest.withdrawn", "<tag:'PLOTS'> <body>You are out of <value><contest><body>."),

@@ -2837,7 +2837,8 @@ final class PluginModule {
                                     () -> settings.current().voteCapped()),
                             this::openHall,
                             Objects.requireNonNull(travel, "travel"),
-                            this::openContestEditor),
+                            this::openContestEditor,
+                            Objects.requireNonNull(money, "money")),
                     resolvers,
                     scheduler);
         }

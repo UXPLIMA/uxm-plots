@@ -52,6 +52,10 @@ public final class ContestCommand {
     public static final String KEY = "contest";
 
     private final ContestFiles contests;
+
+    /** What the entry fee is paid in. A contest with no fee never asks it anything. */
+    private final com.uxplima.plots.application.port.Currencies currencies;
+
     private final Messages messages;
     private final Clock clock;
     private final EnterContest entering;
@@ -78,8 +82,10 @@ public final class ContestCommand {
             VotePayouts payouts,
             Consumer<Player> hall,
             PlotTravel travel,
-            BiConsumer<Player, String> editor) {
+            BiConsumer<Player, String> editor,
+            com.uxplima.plots.application.port.Currencies currencies) {
         this.contests = Objects.requireNonNull(contests, "contests");
+        this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.entering = Objects.requireNonNull(entering, "entering");
@@ -115,21 +121,108 @@ public final class ContestCommand {
         // A contest that hands out ground does not ask where the entrant is standing. Asking would refuse
         // everybody who typed the command at the spawn, which is everybody the first time.
         if (found.get().mode() == EntryMode.FRESH_PLOT) {
-            scheduler.async(() ->
-                    handedOut(player, handing.give(player.getUniqueId(), found.get(), team.isBlank() ? null : team)));
+            payingTheFee(
+                    player,
+                    found.get(),
+                    () -> scheduler.async(() -> handedOut(
+                            player,
+                            handing.give(player.getUniqueId(), found.get(), team.isBlank() ? null : team),
+                            found.get())));
             return;
         }
         onTheirPlot(
                 sender,
                 id,
-                (player_, contest, plot) -> said(
+                (player_, contest, plot) -> payingTheFee(
                         player_,
-                        entering.enter(player_.getUniqueId(), contest, plot, team.isBlank() ? null : team),
-                        contest));
+                        contest,
+                        () -> said(
+                                player_,
+                                entering.enter(player_.getUniqueId(), contest, plot, team.isBlank() ? null : team),
+                                contest)));
+    }
+
+    /**
+     * Take the entry fee, then enter.
+     *
+     * <p><b>Requirement sixty seven lists a contest entry fee under what costs money, and nothing ever
+     * took one.</b> The fee was written in the file, drawn in the window that lists a contest, and counted
+     * into the prize pot: {@code potOf} multiplies it by the number of entrants and the ladder pays shares
+     * of that out. So the winners were paid money nobody had ever handed over, and every contest with a fee
+     * on it made a server poorer by exactly the prize.
+     *
+     * <p>Nothing looked wrong. The number was on the screen, the pot was the right size, and the only way
+     * to see it was to watch a balance that never went down.
+     *
+     * <p>The money moves before the entry is written and goes back if the entry is refused, which is the
+     * order a plot purchase already uses. A player whose money went and whose entry did not arrive forgives
+     * nothing, and there is one ordering on this server rather than two.
+     *
+     * <p>A contest with no fee goes straight through and never touches a wallet.
+     */
+    private void payingTheFee(Player player, ContestSpec contest, Runnable then) {
+        Optional<com.uxplima.plots.domain.Money> fee = entering.feeFor(contest);
+        if (fee.isEmpty()) {
+            then.run();
+            return;
+        }
+        com.uxplima.plots.application.port.Currency currency =
+                currencies.find(fee.get().currency()).orElse(null);
+        if (currency == null || !currency.isReady()) {
+            // Told rather than attempted. A currency this server cannot use is an operator's mistake, and
+            // the player reading it should be told nothing was taken rather than watching a payment fail.
+            messages.send(
+                    player,
+                    Keys.CONTEST_FEE_CANNOT_BE_PAID,
+                    Text.placeholder("currency", fee.get().currency().id()));
+            return;
+        }
+        new com.uxplima.plots.adapter.inbound.Payments(scheduler).charge(player, currency, fee.get(), paid -> {
+            if (!Boolean.TRUE.equals(paid)) {
+                messages.send(
+                        player,
+                        Keys.CONTEST_FEE_NOT_ENOUGH,
+                        Text.placeholder("fee", fee.get().toString()));
+                return;
+            }
+            messages.send(
+                    player,
+                    Keys.CONTEST_FEE_PAID,
+                    Text.placeholder("fee", fee.get().toString()));
+            then.run();
+        });
+    }
+
+    /**
+     * Give the fee back, because the entry was refused after the money moved.
+     *
+     * <p>Every refusal an entry can give is one the player can do nothing about: a phase that closed while
+     * they typed, a contest they were already in, a mode that wants different ground. Keeping their money
+     * for any of those is the plugin charging for a no.
+     */
+    private void putTheFeeBack(Player player, ContestSpec contest) {
+        Optional<com.uxplima.plots.domain.Money> fee = entering.feeFor(contest);
+        if (fee.isEmpty()) {
+            return;
+        }
+        currencies
+                .find(fee.get().currency())
+                .ifPresent(currency -> new com.uxplima.plots.adapter.inbound.Payments(scheduler)
+                        .pay(
+                                player,
+                                currency,
+                                fee.get(),
+                                back -> messages.send(
+                                        player,
+                                        Boolean.TRUE.equals(back) ? Keys.CONTEST_FEE_PUT_BACK : Keys.CONTEST_FEE_STUCK,
+                                        Text.placeholder("fee", fee.get().toString()))));
     }
 
     /** What came of asking a contest for a plot. */
-    private void handedOut(Player player, HandOutAPlot.Outcome outcome) {
+    private void handedOut(Player player, HandOutAPlot.Outcome outcome, ContestSpec contest) {
+        if (!(outcome instanceof HandOutAPlot.Outcome.Given)) {
+            putTheFeeBack(player, contest);
+        }
         switch (outcome) {
             case HandOutAPlot.Outcome.Given given -> {
                 messages.send(
@@ -378,6 +471,12 @@ public final class ContestCommand {
      * be the one that drifts out of step with the others.
      */
     private void said(Player player, EnterContest.Outcome outcome, ContestSpec contest) {
+        // An entry that refused after the money moved is an entry the player paid for and did not get.
+        if (!(outcome instanceof EnterContest.Outcome.Entered)
+                && !(outcome instanceof EnterContest.Outcome.Joined)
+                && !(outcome instanceof EnterContest.Outcome.Withdrawn)) {
+            putTheFeeBack(player, contest);
+        }
         switch (outcome) {
             case EnterContest.Outcome.Entered entered ->
                 messages.send(player, Keys.CONTEST_ENTERED, Text.placeholder("contest", contest.name()));
