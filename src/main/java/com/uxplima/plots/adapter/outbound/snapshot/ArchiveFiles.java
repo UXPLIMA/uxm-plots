@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.snapshot.SnapshotKind;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -45,14 +46,17 @@ public final class ArchiveFiles {
     /**
      * Keep a build, and say what it is called on disk.
      *
-     * <p>{@code keep} is zero, which is what tells the writer to drop nothing. Every other caller passes a
-     * number and loses its oldest file; this one is the reason that number is a parameter.
+     * <p>Both caps are zero, which is what tells the writer to drop nothing. Every other caller passes
+     * numbers and loses its oldest file; this one is the reason they are parameters.
+     *
+     * <p>Kept as a picture somebody asked for, because it is: a contest entry is a build a person chose to
+     * keep forever, and nothing automatic may ever come near it.
      */
     public String keep(PlotId plot, BlockSnapshot snapshot, Instant when) throws IOException {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(when, "when");
-        return files.write(plot, snapshot, when, 0);
+        return files.write(plot, snapshot, when, SnapshotKind.TAKEN, new SnapshotFiles.Caps(0, 0));
     }
 
     /** Read one back, or empty when the file has gone from under us. */

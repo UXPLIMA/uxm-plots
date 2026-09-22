@@ -338,15 +338,23 @@ public final class PluginSettings {
      * reset the wrong plot has lost a month; a player who reset the wrong plot and can put it back has lost
      * a minute.
      *
-     * @param keep how many snapshots one plot keeps, oldest dropped first
+     * <p><b>The two kinds are capped apart.</b> Counted together, every picture this plugin takes before
+     * writing over a plot costs a picture somebody chose to keep, so a run of resets leaves a folder of
+     * pictures of an empty plot. The one worth having is the one the cap throws away.
+     *
+     * @param keep how many pictures somebody asked for one plot keeps, oldest dropped first
+     * @param keepForced how many the plugin keeps of its own, counted apart from the above
      * @param beforeReset whether to take one automatically before a reset or a clear, which are the
      *     two verbs an owner can type that take a build down
      */
-    public record SnapshotRules(int keep, boolean beforeReset) {
+    public record SnapshotRules(int keep, int keepForced, boolean beforeReset) {
 
         public SnapshotRules {
             if (keep < 1) {
                 throw new IllegalArgumentException("snapshots.keep must be at least 1, got: " + keep);
+            }
+            if (keepForced < 1) {
+                throw new IllegalArgumentException("snapshots.keep-forced must be at least 1, got: " + keepForced);
             }
         }
     }
@@ -990,7 +998,10 @@ public final class PluginSettings {
     }
 
     private static SnapshotRules snapshots(HoconConfig config) {
-        return new SnapshotRules(config.getInt("snapshots.keep", 5), config.getBoolean("snapshots.before-reset", true));
+        return new SnapshotRules(
+                config.getInt("snapshots.keep", 5),
+                config.getInt("snapshots.keep-forced", 5),
+                config.getBoolean("snapshots.before-reset", true));
     }
 
     private static Work work(HoconConfig config) {

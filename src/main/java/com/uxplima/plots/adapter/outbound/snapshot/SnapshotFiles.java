@@ -20,6 +20,7 @@ import java.util.zip.GZIPOutputStream;
 
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.snapshot.SnapshotKind;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -50,7 +51,7 @@ public final class SnapshotFiles {
     }
 
     /** One snapshot on disk: which plot, when it was taken and how big the file is. */
-    public record Stored(PlotId plot, String name, Instant takenAt, long bytes) {}
+    public record Stored(PlotId plot, String name, Instant takenAt, long bytes, SnapshotKind kind) {}
 
     /**
      * Write a snapshot, and drop the oldest when there are more than {@code keep}.
@@ -58,21 +59,28 @@ public final class SnapshotFiles {
      * <p>The cap counts what is on disk rather than what has been taken, so an operator who deletes files
      * by hand gets the room back rather than a count that has drifted.
      *
+     * <p><b>The two kinds are capped apart.</b> Counted together, every picture the plugin takes before
+     * writing over a plot costs a picture somebody chose to keep, so a run of resets leaves a folder of
+     * pictures of an empty plot and nothing else. The one worth having is the one the cap throws away.
+     *
      * @return the name it was written under
      */
-    public String write(PlotId plot, BlockSnapshot snapshot, Instant takenAt, int keep) throws IOException {
+    public String write(PlotId plot, BlockSnapshot snapshot, Instant takenAt, SnapshotKind kind, Caps caps)
+            throws IOException {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(takenAt, "takenAt");
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(caps, "caps");
         Path into = folderFor(plot);
         Files.createDirectories(into);
-        String name = nameFor(takenAt);
+        String name = nameFor(takenAt, kind);
         Path file = into.resolve(name + SUFFIX);
         try (OutputStream out = new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(file)));
                 DataOutputStream data = new DataOutputStream(out)) {
             SnapshotFormat.write(data, plot, snapshot, takenAt);
         }
-        dropOldest(plot, keep);
+        dropOldest(plot, kind, caps.forKind(kind));
         return name;
     }
 
@@ -89,7 +97,7 @@ public final class SnapshotFiles {
                     files.filter(path -> path.toString().endsWith(SUFFIX)).toList()) {
                 String name = file.getFileName().toString();
                 name = name.substring(0, name.length() - SUFFIX.length());
-                found.add(new Stored(plot, name, takenAtOf(name), sizeOf(file)));
+                found.add(new Stored(plot, name, takenAtOf(name), sizeOf(file), SnapshotKind.of(name)));
             }
         } catch (IOException unreadable) {
             return List.of();
@@ -126,13 +134,41 @@ public final class SnapshotFiles {
         Files.deleteIfExists(into);
     }
 
-    private void dropOldest(PlotId plot, int keep) throws IOException {
+    /**
+     * Drop the oldest of one kind, and never look at the other.
+     *
+     * <p>Only the kind that has just grown. A write is one new file of one kind, and walking the other
+     * kind here would be a cap that enforced itself at a moment nothing about it had changed.
+     */
+    private void dropOldest(PlotId plot, SnapshotKind kind, int keep) throws IOException {
         if (keep < 1) {
             return;
         }
-        List<Stored> held = list(plot);
+        List<Stored> held = new ArrayList<>();
+        for (Stored stored : list(plot)) {
+            if (stored.kind() == kind) {
+                held.add(stored);
+            }
+        }
         for (int index = keep; index < held.size(); index++) {
             Files.deleteIfExists(folderFor(plot).resolve(held.get(index).name() + SUFFIX));
+        }
+    }
+
+    /**
+     * How many of each kind one plot keeps.
+     *
+     * <p>One value carried together rather than two arguments at every call site, because the pair is one
+     * decision and a caller that passed them the wrong way round would quietly keep five forced pictures
+     * and one of the build.
+     *
+     * @param taken how many pictures somebody asked for
+     * @param forced how many the plugin keeps of its own
+     */
+    public record Caps(int taken, int forced) {
+
+        int forKind(SnapshotKind kind) {
+            return kind == SnapshotKind.FORCED ? forced : taken;
         }
     }
 
@@ -146,13 +182,20 @@ public final class SnapshotFiles {
      * <p>The time it was taken, written so that sorting the names sorts them by age, and with nothing in it
      * a file system objects to.
      */
-    private static String nameFor(Instant takenAt) {
-        return Long.toString(takenAt.toEpochMilli());
+    private static String nameFor(Instant takenAt, SnapshotKind kind) {
+        return takenAt.toEpochMilli() + "-" + kind.id();
     }
 
+    /**
+     * When a picture was taken, read out of its name.
+     *
+     * <p>The name is the record. A kind written into the file as well would be a second copy that has to
+     * agree with the first, and a file an operator renamed would then hold two answers.
+     */
     private static Instant takenAtOf(String name) {
+        int mark = name.indexOf('-');
         try {
-            return Instant.ofEpochMilli(Long.parseLong(name));
+            return Instant.ofEpochMilli(Long.parseLong(mark < 0 ? name : name.substring(0, mark)));
         } catch (NumberFormatException notOurs) {
             return Instant.EPOCH;
         }

@@ -14,6 +14,7 @@ import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.snapshot.SnapshotKind;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
@@ -184,8 +185,7 @@ public final class PlotSnapshots {
     private void writeAndTell(Player player, PlotId plot, BlockSnapshot snapshot) {
         scheduler.async(() -> {
             try {
-                String name =
-                        files.write(plot, snapshot, clock.instant(), rules.get().keep());
+                String name = files.write(plot, snapshot, clock.instant(), SnapshotKind.TAKEN, caps());
                 messages.send(
                         player,
                         Keys.PLOT_SNAPSHOT_TAKEN,
@@ -224,7 +224,7 @@ public final class PlotSnapshots {
     private void writeThen(PlotId plot, BlockSnapshot snapshot, Runnable then) {
         scheduler.async(() -> {
             try {
-                files.write(plot, snapshot, clock.instant(), rules.get().keep());
+                files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());
                 then.run();
             } catch (IOException unwritable) {
                 // Nothing runs. A build that could not be photographed is a build that is not taken back.
@@ -233,11 +233,16 @@ public final class PlotSnapshots {
         });
     }
 
+    /** How many of each kind this plot keeps, read fresh so a reload takes effect on the next picture. */
+    private SnapshotFiles.Caps caps() {
+        return new SnapshotFiles.Caps(rules.get().keep(), rules.get().keepForced());
+    }
+
     /** The same write with nobody to tell, which the automatic one before a reset uses. */
     private void write(PlotId plot, BlockSnapshot snapshot) {
         scheduler.async(() -> {
             try {
-                files.write(plot, snapshot, clock.instant(), rules.get().keep());
+                files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());
             } catch (IOException unwritable) {
                 logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
             }

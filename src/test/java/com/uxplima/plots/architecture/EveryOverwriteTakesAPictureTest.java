@@ -122,7 +122,7 @@ final class EveryOverwriteTakesAPictureTest {
     void thethenIsInsideTheTry() throws IOException {
         String code = codeOf(MAIN.resolve("adapter/outbound/snapshot/PlotSnapshots.java"));
         int write = code.indexOf(
-                "files.write(plot, snapshot, clock.instant(), rules.get().keep());\n                then.run();");
+                "files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());\n                then.run();");
 
         assertThat(write)
                 .describedAs("then.run() has to sit on the line after the write and inside the same try."

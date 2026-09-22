@@ -12,6 +12,7 @@ import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
 import com.uxplima.plots.domain.snapshot.SnapshotBuilder;
+import com.uxplima.plots.domain.snapshot.SnapshotKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,13 +27,18 @@ final class SnapshotFilesTest {
     private static final Instant NOW = Instant.parse("2026-09-21T12:00:00Z");
     private static final PlotBounds BOUNDS = new PlotBounds(0, 0, 3, 3);
 
+    /** A cap of {@code many} for each kind, which is what every test here that does not care wants. */
+    private static SnapshotFiles.Caps keeping(int many) {
+        return new SnapshotFiles.Caps(many, many);
+    }
+
     @Test
     @DisplayName("what was written reads back as the same snapshot")
     void theroundTripHolds(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
         BlockSnapshot written = mixed();
 
-        String name = files.write(PLOT, written, NOW, 5);
+        String name = files.write(PLOT, written, NOW, SnapshotKind.TAKEN, keeping(5));
 
         assertThat(files.read(PLOT, name)).contains(written);
     }
@@ -46,7 +52,7 @@ final class SnapshotFilesTest {
             builder.accept("AIR");
         }
 
-        String name = files.write(PLOT, builder.build(), NOW, 5);
+        String name = files.write(PLOT, builder.build(), NOW, SnapshotKind.TAKEN, keeping(5));
 
         long bytes = files.list(PLOT).get(0).bytes();
         assertThat(bytes)
@@ -59,8 +65,8 @@ final class SnapshotFilesTest {
     @DisplayName("the list comes back newest first")
     void thelistIsNewestFirst(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
-        files.write(PLOT, mixed(), NOW, 5);
-        files.write(PLOT, mixed(), NOW.plusSeconds(60L), 5);
+        files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
+        files.write(PLOT, mixed(), NOW.plusSeconds(60L), SnapshotKind.TAKEN, keeping(5));
 
         List<SnapshotFiles.Stored> held = files.list(PLOT);
 
@@ -73,7 +79,7 @@ final class SnapshotFilesTest {
     void thecapDropsTheOldest(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
         for (int minute = 0; minute < 5; minute++) {
-            files.write(PLOT, mixed(), NOW.plusSeconds(minute * 60L), 3);
+            files.write(PLOT, mixed(), NOW.plusSeconds(minute * 60L), SnapshotKind.TAKEN, keeping(3));
         }
 
         List<SnapshotFiles.Stored> held = files.list(PLOT);
@@ -84,10 +90,76 @@ final class SnapshotFilesTest {
     }
 
     @Test
+    @DisplayName("a run of forced pictures never drops one somebody asked for")
+    void aforcedRunLeavesTheGoodOnesAlone(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+        for (int minute = 0; minute < 3; minute++) {
+            files.write(PLOT, mixed(), NOW.plusSeconds(minute * 60L), SnapshotKind.TAKEN, keeping(3));
+        }
+
+        for (int minute = 10; minute < 30; minute++) {
+            files.write(PLOT, mixed(), NOW.plusSeconds(minute * 60L), SnapshotKind.FORCED, keeping(3));
+        }
+
+        assertThat(files.list(PLOT).stream()
+                        .filter(stored -> stored.kind() == SnapshotKind.TAKEN)
+                        .toList())
+                .describedAs("counted together, twenty resets leave a folder of pictures of an empty plot"
+                        + " and nothing else. The one worth having is the one the cap throws away")
+                .hasSize(3);
+    }
+
+    @Test
+    @DisplayName("the forced ones still cap themselves, or a busy plot fills the disk")
+    void theforcedOnesCapThemselves(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+        for (int minute = 0; minute < 20; minute++) {
+            files.write(
+                    PLOT, mixed(), NOW.plusSeconds(minute * 60L), SnapshotKind.FORCED, new SnapshotFiles.Caps(5, 2));
+        }
+
+        assertThat(files.list(PLOT))
+                .describedAs("apart is not the same as unlimited")
+                .hasSize(2);
+    }
+
+    @Test
+    @DisplayName("which kind a picture is comes back off its name")
+    void thekindReadsBack(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+        files.write(PLOT, mixed(), NOW, SnapshotKind.FORCED, keeping(5));
+        files.write(PLOT, mixed(), NOW.plusSeconds(60L), SnapshotKind.TAKEN, keeping(5));
+
+        assertThat(files.list(PLOT))
+                .extracting(SnapshotFiles.Stored::kind)
+                .containsExactly(SnapshotKind.TAKEN, SnapshotKind.FORCED);
+    }
+
+    @Test
+    @DisplayName("a file whose name says nothing is kept rather than dropped")
+    void anunmarkedNameIsTheSafeKind(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+        files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
+        Path file = folder.resolve(PLOT.asFileName()).resolve("999.snapshot");
+        Files.copy(
+                folder.resolve(PLOT.asFileName())
+                        .resolve(files.list(PLOT).get(0).name() + ".snapshot"),
+                file);
+
+        assertThat(files.list(PLOT))
+                .filteredOn(stored -> stored.name().equals("999"))
+                .describedAs("a picture kept by mistake costs an operator some disk. One dropped by"
+                        + " mistake costs somebody their build, so an unreadable name reads as the kind"
+                        + " nothing automatic may touch")
+                .singleElement()
+                .satisfies(stored -> assertThat(stored.kind()).isEqualTo(SnapshotKind.TAKEN));
+    }
+
+    @Test
     @DisplayName("one plot's snapshots are not another's")
     void oneplotIsNotAnother(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
-        files.write(PLOT, mixed(), NOW, 5);
+        files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
 
         assertThat(files.list(PlotId.of("creative", 0, 0))).isEmpty();
         assertThat(files.list(PLOT)).hasSize(1);
@@ -109,7 +181,7 @@ final class SnapshotFilesTest {
     @DisplayName("forgetting a plot takes its folder with it")
     void forgettingTakesTheFolder(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
-        files.write(PLOT, mixed(), NOW, 5);
+        files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
 
         files.forget(PLOT);
 
@@ -123,7 +195,7 @@ final class SnapshotFilesTest {
     @DisplayName("a file written in a format this release does not read is refused rather than misread")
     void anunknownFormatIsRefused(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
-        String name = files.write(PLOT, mixed(), NOW, 5);
+        String name = files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
         Path file = folder.resolve(PLOT.asFileName()).resolve(name + ".snapshot");
         byte[] bytes = Files.readAllBytes(file);
         // The first field is the format, and it is the first four bytes of the gzipped body, so the whole

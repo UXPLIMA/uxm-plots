@@ -12,6 +12,7 @@ import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
 import com.uxplima.plots.domain.snapshot.SnapshotBuilder;
+import com.uxplima.plots.domain.snapshot.SnapshotKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,7 +64,7 @@ final class ArchiveFilesTest {
         Path archived = root.resolve("archive");
         SnapshotFiles history = new SnapshotFiles(snapshots);
         ArchiveFiles archive = new ArchiveFiles(archived);
-        history.write(PLOT, mixed("DIRT"), NOW, 5);
+        history.write(PLOT, mixed("DIRT"), NOW, SnapshotKind.TAKEN, new SnapshotFiles.Caps(5, 5));
         String kept = archive.keep(PLOT, mixed("STONE"), NOW);
 
         // What an abandon, a staff delete and a take-back all do.
