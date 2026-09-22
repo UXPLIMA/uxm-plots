@@ -87,16 +87,20 @@ final class CommandRenameTest {
                         () -> com.uxplima.plots.domain.expiry.Dormancy.DEFAULT,
                         java.time.Clock.systemUTC()),
                 player -> "",
-                () -> new com.uxplima.plots.application.Reports(
-                        new NoPlots(),
-                        new NoReports(),
-                        () -> new com.uxplima.plots.application.Reports.Rules(120, List.of(), java.time.Duration.ZERO),
-                        java.time.Clock.systemUTC()),
-                player -> {},
-                words -> {},
+                () -> new com.uxplima.plots.adapter.inbound.ReportDesk(
+                        () -> new com.uxplima.plots.application.Reports(
+                                new NoPlots(),
+                                new NoReports(),
+                                () -> new com.uxplima.plots.application.Reports.Rules(
+                                        120, List.of(), java.time.Duration.ZERO),
+                                java.time.Clock.systemUTC()),
+                        player -> {},
+                        words -> {},
+                        messages()),
                 (player, world) -> {},
                 (player, on) -> {},
                 (player, board, name) -> {},
+                player -> {},
                 bench());
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");

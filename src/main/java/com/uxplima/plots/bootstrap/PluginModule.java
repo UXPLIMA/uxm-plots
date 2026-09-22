@@ -48,6 +48,7 @@ import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.adapter.inbound.ReportDesk;
 import com.uxplima.plots.adapter.inbound.ScheduledSnapshots;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.StaffBench;
@@ -77,6 +78,7 @@ import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
+import com.uxplima.plots.adapter.inbound.gui.StaffMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
 import com.uxplima.plots.adapter.inbound.gui.WorldEditor;
 import com.uxplima.plots.adapter.inbound.listener.ArrivalListener;
@@ -398,6 +400,11 @@ final class PluginModule {
 
     /** Built once, because the queue behind it is what makes one job per plot true. */
     private @Nullable NoteFilters noteFilters;
+
+    private @Nullable ReportDesk desk;
+
+    /** The report queue as a window, which is the only way a Bedrock member of staff reaches it. */
+    private @Nullable StaffMenu staffWindow;
 
     private @Nullable PlotOperations operations;
 
@@ -1217,6 +1224,14 @@ final class PluginModule {
                 Objects.requireNonNull(boards, "the boards are built with the commands"),
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler);
+        this.staffWindow = new StaffMenu(
+                bindings,
+                open,
+                reportDesk(),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                scheduler,
+                directory::of,
+                Clock.systemUTC());
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1640,6 +1655,7 @@ final class PluginModule {
             open.read(HallOfFameMenu.MENU, HallOfFameMenu.ROWS);
             open.read(ShopMenu.MENU, ShopMenu.ROWS);
             open.read(BoardMenu.MENU, BoardMenu.ROWS);
+            open.read(StaffMenu.MENU, StaffMenu.ROWS);
         }
     }
 
@@ -1717,6 +1733,40 @@ final class PluginModule {
     /** Everything on offer, which is the discs and whatever else the operator put a price on. */
     private Shelves shelves() {
         return shelves;
+    }
+
+    /**
+     * Deciding a report, which a command and a window both do.
+     *
+     * <p>Built once and late, because the reports themselves are built with the commands. Deciding is four
+     * things and not one: the decision, the line to the person who made it, the line to a channel and the
+     * money to a reporter who was right. Written in two places, the pair drift.
+     */
+    private ReportDesk reportDesk() {
+        ReportDesk built = this.desk;
+        if (built != null) {
+            return built;
+        }
+        ReportDesk made = new ReportDesk(
+                () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
+                this::payTheReporter,
+                words -> announce(Announcement.REPORT_DECIDED, words),
+                Objects.requireNonNull(messages, "the words are built with the commands"));
+        this.desk = made;
+        return made;
+    }
+
+    /**
+     * Show the report queue as a window.
+     *
+     * <p>Nothing happens for a console, which has the list in front of it already and no inventory to put
+     * a window in.
+     */
+    private void openTheQueue(org.bukkit.entity.Player staff) {
+        StaffMenu window = this.staffWindow;
+        if (window != null) {
+            window.open(staff);
+        }
     }
 
     /** The plot worlds this server runs, read from the folder beside the configuration. */
@@ -2735,12 +2785,11 @@ final class PluginModule {
                             this::healthChecks,
                             () -> Objects.requireNonNull(inactive, "the inactive list is built with the stores"),
                             directory::of,
-                            () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
-                            this::payTheReporter,
-                            words -> announce(Announcement.REPORT_DECIDED, words),
+                            this::reportDesk,
                             this::openWorldEditor,
                             this::pinTheBuildTheyAreIn,
                             this::plantABoard,
+                            this::openTheQueue,
                             new StaffBench(
                                             locations,
                                             directory,

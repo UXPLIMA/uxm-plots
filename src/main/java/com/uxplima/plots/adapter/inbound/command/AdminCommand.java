@@ -6,7 +6,6 @@ import java.util.function.Supplier;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.InactivePlots;
-import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.annotations.Arg;
@@ -35,11 +34,8 @@ public final class AdminCommand {
     private final Supplier<List<HealthCheck>> health;
     private final Supplier<InactivePlots> inactive;
     private final java.util.function.Function<java.util.UUID, String> names;
-    private final Supplier<Reports> reports;
-    private final java.util.function.Consumer<java.util.UUID> payTheReporter;
-
-    /** Told when staff decide about a report, so a channel can be told too. */
-    private final java.util.function.Consumer<java.util.Map<String, String>> announcing;
+    /** Deciding a report, which a command and a window both do and neither of them writes twice. */
+    private final Supplier<com.uxplima.plots.adapter.inbound.ReportDesk> desk;
 
     /** Opens the world editor, once the windows exist. */
     private final java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor;
@@ -49,6 +45,9 @@ public final class AdminCommand {
 
     /** Plants a board where a staff member is standing, and takes one down again. */
     private final Planting planting;
+
+    /** The report queue as a window, which is the only way a Bedrock member of staff reaches it. */
+    private final java.util.function.Consumer<org.bukkit.entity.Player> queueWindow;
 
     /** What a member of staff may do to any plot, whoever owns it. */
     private final com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench;
@@ -75,12 +74,11 @@ public final class AdminCommand {
             Supplier<List<HealthCheck>> health,
             Supplier<InactivePlots> inactive,
             java.util.function.Function<java.util.UUID, String> names,
-            Supplier<Reports> reports,
-            java.util.function.Consumer<java.util.UUID> payTheReporter,
-            java.util.function.Consumer<java.util.Map<String, String>> announcing,
+            Supplier<com.uxplima.plots.adapter.inbound.ReportDesk> desk,
             java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor,
             java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning,
             Planting planting,
+            java.util.function.Consumer<org.bukkit.entity.Player> queueWindow,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -89,12 +87,11 @@ public final class AdminCommand {
         this.health = Objects.requireNonNull(health, "health");
         this.inactive = Objects.requireNonNull(inactive, "inactive");
         this.names = Objects.requireNonNull(names, "names");
-        this.reports = Objects.requireNonNull(reports, "reports");
-        this.payTheReporter = Objects.requireNonNull(payTheReporter, "payTheReporter");
-        this.announcing = Objects.requireNonNull(announcing, "announcing");
+        this.desk = Objects.requireNonNull(desk, "desk");
         this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
         this.pinning = Objects.requireNonNull(pinning, "pinning");
         this.planting = Objects.requireNonNull(planting, "planting");
+        this.queueWindow = Objects.requireNonNull(queueWindow, "queueWindow");
         this.bench = Objects.requireNonNull(bench, "bench");
     }
 
@@ -141,9 +138,17 @@ public final class AdminCommand {
     @Subcommand("reports")
     @Permission("uxmplots.admin.reports")
     public void reports(Sender sender) {
+        // A player gets the window. Requirement eighty asks for a menu and requirement eighty five makes
+        // it the only way a Bedrock member of staff reaches the queue at all: typing a plot's coordinates
+        // on a phone is not a workflow. A console has no inventory, so it keeps the list.
+        java.util.Optional<org.bukkit.entity.Player> staff = sender.player();
+        if (staff.isPresent()) {
+            queueWindow.accept(staff.get());
+            return;
+        }
         scheduler.async(() -> {
             java.util.List<com.uxplima.plots.domain.report.Report> waiting =
-                    reports.get().open();
+                    desk.get().open();
             messages.send(sender.bukkit(), Keys.ADMIN_REPORTS_HEADER);
             if (waiting.isEmpty()) {
                 messages.send(sender.bukkit(), Keys.ADMIN_REPORTS_NONE);
@@ -183,42 +188,7 @@ public final class AdminCommand {
             messages.send(staff, Keys.ADMIN_REPORT_UNKNOWN_DECISION);
             return;
         }
-        scheduler.async(() -> decide(staff, plot.get(), wanted.get()));
-    }
-
-    /** Find the oldest open report on the plot and decide it, then pay the reporter if they were right. */
-    private void decide(
-            org.bukkit.entity.Player staff,
-            com.uxplima.plots.domain.PlotId plot,
-            com.uxplima.plots.domain.report.ReportState decision) {
-        java.util.Optional<com.uxplima.plots.domain.report.Report> oldest = reports.get().open().stream()
-                .filter(report -> report.plot().equals(plot))
-                .findFirst();
-        if (oldest.isEmpty()) {
-            messages.send(staff, Keys.ADMIN_REPORT_NO_SUCH);
-            return;
-        }
-        Reports.Outcome outcome = reports.get()
-                .decide(
-                        staff.getUniqueId(),
-                        plot,
-                        oldest.get().reporter(),
-                        oldest.get().filedAt(),
-                        decision);
-        switch (outcome) {
-            case Reports.Outcome.Decided decided -> {
-                messages.send(staff, Keys.ADMIN_REPORT_DECIDED, Text.placeholder("decision", decision.id()));
-                announcing.accept(java.util.Map.of(
-                        "plot", plot.toString(),
-                        "decision", decision.id(),
-                        "staff", staff.getName()));
-                if (decided.paysTheReporter()) {
-                    payTheReporter.accept(decided.report().reporter());
-                }
-            }
-            case Reports.Outcome.AlreadyDecided already -> messages.send(staff, Keys.ADMIN_REPORT_ALREADY_DECIDED);
-            default -> messages.send(staff, Keys.ADMIN_REPORT_NO_SUCH);
-        }
+        scheduler.async(() -> desk.get().decideOldestOn(staff, plot.get(), wanted.get()));
     }
 
     /**
