@@ -103,6 +103,9 @@ permissions:
   uxmplots.contest.hall:
     description: Read the hall of fame
     default: true
+  uxmplots.slots:
+    description: Read how much room you have, and buy more
+    default: true
   uxmplots.template:
     description: Put a layout the operator keeps down on a plot of yours
     default: true

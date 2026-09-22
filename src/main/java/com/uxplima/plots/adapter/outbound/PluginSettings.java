@@ -12,6 +12,7 @@ import org.bukkit.Particle;
 
 import com.uxplima.plots.adapter.inbound.ContestBossBar;
 import com.uxplima.plots.application.BuildSessions;
+import com.uxplima.plots.application.BuyASlot;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.TipBuilder;
@@ -78,6 +79,7 @@ public final class PluginSettings {
             int ambienceCount,
             int signRadius,
             int mergeFloor,
+            BuyASlot.Rules slots,
             ItemLimits items,
             java.util.List<String> itemTaken,
             VoteRewards.Rules voteReward,
@@ -443,6 +445,7 @@ public final class PluginSettings {
                 config.getInt("personality.ambience-particles", 3),
                 config.getInt("personality.sign-radius-plots", 2),
                 config.getInt("merge.most-plots", 4),
+                slots(config),
                 items(config),
                 config.getList("crash-items.on-taken", String.class),
                 voteReward(config),
@@ -622,6 +625,26 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * What a plot slot costs and how many anybody may buy.
+     *
+     * <p>The same price shape a world uses for a plot, because it is the same question: what does the
+     * next one cost somebody who already holds some. A slot with no currency is not for sale, which is
+     * what the shipped file says.
+     */
+    private static BuyASlot.Rules slots(HoconConfig config) {
+        return new BuyASlot.Rules(
+                new com.uxplima.plots.domain.world.PlotPrice(
+                        java.math.BigDecimal.valueOf(config.getDouble("slots.first", 500.0d)),
+                        java.math.BigDecimal.valueOf(config.getDouble("slots.step", 500.0d)),
+                        com.uxplima.plots.domain.world.PlotPrice.Curve.parse(config.getString("slots.curve", "linear"))
+                                .orElse(com.uxplima.plots.domain.world.PlotPrice.Curve.LINEAR),
+                        com.uxplima.plots.domain.CurrencyId.parse(config.getString("slots.currency", ""))
+                                .orElse(null),
+                        java.math.BigDecimal.ZERO),
+                config.getInt("slots.most", 0));
     }
 
     /**

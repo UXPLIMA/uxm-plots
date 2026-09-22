@@ -1,0 +1,139 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.util.Objects;
+import java.util.Optional;
+
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.application.BuyASlot;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.Currencies;
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.application.port.PlotLimits;
+import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.Money;
+import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+
+/**
+ * Reading how much room somebody has, and buying another plot's worth of it.
+ *
+ * <p>The line they read says three numbers and they are three different things: what they bought, what
+ * they hold, and what they may hold. Somebody who has bought five and cannot claim is somebody whose rank
+ * changed, and one line with all three is the only way they find that out without asking staff.
+ */
+@NullMarked
+public final class PlotSlots {
+
+    private final BuyASlot buying;
+    private final PlotRepository plots;
+    private final PlotLimits limits;
+    private final Currencies currencies;
+    private final Messages messages;
+    private final Scheduler scheduler;
+    private final Logger logger;
+
+    public PlotSlots(
+            BuyASlot buying,
+            PlotRepository plots,
+            PlotLimits limits,
+            Currencies currencies,
+            Messages messages,
+            Scheduler scheduler,
+            Logger logger) {
+        this.buying = Objects.requireNonNull(buying, "buying");
+        this.plots = Objects.requireNonNull(plots, "plots");
+        this.limits = Objects.requireNonNull(limits, "limits");
+        this.currencies = Objects.requireNonNull(currencies, "currencies");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /** What they have bought, what they hold and what they may hold. */
+    public void show(Player asking) {
+        Objects.requireNonNull(asking, "asking");
+        int limit = limits.everywhere(asking.getUniqueId());
+        messages.send(
+                asking,
+                Keys.PLOT_SLOT_HELD,
+                Text.placeholder("held", String.valueOf(buying.held(asking.getUniqueId()))),
+                Text.placeholder(
+                        "owned",
+                        String.valueOf(plots.ownedBy(asking.getUniqueId()).size())),
+                Text.placeholder("limit", limit <= 0 ? "no limit" : String.valueOf(limit)));
+        Optional<Money> next = buying.nextPrice(asking.getUniqueId());
+        if (next.isEmpty()) {
+            messages.send(asking, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            return;
+        }
+        messages.send(
+                asking,
+                Keys.PLOT_SLOT_NEXT,
+                Text.placeholder("price", next.get().toString()));
+    }
+
+    /**
+     * Buy one.
+     *
+     * <p>The refusals come first and the money moves before the slot is written, which is the order
+     * everything in this plugin that takes money uses.
+     */
+    public void buy(Player buyer) {
+        Objects.requireNonNull(buyer, "buyer");
+        Optional<Money> price = buying.nextPrice(buyer.getUniqueId());
+        if (price.isEmpty()) {
+            messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            return;
+        }
+        Currency currency = currencies.find(price.get().currency()).orElse(null);
+        if (currency == null || !currency.isReady()) {
+            messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            logger.warn(
+                    "event=slot_currency_missing currency={}",
+                    price.get().currency().id());
+            return;
+        }
+        new Payments(scheduler).charge(buyer, currency, price.get(), paid -> {
+            if (!Boolean.TRUE.equals(paid)) {
+                messages.send(
+                        buyer,
+                        Keys.PLOT_SLOT_NOT_ENOUGH,
+                        Text.placeholder("price", price.get().toString()));
+                return;
+            }
+            said(buyer, buying.buy(buyer.getUniqueId(), asked -> true), price.get(), currency);
+        });
+    }
+
+    /** What came of it, with the money handed back when the slot did not happen after all. */
+    private void said(Player buyer, BuyASlot.Outcome outcome, Money price, Currency currency) {
+        switch (outcome) {
+            case BuyASlot.Outcome.Bought bought ->
+                messages.send(
+                        buyer,
+                        Keys.PLOT_SLOT_BOUGHT,
+                        Text.placeholder("held", String.valueOf(bought.held())),
+                        Text.placeholder("price", bought.price().toString()));
+            case BuyASlot.Outcome.AtTheLimit full -> {
+                // They reached the cap between being charged and being written, which one more click in
+                // the same second does. Their money goes straight back rather than being remembered.
+                new Payments(scheduler).pay(buyer, currency, price, given -> {});
+                messages.send(buyer, Keys.PLOT_SLOT_AT_LIMIT, Text.placeholder("most", String.valueOf(full.most())));
+            }
+            case BuyASlot.Outcome.NotForSale none -> {
+                new Payments(scheduler).pay(buyer, currency, price, given -> {});
+                messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            }
+            case BuyASlot.Outcome.CannotAfford poor ->
+                messages.send(
+                        buyer,
+                        Keys.PLOT_SLOT_NOT_ENOUGH,
+                        Text.placeholder("price", poor.price().toString()));
+        }
+    }
+}

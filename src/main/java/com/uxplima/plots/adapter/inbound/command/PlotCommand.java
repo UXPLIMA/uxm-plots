@@ -212,6 +212,7 @@ public final class PlotCommand {
             PlotRents rents,
             PlotMerges merges,
             PlotTemplates templates,
+            PlotSlots slots,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -243,6 +244,7 @@ public final class PlotCommand {
             Objects.requireNonNull(rents, "rents");
             Objects.requireNonNull(merges, "merges");
             Objects.requireNonNull(templates, "templates");
+            Objects.requireNonNull(slots, "slots");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -600,6 +602,24 @@ public final class PlotCommand {
             return;
         }
         scheduler.async(() -> wiring.rents().market(asking));
+    }
+
+    /**
+     * Read how much room you have, or buy another plot's worth of it.
+     *
+     * <p>What is bought adds to whatever a permission node already gives, never instead of it, so a rank
+     * and a purchase are two things somebody can have at once.
+     */
+    @Subcommand("slots")
+    @Permission("uxmplots.slots")
+    @PlayerOnly
+    public void slots(Sender sender, @Arg(value = "buy", optional = true, def = "") String buy) {
+        Player asking = player(sender);
+        if ("buy".equalsIgnoreCase(buy.trim())) {
+            scheduler.async(() -> wiring.slots().buy(asking));
+            return;
+        }
+        scheduler.async(() -> wiring.slots().show(asking));
     }
 
     /** Read which plots are on the market. */

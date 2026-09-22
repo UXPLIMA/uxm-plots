@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many players have bought room for another plot.
+     *
+     * <p>Only ever climbs, because nothing takes a bought slot back. An operator who wants to undo a
+     * purchase gives them a node, which is what nodes are for.
+     */
+    public static HealthCheck slots(IntSupplier buyers) {
+        return check("slots", () -> HealthResult.ok(buyers.getAsInt() + " players have bought one"));
+    }
+
+    /**
      * How many of the crash item rules are switched on.
      *
      * <p>Zero is not a warning. It is the shipped file and it is a decision: a server that wants none of

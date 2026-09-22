@@ -53,6 +53,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
 import com.uxplima.plots.adapter.inbound.command.PlotRents;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotSales;
+import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
@@ -104,6 +105,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRentRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlReportRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlSaleRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlSlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlUnlockRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
@@ -118,6 +120,7 @@ import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowseArchive;
 import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.BuildSessions;
+import com.uxplima.plots.application.BuyASlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
@@ -384,6 +387,9 @@ final class PluginModule {
 
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
+
+    /** How many extra plots each player has paid for, which the limit adds on top of their node. */
+    private @Nullable SqlSlotRepository slots;
 
     /** Which plots are held as one, held so the doctor can count them and every read can resolve them. */
     private @Nullable SqlMergeRepository merges;
@@ -766,6 +772,16 @@ final class PluginModule {
                                 messages,
                                 () -> settings.current().mergeFloor()),
                         layouts,
+                        new PlotSlots(
+                                new BuyASlot(
+                                        Objects.requireNonNull(slots, "the slots are built with the stores"),
+                                        () -> settings.current().slots()),
+                                repository,
+                                limits,
+                                Objects.requireNonNull(money, "money"),
+                                messages,
+                                scheduler,
+                                plugin.getSLF4JLogger()),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -1189,6 +1205,9 @@ final class PluginModule {
         SqlPlotRepository repository = new SqlPlotRepository(opened, plugin.getSLF4JLogger());
         repository.load();
         this.plots = repository;
+        SqlSlotRepository slotsBought = new SqlSlotRepository(opened, plugin.getSLF4JLogger());
+        slotsBought.load();
+        this.slots = slotsBought;
         SqlMergeRepository joined = new SqlMergeRepository(opened, plugin.getSLF4JLogger());
         joined.load();
         this.merges = joined;
@@ -1262,7 +1281,9 @@ final class PluginModule {
                 plugin.getServer(),
                 worlds,
                 () -> settings.current().limits(),
-                player -> earnedPlotsBy(player, repository, levelling));
+                player -> earnedPlotsBy(player, repository, levelling),
+                player -> Objects.requireNonNull(slots, "the slots are built with the stores")
+                        .of(player));
 
         PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
         Following listeners = new Following(listening, Clock.systemUTC());
@@ -1515,6 +1536,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.slots(() -> {
+                    SqlSlotRepository bought = slots;
+                    return bought == null ? 0 : bought.buyers();
+                }),
                 PluginHealth.crashItems(() -> settings.current().items().on().size(), ItemRule.values().length),
                 PluginHealth.templates(
                         () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).count()),

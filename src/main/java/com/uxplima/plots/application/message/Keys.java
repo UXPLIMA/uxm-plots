@@ -556,6 +556,22 @@ public enum Keys implements MessageKey {
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
+    // Buying room for another plot. What is bought adds to what a permission node already gives, so an
+    // operator tunes the rank and the shop separately.
+    PLOT_SLOT_HELD(
+            "plot.slot.held",
+            "<tag:'PLOTS'> <body>You have bought <value><held><body> extra plots. You hold"
+                    + " <value><owned><body> of <value><limit><body>."),
+    PLOT_SLOT_NEXT("plot.slot.next", "<body>The next costs <value><price><body>."),
+    PLOT_SLOT_NOT_FOR_SALE("plot.slot.not-for-sale", "<dim>this server does not sell them."),
+    PLOT_SLOT_BOUGHT(
+            "plot.slot.bought",
+            "<tag:'PLOTS'> <body>Room for one more. You have bought <value><held><body>, and it cost"
+                    + " <value><price><body>."),
+    PLOT_SLOT_AT_LIMIT("plot.slot.at-limit", "<etag:'ERROR'> <body>Nobody buys more than <value><most><body>."),
+    PLOT_SLOT_NOT_ENOUGH(
+            "plot.slot.not-enough", "<etag:'ERROR'> <body>That costs <value><price><body>. Nothing was taken."),
+
     // The items that take a server down rather than grief a build. Taken rather than refused: a
     // cancelled click leaves the book in the hotbar and the next click is the same event again.
     PLOT_ITEM_TAKEN(
