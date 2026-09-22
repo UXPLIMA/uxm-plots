@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test;
  * <p>The two writing verbs are named rather than every method of the repository, because a session reads
  * the plot for a living: it has to know who owns it and who is already trusted. Reading is the whole of
  * what it may do.
+ *
+ * <p>Requirement forty six: the shared building session, which lends the build and never the plot.
  */
 final class NoSessionWritesToAPlotTest {
 

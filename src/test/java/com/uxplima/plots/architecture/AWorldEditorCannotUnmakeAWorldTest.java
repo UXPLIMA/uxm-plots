@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Test;
  * <p>Neither rule is a list somebody keeps up to date. The paths the shape owns are read out of
  * {@code ShapeCodec}, which is the one class that reads them, so a part added to the settled shape becomes
  * forbidden on this window the same afternoon and with nothing to remember.
+ *
+ * <p>Requirement three: a size change needs a new world, and the plugin says so rather than trying.
  */
 final class AWorldEditorCannotUnmakeAWorldTest {
 

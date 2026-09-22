@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Test;
  * <p>This is the same hole as the overwrite list, which was keyed by file and went blind when a new
  * overwrite appeared in a file that was already on it. The answer is the same: read the record, not the
  * list, and make the record the thing that has to be satisfied.
+ *
+ * <p>Requirement two: the generator is ours, so the shape a world was made with is the shape it keeps.
  */
 final class AGeneratedWorldKeepsItsShapeTest {
 

@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test;
  * <p>So the entry is the right to build, and it expires the way the contest does: worked out from the
  * clock, never stored, nothing to undo. Ownership is touched exactly once, at the end, by the one class
  * whose whole job is to do what the file said.
+ *
+ * <p>Requirement sixty five: ground a contest hands out is the contest's until its own file says otherwise.
  */
 final class NoContestGroundIsClaimedWhileItRunsTest {
 

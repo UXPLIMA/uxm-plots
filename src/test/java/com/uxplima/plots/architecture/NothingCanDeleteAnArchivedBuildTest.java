@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
  * <p>The third is the one that would actually happen. A plot's history is deleted by deleting the plot's
  * folder, on an abandon, a staff delete and a take-back, and an archive one level down would go with it in
  * a line nobody would think to read.
+ *
+ * <p>Requirement sixty three: the winning build outlives the plot, so no reset, sale or abandon reaches it.
  */
 final class NothingCanDeleteAnArchivedBuildTest {
 

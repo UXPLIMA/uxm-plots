@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>This is the same rule as everywhere else in this plugin, and it is a guard here because a cap is the
  * one place a counter looks like the simple answer.
+ *
+ * <p>Requirement sixty one: voting pays with a daily cap, and without the cap it is a reward farm.
  */
 final class TheVoteCapIsCountedFromTheVotesTest {
 

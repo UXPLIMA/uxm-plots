@@ -28,6 +28,9 @@ import org.junit.jupiter.api.Test;
  *
  * <p>So the list is read off {@code BoardKind} rather than written here. A board added to the enum is a
  * board this test starts demanding, on the afternoon it is added, with nothing to remember.
+ *
+ * <p>Requirement eighty six: five boards at least. Requirement eighty seven: each reaches three places,
+ * a menu, a hologram an operator plants anywhere, and placeholders.
  */
 final class EveryBoardReachesEveryPlaceTest {
 

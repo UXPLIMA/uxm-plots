@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test;
  * <p>The floor cannot be written away either. A floor of zero is the fast mode under another name, so the
  * plan refuses to hold one: an operator who wants to generate faster widens the batch, which costs time on
  * the server and never costs data.
+ *
+ * <p>Requirement four: generating ahead runs in the background and stops at a floor the operator sets.
  */
 final class NothingOutrunsTheTpsFloorTest {
 

@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Test;
  * <p>So this fence has two halves. The switch touches no inventory, and it is the only place in the plugin
  * that switches a mode at all: a second switch somewhere else is a second place that could grow the four
  * lines, and it would be the one nobody reads.
+ *
+ * <p>Requirement five: a world may force a game mode, and forcing one is all it may do.
  */
 final class NoGameModeChangeTouchesAnInventoryTest {
 
