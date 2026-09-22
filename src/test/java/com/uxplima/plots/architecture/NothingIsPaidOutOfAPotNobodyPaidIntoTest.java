@@ -106,7 +106,7 @@ final class NothingIsPaidOutOfAPotNobodyPaidIntoTest {
     void arefusalGivesItBack() throws IOException {
         String command = codeOf(COMMAND);
 
-        assertThat(bodyOf(command, "void said(").replaceAll("\\s+", ""))
+        assertThat(bodyOf(command, "void paidFor(").replaceAll("\\s+", ""))
                 .describedAs("every refusal an entry can give is one the player can do nothing about, so"
                         + " keeping their money for any of them is the plugin charging for a no")
                 .contains("putTheFeeBack(player,contest)");
@@ -114,6 +114,58 @@ final class NothingIsPaidOutOfAPotNobodyPaidIntoTest {
         assertThat(bodyOf(command, "void putTheFeeBack(").replaceAll("\\s+", ""))
                 .describedAs("and it really pays it back rather than saying so")
                 .contains(".pay(player,currency,fee.get()");
+    }
+
+    /**
+     * The fee goes back only on the way in that took it.
+     *
+     * <p>The refund used to sit in {@code said}, the sentence entering, joining and leaving all share. A join
+     * or a leave takes no fee, so every refusal they gave paid out one nobody had paid: <b>anybody could type
+     * {@code /contest leave} at a paid contest they were never in and be handed the entry fee, as often as
+     * they liked.</b> The earlier version of the case above held that bug in place, because it asked for the
+     * refund in {@code said}.
+     *
+     * <p>So this asks where every refund is called from. The two methods that give one back are called from
+     * {@code enter} and from nowhere else, and only after the fee was asked for.
+     */
+    @Test
+    @DisplayName("nothing gives back a fee that was never taken")
+    void onlyWhatWasTakenGoesBack() throws IOException {
+        String command = codeOf(COMMAND);
+        java.util.Set<String> refunding = new java.util.TreeSet<>();
+        java.util.regex.Matcher declared = java.util.regex.Pattern.compile(
+                        "(?:public|private)\\s+[\\w.<>]+\\s+(\\w+)\\(")
+                .matcher(command);
+        while (declared.find()) {
+            String name = declared.group(1);
+            if (!name.equals("putTheFeeBack")
+                    && bodyOf(command.substring(declared.start()), declared.group())
+                            .contains("putTheFeeBack(")) {
+                refunding.add(name);
+            }
+        }
+        assertThat(refunding)
+                .describedAs("a method that pays a fee back is a method the fee was taken for. One more here"
+                        + " is a verb that gives money to whoever is refused by it")
+                .containsExactly("handedOut", "paidFor");
+
+        String enter = bodyOf(command, "void enter(").replaceAll("\\s+", "");
+        for (String name : refunding) {
+            long calls = java.util.regex.Pattern.compile("\\b" + name + "\\(")
+                    .matcher(command)
+                    .results()
+                    .count();
+            assertThat(calls)
+                    .describedAs("%s is declared once and called once, from enter, where the fee was taken", name)
+                    .isEqualTo(2);
+            assertThat(enter.indexOf(name + "("))
+                    .describedAs("%s is called from enter, after the fee was asked for", name)
+                    .isGreaterThan(enter.indexOf("payingTheFee("));
+        }
+        assertThat(bodyOf(command, "void said(").replaceAll("\\s+", ""))
+                .describedAs("the sentence every verb shares moves no money. Joining and leaving take no fee")
+                .doesNotContain("putTheFeeBack(")
+                .doesNotContain("paidFor(");
     }
 
     @Test

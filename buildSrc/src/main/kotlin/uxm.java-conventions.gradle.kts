@@ -141,18 +141,17 @@ tasks.withType<Test>().configureEach {
     // Pinned, because an unset max heap is a quarter of the host RAM. A CI runner then
     // gets far less than a workstation, and the parallel MockBukkit servers run out.
     maxHeapSize = "2g"
-    // The guards read more than the code: the documents in docs/, and the brief beside the
-    // workspace. Neither was an input, so a change to either alone left the test task up to
-    // date and the build green without running the guards that read them. The brief is
-    // another checkout and may not be there, on a runner for one, so it counts only when it is.
-    inputs.dir("docs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documents")
-    // The source as text, not only as classes. A guard reads what the code says, and a change
-    // to a comment or a javadoc can leave the classes byte for byte what they were, so the
-    // task would stay up to date over an edit that guard exists to read. The catalogue too:
-    // a guard reads it, and a line that changes no dependency changes no classpath.
-    inputs.dir("src/main/java").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sources")
-    inputs.file("gradle/libs.versions.toml").withPathSensitivity(PathSensitivity.RELATIVE)
-        .withPropertyName("catalogue")
+    // The guards read more than the classes. They read the source as text, comments and
+    // javadoc included, the documents in docs/, the catalogue and the brief beside the
+    // workspace. javac drops a comment, so a change to one leaves the classes byte for byte
+    // what they were and the task up to date over the edit a guard exists to read. That is
+    // as true of a test's own javadoc as of the code's: the requirement ratchet reads which
+    // test claims which requirement from the comment above it. The form and the property name
+    // are the estate's, and scripts/check-style.sh asks for the name.
+    inputs.files(rootProject.fileTree(rootProject.projectDir) {
+            include("**/src/main/java/**", "**/src/test/java/**", "docs/**", "gradle/libs.versions.toml")
+            exclude("**/build/**", ".gradle/**", "buildSrc/**")
+        }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("guardedText")
     // And this file, which the guard that holds these lines together reads.
     inputs.file("buildSrc/src/main/kotlin/uxm.java-conventions.gradle.kts")
         .withPathSensitivity(PathSensitivity.RELATIVE)

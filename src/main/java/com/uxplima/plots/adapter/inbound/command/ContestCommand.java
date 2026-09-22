@@ -164,10 +164,25 @@ public final class ContestCommand {
                 (player_, contest, plot) -> payingTheFee(
                         player_,
                         contest,
-                        () -> said(
+                        () -> paidFor(
                                 player_,
                                 entering.enter(player_.getUniqueId(), contest, plot, team.isBlank() ? null : team),
                                 contest)));
+    }
+
+    /**
+     * What came of an entry the player has already paid for.
+     *
+     * <p>The fee goes back here and nowhere else on this path, because this is the one verb that took it.
+     * The refund used to sit in the sentence all three verbs share, so a join or a leave that was refused
+     * paid a fee back that nobody had paid: anybody could type {@code /contest leave} at a contest they
+     * were never in and be handed the entry fee, as many times as they liked.
+     */
+    private void paidFor(Player player, EnterContest.Outcome outcome, ContestSpec contest) {
+        if (!(outcome instanceof EnterContest.Outcome.Entered)) {
+            putTheFeeBack(player, contest);
+        }
+        said(player, outcome, contest);
     }
 
     /**
@@ -500,15 +515,10 @@ public final class ContestCommand {
      * Say what came of entering, joining or withdrawing.
      *
      * <p>Three verbs and one method, because they share nine refusals and a sentence written once cannot
-     * be the one that drifts out of step with the others.
+     * be the one that drifts out of step with the others. It moves no money: only entering takes a fee, so
+     * only entering gives one back, in {@link #paidFor}.
      */
     private void said(Player player, EnterContest.Outcome outcome, ContestSpec contest) {
-        // An entry that refused after the money moved is an entry the player paid for and did not get.
-        if (!(outcome instanceof EnterContest.Outcome.Entered)
-                && !(outcome instanceof EnterContest.Outcome.Joined)
-                && !(outcome instanceof EnterContest.Outcome.Withdrawn)) {
-            putTheFeeBack(player, contest);
-        }
         switch (outcome) {
             case EnterContest.Outcome.Entered entered ->
                 messages.send(player, Keys.CONTEST_ENTERED, Text.placeholder("contest", contest.name()));

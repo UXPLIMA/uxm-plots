@@ -42,8 +42,21 @@ final class EveryFileAGuardReadsRerunsItTest {
     private static final Pattern DECLARED =
             Pattern.compile("inputs\\.(?:dir|file)\\(\"([^\"]+)\"\\)|file\\(\"([^\"]+)\"\\)");
 
-    /** Already inputs without a line saying so: the tests themselves, and the resources on their classpath. */
-    private static final Set<String> ALREADY = Set.of("src/test", "src/main/resources");
+    /** A tree the test task declares, as the patterns it includes. */
+    private static final Pattern INCLUDED = Pattern.compile("include\\(([^)]*)\\)");
+
+    /** One quoted pattern inside an include. */
+    private static final Pattern QUOTED = Pattern.compile("\"([^\"]+)\"");
+
+    /**
+     * Already an input without a line saying so: the resources, which are processed onto the classpath.
+     *
+     * <p>The tests themselves were on this list, as though compiling them made them inputs. It makes their
+     * classes inputs and nothing else. The requirement ratchet reads which test claims which requirement
+     * from the javadoc above it, javac drops a javadoc, and a claim taken out of a comment left the task up to
+     * date and the ratchet unrun.
+     */
+    private static final Set<String> ALREADY = Set.of("src/main/resources");
 
     @Test
     @DisplayName("every root a guard opens is compiled, on the classpath, or declared an input of the test task")
@@ -52,6 +65,14 @@ final class EveryFileAGuardReadsRerunsItTest {
         Matcher line = DECLARED.matcher(Files.readString(CONVENTION, StandardCharsets.UTF_8));
         while (line.find()) {
             declared.add(line.group(1) != null ? line.group(1) : line.group(2));
+        }
+        Matcher tree = INCLUDED.matcher(Files.readString(CONVENTION, StandardCharsets.UTF_8));
+        while (tree.find()) {
+            Matcher pattern = QUOTED.matcher(tree.group(1));
+            while (pattern.find()) {
+                // A pattern names the files under a root, so the root is what is left of it.
+                declared.add(pattern.group(1).replaceFirst("^\\*\\*/", "").replaceFirst("/\\*\\*$", ""));
+            }
         }
 
         Set<String> opened = new LinkedHashSet<>();
