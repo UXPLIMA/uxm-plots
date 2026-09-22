@@ -36,9 +36,63 @@ final class LeaderboardsTest {
     private final CurrencyId diamonds = new CurrencyId("diamonds");
     private final List<GalleryCard> cards = new ArrayList<>();
 
-    private Leaderboards.Rules rules = new Leaderboards.Rules(10, diamonds, 0, 3.0d);
+    private Leaderboards.Rules rules = new Leaderboards.Rules(10, diamonds, 0, 3.0d, List.of(5, 3, 2));
 
-    private final Leaderboards boards = new Leaderboards(() -> List.copyOf(cards), levelsOf(), () -> rules);
+    private final Leaderboards boards = new Leaderboards(() -> List.copyOf(cards), levelsOf(), () -> rules, List::of);
+
+    @org.junit.jupiter.api.Nested
+    @DisplayName("the honours board")
+    final class Honours {
+
+        @Test
+        @DisplayName("counts what a plot won, by the places the operator priced")
+        void countsWhatAPlotWon() {
+            given("Cathedral", 0, 0, 1, "0");
+            given("Bridge", 1, 0, 1, "0");
+            Leaderboards honoured = new Leaderboards(
+                    () -> List.copyOf(cards),
+                    levelsOf(),
+                    () -> rules,
+                    () -> List.of(won("autumn", 1, 0), won("spring", 2, 0), won("autumn", 1, 1)));
+
+            honoured.rebuild();
+
+            assertThat(honoured.top(com.uxplima.plots.domain.board.BoardKind.HONOURS))
+                    .extracting(com.uxplima.plots.domain.board.BoardRow::value)
+                    .describedAs("first is five and second is three, so a plot that won once and came"
+                            + " second once scores eight and a plot that won once scores five")
+                    .containsExactly("8", "5");
+        }
+
+        @Test
+        @DisplayName("gives nothing for a place the operator did not price")
+        void anunpricedPlaceIsWorthNothing() {
+            given("Cathedral", 0, 0, 1, "0");
+            Leaderboards honoured = new Leaderboards(
+                    () -> List.copyOf(cards), levelsOf(), () -> rules, () -> List.of(won("autumn", 9, 0)));
+
+            honoured.rebuild();
+
+            assertThat(honoured.top(com.uxplima.plots.domain.board.BoardKind.HONOURS))
+                    .describedAs("entering is not an honour, and a board that gave a point for turning up"
+                            + " would be a board of who enters most. A plot worth nothing is off the"
+                            + " board rather than last on it, the same way an unrated plot is")
+                    .isEmpty();
+        }
+
+        private com.uxplima.plots.domain.contest.ArchivedBuild won(String contest, int place, int x) {
+            return new com.uxplima.plots.domain.contest.ArchivedBuild(
+                    contest,
+                    contest,
+                    place,
+                    com.uxplima.plots.domain.PlotId.of("creative", x, 0),
+                    java.util.Set.of(java.util.UUID.randomUUID()),
+                    null,
+                    1.0d,
+                    java.time.Instant.EPOCH,
+                    contest + "-" + place + ".snapshot");
+        }
+    }
 
     @Nested
     @DisplayName("a board")
@@ -75,7 +129,7 @@ final class LeaderboardsTest {
         @Test
         @DisplayName("holds only as many lines as the operator asked for")
         void holdsTheOperatorsSize() {
-            rules = new Leaderboards.Rules(2, diamonds, 0, 3.0d);
+            rules = new Leaderboards.Rules(2, diamonds, 0, 3.0d, List.of(5, 3, 2));
             for (int index = 0; index < 5; index++) {
                 given("Plot " + index, index, 0, index + 1, "0");
             }

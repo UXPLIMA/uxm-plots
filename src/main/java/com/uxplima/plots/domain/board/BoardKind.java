@@ -31,7 +31,16 @@ public enum BoardKind {
     TIPS,
 
     /** How far it has climbed, by the operator's own weights. */
-    LEVEL;
+    LEVEL,
+
+    /**
+     * What it has won.
+     *
+     * <p>A board of its own and not a column of the others, because winning a contest is the one thing on
+     * a plot that nobody can do twice by being popular. A build that took first place three years ago is
+     * still a build that took first place, which is exactly what the other four boards are built to forget.
+     */
+    HONOURS;
 
     /** The id a file, a command and a placeholder write, which is the name lowered. */
     public String id() {

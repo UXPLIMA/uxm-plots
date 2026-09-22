@@ -61,6 +61,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotSales;
 import com.uxplima.plots.adapter.inbound.command.PlotShowcase;
 import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
+import com.uxplima.plots.adapter.inbound.gui.BoardMenu;
 import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
@@ -515,6 +516,9 @@ final class PluginModule {
 
     private @Nullable ShopMenu shopWindow;
 
+    /** The board window, the third place a board reaches. */
+    private @Nullable BoardMenu boardWindow;
+
     /** The in game contest editor, held so the command that opens it can reach it once it exists. */
     private @Nullable ContestEditor contestEditor;
 
@@ -769,7 +773,10 @@ final class PluginModule {
                                         settings.current().boards().tipsCurrency())
                                 .orElse(new com.uxplima.plots.domain.CurrencyId("none")),
                         settings.current().rating().confidenceVotes(),
-                        settings.current().rating().confidenceAverage()));
+                        settings.current().rating().confidenceAverage(),
+                        settings.current().boards().honourPoints()),
+                () -> Objects.requireNonNull(archive, "the archive is built with the stores")
+                        .all());
         this.boards = walls;
         Duration boardRefresh = settings.current().boards().refreshEvery();
         this.boardRefresh = scheduler.asyncTimer(boardRefresh, boardRefresh, handle -> walls.rebuild());
@@ -952,6 +959,7 @@ final class PluginModule {
                                 messages,
                                 scheduler,
                                 plugin.getSLF4JLogger())),
+                        this::openBoards,
                         words -> announce(Announcement.REPORT_FILED, words),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
@@ -1086,6 +1094,12 @@ final class PluginModule {
                 textInput(words, scheduler),
                 messages,
                 scheduler);
+        this.boardWindow = new BoardMenu(
+                bindings,
+                open,
+                Objects.requireNonNull(boards, "the boards are built with the commands"),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                scheduler);
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1179,6 +1193,14 @@ final class PluginModule {
                 scheduler.entity(who, () -> refusals.sayEditWasHeld(who));
             }
         });
+    }
+
+    /** Show the boards, once the windows exist. The same seam as the hall. */
+    private void openBoards(org.bukkit.entity.Player player) {
+        BoardMenu open = boardWindow;
+        if (open != null) {
+            open.open(player);
+        }
     }
 
     /** Open the world editor, once the windows exist. The same seam as the contest editor. */
@@ -1456,6 +1478,7 @@ final class PluginModule {
             open.read(GuestbookMenu.MENU, GuestbookMenu.ROWS);
             open.read(HallOfFameMenu.MENU, HallOfFameMenu.ROWS);
             open.read(ShopMenu.MENU, ShopMenu.ROWS);
+            open.read(BoardMenu.MENU, BoardMenu.ROWS);
         }
     }
 

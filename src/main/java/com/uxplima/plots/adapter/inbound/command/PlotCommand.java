@@ -214,11 +214,13 @@ public final class PlotCommand {
             PlotTemplates templates,
             PlotSlots slots,
             PlotShowcase showcase,
+            java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             DoubleSupplier dice) {
 
         public Wiring {
             Objects.requireNonNull(showcase, "showcase");
+            Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
             Objects.requireNonNull(replies, "replies");
@@ -1185,6 +1187,19 @@ public final class PlotCommand {
      * spamming the command from sorting every plot on the server once per press.
      */
     @Subcommand("leaderboard")
+    @Permission("uxmplots.leaderboard")
+    @PlayerOnly
+    public void leaderboard(Sender sender) {
+        wiring.boardWindow().accept(player(sender));
+    }
+
+    /**
+     * Read one board, in chat.
+     *
+     * <p>Kept beside the window rather than replaced by it. A chat list can be read from the console and
+     * copied into a message, and the window cannot.
+     */
+    @Subcommand("leaderboard show")
     @Permission("uxmplots.leaderboard")
     public void leaderboard(Sender sender, @Arg("board") String named) {
         Optional<com.uxplima.plots.domain.board.BoardKind> kind = com.uxplima.plots.domain.board.BoardKind.parse(named);

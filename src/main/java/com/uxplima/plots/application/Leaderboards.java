@@ -45,13 +45,29 @@ public final class Leaderboards {
      * @param confidenceVotes how many votes a plot needs before its own average carries the weight
      * @param prior what a plot with nothing said about it counts as
      */
-    public record Rules(int size, CurrencyId tipsCurrency, int confidenceVotes, double prior) {
+    public record Rules(
+            int size,
+            CurrencyId tipsCurrency,
+            int confidenceVotes,
+            double prior,
+            java.util.List<Integer> honourPoints) {
 
         public Rules {
             Objects.requireNonNull(tipsCurrency, "tipsCurrency");
+            honourPoints = java.util.List.copyOf(Objects.requireNonNull(honourPoints, "honourPoints"));
             if (size < 1) {
                 throw new IllegalArgumentException("a board cannot hold " + size + " lines");
             }
+        }
+
+        /**
+         * What a place in a contest is worth on the honours board.
+         *
+         * <p>The operator's list, and a place past the end of it is worth nothing. Entering is not an
+         * honour: a board that gave a point for turning up would be a board of who enters most.
+         */
+        public int pointsFor(int place) {
+            return place >= 1 && place <= honourPoints.size() ? honourPoints.get(place - 1) : 0;
         }
     }
 
@@ -59,13 +75,21 @@ public final class Leaderboards {
     private final PlotLevels levels;
     private final Supplier<Rules> rules;
 
+    /** What every contest that has closed handed out, which is where the honours board comes from. */
+    private final Supplier<java.util.List<com.uxplima.plots.domain.contest.ArchivedBuild>> honours;
+
     /** The last snapshot built. Replaced whole, so a reader never sees half a board. */
     private volatile Map<BoardKind, List<BoardRow>> boards = emptyBoards();
 
-    public Leaderboards(PlotCards cards, PlotLevels levels, Supplier<Rules> rules) {
+    public Leaderboards(
+            PlotCards cards,
+            PlotLevels levels,
+            Supplier<Rules> rules,
+            Supplier<java.util.List<com.uxplima.plots.domain.contest.ArchivedBuild>> honours) {
         this.cards = Objects.requireNonNull(cards, "cards");
         this.levels = Objects.requireNonNull(levels, "levels");
         this.rules = Objects.requireNonNull(rules, "rules");
+        this.honours = Objects.requireNonNull(honours, "honours");
     }
 
     /**
@@ -132,6 +156,22 @@ public final class Leaderboards {
                         all,
                         current,
                         card -> (double) levels.of(card.id()).level(),
+                        value -> String.valueOf(Math.round(value))));
+        // What each plot has won, read once out of the archive rather than per plot. A walk per card
+        // would be a walk over every archived build for every plot on the server.
+        Map<com.uxplima.plots.domain.PlotId, Integer> won = new java.util.HashMap<>();
+        for (com.uxplima.plots.domain.contest.ArchivedBuild build : honours.get()) {
+            int points = current.pointsFor(build.place());
+            if (points > 0) {
+                won.merge(build.plot(), points, Integer::sum);
+            }
+        }
+        built.put(
+                BoardKind.HONOURS,
+                board(
+                        all,
+                        current,
+                        card -> (double) won.getOrDefault(card.id(), 0),
                         value -> String.valueOf(Math.round(value))));
 
         boards = Map.copyOf(built);

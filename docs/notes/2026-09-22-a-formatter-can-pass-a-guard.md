@@ -268,3 +268,32 @@ and neither answer requires anybody to remember anything:
 - **Read one method body, never a file.** An ordering across two methods is not an ordering.
 - **Assert the branch, never the call.** If the rule is "X refuses", the assertion is about what sits
   between X and whatever comes after it, not about X appearing.
+
+
+## Eleventh: the whole catalogue is not the smallest thing that can hold the answer
+
+2026-09-22, proving `EveryBoardReachesEveryPlaceTest`.
+
+The guard demands every board reach all three of the places a board goes. Its third test asked whether
+the catalogue contains a word for each board, and it asked by searching the catalogue.
+
+The break added a seventh board called `GUESTBOOK` and plumbed it into none of the three. Two of the
+three tests failed, as predicted. The word test passed: the catalogue contains the word "guestbook"
+in the guestbook window's own block, so the test found it and was satisfied.
+
+**The prediction is what found this.** Three tests were predicted to fail and two did. A break that
+fails where you expected tells you nothing you did not already believe; a break that fails somewhere
+else is the only free information a guard ever gives, and it is worth writing the number down before
+the run for exactly that reason.
+
+The fix is hole one's rule applied to a catalogue rather than to source: search the smallest thing
+that can hold the answer. The test now cuts the window's own block out and looks for a line in it,
+which also meant noticing that the file has two blocks called `board`, the chat lines and the
+window's, and the one it wants is reached through the menu block.
+
+A second thing went wrong while fixing it and is worth the sentence. The edit that was meant to
+rewrite the block reader matched nothing, because the formatter had already wrapped the method's
+`describedAs` across four lines, so the old body stayed and the new call site was passed to it. That
+is hole one again, in the editing rather than in the guard: **after any edit that matched text, read
+back the thing you meant to change.** A replace that silently did nothing is indistinguishable from
+one that worked until something fails three steps later.
