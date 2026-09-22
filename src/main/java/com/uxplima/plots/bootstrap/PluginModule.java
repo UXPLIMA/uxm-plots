@@ -126,8 +126,10 @@ import com.uxplima.plots.adapter.outbound.store.SqlUnlockRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
+import com.uxplima.plots.adapter.outbound.world.AsyncChunks;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
 import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
+import com.uxplima.plots.adapter.outbound.world.PregenFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.adapter.outbound.world.WorldShapes;
@@ -142,6 +144,7 @@ import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.FindFreePlot;
 import com.uxplima.plots.application.Following;
+import com.uxplima.plots.application.GenerateAhead;
 import com.uxplima.plots.application.GrantTrust;
 import com.uxplima.plots.application.Guestbook;
 import com.uxplima.plots.application.HandOutAPlot;
@@ -507,6 +510,20 @@ final class PluginModule {
 
     /** What a world does to somebody's game mode, held so the doctor can say which worlds have an opinion. */
     private @Nullable GameModes gameModes;
+
+    /** Generating the worlds ahead of their players, held so the shutdown can write down where it got to. */
+    private @Nullable GenerateAhead ahead;
+
+    private @Nullable TaskHandle aheadTick;
+
+    /**
+     * How often a batch of chunks is asked for.
+     *
+     * <p>Not a setting. How fast a world generates is chunks-per-batch, which the operator writes; this
+     * only decides how finely the work is chopped up, and a second is fine enough for a job that runs for
+     * hours and coarse enough not to be a timer nobody notices.
+     */
+    private static final Duration AHEAD_TICK = Duration.ofSeconds(1L);
 
     /** The anvil the text prompts borrow, and what takes the input seam's listeners back down. */
     private @Nullable AnvilInput anvil;
@@ -1621,6 +1638,15 @@ final class PluginModule {
         GameModes modes = new GameModes(worlds, plugin.getServer(), new Effects(plugin.getSLF4JLogger()), messages);
         this.gameModes = modes;
         plugin.getServer().getPluginManager().registerEvents(new GameModeListener(modes), plugin);
+        // Generating ahead. The floor is read off the server every pass, so the work stops on its own the
+        // moment the server is busy and starts again on its own when it is not.
+        GenerateAhead generating = new GenerateAhead(
+                worlds,
+                new AsyncChunks(plugin.getServer(), scheduler, this::sayOnce),
+                new PregenFiles(plugin.getServer().getWorldContainer().toPath(), this::sayOnce),
+                () -> plugin.getServer().getTPS()[0]);
+        this.ahead = generating;
+        this.aheadTick = scheduler.globalTimer(AHEAD_TICK, AHEAD_TICK, handle -> generating.tick());
         // Written again on a timer rather than once at boot. A server that crashes never gets to say it
         // is leaving, so nothing may depend on it saying so: its rows simply stop being refreshed.
         String meOnTheWire = nameOnTheWire(settings.current().network());
@@ -1866,6 +1892,7 @@ final class PluginModule {
                 PluginHealth.worldShapes(worlds::refusedShapes),
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
+                PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;
@@ -2038,6 +2065,16 @@ final class PluginModule {
         if (menus != null) {
             menus.shutdown();
             menus = null;
+        }
+        if (aheadTick != null) {
+            aheadTick.cancel();
+            aheadTick = null;
+        }
+        if (ahead != null) {
+            // Where every world got to, written down before the plugin goes. A restart that lost it would
+            // walk the same chunks again, which is slow and harmless, and there is no reason to pay it.
+            ahead.rest();
+            ahead = null;
         }
         Guis.uninstall();
         contestEditor = null;

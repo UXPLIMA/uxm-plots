@@ -22,6 +22,7 @@ import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.PregenPlan;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
@@ -167,7 +168,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     entities(root),
                     price(root),
                     root.node("starter-template").getString(""),
-                    gameMode(root, fileName)));
+                    gameMode(root, fileName),
+                    pregen(root, fileName)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
@@ -256,6 +258,31 @@ public final class PlotWorldFiles implements PlotWorlds {
             return ForcedGameMode.Mode.NONE;
         });
         return new ForcedGameMode(mode, lines(written.node("on-entering")), lines(written.node("on-leaving")));
+    }
+
+    /**
+     * Whether this world generates ahead of its players.
+     *
+     * <p>A world with no block generates nothing ahead, which is every world until an operator writes one.
+     * A floor written below what the plan will hold is clamped and said out loud, because a floor of zero
+     * is the fast mode this plugin does not ship, written another way.
+     */
+    private PregenPlan pregen(ConfigurationNode root, String fileName) {
+        ConfigurationNode written = root.node("pre-generation");
+        if (written.virtual()) {
+            return PregenPlan.OFF;
+        }
+        double asked = written.node("tps-floor").getDouble(PregenPlan.LOWEST_FLOOR);
+        PregenPlan plan = new PregenPlan(
+                Math.max(0, written.node("radius-chunks").getInt(0)),
+                written.node("chunks-per-batch").getInt(4),
+                asked);
+        if (plan.runs() && plan.tpsFloor() > asked) {
+            problems.accept(fileName + " asks to keep generating down to " + asked + " ticks per second,"
+                    + " which is a server nobody is playing on. It stops at " + plan.tpsFloor()
+                    + " instead. Widen chunks-per-batch to generate faster: that costs time, not data.");
+        }
+        return plan;
     }
 
     /** One effect list, in the order the operator wrote it. */

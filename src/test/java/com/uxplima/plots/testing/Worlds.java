@@ -11,6 +11,7 @@ import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.PregenPlan;
 import com.uxplima.plots.domain.world.WorldLayer;
 import com.uxplima.plots.domain.world.WorldLayers;
 
@@ -66,7 +67,8 @@ public final class Worlds {
                 free.entities(),
                 price,
                 "",
-                ForcedGameMode.NONE);
+                ForcedGameMode.NONE,
+                PregenPlan.OFF);
     }
 
     /** A world that puts everybody who walks in into a game mode. */
@@ -85,7 +87,28 @@ public final class Worlds {
                 plain.entities(),
                 plain.price(),
                 plain.starterTemplate(),
-                new ForcedGameMode(mode, List.of(), List.of()));
+                new ForcedGameMode(mode, List.of(), List.of()),
+                PregenPlan.OFF);
+    }
+
+    /** A world that generates ahead of its players. */
+    public static PlotWorldSpec generatingAhead(String name, PregenPlan plan) {
+        PlotWorldSpec plain = of(name);
+        return new PlotWorldSpec(
+                plain.world(),
+                plain.grid(),
+                plain.layers(),
+                plain.walls(),
+                plain.roadMaterial(),
+                plain.biome(),
+                plain.maxPlotsPerPlayer(),
+                plain.flagDefaults(),
+                plain.lockedFlags(),
+                plain.entities(),
+                plain.price(),
+                plain.starterTemplate(),
+                plain.gameMode(),
+                plan);
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -113,6 +136,7 @@ public final class Worlds {
                 entities,
                 PlotPrice.FREE,
                 "",
-                ForcedGameMode.NONE);
+                ForcedGameMode.NONE,
+                PregenPlan.OFF);
     }
 }

@@ -114,7 +114,8 @@ final class WorldShapesTest {
                 com.uxplima.plots.domain.world.EntityLimits.none(),
                 com.uxplima.plots.domain.world.PlotPrice.FREE,
                 "starter",
-                com.uxplima.plots.domain.world.ForcedGameMode.NONE);
+                com.uxplima.plots.domain.world.ForcedGameMode.NONE,
+                com.uxplima.plots.domain.world.PregenPlan.OFF);
 
         PlotWorldSpec running = shapes.settle(edited);
 

@@ -92,6 +92,22 @@ public final class PluginHealth {
     }
 
     /**
+     * How far each world has got generating ahead.
+     *
+     * <p>Never a failure. A job that is waiting for the server is a job doing exactly what it was built to
+     * do, and saying so is the point: an operator who turned it on three weeks ago and forgot has one
+     * place to see that it is still running and how much is left.
+     */
+    public static HealthCheck generatingAhead(Supplier<List<String>> progress) {
+        return check("generating ahead", () -> {
+            List<String> said = progress.get();
+            return said.isEmpty()
+                    ? HealthResult.ok("no world generates ahead of its players")
+                    : HealthResult.ok(String.join(", ", said));
+        });
+    }
+
+    /**
      * Whether the database answers at all.
      *
      * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and

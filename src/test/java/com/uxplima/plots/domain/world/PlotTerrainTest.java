@@ -33,7 +33,8 @@ final class PlotTerrainTest {
             EntityLimits.none(),
             PlotPrice.FREE,
             "",
-            ForcedGameMode.NONE);
+            ForcedGameMode.NONE,
+            PregenPlan.OFF);
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 
