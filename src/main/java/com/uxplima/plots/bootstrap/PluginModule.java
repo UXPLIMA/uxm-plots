@@ -947,7 +947,7 @@ final class PluginModule {
                         new BanFromPlot(repository),
                         new LiftBan(repository),
                         new RenamePlot(repository),
-                        new SetFlag(repository, worlds),
+                        new SetFlag(repository, worlds, this::levelUnlocksTheFlag),
                         owner,
                         new RatePlot(
                                 repository,
@@ -1550,6 +1550,38 @@ final class PluginModule {
     }
 
     /**
+     * Whether a plot's own level has earned a flag its world otherwise keeps shut.
+     *
+     * <p>The plot's level and not the owner's best, because this unlock is about the build. A world that
+     * locks explosions is a world where most plots should not have them; a plot that people have voted up,
+     * visited and tipped is the one the operator meant to let through.
+     */
+    private boolean levelUnlocksTheFlag(com.uxplima.plots.domain.PlotId plot, com.uxplima.plots.domain.PlotFlag flag) {
+        PlotLevels ladder = this.levelling;
+        return ladder != null && levels.flagsAt(ladder.of(plot).level()).contains(flag.key());
+    }
+
+    /**
+     * Whether a level has granted this player an entry out of one of the catalogues.
+     *
+     * <p>Their best build's level, the same way the extra slots and merges are counted, because an entry is
+     * used on every plot they hold. Named {@code kind/entry}, which is the pair the shop and the unlock
+     * store already speak in, so the operator writes in the file exactly what those two read.
+     */
+    private boolean levelGrantsTheEntry(java.util.UUID player, String kindAndEntry) {
+        PlotRepository repository = this.plots;
+        PlotLevels ladder = this.levelling;
+        if (repository == null || ladder == null) {
+            return false;
+        }
+        int best = 1;
+        for (com.uxplima.plots.domain.Plot plot : repository.ownedBy(player)) {
+            best = Math.max(best, ladder.of(plot.id()).level());
+        }
+        return levels.catalogueAt(best).contains(kindAndEntry.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /**
      * Thank a reporter who turned out to have been right.
      *
      * <p>An effect list like every other in this plugin, so an operator who wants to pay in money writes a
@@ -1907,7 +1939,7 @@ final class PluginModule {
         this.renting = new RentPlot(repository, letting, Clock.systemUTC());
         // One of these, shared by the shop's till, the shop's list and every gate that asks whether
         // somebody may use a thing. Two would be two answers to one question.
-        this.owning = new WhatTheyOwn(bought, this::holds, Clock.systemUTC());
+        this.owning = new WhatTheyOwn(bought, this::holds, this::levelGrantsTheEntry, Clock.systemUTC());
         SqlArchiveRepository kept = new SqlArchiveRepository(opened, plugin.getSLF4JLogger());
         kept.load();
         this.archive = kept;

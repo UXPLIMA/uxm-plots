@@ -65,18 +65,33 @@ public final class WhatTheyOwn {
 
     private final UnlockRepository unlocks;
     private final BiPredicate<UUID, String> holdsNode;
+
+    /**
+     * Whether a level has granted something, asked as {@code kind/entry}.
+     *
+     * <p>The fourth way of coming by an entry, and the only one that can be taken away again: a node is
+     * held, a purchase is written down, a free entry is free, and a level is where a build stands today.
+     * Nothing is stored for it, which is what an operator naming an entry on a rung means.
+     */
+    private final BiPredicate<UUID, String> earnedByLevel;
+
     private final Clock clock;
 
     /**
      * @param holdsNode whether a player holds a permission node, which only the server can answer
      */
-    public WhatTheyOwn(UnlockRepository unlocks, BiPredicate<UUID, String> holdsNode, Clock clock) {
+    public WhatTheyOwn(
+            UnlockRepository unlocks,
+            BiPredicate<UUID, String> holdsNode,
+            BiPredicate<UUID, String> earnedByLevel,
+            Clock clock) {
         this.unlocks = Objects.requireNonNull(unlocks, "unlocks");
         this.holdsNode = Objects.requireNonNull(holdsNode, "holdsNode");
+        this.earnedByLevel = Objects.requireNonNull(earnedByLevel, "earnedByLevel");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** Whether this player may use this entry, by any of the three ways. */
+    /** Whether this player may use this entry, by any of the four ways. */
     public boolean mayUse(UUID player, OnOffer offer) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(offer, "offer");
@@ -84,6 +99,9 @@ public final class WhatTheyOwn {
             return true;
         }
         if (!offer.permission().isBlank() && holdsNode.test(player, offer.permission())) {
+            return true;
+        }
+        if (earnedByLevel.test(player, offer.kind() + "/" + offer.entry())) {
             return true;
         }
         return unlocks.has(player, offer.kind(), offer.entry());

@@ -35,12 +35,15 @@ public final class LevelFile {
             LevelCurve curve,
             LevelWeights weights,
             Map<Integer, Integer> extraPlots,
-            Map<Integer, Integer> extraMerges) {}
+            Map<Integer, Integer> extraMerges,
+            Map<Integer, java.util.List<String>> catalogue,
+            Map<Integer, java.util.List<String>> flags) {}
 
     private final Path file;
     private final Consumer<String> problems;
 
-    private volatile Snapshot snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of());
+    private volatile Snapshot snapshot =
+            new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of(), Map.of(), Map.of());
 
     public LevelFile(Path file, Consumer<String> problems) {
         this.file = Objects.requireNonNull(file, "file");
@@ -52,14 +55,19 @@ public final class LevelFile {
     public void reload() {
         if (!Files.isRegularFile(file)) {
             problems.accept("there is no level file at " + file + ", so the shipped ladder is used");
-            snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of());
+            snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of(), Map.of(), Map.of());
             return;
         }
         try {
             ConfigurationNode root =
                     HoconConfigurationLoader.builder().path(file).build().load();
             snapshot = new Snapshot(
-                    curve(root), weights(root), unlocks(root, "extra-plots"), unlocks(root, "extra-merges"));
+                    curve(root),
+                    weights(root),
+                    unlocks(root, "extra-plots"),
+                    unlocks(root, "extra-merges"),
+                    granted(root, "catalogue"),
+                    granted(root, "flags"));
         } catch (IOException unreadable) {
             problems.accept("the level file could not be read: " + unreadable.getMessage());
         }
@@ -106,6 +114,40 @@ public final class LevelFile {
         return total;
     }
 
+    /**
+     * Everything a level grants out of the operator's catalogues, counting every rung at or below it.
+     *
+     * <p>Written as {@code kind/id}, which is the same pair the unlock store and the shop speak in. An
+     * entry granted by a level is <b>the fourth way of coming by one</b>, beside a node, a purchase and a
+     * catalogue that asks for nothing. It is not a purchase: nothing is written down, so a player whose
+     * best build falls back down the ladder loses it again, and that is what an operator naming it on a
+     * rung means.
+     */
+    public java.util.Set<String> catalogueAt(int level) {
+        return addedUpTo(snapshot.catalogue(), level);
+    }
+
+    /**
+     * Every flag a level unlocks, whatever the world says about it.
+     *
+     * <p>A world locks a flag because most plots should not have it. A level is the operator saying that a
+     * plot which has earned its way up may: it is the one unlock that is about the plot rather than about
+     * the person, and it is read against the plot's own level for exactly that reason.
+     */
+    public java.util.Set<String> flagsAt(int level) {
+        return addedUpTo(snapshot.flags(), level);
+    }
+
+    private static java.util.Set<String> addedUpTo(Map<Integer, java.util.List<String>> table, int level) {
+        java.util.Set<String> given = new java.util.LinkedHashSet<>();
+        for (Map.Entry<Integer, java.util.List<String>> unlock : table.entrySet()) {
+            if (unlock.getKey() <= level) {
+                given.addAll(unlock.getValue());
+            }
+        }
+        return java.util.Set.copyOf(given);
+    }
+
     /** How many levels there are, which the doctor reports. */
     public int levels() {
         return snapshot.curve().highest();
@@ -141,9 +183,37 @@ public final class LevelFile {
     }
 
     /**
-     * What each level unlocks of one kind.
+     * A list a level grants, by rung.
      *
-     * <p>One reader for both kinds rather than two, because they are the same shape and the copy that
+     * <p>The same walk as the numbers beside it and a different shape, because these unlocks are names and
+     * not amounts. Lowered on the way in, so an operator writing {@code Floor/Gold-Veined} gets what they
+     * meant rather than nothing.
+     */
+    private Map<Integer, java.util.List<String>> granted(ConfigurationNode root, String what) {
+        Map<Integer, java.util.List<String>> read = new LinkedHashMap<>();
+        for (Map.Entry<Object, ? extends ConfigurationNode> written :
+                root.node("unlocks").childrenMap().entrySet()) {
+            String level = String.valueOf(written.getKey());
+            try {
+                java.util.List<String> named = new java.util.ArrayList<>();
+                for (ConfigurationNode one : written.getValue().node(what).childrenList()) {
+                    String word = one.getString("").trim().toLowerCase(java.util.Locale.ROOT);
+                    if (!word.isBlank()) {
+                        named.add(word);
+                    }
+                }
+                read.put(Integer.parseInt(level.trim()), java.util.List.copyOf(named));
+            } catch (NumberFormatException notALevel) {
+                problems.accept("'" + level + "' is not a level, so whatever it unlocks is ignored");
+            }
+        }
+        return Map.copyOf(read);
+    }
+
+    /**
+     * What each level unlocks of one kind, as an amount.
+     *
+     * <p>One reader for both amounts rather than two, because they are the same shape and the copy that
      * drifts is the one that forgets to add its unlocks up.
      */
     private Map<Integer, Integer> unlocks(ConfigurationNode root, String what) {

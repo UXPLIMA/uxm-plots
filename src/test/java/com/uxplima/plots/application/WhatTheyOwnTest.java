@@ -39,8 +39,14 @@ final class WhatTheyOwnTest {
     /** Which nodes a player holds, so the granted case can be told from the bought one. */
     private final Set<String> granted = new java.util.HashSet<>();
 
-    private final WhatTheyOwn owning =
-            new WhatTheyOwn(unlocks, (player, node) -> granted.contains(node), Clock.fixed(NOW, ZoneOffset.UTC));
+    /** What a level has granted, as {@code kind/entry}, which is the fourth way of coming by one. */
+    private final java.util.Set<String> earned = new java.util.LinkedHashSet<>();
+
+    private final WhatTheyOwn owning = new WhatTheyOwn(
+            unlocks,
+            (player, node) -> granted.contains(node),
+            (player, entry) -> earned.contains(entry),
+            Clock.fixed(NOW, ZoneOffset.UTC));
 
     private static WhatTheyOwn.OnOffer free() {
         return new WhatTheyOwn.OnOffer("music", "cat", "", null);
@@ -186,5 +192,51 @@ final class WhatTheyOwnTest {
         assertThat(owning.everything(buyer))
                 .extracting(one -> one.kind() + ":" + one.entry())
                 .containsExactly("music:otherside", "ambience:hearts");
+    }
+
+    @org.junit.jupiter.api.Nested
+    @DisplayName("what a level granted")
+    final class EarnedByALevel {
+
+        @Test
+        @DisplayName("is a fourth way of coming by an entry, beside a node, a purchase and free")
+        void alevelGrantIsAWayIn() {
+            WhatTheyOwn.OnOffer sold = new WhatTheyOwn.OnOffer("music", "otherside", "", SIXTEEN);
+
+            assertThat(owning.mayUse(buyer, sold)).isFalse();
+            earned.add("music/otherside");
+
+            assertThat(owning.mayUse(buyer, sold))
+                    .describedAs("a level is the operator saying a build has earned this. It is the only"
+                            + " one of the four that can go away again, because nothing is written down")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("names the kind as well as the entry, so a floor is not the disc of the same name")
+        void agrantNamesItsKind() {
+            earned.add("floor/cat");
+
+            assertThat(owning.mayUse(buyer, new WhatTheyOwn.OnOffer("music", "cat", "", SIXTEEN)))
+                    .describedAs("the unlock store keeps a kind and an entry for exactly this reason, and"
+                            + " a level grant that dropped the kind would hand over every catalogue's"
+                            + " entry of that name at once")
+                    .isFalse();
+            assertThat(owning.mayUse(buyer, new WhatTheyOwn.OnOffer("floor", "cat", "", SIXTEEN)))
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("is not a purchase, so nothing is written down and nothing is taken back")
+        void alevelGrantIsNotAPurchase() {
+            earned.add("music/otherside");
+
+            assertThat(owning.mayUse(buyer, new WhatTheyOwn.OnOffer("music", "otherside", "", SIXTEEN)))
+                    .isTrue();
+            assertThat(owning.owns(buyer, "music", "otherside"))
+                    .describedAs("a shop draws what somebody owns differently from what they may use, and"
+                            + " a level grant is the second and never the first")
+                    .isFalse();
+        }
     }
 }

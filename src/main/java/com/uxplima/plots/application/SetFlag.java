@@ -2,6 +2,7 @@ package com.uxplima.plots.application;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
@@ -29,9 +30,13 @@ public final class SetFlag {
     private final PlotRepository plots;
     private final PlotWorlds worlds;
 
-    public SetFlag(PlotRepository plots, PlotWorlds worlds) {
+    /** Whether this plot's own level has earned a flag its world otherwise keeps shut. */
+    private final BiPredicate<PlotId, PlotFlag> unlockedByLevel;
+
+    public SetFlag(PlotRepository plots, PlotWorlds worlds, BiPredicate<PlotId, PlotFlag> unlockedByLevel) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
     }
 
     /** What happened. */
@@ -66,7 +71,10 @@ public final class SetFlag {
             return new Outcome.NotAllowed(plot);
         }
         PlotWorldSpec world = worlds.find(id.world()).orElse(null);
-        if (world != null && world.isLocked(flag)) {
+        // A world locks a flag because most plots should not have it. A level is the operator saying that
+        // a plot which has earned its way up may, which is why this is asked of the plot and not of the
+        // person standing on it: the right belongs to the build.
+        if (world != null && world.isLocked(flag) && !unlockedByLevel.test(id, flag)) {
             return new Outcome.Locked(plot, flag);
         }
         Plot changed = plot.withFlag(flag, value);

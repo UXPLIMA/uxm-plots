@@ -74,6 +74,41 @@ final class LevelFileTest {
     }
 
     @Test
+    @DisplayName("a catalogue entry a level grants is granted at that level and above")
+    void acatalogueEntryIsGranted() throws IOException {
+        LevelFile levels = loaded(
+                folder(), "  \"4\" { catalogue = [\"floor/gold-veined\"] }\n  \"8\" { catalogue = [\"wall/banded\"] }");
+
+        assertThat(levels.catalogueAt(3)).isEmpty();
+        assertThat(levels.catalogueAt(4)).containsExactly("floor/gold-veined");
+        assertThat(levels.catalogueAt(8))
+                .describedAs("added, like every other rung, so reaching eight does not take four away")
+                .containsExactlyInAnyOrder("floor/gold-veined", "wall/banded");
+    }
+
+    @Test
+    @DisplayName("a name is lowered on the way in, because an operator types what reads well")
+    void anameIsLowered() throws IOException {
+        LevelFile levels =
+                loaded(folder(), "  \"2\" { catalogue = [\"Floor/Gold-Veined\"], flags = [\"Explosions\"] }");
+
+        assertThat(levels.catalogueAt(2))
+                .describedAs("the shop and the unlock store speak in lower case, and an operator writing"
+                        + " a capital should get what they meant rather than nothing")
+                .containsExactly("floor/gold-veined");
+        assertThat(levels.flagsAt(2)).containsExactly("explosions");
+    }
+
+    @Test
+    @DisplayName("a rung with nothing on a list grants nothing from it")
+    void anemptyListGrantsNothing() throws IOException {
+        LevelFile levels = loaded(folder(), "  \"5\" { extra-plots = 2 }");
+
+        assertThat(levels.catalogueAt(9)).isEmpty();
+        assertThat(levels.flagsAt(9)).isEmpty();
+    }
+
+    @Test
     @DisplayName("no file at all is the shipped ladder and a line for the operator")
     void nofileIsTheShippedLadder() {
         LevelFile levels = new LevelFile(folder().resolve("nothing.conf"), problems::add);

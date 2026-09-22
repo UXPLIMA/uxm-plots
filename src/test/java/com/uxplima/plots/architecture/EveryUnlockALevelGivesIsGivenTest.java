@@ -44,8 +44,14 @@ final class EveryUnlockALevelGivesIsGivenTest {
 
     private static final Path FILE = Path.of("src", "main", "resources", "levels.conf");
 
-    /** A table the reader pulls out of the file: {@code unlocks(root, "extra-merges")}. */
-    private static final Pattern TABLE = Pattern.compile("unlocks\\(root,\\s*\"([a-z-]+)\"\\)");
+    /**
+     * A table the reader pulls out of the file.
+     *
+     * <p>Both shapes, because there are two now: {@code unlocks(root, "extra-merges")} reads an amount and
+     * {@code granted(root, "flags")} reads a list. Matching only the first would have let the two that
+     * arrived with the lists in through the gap the first two came in through, which is the whole joke.
+     */
+    private static final Pattern TABLE = Pattern.compile("(?:unlocks|granted)\\(root,\\s*\"([a-z-]+)\"\\)");
 
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)
@@ -73,7 +79,7 @@ final class EveryUnlockALevelGivesIsGivenTest {
         assertThat(found)
                 .describedAs(
                         "a reader that finds no table would let every test below pass by having" + " nothing to demand")
-                .contains("extra-plots", "extra-merges");
+                .contains("extra-plots", "extra-merges", "catalogue", "flags");
         return found;
     }
 
