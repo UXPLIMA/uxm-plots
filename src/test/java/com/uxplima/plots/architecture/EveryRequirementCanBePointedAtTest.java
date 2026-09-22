@@ -64,7 +64,7 @@ final class EveryRequirementCanBePointedAtTest {
      * <p>Raise it when a slice claims one. Never lower it: a citation that goes away is either a guard
      * that was deleted or a claim somebody quietly took back, and both are worth a red build.
      */
-    private static final int CLAIMED_SO_FAR = 47;
+    private static final int CLAIMED_SO_FAR = 48;
 
     private static final Map<String, Integer> WORDS = words();
 
