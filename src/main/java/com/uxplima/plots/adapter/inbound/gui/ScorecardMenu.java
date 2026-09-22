@@ -97,6 +97,9 @@ public final class ScorecardMenu {
     /** What each viewer has their card at, until they send it or walk away from it. */
     private final Map<UUID, Map<String, Stars>> drafts = new ConcurrentHashMap<>();
 
+    /** What a player types for the next build, as commands.conf names it. */
+    private final java.util.function.Supplier<String> tourCommand;
+
     /** Which card each viewer has open, so a click knows what it is scoring. */
     private final Map<UUID, Card> open = new ConcurrentHashMap<>();
 
@@ -105,7 +108,9 @@ public final class ScorecardMenu {
             Windows windows,
             java.util.function.Supplier<JudgeEntry> judging,
             Messages messages,
-            Scheduler scheduler) {
+            Scheduler scheduler,
+            java.util.function.Supplier<String> tourCommand) {
+        this.tourCommand = Objects.requireNonNull(tourCommand, "tourCommand");
         this.windows = Objects.requireNonNull(windows, "windows");
         this.judging = Objects.requireNonNull(judging, "judging");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -259,7 +264,8 @@ public final class ScorecardMenu {
         messages.send(
                 viewer,
                 Keys.CONTEST_CARD_NEXT,
-                Text.placeholder("contest", card.contest().id()));
+                Text.placeholder(
+                        "command", tourCommand.get() + " " + card.contest().id()));
     }
 
     /** What came of sending the card, in the words the command already uses. */

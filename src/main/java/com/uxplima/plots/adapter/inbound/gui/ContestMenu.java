@@ -69,8 +69,8 @@ public final class ContestMenu {
     private static final String PLACEHOLDER_ROOM = "contest_room";
     private static final String PLACEHOLDER_LEFT = "contest_left";
 
-    /** What a player types to enter, which the button that cannot stand anywhere tells them. */
-    private static final String ENTER_COMMAND = "/uxmplots contest enter ";
+    /** What a player types to enter, as commands.conf names it, which the button that cannot stand anywhere tells them. */
+    private final Supplier<String> enterCommand;
 
     private final Windows windows;
     private final Supplier<List<ContestSpec>> contests;
@@ -86,7 +86,9 @@ public final class ContestMenu {
             Supplier<JudgeEntry> judging,
             Messages messages,
             Scheduler scheduler,
-            Clock clock) {
+            Clock clock,
+            Supplier<String> enterCommand) {
+        this.enterCommand = Objects.requireNonNull(enterCommand, "enterCommand");
         this.windows = Objects.requireNonNull(windows, "windows");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.judging = Objects.requireNonNull(judging, "judging");
@@ -182,7 +184,9 @@ public final class ContestMenu {
         Player viewer = context.viewer();
         viewer.closeInventory();
         contest.ifPresent(which -> messages.send(
-                viewer, Keys.CONTEST_CARD_HOW_TO_ENTER, Text.placeholder("command", ENTER_COMMAND + which.id())));
+                viewer,
+                Keys.CONTEST_CARD_HOW_TO_ENTER,
+                Text.placeholder("command", enterCommand.get() + " " + which.id())));
     }
 
     /** How long this phase has left, in whole minutes, or nothing when it is over. */

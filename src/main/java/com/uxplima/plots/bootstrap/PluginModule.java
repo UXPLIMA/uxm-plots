@@ -432,6 +432,9 @@ final class PluginModule {
     /** The staff bench's verbs, held when the admin command is on, which is the only time they exist. */
     private StaffBench.@Nullable Verbs benchVerbs;
 
+    /** The names commands.conf gave every command, held so a line that tells a player what to type says them. */
+    private @Nullable ConfiguredCommands named;
+
     /** The one draw that sends a player to a build they have not seen, shared by the command and the gallery. */
     private @Nullable RandomVisit randomVisit;
 
@@ -1398,9 +1401,17 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
-        this.scorecard = new ScorecardMenu(bindings, open, this::judgingNow, messages, scheduler);
+        this.scorecard = new ScorecardMenu(
+                bindings, open, this::judgingNow, messages, scheduler, () -> commandLine(ContestCommand.KEY, "tour"));
         this.contestWindow = new ContestMenu(
-                bindings, open, contests::all, this::judgingNow, messages, scheduler, Clock.systemUTC());
+                bindings,
+                open,
+                contests::all,
+                this::judgingNow,
+                messages,
+                scheduler,
+                Clock.systemUTC(),
+                () -> commandLine(ContestCommand.KEY, "enter"));
         readWindows();
         for (String unanswered : bindings.validate(open.specs())) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
@@ -1585,6 +1596,23 @@ final class PluginModule {
 
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
+
+    /**
+     * What a player types for one branch, as commands.conf names it: {@code /contest enter}.
+     *
+     * <p>A line that tells a player what to type and spells the command itself is a line that is wrong the
+     * day an operator renames it, and one of them spelt a root the plugin never had. Asked of the names the
+     * commands were registered with, which are the names the server answers to.
+     */
+    private String commandLine(String root, String branch) {
+        ConfiguredCommands held = named;
+        if (held == null) {
+            return "/" + root + " " + branch;
+        }
+        return "/" + held.entryOf(root, root).name() + " "
+                + held.entryOf(ConfiguredCommands.branchKey(root, branch), branch)
+                        .name();
+    }
 
     /** Keep the bench's verbs, so the bench window calls the ones the commands call. */
     private StaffBench.Verbs holding(StaffBench.Verbs built) {
@@ -3125,6 +3153,7 @@ final class PluginModule {
         // read and then ignored, which is worse than not reading it at all.
         ConfiguredCommands commands =
                 ConfiguredCommands.load(plugin.getDataFolder().toPath().resolve("commands.conf"));
+        this.named = commands;
         ParamResolvers resolvers = ParamResolvers.withDefaults()
                 .messages(CommandMessages.fromCatalogue(messages))
                 .replacer(FromConfig.class, commands.replacer())

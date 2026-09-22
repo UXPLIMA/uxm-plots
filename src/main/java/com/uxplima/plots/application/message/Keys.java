@@ -481,9 +481,7 @@ public enum Keys implements MessageKey {
     CONTEST_FEE_STUCK(
             "contest.fee.stuck",
             "<etag:'ERROR'> <body>You are not in and your <value><fee><body> did not come back. Tell your staff."),
-    CONTEST_CARD_NEXT(
-            "contest.card.next",
-            "<tag:'PLOTS'> <body>Type <value>/uxmplots contest tour <contest><body> for the next build."),
+    CONTEST_CARD_NEXT("contest.card.next", "<tag:'PLOTS'> <body>Type <value><command><body> for the next build."),
     CONTEST_CARD_HOW_TO_ENTER(
             "contest.card.how-to-enter",
             "<tag:'PLOTS'> <body>Stand on the build you want to enter and type <value><command><body>."),
