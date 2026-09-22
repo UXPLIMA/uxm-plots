@@ -77,6 +77,7 @@ import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
+import com.uxplima.plots.adapter.inbound.gui.ScorecardMenu;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.StaffMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
@@ -641,6 +642,9 @@ final class PluginModule {
     private @Nullable Guestbook guestbook;
 
     private @Nullable GuestbookMenu book;
+
+    /** The card a contest entry is scored on, held so the vote tour can put one in front of somebody. */
+    private @Nullable ScorecardMenu scorecard;
 
     /** The menu engine and what it drew, held so the shutdown can take them down again. */
     private @Nullable Menus menus;
@@ -1253,6 +1257,7 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
+        this.scorecard = new ScorecardMenu(bindings, open, this::judgingNow, messages, scheduler);
         readWindows();
         for (String unanswered : bindings.validate(open.specs())) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
@@ -1722,6 +1727,34 @@ final class PluginModule {
         return online != null && online.hasPermission(node);
     }
 
+    /**
+     * The judging use case, built when somebody asks rather than held.
+     *
+     * <p>The scorecard is built with the windows and the stores it needs are opened after them, so a
+     * window that took the use case as a value would take null. Built per call, which costs nothing: it
+     * holds two stores, a clock and two lambdas and decides everything from its arguments.
+     */
+    private com.uxplima.plots.application.JudgeEntry judgingNow() {
+        return new com.uxplima.plots.application.JudgeEntry(
+                Objects.requireNonNull(entries, "the entries are built with the stores"),
+                Objects.requireNonNull(votes, "the votes are built with the stores"),
+                (player, plot) -> Duration.ofSeconds(
+                        Objects.requireNonNull(presence, "presence").secondsIn(player, plot)),
+                this::isAJudge,
+                Clock.systemUTC());
+    }
+
+    /** Put the card for one build in front of somebody, when the windows are up. */
+    private void showTheCard(
+            org.bukkit.entity.Player viewer,
+            com.uxplima.plots.domain.contest.ContestSpec contest,
+            com.uxplima.plots.domain.PlotId plot) {
+        ScorecardMenu card = scorecard;
+        if (card != null) {
+            card.open(viewer, contest, plot);
+        }
+    }
+
     /** Read every window file again, which a reload does. */
     private void readWindows() {
         Windows open = windows;
@@ -1733,6 +1766,7 @@ final class PluginModule {
             open.read(ShopMenu.MENU, ShopMenu.ROWS);
             open.read(BoardMenu.MENU, BoardMenu.ROWS);
             open.read(StaffMenu.MENU, StaffMenu.ROWS);
+            open.read(ScorecardMenu.MENU, ScorecardMenu.ROWS);
         }
     }
 
@@ -2873,7 +2907,8 @@ final class PluginModule {
                             this::openHall,
                             Objects.requireNonNull(travel, "travel"),
                             this::openContestEditor,
-                            Objects.requireNonNull(money, "money")),
+                            Objects.requireNonNull(money, "money"),
+                            this::showTheCard),
                     resolvers,
                     scheduler);
         }

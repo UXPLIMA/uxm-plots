@@ -135,6 +135,20 @@ public final class JudgeEntry {
         return new Outcome.Judged(entry, scoreOf(contest, plot), changed);
     }
 
+    /**
+     * What this voter has already said about this build, if anything.
+     *
+     * <p>For the scorecard to open on the numbers they gave rather than on nothing. A vote is changeable
+     * until judging closes, and a window that opened blank would make changing one mean scoring every
+     * category again from memory.
+     */
+    public Optional<ContestVote> voteOf(ContestSpec contest, PlotId plot, UUID voter) {
+        Objects.requireNonNull(contest, "contest");
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(voter, "voter");
+        return votes.by(contest.id(), plot, voter);
+    }
+
     /** What an entry scores right now, worked out from its votes and never stored. */
     public ContestScore scoreOf(ContestSpec contest, PlotId plot) {
         Objects.requireNonNull(contest, "contest");

@@ -56,6 +56,9 @@ public final class ContestCommand {
     /** What the entry fee is paid in. A contest with no fee never asks it anything. */
     private final com.uxplima.plots.application.port.Currencies currencies;
 
+    /** What shows somebody the card for a build, which is what requirement fifty nine calls the tour. */
+    private final ShowTheCard card;
+
     private final Messages messages;
     private final Clock clock;
     private final EnterContest entering;
@@ -83,9 +86,11 @@ public final class ContestCommand {
             Consumer<Player> hall,
             PlotTravel travel,
             BiConsumer<Player, String> editor,
-            com.uxplima.plots.application.port.Currencies currencies) {
+            com.uxplima.plots.application.port.Currencies currencies,
+            ShowTheCard card) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
+        this.card = Objects.requireNonNull(card, "card");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.entering = Objects.requireNonNull(entering, "entering");
@@ -98,6 +103,18 @@ public final class ContestCommand {
         this.hall = Objects.requireNonNull(hall, "hall");
         this.travel = Objects.requireNonNull(travel, "travel");
         this.editor = Objects.requireNonNull(editor, "editor");
+    }
+
+    /**
+     * Told to put the card for one build in front of somebody.
+     *
+     * <p>A seam rather than the window, because a command knows what a tour is and nothing about how a
+     * card is drawn. Three arguments and no existing shape takes three, so it is written out here.
+     */
+    @FunctionalInterface
+    public interface ShowTheCard {
+
+        void show(Player viewer, ContestSpec contest, com.uxplima.plots.domain.PlotId plot);
     }
 
     /**
@@ -347,6 +364,9 @@ public final class ContestCommand {
             }
             messages.send(player, Keys.CONTEST_TOUR_NEXT);
             travel.goToPlot(player, next.get().plot());
+            // The card, which is what requirement fifty nine means by showing the scorecard. Without it a
+            // tour is a teleport and a line of chat, and scoring means knowing a command and a number.
+            card.show(player, found.get(), next.get().plot());
         });
     }
 
