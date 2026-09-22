@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.BiomeChoice;
 import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.EntityLimits;
@@ -177,6 +178,7 @@ public final class PlotWorldFiles implements PlotWorlds {
                     // then lets one command write over all of them is a world whose protection is
                     // decoration, and an operator who wants that has to say so.
                     root.node("guard-edits").getBoolean(true),
+                    visitPolicy(root, fileName),
                     patterns(root, fileName),
                     biomes(root, fileName)));
         } catch (IOException unreadable) {
@@ -323,6 +325,25 @@ public final class PlotWorldFiles implements PlotWorlds {
         }
         return new EntityLimits(
                 node.node("default").getInt(0), node.node("total").getInt(0), perType);
+    }
+
+    /**
+     * The gate a plot here starts with.
+     *
+     * <p>Open until this world says otherwise, which is what a creative world wants and what a staff
+     * world does not. A word we do not know costs the setting and not the world: the file is otherwise
+     * fine, and refusing to generate a world over one misspelling would take a server's plots away.
+     */
+    private VisitPolicy visitPolicy(ConfigurationNode root, String fileName) {
+        String named = root.node("visit-policy").getString("");
+        if (named.isBlank()) {
+            return VisitPolicy.OPEN;
+        }
+        return VisitPolicy.parse(named).orElseGet(() -> {
+            problems.accept(fileName + " starts its plots as '" + named + "', which is not one of "
+                    + java.util.Arrays.toString(VisitPolicy.values()) + ", so they start open");
+            return VisitPolicy.OPEN;
+        });
     }
 
     /**

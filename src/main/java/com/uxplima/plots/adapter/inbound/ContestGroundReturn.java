@@ -12,6 +12,7 @@ import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.contest.Afterwards;
 import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestSpec;
@@ -112,7 +113,15 @@ public final class ContestGroundReturn {
                         // which is not something to hand somebody as a prize.
                         .min(java.util.Comparator.comparing(UUID::toString))
                         .orElseThrow());
-        Plot given = Plot.claimedBy(entry.plot(), keeper, clock.instant());
+        // The same gate a claim here would give it. A prize plot that arrived open in a world whose
+        // plots start closed would be the one plot on the server nobody had decided about.
+        Plot given = Plot.claimedBy(
+                entry.plot(),
+                keeper,
+                clock.instant(),
+                worlds.find(entry.plot().world())
+                        .map(PlotWorldSpec::visitPolicy)
+                        .orElse(VisitPolicy.DEFAULT));
         for (UUID member : entry.builders()) {
             if (!member.equals(keeper)) {
                 given = given.withMember(member, java.util.Set.of(com.uxplima.plots.domain.TrustGrade.BUILD));

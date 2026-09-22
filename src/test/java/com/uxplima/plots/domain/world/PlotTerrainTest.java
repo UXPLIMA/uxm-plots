@@ -36,6 +36,7 @@ final class PlotTerrainTest {
             ForcedGameMode.NONE,
             PregenPlan.OFF,
             true,
+            com.uxplima.plots.domain.VisitPolicy.OPEN,
             java.util.Map.of(),
             java.util.List.of());
 

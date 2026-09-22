@@ -63,7 +63,8 @@ public final class ClaimPlot {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(id, "id");
 
-        if (worlds.find(id.world()).isEmpty()) {
+        var world = worlds.find(id.world());
+        if (world.isEmpty()) {
             return new Outcome.NotAPlotWorld(id.world());
         }
         var taken = plots.find(id);
@@ -78,7 +79,10 @@ public final class ClaimPlot {
         if (totalLimit > 0 && plots.countEverywhere(player) >= totalLimit) {
             return new Outcome.TotalLimitReached(totalLimit);
         }
-        Plot claimed = Plot.claimedBy(id, player, clock.instant());
+        // Behind the gate this world starts its plots behind, rather than behind the plainest one there
+        // is. A staff world that wanted nobody arriving unannounced would otherwise have every new plot
+        // open for as long as it took its owner to notice.
+        Plot claimed = Plot.claimedBy(id, player, clock.instant(), world.get().visitPolicy());
         plots.save(claimed);
         return new Outcome.Claimed(claimed);
     }

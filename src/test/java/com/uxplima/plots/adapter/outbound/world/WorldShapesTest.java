@@ -117,6 +117,7 @@ final class WorldShapesTest {
                 com.uxplima.plots.domain.world.ForcedGameMode.NONE,
                 com.uxplima.plots.domain.world.PregenPlan.OFF,
                 true,
+                com.uxplima.plots.domain.VisitPolicy.OPEN,
                 java.util.Map.of(),
                 java.util.List.of());
 

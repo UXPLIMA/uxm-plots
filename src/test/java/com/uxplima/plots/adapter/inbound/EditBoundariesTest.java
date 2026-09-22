@@ -134,6 +134,7 @@ final class EditBoundariesTest {
                 SPEC.gameMode(),
                 SPEC.pregen(),
                 false,
+                SPEC.visitPolicy(),
                 java.util.Map.of(),
                 java.util.List.of());
         EditBoundaries boundaries =

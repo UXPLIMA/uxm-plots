@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.VisitPolicy;
+import com.uxplima.plots.testing.Worlds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +45,24 @@ final class ClaimPlotTest {
         assertThat(claimed.claimedAt()).isEqualTo(NOW);
         assertThat(claimed.displayName()).isEmpty();
         assertThat(plots.find(id)).contains(claimed);
+    }
+
+    @Test
+    @DisplayName("a plot starts behind the gate its own world starts its plots behind")
+    void aplotStartsBehindItsWorldsGate() {
+        FakePlotWorlds worlds = new FakePlotWorlds("creative");
+        worlds.given(Worlds.gated("staff", VisitPolicy.CLOSED));
+        ClaimPlot gated = new ClaimPlot(worlds, plots, limits, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        // Requirement one: nothing about a world is global. A staff world wants nobody arriving
+        // unannounced and a creative world wants the gallery working on the first day, and neither of
+        // them is a setting the other has to live with.
+        ClaimPlot.Outcome here = gated.run(player, PlotId.of("staff", 0, 0));
+        ClaimPlot.Outcome there = gated.run(somebodyElse, PlotId.of("creative", 0, 0));
+
+        assertThat(((ClaimPlot.Outcome.Claimed) here).plot().listing().policy()).isEqualTo(VisitPolicy.CLOSED);
+        assertThat(((ClaimPlot.Outcome.Claimed) there).plot().listing().policy())
+                .isEqualTo(VisitPolicy.OPEN);
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.Set;
 
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.VisitPolicy;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -39,6 +40,7 @@ import org.jspecify.annotations.NullMarked;
  * @param gameMode what this world does to the game mode of whoever walks into it
  * @param pregen whether this world generates ahead of its players, and how carefully
  * @param guardEdits whether a world editor's edits are held inside the plot somebody may build on
+ * @param visitPolicy the gate a plot here starts with, before its owner has said anything
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -57,6 +59,7 @@ public record PlotWorldSpec(
         ForcedGameMode gameMode,
         PregenPlan pregen,
         boolean guardEdits,
+        VisitPolicy visitPolicy,
         Map<Surface, List<BlockPattern>> patterns,
         List<BiomeChoice> biomes) {
 
@@ -78,6 +81,7 @@ public record PlotWorldSpec(
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(starterTemplate, "starterTemplate");
         Objects.requireNonNull(gameMode, "gameMode");
+        Objects.requireNonNull(visitPolicy, "visitPolicy");
         Objects.requireNonNull(pregen, "pregen");
         Objects.requireNonNull(patterns, "patterns");
         patterns = Map.copyOf(patterns);
@@ -162,6 +166,7 @@ public record PlotWorldSpec(
                 gameMode,
                 pregen,
                 guardEdits,
+                visitPolicy,
                 patterns,
                 biomes);
     }

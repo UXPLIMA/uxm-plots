@@ -66,7 +66,29 @@ public record Plot(
 
     /** A plot the moment it is claimed: an owner, no name, nobody trusted and nobody banned. */
     public static Plot claimedBy(PlotId id, UUID owner, Instant when) {
-        return new Plot(id, owner, null, when, Map.of(), Set.of(), Map.of(), PlotListing.DEFAULT, Personality.PLAIN);
+        return claimedBy(id, owner, when, VisitPolicy.DEFAULT);
+    }
+
+    /**
+     * The same, with the gate the world it stands in starts its plots behind.
+     *
+     * <p>This is the one product code uses. Nothing about a world is global, and which gate a plot is
+     * born behind is a thing a staff world and a creative world answer differently: the first wants
+     * nobody arriving until the builder says so, the second wants the gallery working on the first day.
+     * A claim that took the plainest answer would be this plugin deciding that for every world there is.
+     */
+    public static Plot claimedBy(PlotId id, UUID owner, Instant when, VisitPolicy policy) {
+        Objects.requireNonNull(policy, "policy");
+        return new Plot(
+                id,
+                owner,
+                null,
+                when,
+                Map.of(),
+                Set.of(),
+                Map.of(),
+                PlotListing.DEFAULT.withPolicy(policy),
+                Personality.PLAIN);
     }
 
     /**

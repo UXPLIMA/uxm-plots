@@ -6,6 +6,7 @@ import java.util.Set;
 
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.ForcedGameMode;
@@ -72,6 +73,7 @@ public final class Worlds {
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
                 true,
+                VisitPolicy.OPEN,
                 java.util.Map.of(),
                 java.util.List.of());
     }
@@ -95,7 +97,32 @@ public final class Worlds {
                 plain.gameMode(),
                 plain.pregen(),
                 plain.guardEdits(),
+                plain.visitPolicy(),
                 patterns,
+                plain.biomes());
+    }
+
+    /** A world whose plots start behind a gate of its own, which is what requirement one asks for. */
+    public static PlotWorldSpec gated(String name, VisitPolicy policy) {
+        PlotWorldSpec plain = of(name);
+        return new PlotWorldSpec(
+                plain.world(),
+                plain.grid(),
+                plain.layers(),
+                plain.walls(),
+                plain.roadMaterial(),
+                plain.biome(),
+                plain.maxPlotsPerPlayer(),
+                plain.flagDefaults(),
+                plain.lockedFlags(),
+                plain.entities(),
+                plain.price(),
+                plain.starterTemplate(),
+                plain.gameMode(),
+                plain.pregen(),
+                plain.guardEdits(),
+                policy,
+                plain.patterns(),
                 plain.biomes());
     }
 
@@ -118,6 +145,7 @@ public final class Worlds {
                 new ForcedGameMode(mode, List.of(), List.of()),
                 PregenPlan.OFF,
                 true,
+                VisitPolicy.OPEN,
                 java.util.Map.of(),
                 java.util.List.of());
     }
@@ -141,6 +169,7 @@ public final class Worlds {
                 plain.gameMode(),
                 plan,
                 plain.guardEdits(),
+                plain.visitPolicy(),
                 java.util.Map.of(),
                 java.util.List.of());
     }
@@ -173,6 +202,7 @@ public final class Worlds {
                 ForcedGameMode.NONE,
                 PregenPlan.OFF,
                 true,
+                VisitPolicy.OPEN,
                 java.util.Map.of(),
                 java.util.List.of());
     }

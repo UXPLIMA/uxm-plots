@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +65,36 @@ final class PlotWorldFilesTest {
         assertThat(world.grid().plotSize()).isPositive();
         assertThat(world.layers().bands()).isNotEmpty();
         assertThat(world.hasOwnLimit()).isFalse();
+    }
+
+    @Test
+    @DisplayName("each world starts its plots behind the gate it names, and open when it names none")
+    void eachworldHasItsOwnGate(@TempDir Path folder) throws IOException {
+        write(folder, "staff.conf", "visit-policy = \"closed\"\n");
+        write(folder, "creative.conf", "plot-size = 32\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        // Requirement one: nothing about a world is global. Two worlds on one server, two answers, and
+        // neither of them read off a setting somewhere else.
+        assertThat(problems).isEmpty();
+        assertThat(files.find("staff").orElseThrow().visitPolicy()).isEqualTo(VisitPolicy.CLOSED);
+        assertThat(files.find("creative").orElseThrow().visitPolicy())
+                .describedAs("a world that says nothing lets people in, which is what a plot world is for")
+                .isEqualTo(VisitPolicy.OPEN);
+    }
+
+    @Test
+    @DisplayName("a gate we do not know costs the setting, never the world")
+    void abadGateCostsTheSetting(@TempDir Path folder) throws IOException {
+        write(folder, "creative.conf", "visit-policy = \"private\"\n");
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        // One misspelt word must never take a server's plots away, and the operator has to be told which
+        // file it is in.
+        assertThat(files.find("creative").orElseThrow().visitPolicy()).isEqualTo(VisitPolicy.OPEN);
+        assertThat(problems).anyMatch(said -> said.contains("creative.conf") && said.contains("private"));
     }
 
     @Test
