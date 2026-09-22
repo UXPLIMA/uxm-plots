@@ -207,3 +207,6 @@ permissions:
   uxmplots.admin.board:
     description: Plant a board where you are standing, and take one down
     default: op
+  uxmplots.admin.lag:
+    description: Be told when a plot's redstone is switched off for running too fast
+    default: op

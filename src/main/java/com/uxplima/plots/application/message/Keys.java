@@ -777,6 +777,16 @@ public enum Keys implements MessageKey {
     PLOT_FEEL_NONE("plot.feel.none", "<dim>the operator offers none"),
     PLOT_BORDER_SHOWN("plot.border.shown", "<tag:'PLOTS'> <body>There is the edge."),
 
+    // A plot whose redstone ran too fast. Switching it off is half of what an operator needs; the other
+    // half is that somebody knows, because a plot that goes quiet with no explanation is a ticket.
+    PLOT_REDSTONE_PAUSED(
+            "plot.redstone.paused",
+            "<etag:'ERROR'> <body>The redstone on <value><plot><body> was running too fast and has been"
+                    + " switched off for a moment."),
+    PLOT_REDSTONE_STAFF(
+            "plot.redstone.staff",
+            "<tag:'PLOTS'> <body>The redstone on <value><plot><body> was switched off for running too" + " fast."),
+
     // The gallery's two rows. Neither of them is the ranking and neither can reach it: a gallery that
     // sells rank is a gallery nobody trusts.
     PLOT_PINNED("plot.showcase.pinned", "<tag:'PLOTS'> <body><value><plot><body> is pinned in the gallery."),

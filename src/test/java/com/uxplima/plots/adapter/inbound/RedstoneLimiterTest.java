@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.domain.PlotId;
@@ -23,8 +24,60 @@ final class RedstoneLimiterTest {
     private static final PlotId OTHER = PlotId.of("creative", 1, 0);
 
     private final MovableClock clock = new MovableClock(Instant.parse("2026-09-21T12:00:00Z"));
-    private PluginSettings.Redstone rules = new PluginSettings.Redstone(true, 3, Duration.ofSeconds(30L));
+    private PluginSettings.Redstone rules = new PluginSettings.Redstone(true, 3, Duration.ofSeconds(30L), List.of());
     private final RedstoneLimiter limiter = new RedstoneLimiter(() -> rules, NOPLogger.NOP_LOGGER, clock);
+
+    /** Every plot this limiter has said out loud that it switched off. */
+    private final java.util.List<PlotId> told = new java.util.ArrayList<>();
+
+    private RedstoneLimiter tellingLimiter() {
+        return new RedstoneLimiter(() -> rules, told::add, NOPLogger.NOP_LOGGER, clock);
+    }
+
+    @Test
+    @DisplayName("the notice fires once when a plot is switched off, not once per blocked event")
+    void thenoticeFiresOncePerPause() {
+        RedstoneLimiter limiter = tellingLimiter();
+
+        for (int at = 0; at < 200; at++) {
+            limiter.allow(PLOT);
+        }
+
+        assertThat(told)
+                .describedAs("a lag machine is by definition firing hundreds of events a second, so a"
+                        + " notice per event would be this plugin spamming every staff member's chat"
+                        + " harder than the machine is spamming the server")
+                .containsExactly(PLOT);
+    }
+
+    @Test
+    @DisplayName("a plot switched off twice is said twice, because it happened twice")
+    void asecondPauseIsSaidAgain() {
+        RedstoneLimiter limiter = tellingLimiter();
+        for (int at = 0; at < 10; at++) {
+            limiter.allow(PLOT);
+        }
+        clock.advance(Duration.ofSeconds(31L));
+        for (int at = 0; at < 10; at++) {
+            limiter.allow(PLOT);
+        }
+
+        assertThat(told)
+                .describedAs("a machine rebuilt after the pause ran out is a new thing happening, and"
+                        + " staff who were told the first time should be told the second")
+                .containsExactly(PLOT, PLOT);
+    }
+
+    @Test
+    @DisplayName("a plot under the limit is never said at all")
+    void aquietPlotIsNeverSaid() {
+        RedstoneLimiter limiter = tellingLimiter();
+
+        assertThat(limiter.allow(PLOT)).isTrue();
+        assertThat(limiter.allow(OTHER)).isTrue();
+
+        assertThat(told).isEmpty();
+    }
 
     @Test
     @DisplayName("changes under the limit are allowed")
@@ -104,7 +157,7 @@ final class RedstoneLimiterTest {
     @Test
     @DisplayName("turning it off allows everything and counts nothing")
     void turningItOffAllowsEverything() {
-        rules = new PluginSettings.Redstone(false, 1, Duration.ofSeconds(30L));
+        rules = new PluginSettings.Redstone(false, 1, Duration.ofSeconds(30L), List.of());
 
         for (int change = 0; change < 50; change++) {
             assertThat(limiter.allow(PLOT)).isTrue();

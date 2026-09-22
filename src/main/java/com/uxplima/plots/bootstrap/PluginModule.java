@@ -29,6 +29,7 @@ import com.uxplima.plots.adapter.inbound.EditBoundaries;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.GameModes;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
+import com.uxplima.plots.adapter.inbound.LagNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
@@ -2024,8 +2025,19 @@ final class PluginModule {
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
-        RedstoneLimiter redstone =
-                new RedstoneLimiter(() -> settings.current().protection().redstone(), plugin.getSLF4JLogger());
+        RedstoneLimiter redstone = new RedstoneLimiter(
+                () -> settings.current().protection().redstone(),
+                // Told once per pause. Switching a plot off is half of what an operator needs;
+                // the other half is that its owner and the staff know which plot it was.
+                new LagNotices(
+                        Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                        plugin.getServer(),
+                        messages,
+                        new Effects(plugin.getSLF4JLogger()),
+                        scheduler,
+                        () -> settings.current().protection().redstone().onPaused())::paused,
+                plugin.getSLF4JLogger(),
+                Clock.systemUTC());
         this.redstone = redstone;
         plugin.getServer()
                 .getPluginManager()

@@ -280,10 +280,11 @@ public final class PluginSettings {
      * @param changesPerSecond how many redstone changes one plot may cause in a second
      * @param pause how long that plot's redstone stays off once it has gone over
      */
-    public record Redstone(boolean enabled, int changesPerSecond, Duration pause) {
+    public record Redstone(boolean enabled, int changesPerSecond, Duration pause, java.util.List<String> onPaused) {
 
         public Redstone {
             Objects.requireNonNull(pause, "pause");
+            onPaused = java.util.List.copyOf(Objects.requireNonNull(onPaused, "onPaused"));
             if (changesPerSecond < 1) {
                 throw new IllegalArgumentException(
                         "protection.redstone.changes-per-second must be at least 1, got: " + changesPerSecond);
@@ -981,7 +982,8 @@ public final class PluginSettings {
         return new Redstone(
                 config.getBoolean("protection.redstone.enabled", true),
                 config.getInt("protection.redstone.changes-per-second", 200),
-                Duration.ofSeconds(config.getLong("protection.redstone.pause-seconds", 30L)));
+                Duration.ofSeconds(config.getLong("protection.redstone.pause-seconds", 30L)),
+                config.getList("protection.redstone.paused", String.class));
     }
 
     private static Plots plots(HoconConfig config) {

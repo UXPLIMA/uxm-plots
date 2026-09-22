@@ -35,12 +35,23 @@ public final class RedstoneLimiter {
     private static final Duration WINDOW = Duration.ofSeconds(1L);
 
     private final Supplier<PluginSettings.Redstone> settings;
+
+    /**
+     * Told once, the moment a plot is switched off.
+     *
+     * <p>Once per pause and never once per blocked event. A lag machine is by definition firing hundreds
+     * of redstone events a second, so a notice per event would be this plugin spamming every staff
+     * member's chat harder than the machine is spamming the server: the protection becoming worse than
+     * the thing it protects against.
+     */
+    private final java.util.function.Consumer<PlotId> notice;
+
     private final Logger logger;
     private final java.time.Clock clock;
     private final Map<PlotId, Window> windows = new ConcurrentHashMap<>();
 
     public RedstoneLimiter(Supplier<PluginSettings.Redstone> settings, Logger logger) {
-        this(settings, logger, java.time.Clock.systemUTC());
+        this(settings, plot -> {}, logger, java.time.Clock.systemUTC());
     }
 
     /**
@@ -50,7 +61,17 @@ public final class RedstoneLimiter {
      * test nobody runs. The clock is the seam; everything else is the same object.
      */
     public RedstoneLimiter(Supplier<PluginSettings.Redstone> settings, Logger logger, java.time.Clock clock) {
+        this(settings, plot -> {}, logger, clock);
+    }
+
+    /** The whole of it: the rules, who to tell, where to write it down, and what the time is. */
+    public RedstoneLimiter(
+            Supplier<PluginSettings.Redstone> settings,
+            java.util.function.Consumer<PlotId> notice,
+            Logger logger,
+            java.time.Clock clock) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.notice = Objects.requireNonNull(notice, "notice");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -95,6 +116,10 @@ public final class RedstoneLimiter {
                 plot,
                 window.changes.get(),
                 rules.pause());
+        // Here and nowhere else in this method. Every path that reaches an already paused plot has
+        // returned above, so this fires once when the plot is switched off and not once per event a lag
+        // machine fires while it is off.
+        notice.accept(plot);
         return false;
     }
 
