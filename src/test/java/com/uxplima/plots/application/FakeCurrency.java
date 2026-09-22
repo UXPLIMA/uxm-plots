@@ -26,8 +26,15 @@ final class FakeCurrency implements Currency {
     boolean paysOffline = true;
     boolean whole;
 
-    /** Set and the give fails while the take still works, which is the shape that loses money. */
-    boolean giveFails;
+    /**
+     * Whoever cannot be given anything, or nobody.
+     *
+     * <p>One player rather than a switch over the whole currency, and the difference is what makes the
+     * put back visible. A give that failed for everybody failed for the refund too, so the case named
+     * after putting the money back could only ever check the answer and never the money: deleting the
+     * refund line left it green. A real economy refuses one account, not all of them.
+     */
+    @org.jspecify.annotations.Nullable UUID cannotBePaid;
 
     FakeCurrency(String id) {
         this.id = new CurrencyId(id);
@@ -87,7 +94,7 @@ final class FakeCurrency implements Currency {
 
     @Override
     public boolean give(UUID player, Money amount) {
-        if (giveFails) {
+        if (player.equals(cannotBePaid)) {
             return false;
         }
         balances.merge(player, amount.amount(), BigDecimal::add);

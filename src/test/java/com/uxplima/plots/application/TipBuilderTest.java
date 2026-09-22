@@ -18,9 +18,17 @@ import org.junit.jupiter.api.Test;
 /**
  * A visitor paying the person who built what they are standing in.
  *
- * <p>Every case below is about money not moving when it should not, because that is the only half of this
- * a player will ever complain about. A tip that fails costs nothing; a tip that takes and does not arrive
- * costs a server its reputation, and the two are one line apart in the code.
+ * <p>Requirement seventy two: a visitor tips the builder from inside the plot, the total is shown on the
+ * plot, and it has its own leaderboard. This is the tipping. What the plot then says is next door in
+ * {@code PlotWordsTest}, and the board is held by {@code EveryBoardReachesEveryPlaceTest}.
+ *
+ * <p><b>Visitor is the word that does the work.</b> An owner tipping their own plot, or somebody trusted
+ * to build on it, is money going from one pocket to the other to climb a leaderboard, and the board is
+ * the only reason anybody would.
+ *
+ * <p>Every other case below is about money not moving when it should not, because that is the only half
+ * of this a player will ever complain about. A tip that fails costs nothing; a tip that takes and does
+ * not arrive costs a server its reputation, and the two are one line apart in the code.
  */
 final class TipBuilderTest {
 
@@ -105,12 +113,19 @@ final class TipBuilderTest {
         void putsItBack() {
             plots.given(Plot.claimedBy(id, owner, NOW));
             coins.given(visitor, "100");
-            coins.giveFails = true;
+            coins.cannotBePaid = owner;
 
             TipBuilder.Outcome outcome = tip.run(visitor, id, new BigDecimal("25"), "", true);
 
             assertThat(outcome).isInstanceOf(TipBuilder.Outcome.PutBack.class);
             assertThat(tips.of(id)).isEmpty();
+            // The money, and not only the answer. This case used to say the give failed for the whole
+            // currency, which failed the refund too, so deleting the line that puts it back left it
+            // green. A tip that takes and does not arrive is the one failure here that costs a server its
+            // reputation.
+            assertThat(coins.balanceText(visitor))
+                    .describedAs("the visitor paid for nothing, so the visitor has their money")
+                    .isEqualTo("100");
         }
 
         @Test

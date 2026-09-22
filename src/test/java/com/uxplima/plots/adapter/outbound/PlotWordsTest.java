@@ -29,6 +29,11 @@ import org.junit.jupiter.api.Test;
  * <p>The case that matters most is the unrated plot. Nought out of five reads as bad and an unrated plot is
  * unseen, which is the opposite thing, so it has to come back empty and let whatever draws it decide. The
  * others are about a free plot still answering where it is, because the panel is drawn on free plots.
+ *
+ * <p>Requirement seventy two's middle clause is here: what a plot has been tipped is shown on the plot.
+ * In every money anybody tipped it in and never a sum of them, because there is no exchange rate in this
+ * plugin and a line that added two together would be inventing one on a sign. The tipping itself is in
+ * {@code TipBuilderTest} and the board is held by {@code EveryBoardReachesEveryPlaceTest}.
  */
 final class PlotWordsTest {
 
@@ -43,6 +48,7 @@ final class PlotWordsTest {
     private final InMemoryPlots plots = new InMemoryPlots();
     private final InMemoryRatings ratings = new InMemoryRatings();
     private final InMemoryVisits visits = new InMemoryVisits();
+    private final InMemoryTips tips = new InMemoryTips();
 
     private final PlotWords words = new PlotWords(
             new PlotCardSource(
@@ -60,13 +66,13 @@ final class PlotWordsTest {
                             Clock.fixed(NOW, ZoneOffset.UTC),
                             visits),
                     visits,
-                    new NoTips(),
+                    tips,
                     who -> who.equals(owner) ? "Ayse" : "Somebody"),
             plots,
             new com.uxplima.plots.application.PlotLevels(
                     ratings,
                     visits,
-                    new NoTips(),
+                    tips,
                     new NoResults(),
                     () -> com.uxplima.plots.domain.level.LevelCurve.DEFAULT,
                     () -> com.uxplima.plots.domain.level.LevelWeights.DEFAULT),
@@ -108,6 +114,33 @@ final class PlotWordsTest {
                     plot.listing().withTag(new PlotTag("redstone")).withTag(new PlotTag("medieval"))));
 
             assertThat(words.of(id, "plot_tags")).isEqualTo("medieval, redstone");
+        }
+
+        @Test
+        @DisplayName("writes what it has been tipped in every money anybody tipped it in")
+        void writesWhatItWasTipped() {
+            plots.given(Plot.claimedBy(id, owner, CLAIMED));
+            tips.given(
+                    id,
+                    new com.uxplima.plots.domain.Money(
+                            new com.uxplima.plots.domain.CurrencyId("diamonds"), new java.math.BigDecimal("12")),
+                    new com.uxplima.plots.domain.Money(
+                            new com.uxplima.plots.domain.CurrencyId("coins"), new java.math.BigDecimal("500")));
+
+            // Requirement seventy two: the total is shown on the plot. Every money and never a sum of
+            // them: there is no exchange rate in this plugin and a line that added two together would be
+            // inventing one on a sign.
+            assertThat(words.of(id, "plot_tips")).contains("12").contains("500");
+        }
+
+        @Test
+        @DisplayName("says nothing about tips on a plot nobody has tipped, rather than a nought")
+        void saysNothingAboutAnUntippedPlot() {
+            plots.given(Plot.claimedBy(id, owner, CLAIMED));
+
+            // A line about tips is dropped on a plot nobody has tipped. Nought reads as a build people
+            // saw and did not think much of, which is a different thing from one nobody has found.
+            assertThat(words.of(id, "plot_tips")).isEmpty();
         }
 
         @Test
@@ -271,12 +304,23 @@ final class PlotWordsTest {
         }
     }
 
-    /** Nothing has been tipped and nothing has placed: the level is not what this class is about. */
-    private static final class NoTips implements com.uxplima.plots.application.port.TipRepository {
+    /**
+     * What a plot has been tipped, per currency, which is nothing until a case says otherwise.
+     *
+     * <p>Per currency and never added together, because there is no exchange rate in this plugin and a
+     * line on a sign that summed two moneys would be inventing one.
+     */
+    private static final class InMemoryTips implements com.uxplima.plots.application.port.TipRepository {
+
+        private final java.util.Map<PlotId, List<com.uxplima.plots.domain.Money>> rows = new java.util.HashMap<>();
+
+        void given(PlotId plot, com.uxplima.plots.domain.Money... amounts) {
+            rows.put(plot, List.of(amounts));
+        }
 
         @Override
         public List<com.uxplima.plots.domain.Money> of(PlotId plot) {
-            return List.of();
+            return rows.getOrDefault(plot, List.of());
         }
 
         @Override
