@@ -33,6 +33,9 @@ import org.jspecify.annotations.NullMarked;
  * @param lockedFlags the flags a plot may not change in this world, which is how an operator keeps a rule
  *     the whole world has to follow
  * @param entities how many entities one plot here may hold
+ * @param price what a plot costs here, and what a refund gives back
+ * @param starterTemplate the layout a plot in this world starts with, or blank for bare ground
+ * @param gameMode what this world does to the game mode of whoever walks into it
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -47,7 +50,8 @@ public record PlotWorldSpec(
         Set<PlotFlag> lockedFlags,
         EntityLimits entities,
         PlotPrice price,
-        String starterTemplate) {
+        String starterTemplate,
+        ForcedGameMode gameMode) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -66,6 +70,7 @@ public record PlotWorldSpec(
         Objects.requireNonNull(entities, "entities");
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(starterTemplate, "starterTemplate");
+        Objects.requireNonNull(gameMode, "gameMode");
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
@@ -141,7 +146,8 @@ public record PlotWorldSpec(
                 lockedFlags,
                 entities,
                 price,
-                starterTemplate);
+                starterTemplate,
+                gameMode);
     }
 
     /** The settled part of a world, kept apart so a change to it can be refused by name. */

@@ -211,3 +211,30 @@ date, and nothing announces it.** Every guard here reads source text, so every o
 in it. What makes it survivable is the self-check beside each one: a guard whose reader is proved
 against both the good and the bad spelling says out loud, on the day a new shape arrives, that it has
 only ever seen the old one.
+
+
+## Ninth: the third hole again, in a note that already names it
+
+2026-09-22, proving `NoGameModeChangeTouchesAnInventoryTest`.
+
+The guard says nobody's game mode is changed before they have been asked whether they are excused.
+It read the whole file and compared the position of `hasPermission(KEEP)` against the position of
+`setGameMode(`.
+
+The break moved the question after the switch. **The guard passed.** The switch is in a private
+helper declared below the method that asks, so the two positions were in two different methods, and
+the order they are declared in is not an order anything runs in. The behaviour test caught the break;
+the guard did not.
+
+This is hole three, word for word, in a file that already carries hole three. The lesson was written
+down, in this document, by the same hand, on the same day. Writing it down did not make it a habit.
+
+What makes it a habit is not a better sentence. It is a rule with no judgement in it: **an ordering
+assertion reads one method body, always, and never a file.** There is nothing to decide. A guard that
+compares two positions cuts the method out first, or it is not asserting an order.
+
+The prediction was wrong too, and that is the part worth keeping. Two tests were predicted to fail
+across the two breaks, one each; one break failed the test predicted and the other failed nothing.
+**A prediction that misses is the loudest signal a guard gives**, and it is louder than a break that
+fails as expected: a guard that fails where you thought it would has told you nothing you did not
+already believe.

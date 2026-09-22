@@ -32,7 +32,8 @@ final class PlotTerrainTest {
             java.util.Set.of(),
             EntityLimits.none(),
             PlotPrice.FREE,
-            "");
+            "",
+            ForcedGameMode.NONE);
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 

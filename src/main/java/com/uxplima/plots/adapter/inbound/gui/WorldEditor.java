@@ -20,6 +20,7 @@ import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.WorldSheet;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.gui.GuiText;
@@ -69,8 +70,8 @@ public final class WorldEditor {
     /** The input point the operator's anvil, chat or sign choice is read under. */
     private static final String INPUT_KEY = "plots.world-editor";
 
-    /** Where the nine buttons sit with no file of the operator's own. */
-    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20);
+    /** Where the ten buttons sit with no file of the operator's own. */
+    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21);
 
     private static final int BACK_SLOT = 31;
     private static final int ROWS = 4;
@@ -168,9 +169,9 @@ public final class WorldEditor {
     }
 
     /**
-     * The nine buttons, read off the world as its file has it right now.
+     * The ten buttons, read off the world as its file has it right now.
      *
-     * <p>A world whose file went under the open window has no buttons rather than nine empty ones. The
+     * <p>A world whose file went under the open window has no buttons rather than ten empty ones. The
      * operator is looking at something that is no longer a plot world, and drawing values for it would
      * invite them to write one back into a file nothing reads.
      */
@@ -227,6 +228,7 @@ public final class WorldEditor {
                 ENTITIES,
                 spec -> spec.entities().perTypeDefault(),
                 List.of("entities", "default")));
+        buttons.add(mode(world));
         buttons.add(number(
                 world,
                 Keys.WORLD_EDITOR_ENTITY_TOTAL,
@@ -346,6 +348,23 @@ public final class WorldEditor {
                         world,
                         List.of("price", "refund-share"),
                         BigDecimal.valueOf(percent).divide(PER_CENT).doubleValue()),
+                scheduler));
+    }
+
+    /**
+     * What this world does to the game mode of whoever walks into it.
+     *
+     * <p>The mode only. The two effect lists that go with it stay in the file, because a list of lines an
+     * operator writes is a thing they write, and a chest is a worse place to write one than a file is.
+     */
+    private EditableProperty mode(String world) {
+        return values.shown(new ToggleProperty<>(
+                Keys.WORLD_EDITOR_GAME_MODE.path(),
+                Material.DIAMOND_PICKAXE,
+                List.of(ForcedGameMode.Mode.values()),
+                () -> read(world, spec -> spec.gameMode().mode()).orElse(ForcedGameMode.Mode.NONE),
+                (viewer, mode) -> word(viewer, Keys.WORLD_EDITOR_GAME_MODE_VALUE, Map.of("mode", mode.id())),
+                mode -> write(world, List.of("game-mode", "mode"), mode.id()),
                 scheduler));
     }
 

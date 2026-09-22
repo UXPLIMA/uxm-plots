@@ -488,6 +488,13 @@ public enum Keys implements MessageKey {
     WORLD_EDITOR_REFUND("world.editor.refund", "<body>Per cent given back when a plot is handed in"),
     WORLD_EDITOR_ENTITY_DEFAULT("world.editor.entity-default", "<body>How many of one kind may stand on a plot"),
     WORLD_EDITOR_ENTITY_TOTAL("world.editor.entity-total", "<body>How many things in all may stand on a plot"),
+    WORLD_EDITOR_GAME_MODE("world.editor.game-mode", "<body>The game mode this world puts people into"),
+    WORLD_EDITOR_GAME_MODE_VALUE("world.editor.game-mode-value", "<mode>"),
+
+    // What a world does to somebody's game mode. Both are the shipped line: an operator who writes an
+    // effect list in the world's own file takes the wording over and these are not read.
+    WORLD_GAME_MODE_SET("world.game-mode.set", "<tag:'PLOTS'> <body>This world builds in <value><mode><body>."),
+    WORLD_GAME_MODE_RESTORED("world.game-mode.restored", "<tag:'PLOTS'> <body>You are back in <value><mode><body>."),
 
     PLOT_SESSION_RUNNING(
             "plot.session.running",

@@ -19,6 +19,7 @@ import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import org.spongepowered.configurate.ConfigurationNode;
@@ -165,7 +166,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     lockedFlags(root),
                     entities(root),
                     price(root),
-                    root.node("starter-template").getString("")));
+                    root.node("starter-template").getString(""),
+                    gameMode(root, fileName)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
@@ -233,6 +235,36 @@ public final class PlotWorldFiles implements PlotWorlds {
         }
         return new EntityLimits(
                 node.node("default").getInt(0), node.node("total").getInt(0), perType);
+    }
+
+    /**
+     * What this world does to the game mode of whoever walks into it.
+     *
+     * <p>A world with no block leaves everybody alone, which is every world until an operator writes one.
+     * A mode this release does not know costs the line and not the world: a typo in one word must never be
+     * a world that will not load.
+     */
+    private ForcedGameMode gameMode(ConfigurationNode root, String fileName) {
+        ConfigurationNode written = root.node("game-mode");
+        if (written.virtual()) {
+            return ForcedGameMode.NONE;
+        }
+        String named = written.node("mode").getString("");
+        ForcedGameMode.Mode mode = ForcedGameMode.Mode.parse(named).orElseGet(() -> {
+            problems.accept(fileName + " puts everybody into '" + named + "', which is not a game mode, so it"
+                    + " leaves them as they are");
+            return ForcedGameMode.Mode.NONE;
+        });
+        return new ForcedGameMode(mode, lines(written.node("on-entering")), lines(written.node("on-leaving")));
+    }
+
+    /** One effect list, in the order the operator wrote it. */
+    private static List<String> lines(ConfigurationNode node) {
+        List<String> written = new ArrayList<>();
+        for (ConfigurationNode line : node.childrenList()) {
+            written.add(line.getString(""));
+        }
+        return List.copyOf(written);
     }
 
     /** The flags a plot in this world may not change. */

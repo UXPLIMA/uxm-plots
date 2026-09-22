@@ -25,6 +25,7 @@ import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.CrossServerVisits;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
+import com.uxplima.plots.adapter.inbound.GameModes;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
@@ -72,6 +73,7 @@ import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
+import com.uxplima.plots.adapter.inbound.listener.GameModeListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
@@ -502,6 +504,9 @@ final class PluginModule {
 
     /** The in game world editor, held for the same reason. */
     private @Nullable WorldEditor worldEditor;
+
+    /** What a world does to somebody's game mode, held so the doctor can say which worlds have an opinion. */
+    private @Nullable GameModes gameModes;
 
     /** The anvil the text prompts borrow, and what takes the input seam's listeners back down. */
     private @Nullable AnvilInput anvil;
@@ -1611,6 +1616,11 @@ final class PluginModule {
                                 (arriving, plot) -> Objects.requireNonNull(travel, "travel is built with the commands")
                                         .goToPlot(arriving, plot)),
                         plugin);
+        // The game mode a world asks for. Built here and not with the menus, because it answers a join
+        // and a world change, and both can happen before anybody opens a window.
+        GameModes modes = new GameModes(worlds, plugin.getServer(), new Effects(plugin.getSLF4JLogger()), messages);
+        this.gameModes = modes;
+        plugin.getServer().getPluginManager().registerEvents(new GameModeListener(modes), plugin);
         // Written again on a timer rather than once at boot. A server that crashes never gets to say it
         // is leaving, so nothing may depend on it saying so: its rows simply stop being refreshed.
         String meOnTheWire = nameOnTheWire(settings.current().network());
@@ -1854,6 +1864,8 @@ final class PluginModule {
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
                 PluginHealth.worlds(worlds::count),
                 PluginHealth.worldShapes(worlds::refusedShapes),
+                PluginHealth.gameModes(
+                        () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;

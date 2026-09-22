@@ -165,6 +165,13 @@ permissions:
     description: Build, break and open anywhere, whoever owns the plot
     default: op
 
+  # Who keeps the game mode they set themselves, in a world that puts everybody else into one.
+  # Off by default, because a player who kept their own mode in a creative world would be a player
+  # in survival on a plot with no blocks in it.
+  uxmplots.gamemode.keep:
+    description: Keep the game mode you set yourself, in a world that forces one
+    default: false
+
   # What an operator does. Off unless the server grants it, and admin.* grants the family
   # in one line.
   uxmplots.admin.*:

@@ -7,6 +7,7 @@ import java.util.Set;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.EntityLimits;
+import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -64,7 +65,27 @@ public final class Worlds {
                 free.lockedFlags(),
                 free.entities(),
                 price,
-                "");
+                "",
+                ForcedGameMode.NONE);
+    }
+
+    /** A world that puts everybody who walks in into a game mode. */
+    public static PlotWorldSpec forcing(String name, ForcedGameMode.Mode mode) {
+        PlotWorldSpec plain = of(name);
+        return new PlotWorldSpec(
+                plain.world(),
+                plain.grid(),
+                plain.layers(),
+                plain.walls(),
+                plain.roadMaterial(),
+                plain.biome(),
+                plain.maxPlotsPerPlayer(),
+                plain.flagDefaults(),
+                plain.lockedFlags(),
+                plain.entities(),
+                plain.price(),
+                plain.starterTemplate(),
+                new ForcedGameMode(mode, List.of(), List.of()));
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -91,6 +112,7 @@ public final class Worlds {
                 lockedFlags,
                 entities,
                 PlotPrice.FREE,
-                "");
+                "",
+                ForcedGameMode.NONE);
     }
 }

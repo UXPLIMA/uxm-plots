@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.outbound;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -73,6 +74,21 @@ public final class PluginHealth {
                             + " changed size after being generated, so each runs on what is in its ground"
                             + " and not on what its file says. A different size needs a new world");
         });
+    }
+
+    /**
+     * Which worlds put people into a game mode.
+     *
+     * <p>Never a failure and never a warning. It is here because it is the setting an operator forgets
+     * they wrote: somebody arrives in a world and finds themselves in creative, and the only place that
+     * says why is one line in one world file. One line in the doctor answers it in a second.
+     */
+    public static HealthCheck gameModes(Supplier<Optional<String>> forcing) {
+        return check(
+                "game modes",
+                () -> forcing.get()
+                        .map(said -> HealthResult.ok(said))
+                        .orElseGet(() -> HealthResult.ok("no world changes anybody's game mode")));
     }
 
     /**
