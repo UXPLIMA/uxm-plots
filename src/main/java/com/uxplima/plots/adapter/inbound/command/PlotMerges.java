@@ -1,0 +1,107 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.IntSupplier;
+
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.outbound.work.PlotOperations;
+import com.uxplima.plots.application.MergePlots;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.merge.Side;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * Joining two plots and letting them go again, blocks and all.
+ *
+ * <p>The rows are written first and the blocks follow. That order matters both ways round: a merge whose
+ * road came out before the rows were written would leave an open seam between two plots the plugin still
+ * thinks are separate, which is a hole in the protection; and a merge whose rows were written and whose
+ * road stayed is one wall in the middle of somebody's plot, which is ugly and harmless.
+ *
+ * <p>Between the two, harmless wins.
+ */
+@NullMarked
+public final class PlotMerges {
+
+    private final MergePlots merging;
+    private final PlotOperations operations;
+    private final PlotWorlds worlds;
+    private final Messages messages;
+    private final IntSupplier most;
+
+    public PlotMerges(
+            MergePlots merging, PlotOperations operations, PlotWorlds worlds, Messages messages, IntSupplier most) {
+        this.merging = Objects.requireNonNull(merging, "merging");
+        this.operations = Objects.requireNonNull(operations, "operations");
+        this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.most = Objects.requireNonNull(most, "most");
+    }
+
+    /** Join the plot next door. */
+    public void merge(Player owner, PlotId here, String written) {
+        Optional<Side> side = Side.parse(written);
+        if (side.isEmpty()) {
+            messages.send(owner, Keys.PLOT_MERGE_UNKNOWN_SIDE);
+            return;
+        }
+        MergePlots.Outcome outcome = merging.merge(owner.getUniqueId(), here, side.get(), most.getAsInt());
+        said(owner, outcome);
+        if (outcome instanceof MergePlots.Outcome.Joined joined) {
+            messages.send(owner, Keys.PLOT_MERGE_WORKING);
+            worlds.find(here.world())
+                    .ifPresent(world -> operations.openTheSeam(here, joined.taken(), world, done -> {}));
+        }
+    }
+
+    /** Break the group up and put the roads back. */
+    public void unmerge(Player owner, PlotId here) {
+        MergePlots.Outcome outcome = merging.unmerge(owner.getUniqueId(), here);
+        said(owner, outcome);
+        if (outcome instanceof MergePlots.Outcome.Parted parted) {
+            worlds.find(here.world()).ifPresent(world -> closeEverySeam(parted.were(), world));
+        }
+    }
+
+    /**
+     * Put a road back between every pair of plots that were next door to each other.
+     *
+     * <p>Every pair rather than every plot, because the roads are between them. A group of four in a square
+     * has four seams, and walking the pairs finds all of them without anybody writing down which.
+     */
+    private void closeEverySeam(Set<PlotId> were, PlotWorldSpec world) {
+        for (PlotId one : were) {
+            for (Side side : Side.values()) {
+                PlotId next = new PlotId(one.world(), side.from(one.coordinates()));
+                if (were.contains(next)) {
+                    operations.closeTheSeam(one, next, world, true, done -> {});
+                }
+            }
+        }
+    }
+
+    private void said(Player owner, MergePlots.Outcome outcome) {
+        switch (outcome) {
+            case MergePlots.Outcome.Joined joined ->
+                messages.send(
+                        owner,
+                        Keys.PLOT_MERGE_JOINED,
+                        Text.placeholder("size", String.valueOf(joined.merged().size())));
+            case MergePlots.Outcome.Parted parted -> messages.send(owner, Keys.PLOT_MERGE_PARTED);
+            case MergePlots.Outcome.AlreadyOne one -> messages.send(owner, Keys.PLOT_MERGE_ALREADY_ONE);
+            case MergePlots.Outcome.NotMerged none -> messages.send(owner, Keys.PLOT_MERGE_NOT_MERGED);
+            case MergePlots.Outcome.NotClaimed none -> messages.send(owner, Keys.PLOT_NOT_CLAIMED);
+            case MergePlots.Outcome.NotTheirs theirs -> messages.send(owner, Keys.PLOT_MERGE_NOT_THEIRS);
+            case MergePlots.Outcome.TooMany many ->
+                messages.send(owner, Keys.PLOT_MERGE_TOO_MANY, Text.placeholder("most", String.valueOf(many.most())));
+        }
+    }
+}

@@ -209,6 +209,7 @@ public final class PlotCommand {
             WhatTheyOwn owning,
             PlotSales sales,
             PlotRents rents,
+            PlotMerges merges,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -238,6 +239,7 @@ public final class PlotCommand {
             Objects.requireNonNull(shopWindow, "shopWindow");
             Objects.requireNonNull(sales, "sales");
             Objects.requireNonNull(rents, "rents");
+            Objects.requireNonNull(merges, "merges");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -530,6 +532,27 @@ public final class PlotCommand {
             return;
         }
         onThePlotUnder(sender, (player, plot) -> wiring.rents().offer(player, plot, price, currency, days));
+    }
+
+    /**
+     * Join the plot next door to the one you are standing on, so the two are held as one.
+     *
+     * <p>Both have to be yours. A merge hands one plot's flags, trust list and settings to the other half,
+     * and letting a trusted member do it would be handing over the keys by standing in a garden.
+     */
+    @Subcommand("merge")
+    @Permission("uxmplots.merge")
+    @PlayerOnly
+    public void merge(Sender sender, @Arg("side") String side) {
+        onThePlotUnder(sender, (player, plot) -> wiring.merges().merge(player, plot, side));
+    }
+
+    /** Break the group up. The builds stay: a house across the seam gets a road through it. */
+    @Subcommand("unmerge")
+    @Permission("uxmplots.merge")
+    @PlayerOnly
+    public void unmerge(Sender sender) {
+        onThePlotUnder(sender, (player, plot) -> wiring.merges().unmerge(player, plot));
     }
 
     /** Read which plots are up to rent. */

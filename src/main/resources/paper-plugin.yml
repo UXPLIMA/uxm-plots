@@ -103,6 +103,9 @@ permissions:
   uxmplots.contest.hall:
     description: Read the hall of fame
     default: true
+  uxmplots.merge:
+    description: Hold plots of yours as one
+    default: true
   uxmplots.rent:
     description: Put a plot of yours up to rent, or take one for a while
     default: true

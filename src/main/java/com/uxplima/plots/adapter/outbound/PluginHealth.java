@@ -248,6 +248,16 @@ public final class PluginHealth {
     }
 
     /**
+     * How many plots are part of a merge.
+     *
+     * <p>Counted as plots rather than as groups, because that is the number that matters: it is how much
+     * of the world is being held as somebody else's single plot.
+     */
+    public static HealthCheck merges(IntSupplier joined) {
+        return check("merges", () -> HealthResult.ok(joined.getAsInt() + " plots held as one"));
+    }
+
+    /**
      * How many plots are up to rent, and how many tenancies are held.
      *
      * <p>The second number only ever climbs, and that is right: a tenancy that has run out is kept, so a

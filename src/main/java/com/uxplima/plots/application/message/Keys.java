@@ -556,6 +556,25 @@ public enum Keys implements MessageKey {
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
+    // Holding plots as one. Everything about a merged plot is answered by its root, so a merged area
+    // has one owner, one trust list, one set of flags and one of everything else.
+    PLOT_MERGE_JOINED(
+            "plot.merge.joined", "<tag:'PLOTS'> <body>Joined. This is <value><size><body> plots held as one now."),
+    PLOT_MERGE_PARTED(
+            "plot.merge.parted",
+            "<tag:'PLOTS'> <body>Separate again. What you built across the seam is still standing."),
+    PLOT_MERGE_ALREADY_ONE("plot.merge.already-one", "<dim>these are already one plot."),
+    PLOT_MERGE_NOT_MERGED("plot.merge.not-merged", "<etag:'ERROR'> <body>This plot is not merged with anything."),
+    PLOT_MERGE_NOT_THEIRS(
+            "plot.merge.not-theirs",
+            "<etag:'ERROR'> <body>You own one of these and not the other. A merge needs both."),
+    PLOT_MERGE_TOO_MANY("plot.merge.too-many", "<etag:'ERROR'> <body>You may hold <value><most><body> plots as one."),
+    PLOT_MERGE_UNKNOWN_SIDE(
+            "plot.merge.unknown-side",
+            "<etag:'ERROR'> <body>Which way: <value>north<body>, <value>south<body>, <value>east<body> or"
+                    + " <value>west<body>."),
+    PLOT_MERGE_WORKING("plot.merge.working", "<tag:'PLOTS'> <body>Taking the road out."),
+
     // Renting a plot. Ownership never moves, so a rent running out takes away a right to build and
     // leaves everything else exactly as it was. Nothing anywhere resets, deletes or tidies a plot.
     PLOT_RENT_OFFERED(

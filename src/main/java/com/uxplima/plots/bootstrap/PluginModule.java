@@ -47,6 +47,7 @@ import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
+import com.uxplima.plots.adapter.inbound.command.PlotMerges;
 import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
 import com.uxplima.plots.adapter.inbound.command.PlotRents;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
@@ -87,12 +88,14 @@ import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
+import com.uxplima.plots.adapter.outbound.store.MergedPlots;
 import com.uxplima.plots.adapter.outbound.store.SqlArchiveRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlFollowRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlMergeRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRentRepository;
@@ -123,6 +126,7 @@ import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.LiftBan;
+import com.uxplima.plots.application.MergePlots;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
@@ -141,6 +145,7 @@ import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotLimits;
+import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.social.Milestone;
@@ -373,6 +378,16 @@ final class PluginModule {
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
 
+    /** Which plots are held as one, held so the doctor can count them and every read can resolve them. */
+    private @Nullable SqlMergeRepository merges;
+
+    /**
+     * The plot store with merges resolved in front of it, which is what everything above the store reads.
+     *
+     * <p>Held rather than rebuilt, because two of these would be two answers to what a merged plot is.
+     */
+    private @Nullable PlotRepository resolvedPlots;
+
     /** Which plots are up to rent and who is renting them, held so the doctor can count them. */
     private @Nullable SqlRentRepository rentRows;
 
@@ -548,7 +563,7 @@ final class PluginModule {
             Scheduler scheduler,
             Messages messages,
             LanguageChoices choices,
-            SqlPlotRepository repository,
+            PlotRepository repository,
             PlotLimits limits,
             PlayerDirectory directory,
             PlotLocations locations) {
@@ -720,6 +735,14 @@ final class PluginModule {
                                 plugin.getServer(),
                                 scheduler,
                                 plugin.getSLF4JLogger()),
+                        new PlotMerges(
+                                new MergePlots(
+                                        repository,
+                                        Objects.requireNonNull(merges, "the merges are built with the stores")),
+                                built,
+                                worlds,
+                                messages,
+                                () -> settings.current().mergeFloor()),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -749,7 +772,7 @@ final class PluginModule {
      * runner the commands do, and those are made while the commands are wired.
      */
     private void installMenus(
-            Scheduler scheduler, Messages messages, SqlPlotRepository repository, PlayerDirectory directory) {
+            Scheduler scheduler, Messages messages, PlotRepository repository, PlayerDirectory directory) {
         Guis.install(plugin, scheduler);
         MenuBindings bindings = new MenuBindings();
         MenuRenderer renderer = new MenuRenderer(
@@ -999,7 +1022,7 @@ final class PluginModule {
      * level five plot and nine level one plots earns the level five unlock once: a ladder that added them
      * would pay a hoarder for hoarding, which is the opposite of what a plot limit is for.
      */
-    private int earnedPlotsBy(java.util.UUID player, SqlPlotRepository repository, PlotLevels levelling) {
+    private int earnedPlotsBy(java.util.UUID player, PlotRepository repository, PlotLevels levelling) {
         int best = 1;
         for (com.uxplima.plots.domain.Plot plot : repository.ownedBy(player)) {
             best = Math.max(best, levelling.of(plot.id()).level());
@@ -1143,6 +1166,13 @@ final class PluginModule {
         SqlPlotRepository repository = new SqlPlotRepository(opened, plugin.getSLF4JLogger());
         repository.load();
         this.plots = repository;
+        SqlMergeRepository joined = new SqlMergeRepository(opened, plugin.getSLF4JLogger());
+        joined.load();
+        this.merges = joined;
+        // Everything above this line reads the store directly; everything below reads through here, so a
+        // merged plot answers with its root and nothing else in the plugin has to know merges exist.
+        PlotRepository resolved = new MergedPlots(repository, joined);
+        this.resolvedPlots = resolved;
         SqlRatingRepository rated = new SqlRatingRepository(opened, plugin.getSLF4JLogger());
         rated.load();
         this.ratings = rated;
@@ -1260,7 +1290,7 @@ final class PluginModule {
         PlotSigns wearing = new PlotSigns(
                 plugin.getServer(),
                 tracking,
-                repository,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 worlds,
                 Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
                 signs(),
@@ -1272,7 +1302,7 @@ final class PluginModule {
         PlotFeeling felt = new PlotFeeling(
                 plugin.getServer(),
                 standing,
-                repository,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 feelings,
                 () -> settings.current().ambienceCount(),
                 plugin.getSLF4JLogger());
@@ -1346,7 +1376,7 @@ final class PluginModule {
         this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
         PlotAccess access = new PlotAccess(
                 locations,
-                repository,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 () -> settings.current().protection(),
                 sessions,
                 frozen,
@@ -1357,7 +1387,8 @@ final class PluginModule {
                 new Effects(plugin.getSLF4JLogger()),
                 directory::of,
                 () -> settings.current().protection());
-        PlotFlagLookup flagLookup = new PlotFlagLookup(locations, repository);
+        PlotFlagLookup flagLookup = new PlotFlagLookup(
+                locations, Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"));
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
@@ -1406,7 +1437,7 @@ final class PluginModule {
      * not guarded here and nothing loads early because of it. The way to take it down again is held, so a
      * reload does not leave a second expansion beside the first.
      */
-    private void publishPlaceholders(SqlPlotRepository repository, PlotLimits limits, Standing standing) {
+    private void publishPlaceholders(PlotRepository repository, PlotLimits limits, Standing standing) {
         this.unpublish = PlaceholderExpansions.registered(
                         PlotPlaceholders.IDENTIFIER,
                         new PlaceholderRegistry()
@@ -1450,6 +1481,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.merges(() -> {
+                    SqlMergeRepository joined = merges;
+                    return joined == null ? 0 : joined.size();
+                }),
                 PluginHealth.lettings(
                         () -> {
                             SqlRentRepository letting = rentRows;
@@ -1702,7 +1737,14 @@ final class PluginModule {
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
             AnnotatedCommands.register(
                     plugin,
-                    plotCommand(scheduler, messages, choices, repository, limits, directory, locations),
+                    plotCommand(
+                            scheduler,
+                            messages,
+                            choices,
+                            Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                            limits,
+                            directory,
+                            locations),
                     resolvers,
                     scheduler);
         }

@@ -75,6 +75,7 @@ public final class PluginSettings {
             Outline outline,
             int ambienceCount,
             int signRadius,
+            int mergeFloor,
             VoteRewards.Rules voteReward,
             java.util.List<String> votePaid,
             java.util.List<String> voteCapped) {
@@ -437,6 +438,7 @@ public final class PluginSettings {
                 outline(config),
                 config.getInt("personality.ambience-particles", 3),
                 config.getInt("personality.sign-radius-plots", 2),
+                config.getInt("merge.most-plots", 4),
                 voteReward(config),
                 config.getList("contests.vote-reward.effects", String.class),
                 config.getList("contests.vote-reward.when-capped", String.class));

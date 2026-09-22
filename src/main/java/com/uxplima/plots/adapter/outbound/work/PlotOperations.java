@@ -101,6 +101,63 @@ public final class PlotOperations {
                 whenDone);
     }
 
+    /**
+     * Take the road and the walls out from between two plots that are now one.
+     *
+     * <p>Submitted against the strip rather than against either plot, so the queue walks the seam and
+     * nothing else. The builds on both sides are untouched: a merge that flattened what somebody had built
+     * against the wall would be unforgivable.
+     */
+    public Optional<Integer> openTheSeam(
+            PlotId plot, PlotId neighbour, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        PlotBounds both = world.grid().bounds(plot.coordinates(), neighbour.coordinates());
+        com.uxplima.plots.domain.work.MergePlan plan = new com.uxplima.plots.domain.work.MergePlan(
+                new PlotTerrain(world), seamBetween(plot, neighbour, world), in.getMaxHeight() - 1);
+        return Optional.of(queue.submit(plot, in, both, new ApplyPlan(plan), whenDone));
+    }
+
+    /**
+     * Put the road and the walls back between two plots that are separate again.
+     *
+     * <p>The generator's own answer over the whole pair, which paints the road, both walls and the plot
+     * ground on either side of them. Only the ground is touched, because the plan stops at the wall top:
+     * the houses stay, and a house built across the seam gets a road through it, which is what unmerging
+     * means and is the owner's to sort out.
+     */
+    public Optional<Integer> closeTheSeam(
+            PlotId plot,
+            PlotId neighbour,
+            PlotWorldSpec world,
+            boolean claimed,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        PlotBounds seam = seamBetween(plot, neighbour, world);
+        return Optional.of(queue.submit(
+                plot,
+                in,
+                seam,
+                new ApplyPlan(new com.uxplima.plots.domain.work.SeamPlan(new PlotTerrain(world), seam, claimed)),
+                whenDone));
+    }
+
+    /** The road and the two walls between two plots next door to each other. */
+    private static PlotBounds seamBetween(PlotId plot, PlotId neighbour, PlotWorldSpec world) {
+        PlotBounds here = boundsOf(plot, world);
+        PlotBounds there = boundsOf(neighbour, world);
+        return new PlotBounds(
+                Math.min(here.minX(), there.minX()),
+                Math.min(here.minZ(), there.minZ()),
+                Math.max(here.maxX(), there.maxX()),
+                Math.max(here.maxZ(), there.maxZ()));
+    }
+
     /** Whether this plot is already being worked on. */
     public boolean isBusy(PlotId plot) {
         return queue.isBusy(plot);

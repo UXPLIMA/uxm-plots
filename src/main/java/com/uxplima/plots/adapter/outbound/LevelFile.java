@@ -31,12 +31,16 @@ public final class LevelFile {
     public static final String FILE = "levels.conf";
 
     /** The three halves, held together so a reader never sees part of a reload. */
-    private record Snapshot(LevelCurve curve, LevelWeights weights, Map<Integer, Integer> extraPlots) {}
+    private record Snapshot(
+            LevelCurve curve,
+            LevelWeights weights,
+            Map<Integer, Integer> extraPlots,
+            Map<Integer, Integer> extraMerges) {}
 
     private final Path file;
     private final Consumer<String> problems;
 
-    private volatile Snapshot snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of());
+    private volatile Snapshot snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of());
 
     public LevelFile(Path file, Consumer<String> problems) {
         this.file = Objects.requireNonNull(file, "file");
@@ -48,13 +52,14 @@ public final class LevelFile {
     public void reload() {
         if (!Files.isRegularFile(file)) {
             problems.accept("there is no level file at " + file + ", so the shipped ladder is used");
-            snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of());
+            snapshot = new Snapshot(LevelCurve.DEFAULT, LevelWeights.DEFAULT, Map.of(), Map.of());
             return;
         }
         try {
             ConfigurationNode root =
                     HoconConfigurationLoader.builder().path(file).build().load();
-            snapshot = new Snapshot(curve(root), weights(root), unlocks(root));
+            snapshot = new Snapshot(
+                    curve(root), weights(root), unlocks(root, "extra-plots"), unlocks(root, "extra-merges"));
         } catch (IOException unreadable) {
             problems.accept("the level file could not be read: " + unreadable.getMessage());
         }
@@ -78,6 +83,22 @@ public final class LevelFile {
     public int extraPlotsAt(int level) {
         int total = 0;
         for (Map.Entry<Integer, Integer> unlock : snapshot.extraPlots().entrySet()) {
+            if (unlock.getKey() <= level) {
+                total += unlock.getValue();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * How many plots a level lets somebody hold as one, counting every unlock at or below it.
+     *
+     * <p>The same adding up as the extra plots, and the same reason. A server that wants no merging at all
+     * writes none of these, and the setting in {@code config.conf} is the floor everybody starts from.
+     */
+    public int extraMergesAt(int level) {
+        int total = 0;
+        for (Map.Entry<Integer, Integer> unlock : snapshot.extraMerges().entrySet()) {
             if (unlock.getKey() <= level) {
                 total += unlock.getValue();
             }
@@ -119,7 +140,13 @@ public final class LevelFile {
         }
     }
 
-    private Map<Integer, Integer> unlocks(ConfigurationNode root) {
+    /**
+     * What each level unlocks of one kind.
+     *
+     * <p>One reader for both kinds rather than two, because they are the same shape and the copy that
+     * drifts is the one that forgets to add its unlocks up.
+     */
+    private Map<Integer, Integer> unlocks(ConfigurationNode root, String what) {
         Map<Integer, Integer> read = new LinkedHashMap<>();
         for (Map.Entry<Object, ? extends ConfigurationNode> written :
                 root.node("unlocks").childrenMap().entrySet()) {
@@ -127,7 +154,7 @@ public final class LevelFile {
             try {
                 read.put(
                         Integer.parseInt(level.trim()),
-                        written.getValue().node("extra-plots").getInt(0));
+                        written.getValue().node(what).getInt(0));
             } catch (NumberFormatException notALevel) {
                 problems.accept("'" + level + "' is not a level, so whatever it unlocks is ignored");
             }
