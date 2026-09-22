@@ -45,6 +45,11 @@ import org.junit.jupiter.api.Test;
  * <p>A citation is a sentence, not a tag. The guards that carry one say which requirement and why that
  * guard is the thing that proves it, because a number on its own rots the first time the brief is
  * renumbered and a reader cannot tell a real claim from a stale one.
+ *
+ * <p><b>And a sentence wraps.</b> A citation whose number fell onto the next line of a javadoc was
+ * invisible here, because the word and the number were separated by a newline, a star and a space. That
+ * is the safe direction to be wrong in and it is still wrong: the claim was real, the guard proved it,
+ * and the count said nobody had. The continuation is folded back into a space before anything is read.
  */
 final class EveryRequirementCanBePointedAtTest {
 
@@ -64,7 +69,7 @@ final class EveryRequirementCanBePointedAtTest {
      * <p>Raise it when a slice claims one. Never lower it: a citation that goes away is either a guard
      * that was deleted or a claim somebody quietly took back, and both are worth a red build.
      */
-    private static final int CLAIMED_SO_FAR = 54;
+    private static final int CLAIMED_SO_FAR = 55;
 
     private static final Map<String, Integer> WORDS = words();
 
@@ -146,6 +151,16 @@ final class EveryRequirementCanBePointedAtTest {
         return found;
     }
 
+    /**
+     * One file with its javadoc line breaks folded away, so a citation that wraps is still one sentence.
+     *
+     * <p>"and requirement" at the end of a line and "seventy three" at the start of the next is the
+     * ordinary shape of a paragraph that has been written properly, and it read as no citation at all.
+     */
+    private static String unwrapped(String source) {
+        return source.replaceAll("\\n\\s*\\*\\s?", " ");
+    }
+
     /** Every requirement a test names, with the files that name it. */
     private static Map<Integer, Set<String>> everyClaim() throws IOException {
         Map<Integer, Set<String>> claimed = new LinkedHashMap<>();
@@ -158,7 +173,7 @@ final class EveryRequirementCanBePointedAtTest {
                     // can see the shape. Reading itself, it claims them.
                     continue;
                 }
-                Matcher cites = CITES.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                Matcher cites = CITES.matcher(unwrapped(Files.readString(file, StandardCharsets.UTF_8)));
                 while (cites.find()) {
                     int at = numberIn(cites.group(1));
                     if (at > 0) {
@@ -224,6 +239,23 @@ final class EveryRequirementCanBePointedAtTest {
         assertThat(numberIn("seventy one names seven")).isEqualTo(71);
         assertThat(numberIn("eighty five: every window draws a form")).isEqualTo(85);
         assertThat(numberIn("nothing at all")).isZero();
+    }
+
+    @Test
+    @DisplayName("a citation that wraps onto the next line of a javadoc is still a citation")
+    void acitationSurvivesALineBreak() {
+        // The shape every paragraph in this repository is written in. Before the fold, the word and its
+        // number were separated by a newline, a star and a space, and the claim was not counted at all.
+        String wrapped = " * 32 }}, was invisible to it, and requirement" + System.lineSeparator()
+                + " * seventy three names them in the same breath as the prices."
+                + System.lineSeparator();
+        Matcher cites = CITES.matcher(unwrapped(wrapped));
+
+        assertThat(cites.find())
+                .describedAs("a citation is a sentence and a sentence wraps, so a reader that stops at the"
+                        + " end of a line reads a properly written paragraph as saying nothing")
+                .isTrue();
+        assertThat(numberIn(cites.group(1))).isEqualTo(73);
     }
 
     @Test
