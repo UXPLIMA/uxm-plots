@@ -41,8 +41,9 @@ import org.jspecify.annotations.NullMarked;
  * for a week and the command has to be short enough to say in chat. The label is the default and an
  * operator renames it in {@code commands.conf} like every other one.
  *
- * <p>Read only for now: a contest can be listed and read. Entering, voting and the result come with the
- * parts of the contest that hold them.
+ * <p>Everything a player does about a contest: read the list and one contest, enter a build or leave, join
+ * a team's entry, walk the entries on a tour and score them, read the scores, and read the hall of what was
+ * won. The operator's editor is a branch here as well, behind its own node.
  */
 @NullMarked
 @FromConfig(value = ContestCommand.KEY, fallbackName = "contest", description = "Read what contests are running")
