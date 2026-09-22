@@ -248,6 +248,19 @@ public final class PluginHealth {
     }
 
     /**
+     * How many plots are up to rent, and how many tenancies are held.
+     *
+     * <p>The second number only ever climbs, and that is right: a tenancy that has run out is kept, so a
+     * tenant who comes back next month is offered a renewal rather than a fresh start. An operator
+     * reading it as a leak is reading it as the wrong thing.
+     */
+    public static HealthCheck lettings(IntSupplier offered, IntSupplier tenancies) {
+        return check(
+                "lettings",
+                () -> HealthResult.ok(offered.getAsInt() + " up to rent, " + tenancies.getAsInt() + " tenancies"));
+    }
+
+    /**
      * How many plots are on the market.
      *
      * <p>The one number here that can go down in the ordinary course of things, because a sign is not part

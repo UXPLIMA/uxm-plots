@@ -74,7 +74,42 @@ final class PlotAccessTest {
                                 line -> {}),
                         java.time.Clock.systemUTC()),
                 new com.uxplima.plots.adapter.inbound.ContestGround(
-                        new NoEntries(), java.util.List::of, java.time.Clock.systemUTC()));
+                        new NoEntries(), java.util.List::of, java.time.Clock.systemUTC()),
+                new com.uxplima.plots.application.RentPlot(plots, new NoLettings(), java.time.Clock.systemUTC()));
+    }
+
+    /** A lettings store that holds nothing, which is every plot in this test. */
+    private static final class NoLettings implements com.uxplima.plots.application.port.RentRepository {
+
+        @Override
+        public java.util.List<com.uxplima.plots.domain.sale.ForRent> allOffers() {
+            return java.util.List.of();
+        }
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.sale.ForRent> offerOn(com.uxplima.plots.domain.PlotId plot) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public void saveOffer(com.uxplima.plots.domain.sale.ForRent offer) {}
+
+        @Override
+        public void removeOffer(com.uxplima.plots.domain.PlotId plot) {}
+
+        @Override
+        public java.util.Optional<com.uxplima.plots.domain.sale.Tenancy> tenancyOn(
+                com.uxplima.plots.domain.PlotId plot) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public java.util.List<com.uxplima.plots.domain.sale.Tenancy> tenanciesOf(java.util.UUID tenant) {
+            return java.util.List.of();
+        }
+
+        @Override
+        public void saveTenancy(com.uxplima.plots.domain.sale.Tenancy tenancy) {}
     }
 
     @AfterEach

@@ -48,6 +48,7 @@ import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotPurchases;
+import com.uxplima.plots.adapter.inbound.command.PlotRents;
 import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotSales;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
@@ -94,6 +95,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlFollowRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlRentRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlReportRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlSaleRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlTipRepository;
@@ -125,6 +127,7 @@ import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
 import com.uxplima.plots.application.RenamePlot;
+import com.uxplima.plots.application.RentPlot;
 import com.uxplima.plots.application.Reports;
 import com.uxplima.plots.application.RequireOwner;
 import com.uxplima.plots.application.RevokeTrust;
@@ -369,6 +372,12 @@ final class PluginModule {
 
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
+
+    /** Which plots are up to rent and who is renting them, held so the doctor can count them. */
+    private @Nullable SqlRentRepository rentRows;
+
+    /** Whether somebody's time on a plot has run out, asked on every block event. */
+    private @Nullable RentPlot renting;
 
     /** The three ways of being allowed to use something, held so the commands and the gates agree. */
     private @Nullable WhatTheyOwn owning;
@@ -697,6 +706,14 @@ final class PluginModule {
                         Objects.requireNonNull(owning, "the shop is built with the stores"),
                         new PlotSales(
                                 selling,
+                                Objects.requireNonNull(money, "money"),
+                                directory,
+                                messages,
+                                plugin.getServer(),
+                                scheduler,
+                                plugin.getSLF4JLogger()),
+                        new PlotRents(
+                                Objects.requireNonNull(renting, "renting is built with the stores"),
                                 Objects.requireNonNull(money, "money"),
                                 directory,
                                 messages,
@@ -1159,6 +1176,12 @@ final class PluginModule {
         SqlSaleRepository market = new SqlSaleRepository(opened, plugin.getSLF4JLogger());
         market.load();
         this.saleRows = market;
+        SqlRentRepository letting = new SqlRentRepository(opened, plugin.getSLF4JLogger());
+        letting.load();
+        this.rentRows = letting;
+        // One of these, shared by the rent verbs and by the protection layer. The protection layer asks it
+        // on every block event, so it reads a map and a clock and never a query.
+        this.renting = new RentPlot(repository, letting, Clock.systemUTC());
         // One of these, shared by the shop's till, the shop's list and every gate that asks whether
         // somebody may use a thing. Two would be two answers to one question.
         this.owning = new WhatTheyOwn(bought, this::holds, Clock.systemUTC());
@@ -1327,7 +1350,8 @@ final class PluginModule {
                 () -> settings.current().protection(),
                 sessions,
                 frozen,
-                new ContestGround(Objects.requireNonNull(entries, "entries"), contests::all, Clock.systemUTC()));
+                new ContestGround(Objects.requireNonNull(entries, "entries"), contests::all, Clock.systemUTC()),
+                Objects.requireNonNull(renting, "renting is built with the stores"));
         Refusals refusals = new Refusals(
                 messages,
                 new Effects(plugin.getSLF4JLogger()),
@@ -1426,6 +1450,15 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.lettings(
+                        () -> {
+                            SqlRentRepository letting = rentRows;
+                            return letting == null ? 0 : letting.offerCount();
+                        },
+                        () -> {
+                            SqlRentRepository letting = rentRows;
+                            return letting == null ? 0 : letting.tenancyCount();
+                        }),
                 PluginHealth.market(() -> {
                     SqlSaleRepository market = saleRows;
                     return market == null ? 0 : market.size();

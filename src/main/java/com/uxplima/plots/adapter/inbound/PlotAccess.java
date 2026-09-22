@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.BuildSessions;
+import com.uxplima.plots.application.RentPlot;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
@@ -39,6 +40,7 @@ public final class PlotAccess {
     private final BuildSessions sessions;
     private final ContestFreeze freeze;
     private final ContestGround ground;
+    private final RentPlot renting;
 
     public PlotAccess(
             PlotLocations where,
@@ -46,13 +48,15 @@ public final class PlotAccess {
             Supplier<PluginSettings.Protection> settings,
             BuildSessions sessions,
             ContestFreeze freeze,
-            ContestGround ground) {
+            ContestGround ground,
+            RentPlot renting) {
         this.where = Objects.requireNonNull(where, "where");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
         this.freeze = Objects.requireNonNull(freeze, "freeze");
         this.ground = Objects.requireNonNull(ground, "ground");
+        this.renting = Objects.requireNonNull(renting, "renting");
     }
 
     /** Why a player was refused, which is what decides the sentence they read. */
@@ -147,6 +151,12 @@ public final class PlotAccess {
             return new Decision(Reason.BANNED, held, Optional.of(id));
         }
         if (plot.may(player.getUniqueId(), grade)) {
+            return new Decision(Reason.ALLOWED, held, Optional.of(id));
+        }
+        // A tenancy grants building for as long as it runs, and it is worked out from the clock rather
+        // than from a flag. When it runs out this answer simply stops being yes: the blocks stay exactly
+        // where they are, and nothing anywhere resets, deletes or tidies anything.
+        if (grade == TrustGrade.BUILD && renting.isRentedBy(player.getUniqueId(), id)) {
             return new Decision(Reason.ALLOWED, held, Optional.of(id));
         }
         // A session grants building and nothing else. Somebody invited for an hour may put blocks down;

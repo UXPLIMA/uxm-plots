@@ -208,6 +208,7 @@ public final class PlotCommand {
             ShopOpener shopWindow,
             WhatTheyOwn owning,
             PlotSales sales,
+            PlotRents rents,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -236,6 +237,7 @@ public final class PlotCommand {
             Objects.requireNonNull(shop, "shop");
             Objects.requireNonNull(shopWindow, "shopWindow");
             Objects.requireNonNull(sales, "sales");
+            Objects.requireNonNull(rents, "rents");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -499,6 +501,48 @@ public final class PlotCommand {
             return;
         }
         onThePlotUnder(sender, (player, plot) -> wiring.sales().list(player, plot, price, currency));
+    }
+
+    /**
+     * Put the plot you are standing on up to rent, take a sign down, or take a plot for a period.
+     *
+     * <p>{@code /plot rent} on somebody else's plot takes it for a period. {@code /plot rent <price>
+     * <currency> <days>} on your own puts it up. {@code /plot rent cancel} takes the sign down, and
+     * anybody renting it keeps what they paid for.
+     *
+     * <p>Whatever happens, the build stays. A rent that runs out takes away a right to build and nothing
+     * else: nothing in this plugin resets, deletes or tidies a plot because somebody's time was up.
+     */
+    @Subcommand("rent")
+    @Permission("uxmplots.rent")
+    @PlayerOnly
+    public void rent(
+            Sender sender,
+            @Arg(value = "price", optional = true, def = "") String price,
+            @Arg(value = "currency", optional = true, def = "") String currency,
+            @Arg(value = "days", optional = true, def = "") String days) {
+        if (price.isBlank()) {
+            onThePlotUnder(sender, (player, plot) -> wiring.rents().take(player, plot));
+            return;
+        }
+        if ("cancel".equalsIgnoreCase(price.trim())) {
+            onThePlotUnder(sender, (player, plot) -> wiring.rents().withdraw(player, plot));
+            return;
+        }
+        onThePlotUnder(sender, (player, plot) -> wiring.rents().offer(player, plot, price, currency, days));
+    }
+
+    /** Read which plots are up to rent. */
+    @Subcommand("renting")
+    @Permission("uxmplots.rent")
+    @PlayerOnly
+    public void renting(Sender sender, @Arg(value = "what", optional = true, def = "") String what) {
+        Player asking = player(sender);
+        if ("mine".equalsIgnoreCase(what.trim())) {
+            scheduler.async(() -> wiring.rents().mine(asking));
+            return;
+        }
+        scheduler.async(() -> wiring.rents().market(asking));
     }
 
     /** Read which plots are on the market. */

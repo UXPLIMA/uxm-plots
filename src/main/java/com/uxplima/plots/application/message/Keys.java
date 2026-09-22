@@ -556,6 +556,36 @@ public enum Keys implements MessageKey {
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
+    // Renting a plot. Ownership never moves, so a rent running out takes away a right to build and
+    // leaves everything else exactly as it was. Nothing anywhere resets, deletes or tidies a plot.
+    PLOT_RENT_OFFERED(
+            "plot.rent.offered",
+            "<tag:'PLOTS'> <body>This plot is up to rent at <value><price><body> for <value><period><body>."),
+    PLOT_RENT_WITHDRAWN(
+            "plot.rent.withdrawn",
+            "<tag:'PLOTS'> <body>The sign is down. Anybody renting it now keeps what they paid for."),
+    PLOT_RENT_NOT_FOR_RENT("plot.rent.not-for-rent", "<etag:'ERROR'> <body>This plot is not up to rent."),
+    PLOT_RENT_YOUR_OWN("plot.rent.your-own", "<etag:'ERROR'> <body>You build here already."),
+    PLOT_RENT_ALREADY_LET(
+            "plot.rent.already-let", "<etag:'ERROR'> <body>Somebody is renting this until <value><until><body>."),
+    PLOT_RENT_NOT_ENOUGH(
+            "plot.rent.not-enough", "<etag:'ERROR'> <body>That costs <value><price><body>. Nothing was taken."),
+    PLOT_RENT_TAKEN(
+            "plot.rent.taken",
+            "<tag:'PLOTS'> <body>You may build here for <value><left><body>. The build stays whatever"
+                    + " happens next."),
+    PLOT_RENT_RENEWED("plot.rent.renewed", "<tag:'PLOTS'> <body>Another period. You have <value><left><body>."),
+    PLOT_RENT_PERIOD_UNREADABLE(
+            "plot.rent.period-unreadable",
+            "<etag:'ERROR'> <body>A period is a number of days, such as <value>7<body>."),
+    PLOT_RENT_HEADER("plot.rent.header", "<h:'Plots to rent'>"),
+    PLOT_RENT_LINE(
+            "plot.rent.line", "<value><plot><dim> by <muted><owner><dim> at <value><price><dim> for <value><period>"),
+    PLOT_RENT_NONE("plot.rent.none", "<dim>nothing is up to rent"),
+    PLOT_RENT_MINE_HEADER("plot.rent.mine.header", "<h:'What you are renting'>"),
+    PLOT_RENT_MINE_LINE("plot.rent.mine.line", "<value><plot><dim> for another <value><left>"),
+    PLOT_RENT_MINE_NONE("plot.rent.mine.none", "<dim>nothing right now"),
+
     // The shop. Everything in it is bought once and used anywhere, on every plot the buyer will ever
     // hold, so nothing here says anything about a plot.
     SHOP_HEADER("shop.header", "<h:'What you may put on a plot'>"),

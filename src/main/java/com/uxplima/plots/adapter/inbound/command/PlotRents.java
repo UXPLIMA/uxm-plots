@@ -1,0 +1,253 @@
+package com.uxplima.plots.adapter.inbound.command;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.bukkit.Server;
+import org.bukkit.entity.Player;
+
+import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.application.RentPlot;
+import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.Currencies;
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.Money;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.sale.ForRent;
+import com.uxplima.plots.domain.sale.Tenancy;
+import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.Text;
+import com.uxplima.uxmlib.text.message.Messages;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+
+/**
+ * Putting a plot up to rent, taking one, and reading what is on offer.
+ *
+ * <p>The same ordering as a sale and for the same reason: the owner is paid, and only then does the tenant
+ * get the right to build. An owner who cannot be paid stops the letting before the tenant is charged.
+ *
+ * <p>Nothing here ever takes anything away. A period that runs out stops answering yes to a block event and
+ * that is the whole of it: the blocks stay, the plot stays, the row stays.
+ */
+@NullMarked
+public final class PlotRents {
+
+    /** How a period is typed: a number of days, which is what anybody means by renting a plot. */
+    private static final Duration ONE_DAY = Duration.ofDays(1);
+
+    private final RentPlot renting;
+    private final Currencies currencies;
+    private final PlayerDirectory names;
+    private final Messages messages;
+    private final Server server;
+    private final Scheduler scheduler;
+    private final Logger logger;
+
+    public PlotRents(
+            RentPlot renting,
+            Currencies currencies,
+            PlayerDirectory names,
+            Messages messages,
+            Server server,
+            Scheduler scheduler,
+            Logger logger) {
+        this.renting = Objects.requireNonNull(renting, "renting");
+        this.currencies = Objects.requireNonNull(currencies, "currencies");
+        this.names = Objects.requireNonNull(names, "names");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.server = Objects.requireNonNull(server, "server");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /** Put a sign up at a price and a period somebody typed. */
+    public void offer(Player owner, PlotId plot, String price, String currencyName, String days) {
+        Optional<Money> asking = priceOf(owner, price, currencyName);
+        if (asking.isEmpty()) {
+            return;
+        }
+        Optional<Duration> period = periodOf(owner, days);
+        if (period.isEmpty()) {
+            return;
+        }
+        said(owner, renting.offer(owner.getUniqueId(), plot, asking.get(), period.get()));
+    }
+
+    /** Take the sign down. */
+    public void withdraw(Player owner, PlotId plot) {
+        said(owner, renting.withdraw(owner.getUniqueId(), plot));
+    }
+
+    /** Read what is up to rent. */
+    public void market(Player asking) {
+        List<ForRent> open = renting.onOffer();
+        messages.send(asking, Keys.PLOT_RENT_HEADER);
+        if (open.isEmpty()) {
+            messages.send(asking, Keys.PLOT_RENT_NONE);
+            return;
+        }
+        for (ForRent offer : open) {
+            messages.send(
+                    asking,
+                    Keys.PLOT_RENT_LINE,
+                    Text.placeholder("plot", offer.plot().toString()),
+                    Text.placeholder("owner", names.of(offer.owner())),
+                    Text.placeholder("price", offer.price().toString()),
+                    Text.placeholder("period", readable(offer.period())));
+        }
+    }
+
+    /** Read what this player is renting right now. */
+    public void mine(Player asking) {
+        List<Tenancy> held = renting.running(asking.getUniqueId());
+        messages.send(asking, Keys.PLOT_RENT_MINE_HEADER);
+        if (held.isEmpty()) {
+            messages.send(asking, Keys.PLOT_RENT_MINE_NONE);
+            return;
+        }
+        for (Tenancy tenancy : held) {
+            messages.send(
+                    asking,
+                    Keys.PLOT_RENT_MINE_LINE,
+                    Text.placeholder("plot", tenancy.plot().toString()),
+                    Text.placeholder("left", readable(tenancy.leftAt(java.time.Instant.now()))));
+        }
+    }
+
+    /**
+     * Take the plot somebody is standing on for a period.
+     *
+     * <p>The owner is paid first and the tenancy is written only if they were, so nobody is ever out of
+     * pocket for a period they did not get.
+     */
+    public void take(Player tenant, PlotId plot) {
+        Optional<ForRent> offer = renting.termsOf(plot);
+        if (offer.isEmpty()) {
+            messages.send(tenant, Keys.PLOT_RENT_NOT_FOR_RENT);
+            return;
+        }
+        Money price = offer.get().price();
+        Currency currency = currencies.find(price.currency()).orElse(null);
+        if (currency == null || !currency.isReady()) {
+            messages.send(tenant, Keys.PLOT_RENT_NOT_FOR_RENT);
+            logger.warn(
+                    "event=rent_currency_missing plot={} currency={}",
+                    plot,
+                    price.currency().id());
+            return;
+        }
+        UUID owner = offer.get().owner();
+        Payments payments = new Payments(scheduler);
+        payments.charge(tenant, currency, price, taken -> {
+            if (!taken) {
+                messages.send(tenant, Keys.PLOT_RENT_NOT_ENOUGH, Text.placeholder("price", price.toString()));
+                return;
+            }
+            payTheOwner(tenant, plot, owner, currency, price, payments);
+        });
+    }
+
+    /** Pay the owner, write the tenancy, and hand the rent back when either does not happen. */
+    private void payTheOwner(
+            Player tenant, PlotId plot, UUID owner, Currency currency, Money price, Payments payments) {
+        payments.payMaybeAway(owner, server, currency, price, ownerPaid -> {
+            if (!ownerPaid) {
+                logger.warn("event=rent_owner_unpaid plot={} owner={}", plot, owner);
+                payments.pay(tenant, currency, price, given -> messages.send(tenant, Keys.PLOT_RENT_NOT_FOR_RENT));
+                return;
+            }
+            RentPlot.Outcome outcome = renting.rent(tenant.getUniqueId(), plot, asked -> true);
+            said(tenant, outcome);
+            if (!(outcome instanceof RentPlot.Outcome.Renting)) {
+                // The sign came down a second ago, or somebody else took it. Both of them are put back
+                // where they were rather than remembered as owed.
+                payments.pay(tenant, currency, price, given -> {});
+                payments.payMaybeAway(owner, server, currency, price, given -> {});
+            }
+        });
+    }
+
+    /** A price somebody typed, or nothing when it is not one. */
+    private Optional<Money> priceOf(Player owner, String written, String currencyName) {
+        BigDecimal amount;
+        try {
+            amount = new BigDecimal(written.trim());
+        } catch (NumberFormatException notANumber) {
+            messages.send(owner, Keys.PLOT_SALE_PRICE_UNREADABLE);
+            return Optional.empty();
+        }
+        Optional<CurrencyId> currency = CurrencyId.parse(currencyName);
+        if (currency.isEmpty() || currencies.find(currency.get()).isEmpty()) {
+            messages.send(owner, Keys.PLOT_SALE_NO_SUCH_CURRENCY, Text.placeholder("input", currencyName));
+            return Optional.empty();
+        }
+        if (amount.signum() <= 0) {
+            messages.send(owner, Keys.PLOT_SALE_PRICE_UNREADABLE);
+            return Optional.empty();
+        }
+        return Optional.of(new Money(currency.get(), amount));
+    }
+
+    /** A period somebody typed, in days, or nothing when it is not one. */
+    private Optional<Duration> periodOf(Player owner, String written) {
+        try {
+            long days = Long.parseLong(written.trim());
+            if (days < 1) {
+                messages.send(owner, Keys.PLOT_RENT_PERIOD_UNREADABLE);
+                return Optional.empty();
+            }
+            return Optional.of(ONE_DAY.multipliedBy(days));
+        } catch (NumberFormatException notANumber) {
+            messages.send(owner, Keys.PLOT_RENT_PERIOD_UNREADABLE);
+            return Optional.empty();
+        }
+    }
+
+    /** A length of time somebody can read: days when there are any, hours when there are not. */
+    static String readable(Duration length) {
+        long days = length.toDays();
+        if (days > 0) {
+            return days + "d " + (length.toHours() % 24) + "h";
+        }
+        long hours = length.toHours();
+        return hours > 0 ? hours + "h " + (length.toMinutes() % 60) + "m" : length.toMinutes() + "m";
+    }
+
+    /** What came of it. */
+    private void said(Player player, RentPlot.Outcome outcome) {
+        switch (outcome) {
+            case RentPlot.Outcome.Offered offered ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RENT_OFFERED,
+                        Text.placeholder("price", offered.offer().price().toString()),
+                        Text.placeholder("period", readable(offered.offer().period())));
+            case RentPlot.Outcome.Withdrawn down -> messages.send(player, Keys.PLOT_RENT_WITHDRAWN);
+            case RentPlot.Outcome.Renting taken ->
+                messages.send(
+                        player,
+                        taken.renewed() ? Keys.PLOT_RENT_RENEWED : Keys.PLOT_RENT_TAKEN,
+                        Text.placeholder("left", readable(taken.tenancy().leftAt(java.time.Instant.now()))));
+            case RentPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
+            case RentPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
+            case RentPlot.Outcome.NotForRent none -> messages.send(player, Keys.PLOT_RENT_NOT_FOR_RENT);
+            case RentPlot.Outcome.TheirOwn own -> messages.send(player, Keys.PLOT_RENT_YOUR_OWN);
+            case RentPlot.Outcome.AlreadyLet let ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RENT_ALREADY_LET,
+                        Text.placeholder("until", let.tenancy().until().toString()));
+            case RentPlot.Outcome.CannotAfford poor ->
+                messages.send(
+                        player,
+                        Keys.PLOT_RENT_NOT_ENOUGH,
+                        Text.placeholder("price", poor.price().toString()));
+        }
+    }
+}
