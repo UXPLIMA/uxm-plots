@@ -106,6 +106,7 @@ public enum Keys implements MessageKey {
             "admin.bench.phase-ended",
             "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
     ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
+    ADMIN_BENCH_ASK("admin.bench.ask", "<warn>Click again to <value><verb><warn> the plot you are standing on."),
     ADMIN_BENCH_REFUSED("admin.bench.refused", "<etag:'ERROR'> <body><value><verb><body> was refused."),
     ADMIN_BENCH_HANDED_OVER(
             "admin.bench.handed-over",

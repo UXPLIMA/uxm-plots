@@ -74,6 +74,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotSales;
 import com.uxplima.plots.adapter.inbound.command.PlotShowcase;
 import com.uxplima.plots.adapter.inbound.command.PlotSlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
+import com.uxplima.plots.adapter.inbound.gui.BenchMenu;
 import com.uxplima.plots.adapter.inbound.gui.BoardMenu;
 import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
 import com.uxplima.plots.adapter.inbound.gui.ContestMenu;
@@ -425,6 +426,9 @@ final class PluginModule {
 
     /** The marked plots as a window, which is the other half of the same bench. */
     private @Nullable InactiveMenu inactiveWindow;
+
+    /** The staff bench's verbs, held when the admin command is on, which is the only time they exist. */
+    private StaffBench.@Nullable Verbs benchVerbs;
 
     /** The one draw that sends a player to a build they have not seen, shared by the command and the gallery. */
     private @Nullable RandomVisit randomVisit;
@@ -1369,6 +1373,7 @@ final class PluginModule {
                 directory::of,
                 Clock.systemUTC());
         new MemberMenu(bindings, open, repository, trusting, scheduler, directory::of);
+        new BenchMenu(bindings, () -> Optional.ofNullable(benchVerbs), confirmations, messages);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
                 open,
@@ -1566,6 +1571,12 @@ final class PluginModule {
 
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
+
+    /** Keep the bench's verbs, so the bench window calls the ones the commands call. */
+    private StaffBench.Verbs holding(StaffBench.Verbs built) {
+        this.benchVerbs = built;
+        return built;
+    }
 
     /** Keep the one random visit, so the gallery's button draws the way the command does. */
     private RandomVisit holding(RandomVisit built) {
@@ -1930,6 +1941,7 @@ final class PluginModule {
             open.read(FlagsMenu.MENU, FlagsMenu.ROWS);
             open.read(MembersMenu.MENU, MembersMenu.ROWS);
             open.read(MemberMenu.MENU, MemberMenu.ROWS);
+            open.read(BenchMenu.MENU, BenchMenu.ROWS);
         }
     }
 
@@ -3164,7 +3176,7 @@ final class PluginModule {
                             this::plantABoard,
                             this::openTheQueue,
                             this::openTheInactiveList,
-                            new StaffBench(
+                            holding(new StaffBench(
                                             locations,
                                             directory,
                                             repository,
@@ -3195,7 +3207,7 @@ final class PluginModule {
                                             messages,
                                             scheduler,
                                             plugin.getSLF4JLogger())
-                                    .verbs(),
+                                    .verbs()),
                             new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
                     resolvers,
                     scheduler);

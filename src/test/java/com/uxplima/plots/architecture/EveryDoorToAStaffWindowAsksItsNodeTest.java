@@ -16,7 +16,7 @@ import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
 /**
- * A button that opens a staff window asks for the node that window's command asks for.
+ * A button that opens a staff window, or does a staff verb, asks for the node its command asks for.
  *
  * <p>The report queue and the inactive list are each behind their own node, and the windows link to each
  * other. A link that asked nothing would be a side door: a member of staff given the reports and not the
@@ -31,8 +31,14 @@ final class EveryDoorToAStaffWindowAsksItsNodeTest {
 
     /** Each staff window and the node its command asks for. */
     private static final Map<String, String> GUARDED = Map.of(
-            "staff", "uxmplots.admin.reports",
-            "inactive", "uxmplots.admin.inactive");
+            "open:staff", "uxmplots.admin.reports",
+            "open:inactive", "uxmplots.admin.inactive",
+            "open:bench", "uxmplots.admin.reports",
+            // The bench's own buttons, each behind the node of the command it is.
+            "plots:bench-reset", "uxmplots.admin.reset",
+            "plots:bench-snapshot", "uxmplots.admin.snapshot",
+            "plots:bench-delete", "uxmplots.admin.delete",
+            "plots:bench-unlock", "uxmplots.admin.unlock");
 
     @Test
     @DisplayName("every button that opens a staff window asks for its node, drawn and clicked")
@@ -54,13 +60,13 @@ final class EveryDoorToAStaffWindowAsksItsNodeTest {
                     String requirements =
                             String.valueOf(gesture.node("requirements").raw());
                     for (Map.Entry<String, String> guarded : GUARDED.entrySet()) {
-                        if (!actions.contains("open:" + guarded.getKey())) {
+                        if (!actions.contains(guarded.getKey())) {
                             continue;
                         }
                         doors++;
                         String asked = "plots:holds:" + guarded.getValue();
                         if (!view.contains(asked) || !requirements.contains(asked)) {
-                            open.add(file.getFileName() + " " + item.getKey() + " opens " + guarded.getKey()
+                            open.add(file.getFileName() + " " + item.getKey() + " reaches " + guarded.getKey()
                                     + " without " + asked);
                         }
                     }
