@@ -75,17 +75,13 @@ public final class Leaderboards {
     private final PlotLevels levels;
     private final Supplier<Rules> rules;
 
-    /** What every contest that has closed handed out, which is where the honours board comes from. */
-    private final Supplier<java.util.List<com.uxplima.plots.domain.contest.ArchivedBuild>> honours;
+    /** What each plot has won, walked once beside this and read here as a map. */
+    private final PlotHonours honours;
 
     /** The last snapshot built. Replaced whole, so a reader never sees half a board. */
     private volatile Map<BoardKind, List<BoardRow>> boards = emptyBoards();
 
-    public Leaderboards(
-            PlotCards cards,
-            PlotLevels levels,
-            Supplier<Rules> rules,
-            Supplier<java.util.List<com.uxplima.plots.domain.contest.ArchivedBuild>> honours) {
+    public Leaderboards(PlotCards cards, PlotLevels levels, Supplier<Rules> rules, PlotHonours honours) {
         this.cards = Objects.requireNonNull(cards, "cards");
         this.levels = Objects.requireNonNull(levels, "levels");
         this.rules = Objects.requireNonNull(rules, "rules");
@@ -157,21 +153,14 @@ public final class Leaderboards {
                         current,
                         card -> (double) levels.of(card.id()).level(),
                         value -> String.valueOf(Math.round(value))));
-        // What each plot has won, read once out of the archive rather than per plot. A walk per card
-        // would be a walk over every archived build for every plot on the server.
-        Map<com.uxplima.plots.domain.PlotId, Integer> won = new java.util.HashMap<>();
-        for (com.uxplima.plots.domain.contest.ArchivedBuild build : honours.get()) {
-            int points = current.pointsFor(build.place());
-            if (points > 0) {
-                won.merge(build.plot(), points, Integer::sum);
-            }
-        }
+        // What each plot has won, read off the one walk that works it out. A walk per card would be a
+        // walk over every archived build for every plot on the server.
         built.put(
                 BoardKind.HONOURS,
                 board(
                         all,
                         current,
-                        card -> (double) won.getOrDefault(card.id(), 0),
+                        card -> (double) honours.of(card.id()).points(),
                         value -> String.valueOf(Math.round(value))));
 
         boards = Map.copyOf(built);

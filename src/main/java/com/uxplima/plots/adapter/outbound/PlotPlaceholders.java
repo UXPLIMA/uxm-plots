@@ -47,6 +47,12 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_plot_level%}</td><td>how far the plot has climbed</td></tr>
  *   <tr><td>{@code %uxmplots_plot_level_points%}</td><td>what it has earned altogether</td></tr>
  *   <tr><td>{@code %uxmplots_plot_level_next%}</td><td>points to the next level, or empty at the top</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_tips%}</td><td>what it has been tipped, in every money anybody has
+ *       tipped it in, or empty when nobody has</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_honours%}</td><td>how many contests it has taken an honoured place in,
+ *       or empty when none</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_honours_best%}</td><td>the best place it has taken, or empty when
+ *       none</td></tr>
  *   <tr><td>{@code %uxmplots_owned%}</td><td>how many plots this player holds anywhere</td></tr>
  *   <tr><td>{@code %uxmplots_owned_here%}</td><td>how many they hold in the world they are standing in</td></tr>
  *   <tr><td>{@code %uxmplots_limit%}</td><td>how many they may hold anywhere, or empty when uncapped</td></tr>

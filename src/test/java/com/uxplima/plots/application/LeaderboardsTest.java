@@ -38,7 +38,13 @@ final class LeaderboardsTest {
 
     private Leaderboards.Rules rules = new Leaderboards.Rules(10, diamonds, 0, 3.0d, List.of(5, 3, 2));
 
-    private final Leaderboards boards = new Leaderboards(() -> List.copyOf(cards), levelsOf(), () -> rules, List::of);
+    private final Leaderboards boards =
+            new Leaderboards(() -> List.copyOf(cards), levelsOf(), () -> rules, noHonours());
+
+    /** No contest has ever closed, which is what every board but the honours one is tested against. */
+    private static com.uxplima.plots.application.PlotHonours noHonours() {
+        return new com.uxplima.plots.application.PlotHonours(List::of, List::of);
+    }
 
     @org.junit.jupiter.api.Nested
     @DisplayName("the honours board")
@@ -53,7 +59,7 @@ final class LeaderboardsTest {
                     () -> List.copyOf(cards),
                     levelsOf(),
                     () -> rules,
-                    () -> List.of(won("autumn", 1, 0), won("spring", 2, 0), won("autumn", 1, 1)));
+                    honoursOf(List.of(won("autumn", 1, 0), won("spring", 2, 0), won("autumn", 1, 1))));
 
             honoured.rebuild();
 
@@ -69,7 +75,7 @@ final class LeaderboardsTest {
         void anunpricedPlaceIsWorthNothing() {
             given("Cathedral", 0, 0, 1, "0");
             Leaderboards honoured = new Leaderboards(
-                    () -> List.copyOf(cards), levelsOf(), () -> rules, () -> List.of(won("autumn", 9, 0)));
+                    () -> List.copyOf(cards), levelsOf(), () -> rules, honoursOf(List.of(won("autumn", 9, 0))));
 
             honoured.rebuild();
 
@@ -78,6 +84,15 @@ final class LeaderboardsTest {
                             + " would be a board of who enters most. A plot worth nothing is off the"
                             + " board rather than last on it, the same way an unrated plot is")
                     .isEmpty();
+        }
+
+        /** The honours, walked the way production walks them, so the test drives the same class. */
+        private com.uxplima.plots.application.PlotHonours honoursOf(
+                List<com.uxplima.plots.domain.contest.ArchivedBuild> archive) {
+            com.uxplima.plots.application.PlotHonours honours =
+                    new com.uxplima.plots.application.PlotHonours(() -> archive, () -> rules.honourPoints());
+            honours.rebuild();
+            return honours;
         }
 
         private com.uxplima.plots.domain.contest.ArchivedBuild won(String contest, int place, int x) {

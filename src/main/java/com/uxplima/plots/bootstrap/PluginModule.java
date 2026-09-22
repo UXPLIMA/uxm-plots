@@ -160,6 +160,7 @@ import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.application.LiftBan;
 import com.uxplima.plots.application.MergePlots;
+import com.uxplima.plots.application.PlotHonours;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.PriceOfNextPlot;
 import com.uxplima.plots.application.RatePlot;
@@ -629,6 +630,9 @@ final class PluginModule {
     /** The lanes, held so a seam built with the commands can hop off the one it is called on. */
     private @Nullable Scheduler lanes;
 
+    /** What each plot has won, held so the doctor can say how many have won anything. */
+    private @Nullable PlotHonours honours;
+
     /** The boards standing in the world, and the file that says where they are. */
     private @Nullable BoardPosts boardPosts;
 
@@ -791,6 +795,14 @@ final class PluginModule {
                 Objects.requireNonNull(visits, "visits"),
                 Objects.requireNonNull(notes, "notes"),
                 Objects.requireNonNull(tips, "tips"));
+        // What each plot has won, walked once. Everything that wants an honour reads a map: the archive
+        // is every build every contest ever kept, and a hologram line asking it a question would walk the
+        // whole of that for every plot near every player.
+        PlotHonours honoured = new PlotHonours(
+                () -> Objects.requireNonNull(archive, "the archive is built with the stores")
+                        .all(),
+                () -> settings.current().boards().honourPoints());
+        this.honours = honoured;
         // The one cache in this plugin, and the only thing that changes what it says is its own timer. A
         // board is read several times a second per player by a scoreboard, so it cannot be sorted there.
         Leaderboards walls = new Leaderboards(
@@ -804,11 +816,15 @@ final class PluginModule {
                         settings.current().rating().confidenceVotes(),
                         settings.current().rating().confidenceAverage(),
                         settings.current().boards().honourPoints()),
-                () -> Objects.requireNonNull(archive, "the archive is built with the stores")
-                        .all());
+                honoured);
         this.boards = walls;
         Duration boardRefresh = settings.current().boards().refreshEvery();
-        this.boardRefresh = scheduler.asyncTimer(boardRefresh, boardRefresh, handle -> walls.rebuild());
+        this.boardRefresh = scheduler.asyncTimer(boardRefresh, boardRefresh, handle -> {
+            // The honours first: the boards read them, so building them in the other order would put a
+            // board one refresh behind the words drawn beside it.
+            honoured.rebuild();
+            walls.rebuild();
+        });
         // No board message goes out, on purpose. Every server rebuilds its own boards on its own timer,
         // and what they are built from is refreshed by the plot and vote messages, so telling the estate
         // would be every server telling every other to do what it was already about to do.
@@ -821,6 +837,7 @@ final class PluginModule {
                         directory::of)),
                 repository,
                 Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
+                honoured,
                 Clock.systemUTC());
         PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
         // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places
@@ -2107,6 +2124,7 @@ final class PluginModule {
                 PluginHealth.boardPosts(
                         () -> boardPosts == null ? 0 : boardPosts.count(),
                         () -> boardSigns == null ? 0 : boardSigns.standing()),
+                PluginHealth.honours(() -> honours == null ? 0 : honours.honoured()),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;

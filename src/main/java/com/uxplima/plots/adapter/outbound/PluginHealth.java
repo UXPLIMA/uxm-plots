@@ -146,6 +146,21 @@ public final class PluginHealth {
     }
 
     /**
+     * How many plots have won something.
+     *
+     * <p>Never a failure. It is here because an operator who prices no place at all has a board and a
+     * hologram line that are empty on every plot, and nothing else anywhere says why.
+     */
+    public static HealthCheck honours(IntSupplier honoured) {
+        return check("honours", () -> {
+            int plots = honoured.getAsInt();
+            return plots == 0
+                    ? HealthResult.ok("no plot has won an honoured place yet")
+                    : HealthResult.ok(plots + " plots have won something");
+        });
+    }
+
+    /**
      * Whether the database answers at all.
      *
      * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and

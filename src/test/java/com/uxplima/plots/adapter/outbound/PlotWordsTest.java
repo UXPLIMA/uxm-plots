@@ -68,6 +68,7 @@ final class PlotWordsTest {
                     new NoResults(),
                     () -> com.uxplima.plots.domain.level.LevelCurve.DEFAULT,
                     () -> com.uxplima.plots.domain.level.LevelWeights.DEFAULT),
+            new com.uxplima.plots.application.PlotHonours(java.util.List::of, java.util.List::of),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Nested

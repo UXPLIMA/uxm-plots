@@ -11,8 +11,10 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.uxplima.plots.application.PlotHonours;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.port.PlotRepository;
+import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.PlotTag;
@@ -49,13 +51,18 @@ public final class PlotWords {
     private final PlotCardSource cards;
     private final PlotRepository plots;
     private final PlotLevels levels;
+
+    /** What each plot has won, already walked. A word never walks the archive: see PlotHonours. */
+    private final PlotHonours honours;
+
     private final Clock clock;
     private final Map<String, Function<GalleryCard, String>> answers;
 
-    public PlotWords(PlotCardSource cards, PlotRepository plots, PlotLevels levels, Clock clock) {
+    public PlotWords(PlotCardSource cards, PlotRepository plots, PlotLevels levels, PlotHonours honours, Clock clock) {
         this.cards = Objects.requireNonNull(cards, "cards");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.levels = Objects.requireNonNull(levels, "levels");
+        this.honours = Objects.requireNonNull(honours, "honours");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.answers = built();
     }
@@ -126,6 +133,21 @@ public final class PlotWords {
                 "plot_age_days",
                 card -> String.valueOf(
                         Duration.between(card.claimedAt(), clock.instant()).toDays()));
+        // What it has been tipped, in every money anybody has tipped it in. Empty when nobody has, so a
+        // line about tips is dropped on a plot nobody has tipped rather than drawn as a nought.
+        map.put(
+                "plot_tips",
+                card -> card.tips().values().stream().map(Money::toString).collect(Collectors.joining(TAG_SEPARATOR)));
+        // What it has won. Two numbers and no words, because "second" is a word and this plugin writes
+        // none: the operator puts their own around these in their own file.
+        map.put("plot_honours", card -> {
+            PlotHonours.Honour honour = honours.of(card.id());
+            return honour.any() ? String.valueOf(honour.places()) : "";
+        });
+        map.put("plot_honours_best", card -> {
+            PlotHonours.Honour honour = honours.of(card.id());
+            return honour.any() ? String.valueOf(honour.best()) : "";
+        });
         map.put("plot_level", card -> String.valueOf(levels.of(card.id()).level()));
         map.put("plot_level_points", card -> String.valueOf(levels.of(card.id()).points()));
         map.put("plot_level_next", card -> {
