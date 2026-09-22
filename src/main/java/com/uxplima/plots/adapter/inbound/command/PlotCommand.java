@@ -944,9 +944,26 @@ public final class PlotCommand {
             messages.send(asking, Keys.PLOT_NAME_REFUSED, Text.placeholder("reason", reason == null ? "" : reason));
             return;
         }
-        onThePlotUnder(
-                sender,
-                (player, id) -> wiring.replies().renamed(player, verbs.rename().run(player.getUniqueId(), id, name)));
+        onThePlotUnder(sender, (player, id) -> {
+            RenamePlot.Outcome outcome = verbs.rename().run(player.getUniqueId(), id, name);
+            wiring.replies().renamed(player, outcome);
+            // Naming a build for the first time is the builder saying it is finished, which is what
+            // requirement forty five tells followers about. It was told only when a plot came out of hiding,
+            // and a plot is visible from the day it is claimed, so hardly a build was ever announced. A plot
+            // still hidden is announced when it comes out, and not twice.
+            if (outcome instanceof RenamePlot.Outcome.Renamed named
+                    && named.firstName()
+                    && !named.plot().listing().hidden()) {
+                wiring.notices()
+                        .tell(
+                                named.plot().owner(),
+                                Milestone.PUBLISHED,
+                                named.plot()
+                                        .displayName()
+                                        .map(com.uxplima.plots.domain.PlotName::value)
+                                        .orElseGet(() -> named.plot().id().toString()));
+            }
+        });
     }
 
     /**

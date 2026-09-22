@@ -31,8 +31,13 @@ public final class RenamePlot {
     @NullMarked
     public sealed interface Outcome {
 
-        /** It is called that now, or called nothing when the name was taken off. */
-        record Renamed(Plot plot) implements Outcome {}
+        /**
+         * It is called that now, or called nothing when the name was taken off.
+         *
+         * @param firstName whether it had no name before and has one now, which is a builder saying the
+         *     build is finished: requirement forty five tells their followers
+         */
+        record Renamed(Plot plot, boolean firstName) implements Outcome {}
 
         /** Nobody owns this plot. */
         record NotClaimed(PlotId id) implements Outcome {}
@@ -56,6 +61,7 @@ public final class RenamePlot {
         }
         Plot changed = plot.renamedTo(name);
         plots.save(changed);
-        return new Outcome.Renamed(changed);
+        return new Outcome.Renamed(
+                changed, plot.displayName().isEmpty() && changed.displayName().isPresent());
     }
 }

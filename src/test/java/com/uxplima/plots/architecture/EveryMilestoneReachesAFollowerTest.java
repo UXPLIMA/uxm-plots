@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Requirement forty five: a player follows a builder and is told when that builder publishes a new
  * build, wins a contest place or reaches a plot level. Three things, and they are reported from three
- * places that have nothing to do with each other: a command when a plot comes out of hiding, a settlement
+ * places that have nothing to do with each other: a command when a plot is first named or comes out of hiding, a settlement
  * seam when a contest is paid out, and a timer that walks the plots of followed builders because a level
  * is worked out rather than stored and nothing happens at the moment one changes.
  *
@@ -185,5 +185,26 @@ final class EveryMilestoneReachesAFollowerTest {
                         + " one has stopped reading rather than found a shorter enum")
                 .hasSizeGreaterThan(2)
                 .contains("PUBLISHED", "PLACED", "LEVELLED");
+    }
+
+    /**
+     * A build is announced when it is named for the first time, and not only when it comes out of hiding.
+     *
+     * <p>Publishing was reported from one place: a plot coming out of hiding. A plot is visible from the day it
+     * is claimed, so almost nobody ever hid one, and the first of requirement forty five's three notices almost
+     * never went out. The milestone's own words say naming a build is the builder saying it is finished.
+     */
+    @Test
+    @DisplayName("naming a build for the first time is reported as published too")
+    void afirstNameIsAPublication() throws IOException {
+        String command = codeOf(MAIN.resolve(Path.of("adapter", "inbound", "command", "PlotCommand.java")))
+                .replaceAll("\\s+", "");
+
+        assertThat(command)
+                .describedAs("the rename reports a first name to the builder's followers")
+                .contains("named.firstName()");
+        assertThat(command.split("Milestone\\.PUBLISHED", -1).length - 1)
+                .describedAs("two ways a build is published: coming out of hiding, and a first name")
+                .isEqualTo(2);
     }
 }
