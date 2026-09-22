@@ -50,6 +50,7 @@ import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.ScheduledSnapshots;
 import com.uxplima.plots.adapter.inbound.Shop;
+import com.uxplima.plots.adapter.inbound.StaffBench;
 import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.VisitCounter;
@@ -2739,7 +2740,27 @@ final class PluginModule {
                             words -> announce(Announcement.REPORT_DECIDED, words),
                             this::openWorldEditor,
                             this::pinTheBuildTheyAreIn,
-                            this::plantABoard),
+                            this::plantABoard,
+                            new StaffBench(
+                                            locations,
+                                            directory,
+                                            repository,
+                                            worlds,
+                                            Objects.requireNonNull(
+                                                    snapshots, "the snapshot runner is built with the commands"),
+                                            new AbandonPlot(
+                                                    repository,
+                                                    Objects.requireNonNull(ratings, "ratings"),
+                                                    Objects.requireNonNull(visits, "visits"),
+                                                    Objects.requireNonNull(notes, "notes"),
+                                                    Objects.requireNonNull(tips, "tips")),
+                                            Objects.requireNonNull(
+                                                    claimedWalls, "the wall marker is built with the commands"),
+                                            Objects.requireNonNull(freeze, "the freeze is built with the stores"),
+                                            messages,
+                                            scheduler,
+                                            plugin.getSLF4JLogger())
+                                    .verbs()),
                     resolvers,
                     scheduler);
         }

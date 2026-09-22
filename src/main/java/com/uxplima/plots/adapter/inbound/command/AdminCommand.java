@@ -50,6 +50,9 @@ public final class AdminCommand {
     /** Plants a board where a staff member is standing, and takes one down again. */
     private final Planting planting;
 
+    /** What a member of staff may do to any plot, whoever owns it. */
+    private final com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench;
+
     /**
      * Planting a board, and taking one down.
      *
@@ -77,7 +80,8 @@ public final class AdminCommand {
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             java.util.function.BiConsumer<org.bukkit.entity.Player, String> worldEditor,
             java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning,
-            Planting planting) {
+            Planting planting,
+            com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -91,6 +95,7 @@ public final class AdminCommand {
         this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
         this.pinning = Objects.requireNonNull(pinning, "pinning");
         this.planting = Objects.requireNonNull(planting, "planting");
+        this.bench = Objects.requireNonNull(bench, "bench");
     }
 
     /**
@@ -286,6 +291,70 @@ public final class AdminCommand {
     @PlayerOnly
     public void unpin(Sender sender) {
         pinning.accept(sender.player().orElseThrow(), Boolean.FALSE);
+    }
+
+    /**
+     * The bench: five things a member of staff may do to the plot they are standing on.
+     *
+     * <p>Every one of them exists already as something an owner may do to their own. What was missing is
+     * the person who may do it to somebody else's, which on a server of any size is the whole job. Each
+     * carries its own node, so an operator can hand out the picture and keep back the delete.
+     *
+     * <p>Standing on the plot rather than naming it. A member of staff dealing with a plot is looking at
+     * it, and a coordinate typed from memory is the wrong plot reset.
+     */
+    @Subcommand("reset")
+    @Permission("uxmplots.admin.reset")
+    @PlayerOnly
+    public void reset(Sender sender) {
+        bench.reset(sender.player().orElseThrow());
+    }
+
+    /** Take a picture of the plot you are standing on, whoever owns it. */
+    @Subcommand("snapshot")
+    @Permission("uxmplots.admin.snapshot")
+    @PlayerOnly
+    public void snapshot(Sender sender) {
+        bench.snapshot(sender.player().orElseThrow());
+    }
+
+    /** Hand the plot you are standing on to somebody else, with everything on it. */
+    @Subcommand("owner")
+    @Permission("uxmplots.admin.owner")
+    @PlayerOnly
+    public void owner(
+            Sender sender,
+            @Arg("player")
+                    @com.uxplima.uxmlib.command.annotation.SuggestUsing(
+                            com.uxplima.uxmlib.command.annotation.PlayerNames.KEY)
+                    String named) {
+        bench.handOver(sender.player().orElseThrow(), named);
+    }
+
+    /**
+     * Take the plot you are standing on back from its owner.
+     *
+     * <p>The row goes and the blocks stay. Deleting a plot and taking the build down are two decisions,
+     * and a bench that did both would be a bench nobody dares use.
+     */
+    @Subcommand("delete")
+    @Permission("uxmplots.admin.delete")
+    @PlayerOnly
+    public void delete(Sender sender) {
+        bench.delete(sender.player().orElseThrow());
+    }
+
+    /**
+     * Let go of a contest lock on the plot you are standing on, or put it back.
+     *
+     * <p>One word both ways. Somebody who has finished repairing a griefed entry types the same thing
+     * they typed to start, which is one fewer word to remember at the moment they are least likely to.
+     */
+    @Subcommand("unlock")
+    @Permission("uxmplots.admin.unlock")
+    @PlayerOnly
+    public void unlock(Sender sender) {
+        bench.unlock(sender.player().orElseThrow());
     }
 
     /**

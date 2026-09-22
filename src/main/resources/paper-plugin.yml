@@ -219,6 +219,21 @@ permissions:
   uxmplots.admin.world:
     description: Set a plot world up in game
     default: op
+  uxmplots.admin.reset:
+    description: Put any plot back as the generator made it
+    default: op
+  uxmplots.admin.snapshot:
+    description: Take a picture of any plot
+    default: op
+  uxmplots.admin.owner:
+    description: Hand any plot to somebody else
+    default: op
+  uxmplots.admin.delete:
+    description: Take any plot back from its owner
+    default: op
+  uxmplots.admin.unlock:
+    description: Let go of a contest lock on a plot, or put it back
+    default: op
   uxmplots.admin.pin:
     description: Put a build on the gallery's pinned row, or take it off
     default: op

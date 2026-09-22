@@ -87,6 +87,16 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
+    ADMIN_BENCH_REFUSED("admin.bench.refused", "<etag:'ERROR'> <body><value><verb><body> was refused."),
+    ADMIN_BENCH_HANDED_OVER(
+            "admin.bench.handed-over",
+            "<tag:'PLOTS'> <body><value><plot><body> belongs to <value><who><body> now, with everything on it."),
+    ADMIN_BENCH_UNLOCKED(
+            "admin.bench.unlocked",
+            "<tag:'PLOTS'> <body><value><plot><body> is open again. Put the lock back when you have finished."),
+    ADMIN_BENCH_RELOCKED("admin.bench.relocked", "<tag:'PLOTS'> <body><value><plot><body> is locked again."),
+
     SHOP_USED_ELSEWHERE(
             "shop.used-elsewhere",
             "<tag:'PLOTS'> <body>This is yours now. A <value><kind><body> goes on with its own command."),

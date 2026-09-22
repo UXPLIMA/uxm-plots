@@ -34,6 +34,19 @@ public final class ContestFreeze {
     private final ContestFiles contests;
     private final Clock clock;
 
+    /**
+     * Plots a member of staff has let go of by hand.
+     *
+     * <p>In memory and never written down, which is the honest shape for it. An unlock is somebody with a
+     * node deciding that this one entry has to be touched now: to undo griefing, to fix a build a plugin
+     * broke, to let an entrant out of a contest they were entered into by mistake. It is a decision about
+     * this afternoon and not a fact about the contest, so it does not outlive the server that was asked.
+     *
+     * <p>Bounded by how many plots staff have unlocked since the last restart, which on any server is a
+     * number you could count on one hand.
+     */
+    private final java.util.Set<PlotId> letGo = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public ContestFreeze(ContestEntryRepository entries, ContestFiles contests, Clock clock) {
         this.entries = Objects.requireNonNull(entries, "entries");
         this.contests = Objects.requireNonNull(contests, "contests");
@@ -46,6 +59,32 @@ public final class ContestFreeze {
     }
 
     /**
+     * Let go of one plot, whatever the contest says.
+     *
+     * <p>Requirement fifty three freezes an entry so that nobody repairs their build while people vote on
+     * it, and that is right nearly always. The times it is not are the times somebody has to be able to
+     * say so: a griefed entry, a build a plugin broke, an entrant entered by mistake. A rule with no way
+     * out is a rule an operator works around by deleting the contest.
+     *
+     * @return whether it was locked, so the person asking is told which of the two things happened
+     */
+    public boolean unlock(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return isFrozen(plot) && letGo.add(plot);
+    }
+
+    /** Put the lock back, which is what somebody does when they have finished. */
+    public boolean relock(PlotId plot) {
+        Objects.requireNonNull(plot, "plot");
+        return letGo.remove(Objects.requireNonNull(plot, "plot"));
+    }
+
+    /** How many plots are being held open by hand, which the doctor reports. */
+    public int letGo() {
+        return letGo.size();
+    }
+
+    /**
      * Which contest is holding this plot, when one is.
      *
      * <p>The contest is handed back rather than a yes, because whatever was refused has to say which
@@ -53,6 +92,9 @@ public final class ContestFreeze {
      */
     public Optional<ContestSpec> frozenBy(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
+        if (letGo.contains(plot)) {
+            return Optional.empty();
+        }
         Optional<ContestEntry> entry = entries.entryOn(plot);
         if (entry.isEmpty()) {
             return Optional.empty();

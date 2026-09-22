@@ -36,6 +36,27 @@ import org.junit.jupiter.api.io.TempDir;
  */
 final class CommandRenameTest {
 
+    /** A bench that does nothing, because this test is about the name of a command and not its work. */
+    private static com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench() {
+        return new com.uxplima.plots.adapter.inbound.StaffBench.Verbs() {
+
+            @Override
+            public void reset(org.bukkit.entity.Player staff) {}
+
+            @Override
+            public void snapshot(org.bukkit.entity.Player staff) {}
+
+            @Override
+            public void handOver(org.bukkit.entity.Player staff, String named) {}
+
+            @Override
+            public void delete(org.bukkit.entity.Player staff) {}
+
+            @Override
+            public void unlock(org.bukkit.entity.Player staff) {}
+        };
+    }
+
     @Test
     @DisplayName("the built command node takes its label from commands.conf")
     void nodeTakesTheConfiguredLabel(@TempDir Path folder) throws IOException {
@@ -75,7 +96,8 @@ final class CommandRenameTest {
                 words -> {},
                 (player, world) -> {},
                 (player, on) -> {},
-                (player, board, name) -> {});
+                (player, board, name) -> {},
+                bench());
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }
