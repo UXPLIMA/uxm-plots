@@ -270,9 +270,20 @@ public final class PlotWorldFiles implements PlotWorlds {
             problems.accept("the price curve '" + shape + "' is not one this release knows, so it is flat");
             return PlotPrice.Curve.FLAT;
         });
+        BigDecimal first = BigDecimal.valueOf(written.node("first").getDouble(0.0d));
+        BigDecimal step = BigDecimal.valueOf(written.node("step").getDouble(0.0d));
+        // Flat rather than the shape they wrote, and the whole price rather than nothing, because the
+        // safe direction here is charging. A geometric step under one makes every plot after the first
+        // cheaper than it, and a step of zero makes the whole world free after one claim. The shipped
+        // file writes step = 0.0 beside a flat curve, so the word on its own is one edit away.
+        if (first.signum() > 0 && curve.fallsWith(step)) {
+            problems.accept("a geometric price stepped by " + step + " would make every plot after the"
+                    + " first cheaper than it, so the price is flat until the step is at least 1");
+            curve = PlotPrice.Curve.FLAT;
+        }
         return new PlotPrice(
-                BigDecimal.valueOf(written.node("first").getDouble(0.0d)),
-                BigDecimal.valueOf(written.node("step").getDouble(0.0d)),
+                first,
+                step,
                 curve,
                 CurrencyId.parse(written.node("currency").getString("")).orElse(null),
                 BigDecimal.valueOf(written.node("refund-share").getDouble(0.0d)));

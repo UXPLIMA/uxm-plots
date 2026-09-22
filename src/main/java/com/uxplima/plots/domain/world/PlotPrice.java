@@ -23,6 +23,13 @@ import org.jspecify.annotations.NullMarked;
  * amount more than the last. Geometric, where each costs a multiple of the last, which is the one that
  * actually stops hoarding: at a step of 2 the eleventh plot costs a thousand times the first.
  *
+ * <p>Requirement sixty nine says the price may climb, so a curve that falls is refused rather than
+ * obeyed. Only geometric can fall and it does it from one word: the shipped file writes {@code step = 0.0}
+ * beside a flat curve, and an operator who charges a hundred and changes the one word to
+ * {@code geometric} has written a world whose second plot and every plot after it is free. The price block
+ * looks filled in, the first claim is charged, and nothing about it reads as wrong until somebody notices
+ * that nobody has paid for anything in a month.
+ *
  * <p>The refund is a share rather than an amount, because it has to mean the same thing whatever the plot
  * cost. A player who paid for their fifth plot and gives it back gets a share of what *that* plot cost,
  * which is what they paid, and not a share of the first price.
@@ -52,6 +59,24 @@ public record PlotPrice(
 
         /** Each plot costs {@code step} times the last. */
         GEOMETRIC;
+
+        /**
+         * Whether a later plot would cost less than the first under this shape with this step.
+         *
+         * <p>Only geometric can do it, and it does it from one word. The shipped file writes
+         * {@code step = 0.0} beside {@code curve = "flat"}, so an operator who charges a hundred and
+         * changes the one word to {@code geometric} has written a world where the first plot costs a
+         * hundred and every plot after it is free. Nothing about that reads as wrong: the price block
+         * looks filled in, the first claim is charged, and the giveaway starts on the second.
+         *
+         * <p>A step of exactly one is flat and allowed. Below one is a discount for holding more, which
+         * is the opposite of what the curve is for, and zero is the whole estate for the price of one
+         * plot.
+         */
+        public boolean fallsWith(BigDecimal step) {
+            Objects.requireNonNull(step, "step");
+            return this == GEOMETRIC && step.compareTo(BigDecimal.ONE) < 0;
+        }
 
         /** Read what a world file wrote, or nothing when it names no shape. */
         public static Optional<Curve> parse(String raw) {
@@ -86,6 +111,14 @@ public record PlotPrice(
         }
         if (refundShare.signum() < 0 || refundShare.compareTo(BigDecimal.ONE) > 0) {
             throw new IllegalArgumentException("a refund share is between 0 and 1, got " + refundShare);
+        }
+        // A world that charges has to charge. A curve that falls is a world handing out everything after
+        // the first plot, which is the one mistake here that costs the operator money rather than a line
+        // in a console. A world that charges nothing is left alone: a shape that does nothing on a free
+        // world is a word somebody typed, not a giveaway.
+        if (first.signum() > 0 && curve.fallsWith(step)) {
+            throw new IllegalArgumentException("a " + curve.name().toLowerCase(Locale.ROOT) + " price stepped by "
+                    + step + " makes every plot after the first cheaper than it");
         }
     }
 

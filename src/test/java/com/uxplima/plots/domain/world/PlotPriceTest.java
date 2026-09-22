@@ -13,9 +13,15 @@ import org.junit.jupiter.api.Test;
 /**
  * What a plot costs, and what the next one costs.
  *
- * <p>The curve is the one lever an operator has against hoarding, so the cases below are about the shape
- * being the shape they asked for. The refund case is the one that loses money if it is wrong: a refund
- * worked out at the wrong point on the curve hands back more than the player ever paid.
+ * <p>Requirement sixty nine: a claim price may climb, and the second plot costs more than the first by a
+ * curve the world writes. The curve is the one lever an operator has against hoarding, so the cases below
+ * are about the shape being the shape they asked for. The refund case is the one that loses money if it
+ * is wrong: a refund worked out at the wrong point on the curve hands back more than the player ever paid.
+ *
+ * <p><b>And a curve that falls is refused.</b> That is the same clause read the other way and it is one
+ * word away from the shipped file: {@code step = 0.0} ships beside {@code curve = "flat"}, so an operator
+ * who charges a hundred and changes the one word has written a world whose second plot and every plot
+ * after it is free. The price block looks filled in and the first claim is charged.
  */
 final class PlotPriceTest {
 
@@ -137,6 +143,45 @@ final class PlotPriceTest {
         void refusesANegativePrice() {
             assertThatThrownBy(() -> priced("-1", "0", PlotPrice.Curve.FLAT, "0"))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("refuses a geometric curve that would give every plot after the first away")
+        void refusesAGeometricStepUnderOne() {
+            // The one edit. Shipped step of zero, curve changed to the word that stops hoarding, and the
+            // world hands out everything after the first claim.
+            assertThatThrownBy(() -> priced("100", "0", PlotPrice.Curve.GEOMETRIC, "0"))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> priced("100", "0.5", PlotPrice.Curve.GEOMETRIC, "0"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("allows a geometric step of exactly one, which is flat and charges every time")
+        void allowsAStepOfOne() {
+            PlotPrice price = priced("100", "1", PlotPrice.Curve.GEOMETRIC, "0");
+
+            assertThat(price.forNumber(0)).isEqualByComparingTo("100");
+            assertThat(price.forNumber(9)).isEqualByComparingTo("100");
+        }
+
+        @Test
+        @DisplayName("leaves a free world alone, because a shape that gives nothing away is only a word")
+        void leavesAFreeWorldAlone() {
+            PlotPrice free = priced("0", "0", PlotPrice.Curve.GEOMETRIC, "0");
+
+            assertThat(free.isFree()).isTrue();
+            assertThat(free.forNumber(3)).isEqualByComparingTo("0");
+        }
+
+        @Test
+        @DisplayName("only geometric can fall, because the other two cannot be stepped below themselves")
+        void onlygeometricFalls() {
+            assertThat(PlotPrice.Curve.GEOMETRIC.fallsWith(new BigDecimal("0.99")))
+                    .isTrue();
+            assertThat(PlotPrice.Curve.GEOMETRIC.fallsWith(BigDecimal.ONE)).isFalse();
+            assertThat(PlotPrice.Curve.LINEAR.fallsWith(BigDecimal.ZERO)).isFalse();
+            assertThat(PlotPrice.Curve.FLAT.fallsWith(BigDecimal.ZERO)).isFalse();
         }
     }
 

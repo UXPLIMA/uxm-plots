@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -151,6 +152,38 @@ final class PlotWorldFilesTest {
         PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
 
         assertThat(files.all()).extracting(PlotWorldSpec::world).containsExactly("apple", "zebra");
+    }
+
+    @Test
+    @DisplayName("a geometric curve that would fall costs the shape and not the world, and says so")
+    void afallingCurveIsFlattened(@TempDir Path folder) throws IOException {
+        // One word. The shipped file writes step = 0.0 beside a flat curve, so an operator who charges a
+        // hundred and changes the curve has written a world that gives away everything after one claim.
+        write(folder, "creative.conf", """
+                plot-size = 32
+                road-size = 4
+                bottom-y = -64
+                layers = ["bedrock 1", "stone 3", "grass_block 1"]
+                price { first = 100.0, step = 0.0, curve = "geometric" }
+                """);
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(files.count())
+                .describedAs("one word in one file must never cost an operator their world")
+                .isEqualTo(1);
+        assertThat(problems)
+                .describedAs("and they have to be told, or they see a world that loads and a price block"
+                        + " that looks filled in and nobody paying for anything")
+                .hasSize(1);
+        assertThat(problems.getFirst()).contains("cheaper than it");
+
+        PlotWorldSpec world = files.find("creative").orElseThrow();
+        assertThat(world.price().curve()).isEqualTo(PlotPrice.Curve.FLAT);
+        assertThat(world.price().forNumber(0)).isEqualByComparingTo("100");
+        assertThat(world.price().forNumber(5))
+                .describedAs("flat and the whole price, because the safe direction here is charging")
+                .isEqualByComparingTo("100");
     }
 
     private static void write(Path folder, String name, String text) throws IOException {
