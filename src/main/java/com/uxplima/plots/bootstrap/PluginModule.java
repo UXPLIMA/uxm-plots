@@ -857,7 +857,10 @@ final class PluginModule {
                 Objects.requireNonNull(visits, "visits"),
                 Objects.requireNonNull(notes, "notes"),
                 Objects.requireNonNull(tips, "tips"),
-                Objects.requireNonNull(reportsHeld, "reports"));
+                Objects.requireNonNull(reportsHeld, "reports"),
+                Objects.requireNonNull(saleRows, "sales"),
+                Objects.requireNonNull(rentRows, "rents"),
+                this::breakUpTheGroup);
         // What each plot has won, walked once. Everything that wants an honour reads a map: the archive
         // is every build every contest ever kept, and a hologram line asking it a question would walk the
         // whole of that for every plot near every player.
@@ -1496,6 +1499,23 @@ final class PluginModule {
         }
         org.bukkit.entity.Player online = plugin.getServer().getPlayer(player);
         return online != null && online.hasPermission(node);
+    }
+
+    /**
+     * Break up whatever group holds this plot, for a use case that may not know merges exist.
+     *
+     * <p>Here rather than in {@link com.uxplima.plots.application.AbandonPlot} because exactly three
+     * classes in this plugin may name the merge store, and the root is the fourth by the same rule that
+     * lets it wire them. The owner is passed through because the use case that breaks a group asks whose
+     * it is, and at this moment it is theirs: they are giving it back.
+     */
+    private void breakUpTheGroup(java.util.UUID owner, com.uxplima.plots.domain.PlotId plot) {
+        SqlMergeRepository joined = merges;
+        SqlPlotRepository held = plots;
+        if (joined == null || held == null) {
+            return;
+        }
+        new com.uxplima.plots.application.MergePlots(held, joined).unmerge(owner, plot);
     }
 
     /**
@@ -2255,7 +2275,10 @@ final class PluginModule {
                         Objects.requireNonNull(visits, "visits"),
                         Objects.requireNonNull(notes, "notes"),
                         Objects.requireNonNull(tips, "tips"),
-                        Objects.requireNonNull(reportsHeld, "reports")),
+                        Objects.requireNonNull(reportsHeld, "reports"),
+                        Objects.requireNonNull(saleRows, "sales"),
+                        Objects.requireNonNull(rentRows, "rents"),
+                        this::breakUpTheGroup),
                 Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
                 worlds,
                 Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
@@ -2883,7 +2906,10 @@ final class PluginModule {
                                                     Objects.requireNonNull(visits, "visits"),
                                                     Objects.requireNonNull(notes, "notes"),
                                                     Objects.requireNonNull(tips, "tips"),
-                                                    Objects.requireNonNull(reportsHeld, "reports")),
+                                                    Objects.requireNonNull(reportsHeld, "reports"),
+                                                    Objects.requireNonNull(saleRows, "sales"),
+                                                    Objects.requireNonNull(rentRows, "rents"),
+                                                    this::breakUpTheGroup),
                                             Objects.requireNonNull(
                                                     claimedWalls, "the wall marker is built with the commands"),
                                             Objects.requireNonNull(freeze, "the freeze is built with the stores"),

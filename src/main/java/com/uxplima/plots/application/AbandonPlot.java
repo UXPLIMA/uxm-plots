@@ -2,11 +2,14 @@ package com.uxplima.plots.application;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import com.uxplima.plots.application.port.GuestbookRepository;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.RatingRepository;
+import com.uxplima.plots.application.port.RentRepository;
 import com.uxplima.plots.application.port.ReportRepository;
+import com.uxplima.plots.application.port.SaleRepository;
 import com.uxplima.plots.application.port.TipRepository;
 import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.Plot;
@@ -49,19 +52,53 @@ public final class AbandonPlot {
      */
     private final ReportRepository reports;
 
+    /**
+     * The sign, if one is up.
+     *
+     * <p>Both readers already refuse a sign whose seller is no longer the owner, so this is not what stops
+     * a stranger buying a plot out from under its new owner. It is that a row keyed to a plot that does not
+     * exist has no reason to be in the database, and the next thing to read it will be written by somebody
+     * who does not know about the filter.
+     */
+    private final SaleRepository sales;
+
+    /** The letting sign, for the same reason. */
+    private final RentRepository rents;
+
+    /**
+     * Told to break up whatever group holds this plot, before anything else is written about it.
+     *
+     * <p>A seam rather than the merge store, and that is not a style choice: exactly three classes in this
+     * plugin may know merges exist, because the one place that forgets is a visitor breaking blocks in one
+     * half of a plot. {@code OneAnswerForAMergedPlotTest} fails the build over a fourth.
+     *
+     * <p>Why it has to happen at all: a merge answers every question about a member with the root's plot,
+     * and asks nobody who owns either. <b>A group that outlives one of its members hands the next player to
+     * claim that square somebody else's build.</b> They stand on their own ground and the plugin tells them
+     * it belongs to the person who abandoned it, with their flags and their trust list, and no command
+     * about the square reaches the square.
+     */
+    private final BiConsumer<UUID, PlotId> unmerge;
+
     public AbandonPlot(
             PlotRepository plots,
             RatingRepository ratings,
             VisitRepository visits,
             GuestbookRepository notes,
             TipRepository tips,
-            ReportRepository reports) {
+            ReportRepository reports,
+            SaleRepository sales,
+            RentRepository rents,
+            BiConsumer<UUID, PlotId> unmerge) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.ratings = Objects.requireNonNull(ratings, "ratings");
         this.visits = Objects.requireNonNull(visits, "visits");
         this.notes = Objects.requireNonNull(notes, "notes");
         this.tips = Objects.requireNonNull(tips, "tips");
         this.reports = Objects.requireNonNull(reports, "reports");
+        this.sales = Objects.requireNonNull(sales, "sales");
+        this.rents = Objects.requireNonNull(rents, "rents");
+        this.unmerge = Objects.requireNonNull(unmerge, "unmerge");
     }
 
     /** What happened. */
@@ -90,12 +127,17 @@ public final class AbandonPlot {
         if (!plot.isOwner(player)) {
             return new Outcome.NotTheOwner(plot);
         }
+        // The group first. Everything below reads the plot by its id, and a merged view answers a member
+        // with its root, so the group has to stop holding this square before anything is written about it.
+        unmerge.accept(player, id);
         plots.delete(id);
         ratings.forget(id);
         visits.forget(id);
         notes.forget(id);
         tips.forget(id);
         reports.forget(id);
+        sales.remove(id);
+        rents.removeOffer(id);
         return new Outcome.Abandoned(plot);
     }
 }
