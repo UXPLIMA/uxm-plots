@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import com.uxplima.uxmlib.condition.action.ActionContext;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +37,11 @@ import org.junit.jupiter.api.Test;
  * <p>What it cannot check is that a seam is wired to the right thing, and that is the one thing left to
  * read by eye. A {@code playerSink} pointed at the console would pass here and would run every operator's
  * player command as the server.
+ *
+ * <p>It reads one file, so the last case holds that one file is all there is. A second place that built a
+ * context would be wired by whoever wrote it and forgotten by this, which is the same defect one level up:
+ * a context built for no player takes an audience with no members, and its messages render and are
+ * dropped. The menu engine's own {@code MenuActionContext} is not one of these: the library builds it.
  */
 final class EverySeamTheEffectEngineOffersIsWiredTest {
 
@@ -90,6 +96,27 @@ final class EverySeamTheEffectEngineOffersIsWiredTest {
                         + " reads correctly. Wire it, or wire it to the library's own explicit nothing"
                         + " (CommandSink.noop, Audience.empty) so that the choice is written down.")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("one file builds a context, which is the file this guard reads")
+    void onlyoneFileBuildsAContext() throws IOException {
+        List<String> builders = new ArrayList<>();
+
+        try (Stream<Path> files = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (codeOf(file).contains("ActionContext.builder(")) {
+                    builders.add(file.getFileName().toString());
+                }
+            }
+        }
+
+        assertThat(builders)
+                .describedAs("a second place that builds a context is wired by whoever wrote it and"
+                        + " forgotten by this guard. Run the list through Effects, or add the file here"
+                        + " and say why it is its own.")
+                .containsExactly(RUNNER.getFileName().toString());
     }
 
     @Test

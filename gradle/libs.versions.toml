@@ -8,7 +8,7 @@ paper          = "26.2.build.112-stable"   # io.papermc.paper:paper-api (verifie
 
 # our foundation
 lettuce        = "7.6.0.RELEASE"            # io.lettuce:lettuce-core, a soft dependency for the redis transport
-uxmlib         = "0.103.0"                 # com.github.UXPLIMA.uxm-lib (workspace .m2, published 2026-09-22)
+uxmlib         = "0.108.0"                 # com.github.UXPLIMA.uxm-lib (workspace .m2, published 2026-09-22)
 
 # runtime libraries
 configurate    = "4.1.2"
