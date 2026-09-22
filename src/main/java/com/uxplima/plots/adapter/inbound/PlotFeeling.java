@@ -46,8 +46,27 @@ public final class PlotFeeling {
      * What somebody is currently being sent, so nothing is sent twice and everything is taken back once.
      *
      * @param playedAt when the music was last sent, which is what a loop counts from
+     * @param overrides what actually reached the player, which is what leaving takes back
      */
-    private record Sent(PlotId plot, Personality personality, java.time.Instant playedAt) {}
+    private record Sent(PlotId plot, Personality personality, java.time.Instant playedAt, Overrides overrides) {}
+
+    /**
+     * What this plugin put on one player, remembered as it was sent.
+     *
+     * <p>Taking it back used to work the list out again from the catalogue. An operator who took an hour off
+     * the list while somebody stood in a plot set to it left that player at that hour everywhere they went
+     * for the rest of the session: the catalogue no longer knew there was an hour to take back. What was
+     * sent is what goes back, whatever the catalogue says by then.
+     *
+     * @param disc the sound that was started, which is the one that has to be stopped even when the
+     *     catalogue now names another
+     */
+    private record Overrides(boolean time, boolean weather, net.kyori.adventure.key.@Nullable Key disc) {
+
+        private Overrides playing(net.kyori.adventure.key.@Nullable Key started) {
+            return started == null ? this : new Overrides(time, weather, started);
+        }
+    }
 
     /** How far out from a player the ambience is drawn, which is far enough to be around them. */
     private static final double AMBIENCE_SPREAD = 3.0d;
@@ -109,20 +128,25 @@ public final class PlotFeeling {
                 // out. A disc is not: it plays for minutes and sending it again would start it over.
                 drawAmbience(player, wanted);
                 if (loopIsDue(wanted, already.playedAt())) {
-                    sendMusic(player, wanted);
-                    sent.put(who, new Sent(already.plot(), already.personality(), clock.instant()));
+                    net.kyori.adventure.key.@Nullable Key started = sendMusic(player, wanted);
+                    sent.put(
+                            who,
+                            new Sent(
+                                    already.plot(),
+                                    already.personality(),
+                                    clock.instant(),
+                                    already.overrides().playing(started)));
                 }
                 continue;
             }
             if (already != null) {
-                takeBack(player, already.personality());
+                takeBack(player, already.overrides());
             }
             if (where == null || !wanted.sendsAnything()) {
                 sent.remove(who);
                 continue;
             }
-            send(player, wanted);
-            sent.put(who, new Sent(where, wanted, clock.instant()));
+            sent.put(who, new Sent(where, wanted, clock.instant(), send(player, wanted)));
         }
         // Anybody who has gone. Their overrides went with their session, so there is nothing to take back
         // and this is only stopping the map from growing with everybody who has ever logged in.
@@ -134,7 +158,7 @@ public final class PlotFeeling {
         for (Map.Entry<UUID, Sent> held : Map.copyOf(sent).entrySet()) {
             Player player = server.getPlayer(held.getKey());
             if (player != null) {
-                takeBack(player, held.getValue().personality());
+                takeBack(player, held.getValue().overrides());
             }
         }
         sent.clear();
@@ -153,15 +177,18 @@ public final class PlotFeeling {
                         .orElse(Personality.PLAIN);
     }
 
-    private void send(Player player, Personality personality) {
-        entryValue(personality, Kind.TIME)
-                .ifPresent(ticks -> ticksOf(ticks)
-                        // The false is the whole point: the player's own hour, not the world's, and it does not
-                        // move with the world's. A plot set to noon is noon here all night.
-                        .ifPresent(at -> player.setPlayerTime(at, false)));
-        entryValue(personality, Kind.WEATHER).ifPresent(sky -> skyOf(sky).ifPresent(player::setPlayerWeather));
-        sendMusic(player, personality);
+    /** Send what this plot is, and say what reached the player, which is what leaving takes back. */
+    private Overrides send(Player player, Personality personality) {
+        Optional<Long> hour = entryValue(personality, Kind.TIME).flatMap(this::ticksOf);
+        // The false is the whole point: the player's own hour, not the world's, and it does not move with the
+        // world's. A plot set to noon is noon here all night.
+        hour.ifPresent(at -> player.setPlayerTime(at, false));
+        Optional<org.bukkit.WeatherType> sky =
+                entryValue(personality, Kind.WEATHER).flatMap(this::skyOf);
+        sky.ifPresent(player::setPlayerWeather);
+        net.kyori.adventure.key.@Nullable Key disc = sendMusic(player, personality);
         drawAmbience(player, personality);
+        return new Overrides(hour.isPresent(), sky.isPresent(), disc);
     }
 
     /**
@@ -172,11 +199,11 @@ public final class PlotFeeling {
      *
      * <p>Its own method because two things send it now: arriving, and a loop coming round again.
      */
-    private void sendMusic(Player player, Personality personality) {
-        entryValue(personality, Kind.MUSIC)
-                .flatMap(PlotFeeling::keyOf)
-                .ifPresent(disc ->
-                        player.playSound(net.kyori.adventure.sound.Sound.sound(disc, Source.RECORD, 1.0f, 1.0f)));
+    private net.kyori.adventure.key.@Nullable Key sendMusic(Player player, Personality personality) {
+        Optional<net.kyori.adventure.key.Key> disc =
+                entryValue(personality, Kind.MUSIC).flatMap(PlotFeeling::keyOf);
+        disc.ifPresent(key -> player.playSound(net.kyori.adventure.sound.Sound.sound(key, Source.RECORD, 1.0f, 1.0f)));
+        return disc.orElse(null);
     }
 
     /**
@@ -192,12 +219,18 @@ public final class PlotFeeling {
                 .orElse(false);
     }
 
-    private void takeBack(Player player, Personality personality) {
-        entryValue(personality, Kind.TIME).ifPresent(ignored -> player.resetPlayerTime());
-        entryValue(personality, Kind.WEATHER).ifPresent(ignored -> player.resetPlayerWeather());
-        entryValue(personality, Kind.MUSIC)
-                .flatMap(PlotFeeling::keyOf)
-                .ifPresent(disc -> player.stopSound(net.kyori.adventure.sound.SoundStop.named(disc)));
+    /** Take back what was sent, and only that: an hour another plugin set is not this plugin's to reset. */
+    private void takeBack(Player player, Overrides overrides) {
+        if (overrides.time()) {
+            player.resetPlayerTime();
+        }
+        if (overrides.weather()) {
+            player.resetPlayerWeather();
+        }
+        net.kyori.adventure.key.@Nullable Key disc = overrides.disc();
+        if (disc != null) {
+            player.stopSound(net.kyori.adventure.sound.SoundStop.named(disc));
+        }
     }
 
     private void drawAmbience(Player player, Personality personality) {
