@@ -41,7 +41,7 @@ final class EveryTileFactIsWrittenTest {
     /** One tile line: the key after the at sign, and the words after it. */
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
-    private static final Pattern TILE = Pattern.compile("\"tile:\\S+ @([a-z0-9.-]+)([^\"]*)\"");
+    private static final Pattern TILE = Pattern.compile("\"tile:\\S+ @([a-z0-9.%_-]+)([^\"]*)\"");
 
     @Test
     @DisplayName("every fact of every shipped tile has its label and value in every language")

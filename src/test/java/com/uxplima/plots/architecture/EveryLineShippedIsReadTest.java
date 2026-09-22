@@ -97,7 +97,29 @@ final class EveryLineShippedIsReadTest {
      * because no window names it, which is exactly how a block pasted one level too deep is caught.
      */
     private static boolean underANamedTile(Set<String> named, String path) {
-        return named.stream().anyMatch(tile -> path.startsWith(tile + "."));
+        return named.stream().anyMatch(tile -> path.startsWith(tile + ".") || standsFor(tile, path));
+    }
+
+    /**
+     * Whether a tile named with a placeholder in its key stands for this line.
+     *
+     * <p>A tile whose block is decided per row is named {@code @menu.flags.%flag_state%}, and the blocks it can
+     * be are read as surely as a block written out. The same rule {@code EveryKeyIsReadTest} holds: the
+     * placeholder stands for one segment and never for a dot, so a name cannot cover a subtree it does not
+     * mean. Without it the flags window's three blocks read as dead the day they were written.
+     */
+    private static boolean standsFor(String name, String path) {
+        if (name.indexOf('%') < 0) {
+            return false;
+        }
+        StringBuilder pattern = new StringBuilder();
+        for (String piece : name.split("%[^%]*%", -1)) {
+            if (pattern.length() > 0) {
+                pattern.append("[^.]+");
+            }
+            pattern.append(java.util.regex.Pattern.quote(piece));
+        }
+        return path.matches(pattern + "\\..*");
     }
 
     /** Every leaf of the file, as a dotted path. */

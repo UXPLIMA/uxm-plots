@@ -76,6 +76,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.inbound.gui.BoardMenu;
 import com.uxplima.plots.adapter.inbound.gui.ContestEditor;
 import com.uxplima.plots.adapter.inbound.gui.ContestMenu;
+import com.uxplima.plots.adapter.inbound.gui.FlagsMenu;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
@@ -1317,6 +1318,17 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
+        // Held by the bindings it registers and reached only from the panel, which opens it over the plot the
+        // panel is about. Nothing here opens it by hand, so nothing here keeps it.
+        new FlagsMenu(
+                bindings,
+                open,
+                repository,
+                worlds,
+                new SetFlag(repository, worlds, this::levelUnlocksTheFlag),
+                new PlotReplies(messages, directory, this::levelUnlocksTheFlag),
+                scheduler,
+                this::levelUnlocksTheFlag);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
                 open,
@@ -1866,6 +1878,7 @@ final class PluginModule {
             open.read(ContestMenu.MENU, ContestMenu.ROWS);
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
             open.read(SessionsMenu.MENU, SessionsMenu.ROWS);
+            open.read(FlagsMenu.MENU, FlagsMenu.ROWS);
         }
     }
 
