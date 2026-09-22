@@ -42,6 +42,27 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The list of components is read off the records, so a setting added on a Tuesday is demanded on the
  * Tuesday and there is nothing for anybody to remember.
+ *
+ * <p><b>And the records are not all in the reader.</b> That was this fence's own hole and it cost a
+ * setting. {@code reports.cooldown-seconds} was in the shipped file, read by {@code PluginSettings} into
+ * {@code Reports.Rules}, documented in a comment that explained what it was for, and asked of nothing:
+ * every report went through whatever the operator wrote. Both halves of {@code EverySettingIsShownTest}
+ * were satisfied and so was the test above, because {@code Reports.Rules} is declared in
+ * {@code Reports.java} and the test above only ever looked inside {@code PluginSettings.java}.
+ *
+ * <p>So the records the reader hands to somebody else are found the way everything else here is: off the
+ * tree. Every {@code new Owner.Rules(} in the reader is a settings record, wherever it is declared, and
+ * the next one somebody writes is demanded on the day they write it.
+ *
+ * <p><b>A known limit, written down rather than left to be discovered.</b> The two tests above match a
+ * component by the name of its accessor and nothing else, so two records with a component of the same
+ * name vouch for each other: three names are shared among the records the reader declares, and six
+ * components sit behind them. The handed out test does not have that weakness, because a record somebody
+ * else holds is held as a {@code Supplier<Owner.Rules>} and the type is therefore written down where it
+ * is used, so the search is scoped to the files that name the class. The same scoping was tried on the
+ * records the reader declares and it fails fifty four of them, because those are reached through
+ * {@code settings.current().something().value()} and no file names the type at all. A tighter rule for
+ * that half needs something other than a text search.
  */
 final class EverySettingReachesSomethingTest {
 
@@ -112,6 +133,18 @@ final class EverySettingReachesSomethingTest {
 
     /** The same, for any class that turns a file an operator writes into a record. */
     private static List<Settings> everySettingIn(Path file) throws IOException {
+        return everySettingIn(file, name -> true);
+    }
+
+    /**
+     * Every record in one file whose name the caller wants.
+     *
+     * <p>Named, because a class like {@code Reports} holds its settings record beside eight outcome
+     * records, and an outcome is not a setting. Demanding those would be demanding that every refusal
+     * this plugin can answer with is read by name somewhere, which is a different rule and not this one.
+     */
+    private static List<Settings> everySettingIn(Path file, java.util.function.Predicate<String> wanted)
+            throws IOException {
         String code = codeOf(file);
         List<Settings> found = new ArrayList<>();
         Matcher record = RECORD.matcher(code);
@@ -128,7 +161,7 @@ final class EverySettingReachesSomethingTest {
                     components.add(name.group(1));
                 }
             }
-            if (!components.isEmpty()) {
+            if (!components.isEmpty() && wanted.test(record.group(1))) {
                 found.add(new Settings(
                         record.group(1), components, withoutCopies(bodyAfter(code, close), record.group(1))));
             }
@@ -297,6 +330,124 @@ final class EverySettingReachesSomethingTest {
             names.add(method.group(1));
         }
         return names;
+    }
+
+    /** A record the reader builds and somebody else declares: {@code new Reports.Rules(}. */
+    private static final Pattern HANDED_OUT =
+            Pattern.compile("new\\s+([A-Z][A-Za-z0-9]*)\\.([A-Z][A-Za-z0-9]*)\\s*\\(");
+
+    /** One handed out record, with the class that declares it. */
+    private record HandedOut(String owner, Settings record) {}
+
+    /**
+     * Every settings record the reader builds for somebody else to hold.
+     *
+     * <p>Read off the reader's own constructor calls, so the next one is covered on the day it is
+     * written. The file it is declared in is found by its owner's name, which is how this tree is laid
+     * out: one public type per file, named after it.
+     */
+    private static List<HandedOut> everySettingHandedOut() throws IOException {
+        Map<String, Path> files = new LinkedHashMap<>();
+        try (Stream<Path> walking = Files.walk(MAIN)) {
+            walking.filter(path -> path.toString().endsWith(".java"))
+                    .forEach(path -> files.put(path.getFileName().toString(), path));
+        }
+        List<HandedOut> found = new ArrayList<>();
+        Matcher built = HANDED_OUT.matcher(codeOf(READER));
+        List<String> already = new ArrayList<>();
+        while (built.find()) {
+            String owner = built.group(1);
+            String named = built.group(2);
+            Path where = files.get(owner + ".java");
+            if (where == null || already.contains(owner + "." + named)) {
+                continue;
+            }
+            already.add(owner + "." + named);
+            for (Settings one : everySettingIn(where, name -> name.equals(named))) {
+                found.add(new HandedOut(owner, one));
+            }
+        }
+        return found;
+    }
+
+    /**
+     * The files that could be reading this record, which are the ones that name the class it belongs to.
+     *
+     * <p>Asked because a plain search for {@code .cooldown()} is answered by any record anywhere with a
+     * component of that name. {@code Guestbook.Rules} and {@code Reports.Rules} both have a cooldown, and
+     * the guestbook reading its own vouched for the reports one: the first version of this test passed
+     * the very break it was written for.
+     *
+     * <p>Scoping this way works here and would not work above. A record the reader declares is reached
+     * through {@code settings.current().something().value()} and no file names its type at all; a record
+     * the reader hands out is held as a {@code Supplier<Owner.Rules>} by somebody, so the type is
+     * written down where it is used.
+     */
+    private static List<String> whereverSees(String owner) throws IOException {
+        Pattern named = Pattern.compile("\\b" + owner + "\\b");
+        List<String> code = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(MAIN)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (file.equals(READER)) {
+                    continue;
+                }
+                String source = codeOf(file);
+                if (named.matcher(source).find()) {
+                    code.add(source);
+                }
+            }
+        }
+        return code;
+    }
+
+    @Test
+    @DisplayName("a setting the reader hands to another class reaches something as well")
+    void everySettingHandedOutIsAskedFor() throws IOException {
+        List<String> unread = new ArrayList<>();
+
+        for (HandedOut handed : everySettingHandedOut()) {
+            Settings record = handed.record();
+            List<String> code = whereverSees(handed.owner());
+            boolean bodyIsRead = askedFor(code, methodsIn(record.body()));
+            for (String component : record.components()) {
+                if (askedFor(code, List.of(component))
+                        || (bodyIsRead && record.body().contains(component))) {
+                    continue;
+                }
+                unread.add(handed.owner() + "." + record.name() + "." + component);
+            }
+        }
+
+        // The hole this fence had, and it cost a setting. reports.cooldown-seconds was in the file, read
+        // into Reports.Rules, explained in a comment, and asked of nothing, and every other fence in this
+        // repository was satisfied because the record was declared one file away from where anybody was
+        // looking.
+        assertThat(unread)
+                .describedAs("a settings record declared outside the reader is still a settings record,"
+                        + " and a component nobody takes out of it is still a setting an operator can"
+                        + " find, change, and watch do nothing")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("the records handed out are really found, so a clean pass is not an empty walk")
+    void therecordsHandedOutAreFound() throws IOException {
+        Map<String, List<String>> found = new LinkedHashMap<>();
+        everySettingHandedOut()
+                .forEach(one -> found.put(one.owner(), one.record().components()));
+
+        assertThat(found)
+                .describedAs("the reader builds several rules records for other classes to hold, so a walk"
+                        + " that finds none has stopped working rather than found a plugin with none")
+                .isNotEmpty();
+        assertThat(found.get("Reports"))
+                .describedAs("and the one that got away is among them, by the component that got away")
+                .contains("cooldown");
+        assertThat(found.get("Guestbook"))
+                .describedAs("beside the other record with a component of the same name, which is why the"
+                        + " search above is scoped to the class rather than done by name alone")
+                .contains("cooldown");
     }
 
     @Test
