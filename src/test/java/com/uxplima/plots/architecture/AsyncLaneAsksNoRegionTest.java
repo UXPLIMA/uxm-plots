@@ -329,7 +329,7 @@ final class AsyncLaneAsksNoRegionTest {
     }
 
     /**
-     * From the line a call is written on to the line its closing bracket is on.
+     * From the line a call is written on to the line its closing bracket is on, and the column it opens at.
      *
      * <p>Read out of the source, because the class file knows the line of a call and nothing about where its
      * arguments end. A class that cannot be found on disk answers nothing, which leaves the walk with no
@@ -355,7 +355,7 @@ final class AsyncLaneAsksNoRegionTest {
                 } else if (letter == ')') {
                     depth--;
                     if (depth == 0) {
-                        return Optional.of(new int[] {line, index + 1});
+                        return Optional.of(new int[] {line, index + 1, at});
                     }
                 }
             }
@@ -510,6 +510,7 @@ final class AsyncLaneAsksNoRegionTest {
      */
     private static boolean runsWhereItIsWritten(JavaCodeUnit unit, JavaAccess<?> access) {
         int line = access.getLineNumber();
+        int column = columnOf(unit.getOwner(), access.getTarget().getName(), line);
         int[] innermost = null;
         boolean here = false;
         for (JavaAccess<?> around : everyAccessOf(unit)) {
@@ -525,12 +526,33 @@ final class AsyncLaneAsksNoRegionTest {
             if (span == null || line < span[0] || line > span[1]) {
                 continue;
             }
-            if (innermost == null || span[0] > innermost[0] || (span[0] == innermost[0] && span[1] < innermost[1])) {
+            if (span[0] == line && column >= 0 && span[2] >= column) {
+                // Opens on the access's own line and to the right of it, so it is an argument of the access
+                // or something after it, and not a call the access sits inside. Without this the tie below
+                // handed a one line forEach to the getConsoleSender written inside it.
+                continue;
+            }
+            // Two calls can open and close on the same two lines, a closure handed to ifPresent that hands
+            // one on to the scheduler. Lines cannot tell those apart, so the call opening further right wins
+            // the tie: it is the one inside.
+            if (innermost == null
+                    || span[0] > innermost[0]
+                    || (span[0] == innermost[0] && span[1] < innermost[1])
+                    || (span[0] == innermost[0] && span[1] == innermost[1] && span[2] > innermost[2])) {
                 innermost = span;
                 here = isIn(SAME_THREAD, around.getTargetOwner(), around);
             }
         }
         return here;
+    }
+
+    /** The column a call opens at on its line, or minus one when the source cannot say. */
+    private static int columnOf(JavaClass owner, String called, int line) {
+        List<String> source = sourceOf(owner);
+        if (line < 1 || line > source.size()) {
+            return -1;
+        }
+        return source.get(line - 1).indexOf(called + "(");
     }
 
     /** Whether this access is one of the calls that only a ticking region answers. */
