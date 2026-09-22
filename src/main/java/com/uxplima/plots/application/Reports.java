@@ -95,6 +95,9 @@ public final class Reports {
 
         /** It has been decided already. */
         record AlreadyDecided(Report report) implements Outcome {}
+
+        /** The one deciding it is the one who filed it, and a report is decided by somebody else. */
+        record YourOwnReport(Report report) implements Outcome {}
     }
 
     private final PlotRepository plots;
@@ -181,6 +184,12 @@ public final class Reports {
         }
         if (!held.get().state().isOpen()) {
             return new Outcome.AlreadyDecided(held.get());
+        }
+        if (held.get().reporter().equals(staff)) {
+            // A report that is right pays whoever filed it, so the person who filed it deciding it is the
+            // person paying themselves: report a plot, call it valid, collect the reward, as often as the
+            // wait between reports allows. Somebody else decides it, or nobody does.
+            return new Outcome.YourOwnReport(held.get());
         }
         Report decided = held.get().decided(decision, staff, clock.instant());
         reports.save(decided);

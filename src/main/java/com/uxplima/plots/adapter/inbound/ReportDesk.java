@@ -91,6 +91,7 @@ public final class ReportDesk {
                 }
             }
             case Reports.Outcome.AlreadyDecided already -> messages.send(staff, Keys.ADMIN_REPORT_ALREADY_DECIDED);
+            case Reports.Outcome.YourOwnReport mine -> messages.send(staff, Keys.ADMIN_REPORT_YOUR_OWN);
             default -> messages.send(staff, Keys.ADMIN_REPORT_NO_SUCH);
         }
     }

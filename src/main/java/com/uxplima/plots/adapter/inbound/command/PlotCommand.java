@@ -1425,6 +1425,7 @@ public final class PlotCommand {
             // Deciding is the staff bench's, and a player never reaches either of these.
             case Reports.Outcome.NoSuchReport gone -> Keys.PLOT_REPORT_NOT_ALLOWED;
             case Reports.Outcome.AlreadyDecided done -> Keys.PLOT_REPORT_NOT_ALLOWED;
+            case Reports.Outcome.YourOwnReport mine -> Keys.PLOT_REPORT_NOT_ALLOWED;
             case Reports.Outcome.Decided decided -> Keys.PLOT_REPORT_FILED;
         };
     }

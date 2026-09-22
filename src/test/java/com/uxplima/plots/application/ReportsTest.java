@@ -273,6 +273,22 @@ final class ReportsTest {
         }
 
         @Test
+        @DisplayName("is somebody else's than whoever filed it, or the reward is theirs to give themselves")
+        void notByWhoeverFiledIt() {
+            // A member of staff can report a plot like anybody else. Deciding their own report valid would pay
+            // them its reward, and the wait between reports is the only thing that would slow it down.
+            plots.given(Plot.claimedBy(plot, owner, NOON));
+            reports.file(staff, plot, "Something is wrong");
+            Report open = reports.open().get(0);
+
+            assertThat(reports.decide(staff, plot, staff, open.filedAt(), ReportState.VALID))
+                    .isInstanceOf(Reports.Outcome.YourOwnReport.class);
+            assertThat(reports.open())
+                    .describedAs("and it stays in the queue for somebody else")
+                    .hasSize(1);
+        }
+
+        @Test
         @DisplayName("says so when there is nothing there to decide")
         void refusesAMissingReport() {
             assertThat(reports.decide(staff, plot, reporter, NOON, ReportState.VALID))
