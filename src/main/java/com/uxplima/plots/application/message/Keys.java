@@ -78,6 +78,15 @@ public enum Keys implements MessageKey {
     PLOT_NAMED("plot.named", "<tag:'PLOTS'> <body>This plot is called <value><name><body> now."),
     PLOT_NAME_TAKEN_OFF("plot.name-taken-off", "<tag:'PLOTS'> <body>This plot has no name any more."),
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
+    PLOT_CLEAR_ASK(
+            "plot.clear.ask",
+            "<warn>This takes everything you have built on this plot down and cannot be undone. The ground stays. Type <value><command><warn> again to go ahead."),
+    PLOT_CLEAR_STARTED("plot.clear.started", "<tag:'PLOTS'> <body>Clearing <value><plot><body>. This takes a moment."),
+    PLOT_CLEAR_DONE(
+            "plot.clear.done",
+            "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
+    PLOT_CLEAR_FAILED(
+            "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
     PLOT_FLOOR_UNKNOWN(
             "plot.floor.unknown",
             "<etag:'ERROR'> <body>This world has no floor called <value><floor><body>. Try <value>/plot floor list<body>."),

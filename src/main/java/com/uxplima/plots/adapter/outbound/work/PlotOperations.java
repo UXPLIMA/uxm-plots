@@ -10,6 +10,7 @@ import org.bukkit.World;
 
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.work.ClearPlan;
 import com.uxplima.plots.domain.work.FloorPlan;
 import com.uxplima.plots.domain.work.ResetPlan;
 import com.uxplima.plots.domain.work.WallPlan;
@@ -172,6 +173,22 @@ public final class PlotOperations {
             PlotId plot, PlotWorldSpec world, boolean claimed, Consumer<PlotWorkQueue.Outcome> whenDone) {
         return submit(
                 plot, world, from -> new ResetPlan(new PlotTerrain(world), claimed, from.getMaxHeight() - 1), whenDone);
+    }
+
+    /**
+     * Take down what somebody built and leave the ground they laid.
+     *
+     * <p>Not a reset. A reset writes the walls and the ground back too, so an owner who had laid their own
+     * floor would lose it every time they wanted to start their build again.
+     *
+     * @return empty when the world has gone
+     */
+    public Optional<Integer> clear(PlotId plot, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        return submit(
+                plot,
+                world,
+                from -> new ClearPlan(new PlotTerrain(world), boundsOf(plot, world), from.getMaxHeight() - 1),
+                whenDone);
     }
 
     /** Repaint the ground of a plot without touching what is standing on it. */

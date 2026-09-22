@@ -89,6 +89,26 @@ public final class PlotSnapshots {
         });
     }
 
+    /**
+     * Clear a plot, with a picture taken first when the operator asked for one.
+     *
+     * <p>The same order and the same switch as a reset, because it is the same risk: a clear takes down
+     * everything somebody built, and a picture taken afterwards is a picture of bare ground.
+     */
+    public void clearKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
+        if (!rules.get().beforeReset()) {
+            clear(player, plot, world);
+            return;
+        }
+        operations.snapshot(plot, world, snapshot -> write(plot, snapshot), outcome -> {
+            if (!outcome.finished()) {
+                messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
+                return;
+            }
+            clear(player, plot, world);
+        });
+    }
+
     /** Read what this plot has kept, newest first. */
     public void list(Player player, PlotId plot) {
         scheduler.async(() -> {
@@ -127,6 +147,22 @@ public final class PlotSnapshots {
             messages.send(player, Keys.PLOT_SNAPSHOT_RESTORING, Text.placeholder("name", name));
             operations.restore(plot, world, snapshot, outcome -> tellHowItWent(player, outcome));
         });
+    }
+
+    private void clear(Player player, PlotId plot, PlotWorldSpec world) {
+        operations.clear(plot, world, outcome -> toldAboutTheClear(player, outcome));
+    }
+
+    private void toldAboutTheClear(Player player, PlotWorkQueue.Outcome outcome) {
+        if (!outcome.finished()) {
+            messages.send(player, Keys.PLOT_CLEAR_FAILED);
+            return;
+        }
+        messages.send(
+                player,
+                Keys.PLOT_CLEAR_DONE,
+                Text.placeholder("plot", outcome.plot().toString()),
+                Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
     }
 
     private void reset(Player player, PlotId plot, PlotWorldSpec world) {

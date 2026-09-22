@@ -841,6 +841,26 @@ public final class PlotCommand {
     }
 
     /**
+     * Take down what you have built here and leave the ground.
+     *
+     * <p>It asks first, the same as a reset does and for the same reason. The difference between the two
+     * is the ground: a clear leaves the floor the owner laid, which matters as soon as they paid for it.
+     */
+    @Subcommand("clear")
+    @Permission("uxmplots.clear")
+    @PlayerOnly
+    public void clear(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> {
+            if (!wiring.confirmations().confirmed(player.getUniqueId(), "clear:" + id)) {
+                messages.send(player, Keys.PLOT_CLEAR_ASK, Text.placeholder("command", "/plot clear"));
+                return;
+            }
+            messages.send(player, Keys.PLOT_CLEAR_STARTED, Text.placeholder("plot", id.toString()));
+            wiring.snapshots().clearKeepingAPicture(player, id, world);
+        });
+    }
+
+    /**
      * Lay one of the world's floors on the plot you are standing on.
      *
      * <p>It does not ask first, unlike a reset. A floor writes one layer and leaves the build standing, so

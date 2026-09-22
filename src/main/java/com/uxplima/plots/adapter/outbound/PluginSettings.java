@@ -321,7 +321,8 @@ public final class PluginSettings {
      * a minute.
      *
      * @param keep how many snapshots one plot keeps, oldest dropped first
-     * @param beforeReset whether to take one automatically before a reset
+     * @param beforeReset whether to take one automatically before a reset or a clear, which are the
+     *     two verbs an owner can type that take a build down
      */
     public record SnapshotRules(int keep, boolean beforeReset) {
 

@@ -64,6 +64,9 @@ permissions:
   uxmplots.flag:
     description: Read and change the flags on a plot of yours
     default: true
+  uxmplots.clear:
+    description: Take down what you built on a plot of yours, keeping the ground
+    default: true
   uxmplots.floor:
     description: Lay one of the world's floors on a plot of yours
     default: true
