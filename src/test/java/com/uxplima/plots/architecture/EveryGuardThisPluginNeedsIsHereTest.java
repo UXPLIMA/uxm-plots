@@ -55,6 +55,12 @@ final class EveryGuardThisPluginNeedsIsHereTest {
      */
     private static final Pattern ACTIONLINE = Pattern.compile("\"\\[[a-z-]+\\][^\"]*\"");
 
+    /** A tile line in a shipped file, which the library draws off the catalogue by path. */
+    private static final Pattern TILE = Pattern.compile("\"tile:\\S+ @");
+
+    /** A button gated on a permission node, which is how a staff window's door is written. */
+    private static final Pattern HOLDS = Pattern.compile("plots:holds:");
+
     /** A material named in a shipped file, which is a screaming-case word under a material-ish key. */
     private static final Pattern MATERIAL =
             Pattern.compile("(?m)(material|icon|item)[a-z-]*\\s*=\\s*\"?[A-Z][A-Z0-9_]{2,}");
@@ -210,10 +216,34 @@ final class EveryGuardThisPluginNeedsIsHereTest {
     }
 
     @Test
+    @DisplayName("a plugin that ships a tile guards that the library can draw it")
+    void thetileGuardIsHere() throws IOException {
+        if (!shippedMatches(TILE)) {
+            return;
+        }
+        assertThat(guardNamed("TileFactIsWritten"))
+                .describedAs("a tile's title and facts are lines of the catalogue the library looks up by path, and"
+                        + " one that is missing is drawn as its path. Every window of this plugin printed paths"
+                        + " until that guard read the library's grammar rather than the files' own.")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a plugin that gates a button on a node guards that every door asks it")
+    void thedoorGuardIsHere() throws IOException {
+        if (!shippedMatches(HOLDS)) {
+            return;
+        }
+        assertThat(guardNamed("AsksItsNode"))
+                .describedAs("a window link that asks nothing is a side door past the node its command asks for")
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("every question above is one this plugin really has to answer")
     void everygateIsOpenHere() throws IOException {
         // Each case above returns early when this plugin does not have the thing, which is right and is
-        // also how all eleven could quietly become nothing. This plugin has all eleven today, so the early
+        // also how all thirteen could quietly become nothing. This plugin has all thirteen today, so the early
         // return is unreachable, and if one of these ever goes false it is a feature that left rather
         // than a guard that is passing on air.
         assertThat(sourceHolds("ActionContext.builder("))
@@ -239,6 +269,10 @@ final class EveryGuardThisPluginNeedsIsHereTest {
                 .isTrue();
         assertThat(sourceHolds("voidshutdown()"))
                 .describedAs("takes things down at stop")
+                .isTrue();
+        assertThat(shippedMatches(TILE)).describedAs("ships a tile").isTrue();
+        assertThat(shippedMatches(HOLDS))
+                .describedAs("gates a button on a node")
                 .isTrue();
     }
 
