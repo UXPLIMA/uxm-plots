@@ -387,8 +387,13 @@ final class EverySettingReachesSomethingTest {
             if (named.matcher(source).find()) {
                 return true;
             }
+            // The chain read with its whitespace gone, because the formatter breaks a long one across lines
+            // wherever it likes. Until this did, the rating rules passed only because the same file named
+            // their record for another reason; moving that other reason out left a chain written on three
+            // lines that this could not see.
+            String flat = source.replaceAll("\\s+", "");
             for (String accessor : accessors.getOrDefault(record, List.of())) {
-                if (source.contains("." + accessor + "()." + component + "()")) {
+                if (flat.contains("." + accessor + "()." + component + "()")) {
                     return true;
                 }
             }

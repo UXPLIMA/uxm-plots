@@ -49,6 +49,7 @@ import com.uxplima.plots.adapter.inbound.PlotRelease;
 import com.uxplima.plots.adapter.inbound.PlotSigns;
 import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
+import com.uxplima.plots.adapter.inbound.RandomVisit;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.adapter.inbound.ReportDesk;
@@ -424,6 +425,9 @@ final class PluginModule {
 
     /** The marked plots as a window, which is the other half of the same bench. */
     private @Nullable InactiveMenu inactiveWindow;
+
+    /** The one draw that sends a player to a build they have not seen, shared by the command and the gallery. */
+    private @Nullable RandomVisit randomVisit;
 
     /** The open building sessions as a window, which requirement 46 says a player joins from. */
     private @Nullable SessionsMenu sessionsWindow;
@@ -1153,9 +1157,18 @@ final class PluginModule {
                         this::openBoards,
                         this::openSessions,
                         words -> announce(Announcement.REPORT_FILED, words),
-                        // The draw is the only place this plugin wants a random number, and the thread local
-                        // generator is the one that costs nothing when several regions ask at once.
-                        () -> ThreadLocalRandom.current().nextDouble()));
+                        holding(new RandomVisit(
+                                () -> Objects.requireNonNull(browse, "the gallery reader is built with the commands"),
+                                () -> settings.current().rating(),
+                                repository,
+                                Objects.requireNonNull(visits, "visits"),
+                                directory::of,
+                                // The draw is the only place this plugin wants a random number, and the thread
+                                // local generator is the one that costs nothing when several regions ask at once.
+                                () -> ThreadLocalRandom.current().nextDouble(),
+                                () -> Objects.requireNonNull(travel, "travel is built with the commands"),
+                                messages,
+                                scheduler))));
     }
 
     /**
@@ -1238,7 +1251,8 @@ final class PluginModule {
                 this::openPanel,
                 scheduler,
                 () -> settings.current().rating(),
-                Objects.requireNonNull(featuring, "the gallery rows are built with the stores"));
+                Objects.requireNonNull(featuring, "the gallery rows are built with the stores"),
+                Objects.requireNonNull(randomVisit, "the random visit is built with the commands"));
         ViewingPlots showing = new ViewingPlots(
                 new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
                 operations(scheduler),
@@ -1542,6 +1556,12 @@ final class PluginModule {
         if (open != null) {
             open.open(player);
         }
+    }
+
+    /** Keep the one random visit, so the gallery's button draws the way the command does. */
+    private RandomVisit holding(RandomVisit built) {
+        this.randomVisit = built;
+        return built;
     }
 
     /** Hold a collaborator the windows will need, and hand it straight back to whoever is building. */

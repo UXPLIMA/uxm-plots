@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.inbound.RandomVisit;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.application.BrowsePlots;
@@ -46,6 +47,9 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 public final class GalleryMenu {
+
+    /** Go to a build nobody sent you to, which is the command's draw on a button. */
+    private static final String ACTION_RANDOM = "plots:gallery-random";
 
     /** The window this is, which is the name of its file under {@code menus/}. */
     public static final String MENU = "gallery";
@@ -105,7 +109,9 @@ public final class GalleryMenu {
             PanelOpener panel,
             Scheduler scheduler,
             Supplier<PluginSettings.RatingRules> rating,
-            FeaturePlots featuring) {
+            FeaturePlots featuring,
+            RandomVisit randomVisit) {
+        RandomVisit drawing = Objects.requireNonNull(randomVisit, "randomVisit");
         this.windows = Objects.requireNonNull(windows, "windows");
         this.browse = Objects.requireNonNull(browse, "browse");
         this.travel = Objects.requireNonNull(travel, "travel");
@@ -114,6 +120,12 @@ public final class GalleryMenu {
         this.rating = Objects.requireNonNull(rating, "rating");
         this.featuring = Objects.requireNonNull(featuring, "featuring");
         Objects.requireNonNull(bindings, "bindings");
+        // Requirement 41's button. The draw is the command's own, so both doors send a player to the same kind
+        // of build and leave out the same ones.
+        bindings.action(ACTION_RANDOM, context -> {
+            context.viewer().closeInventory();
+            drawing.send(context.viewer());
+        });
 
         bindings.pagedList(LIST, this::page);
         bindings.pagedList(PINNED, (context, request) -> rowOf(Showcase.PINNED, request));

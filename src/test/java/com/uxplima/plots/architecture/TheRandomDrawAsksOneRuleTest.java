@@ -30,7 +30,11 @@ final class TheRandomDrawAsksOneRuleTest {
 
     private static final Path MAIN = Path.of("src", "main", "java", "com", "uxplima", "plots");
 
-    private static final Path COMMAND = MAIN.resolve(Path.of("adapter", "inbound", "command", "PlotCommand.java"));
+    /**
+     * Where the draw is looked up. It was the command's own until the gallery's button needed the same draw,
+     * and it moved to the one class both reach rather than being copied into the window.
+     */
+    private static final Path COMMAND = MAIN.resolve(Path.of("adapter", "inbound", "RandomVisit.java"));
 
     private static final Path RULE = MAIN.resolve(Path.of("application", "BrowsePlots.java"));
 

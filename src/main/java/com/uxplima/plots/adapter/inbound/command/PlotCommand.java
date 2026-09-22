@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.DoubleSupplier;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -24,6 +23,7 @@ import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotSurfaces;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.PlotsByName;
+import com.uxplima.plots.adapter.inbound.RandomVisit;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
@@ -71,8 +71,6 @@ import com.uxplima.plots.domain.PlotTag;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
-import com.uxplima.plots.domain.gallery.GalleryCard;
-import com.uxplima.plots.domain.gallery.GalleryQuery;
 import com.uxplima.plots.domain.personality.Kind;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -226,7 +224,7 @@ public final class PlotCommand {
             java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<Player> sessionWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
-            DoubleSupplier dice) {
+            RandomVisit randomVisit) {
 
         public Wiring {
             Objects.requireNonNull(byName, "byName");
@@ -266,7 +264,7 @@ public final class PlotCommand {
             Objects.requireNonNull(slots, "slots");
             Objects.requireNonNull(announcing, "announcing");
             Objects.requireNonNull(owning, "owning");
-            Objects.requireNonNull(dice, "dice");
+            Objects.requireNonNull(randomVisit, "randomVisit");
         }
     }
 
@@ -1595,50 +1593,12 @@ public final class PlotCommand {
         wiring.gallery().open(player(sender));
     }
 
-    /**
-     * Go and look at a build you have not seen.
-     *
-     * <p>Weighted towards the ones nobody has found yet, which is the whole reason the button exists: a
-     * uniform pick sends the thousandth visitor to the plot that already has a thousand, and the build
-     * nobody has seen stays unseen. Plots this player has already been to, and plots whose gate would turn
-     * them away, are left out of the draw rather than picked and then refused.
-     */
+    /** Go and look at a build you have not seen. The draw is {@link RandomVisit}'s, which the gallery shares. */
     @FromConfig(value = "random", fallbackName = "random", description = "Go to a plot nobody sent you to")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void random(Sender sender) {
-        Player player = player(sender);
-        scheduler.async(() -> {
-            PluginSettings.RatingRules rules = settings.current().rating();
-            Optional<GalleryCard> found = verbs.browse()
-                    .random(
-                            GalleryQuery.EVERYTHING,
-                            plot -> notWorthSending(player, plot),
-                            wiring.dice(),
-                            rules.confidenceVotes(),
-                            rules.confidenceAverage());
-            if (found.isEmpty()) {
-                messages.send(player, Keys.PLOT_RANDOM_NONE);
-                return;
-            }
-            messages.send(
-                    player,
-                    Keys.PLOT_RANDOM_GOING,
-                    Text.placeholder("owner", wiring.names().of(found.get().owner())));
-            wiring.travel().goToPlot(player, found.get().id());
-        });
-    }
-
-    /**
-     * Whether sending this player to this plot would waste the draw.
-     *
-     * <p>The facts are looked up here and the rule is {@code BrowsePlots}'s, because whether a build is
-     * somewhere worth sending somebody is a question about what the gallery is for.
-     */
-    private boolean notWorthSending(Player player, PlotId plot) {
-        boolean beenBefore =
-                wiring.visits().lastVisit(plot, player.getUniqueId()).isPresent();
-        return BrowsePlots.notWorthSending(wiring.plots().find(plot), player.getUniqueId(), beenBefore);
+        wiring.randomVisit().send(player(sender));
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */
