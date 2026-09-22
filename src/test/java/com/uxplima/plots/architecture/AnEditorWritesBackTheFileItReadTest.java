@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
  * built a fresh tree from the settings it knows, and saved that, would take every one of those away in one
  * click, with no error, on a file that still parses.
  *
- * <p>And it would not be found. The editor would look right, the eleven values would be correct, and the
+ * <p>And it would not be found. The editor would look right, the values it has buttons for would be correct, and the
  * loss would surface on the day the contest closed and paid nobody. That is why this is a fence and not a
  * code review note: the defect is invisible at the moment it is written and expensive at the moment it is
  * read.

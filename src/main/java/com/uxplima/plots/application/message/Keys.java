@@ -674,6 +674,11 @@ public enum Keys implements MessageKey {
     WORLD_EDITOR_ENTITY_TOTAL("world.editor.entity-total", "<body>How many things in all may stand on a plot"),
     WORLD_EDITOR_GAME_MODE("world.editor.game-mode", "<body>The game mode this world puts people into"),
     WORLD_EDITOR_GAME_MODE_VALUE("world.editor.game-mode-value", "<mode>"),
+    WORLD_EDITOR_VISIT_POLICY("world.editor.visit-policy", "<body>Who may visit a new plot here"),
+    WORLD_EDITOR_VISIT_POLICY_VALUE("world.editor.visit-policy-value", "<policy>"),
+    WORLD_EDITOR_GUARD_EDITS("world.editor.guard-edits", "<body>Hold a world editor's edits inside the plot"),
+    WORLD_EDITOR_YES("world.editor.yes", "yes"),
+    WORLD_EDITOR_NO("world.editor.no", "no"),
 
     // What a world does to somebody's game mode. Both are the shipped line: an operator who writes an
     // effect list in the world's own file takes the wording over and these are not read.

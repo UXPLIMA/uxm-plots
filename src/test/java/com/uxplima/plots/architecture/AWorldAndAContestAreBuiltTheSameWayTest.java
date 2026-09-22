@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p><b>The pen is the part that loses work silently.</b> A world file holds its patterns, its biome
  * choices, its layers and the operator's own comments about why the numbers are what they are. An editor
- * that built a fresh tree out of the eleven values it has buttons for, and saved that, would take all of
+ * that built a fresh tree out of the values it has buttons for, and saved that, would take all of
  * it away in one click, on a file that still parses, with no error anywhere. It surfaces months later
  * when somebody opens the file.
  *
@@ -161,7 +161,7 @@ final class AWorldAndAContestAreBuiltTheSameWayTest {
             assertThat(code)
                     .describedAs(
                             "%s never loads. A pen that only saves writes whatever tree it was"
-                                    + " handed, which is the eleven values with buttons and nothing else.",
+                                    + " handed, which is the values with buttons and nothing else.",
                             pen.getFileName())
                     .contains(".load()");
             assertThat(code.indexOf(".load()"))

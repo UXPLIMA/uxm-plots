@@ -20,6 +20,7 @@ import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.WorldSheet;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -70,8 +71,8 @@ public final class WorldEditor {
     /** The input point the operator's anvil, chat or sign choice is read under. */
     private static final String INPUT_KEY = "plots.world-editor";
 
-    /** Where the ten buttons sit with no file of the operator's own. */
-    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21);
+    /** Where the twelve buttons sit with no file of the operator's own. */
+    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23);
 
     private static final int BACK_SLOT = 31;
     private static final int ROWS = 4;
@@ -169,9 +170,9 @@ public final class WorldEditor {
     }
 
     /**
-     * The ten buttons, read off the world as its file has it right now.
+     * The twelve buttons, read off the world as its file has it right now.
      *
-     * <p>A world whose file went under the open window has no buttons rather than ten empty ones. The
+     * <p>A world whose file went under the open window has no buttons rather than empty ones. The
      * operator is looking at something that is no longer a plot world, and drawing values for it would
      * invite them to write one back into a file nothing reads.
      */
@@ -237,6 +238,8 @@ public final class WorldEditor {
                 ENTITIES,
                 spec -> spec.entities().total(),
                 List.of("entities", "total")));
+        buttons.add(visitPolicy(world));
+        buttons.add(guardEdits(world));
         return List.copyOf(buttons);
     }
 
@@ -365,6 +368,35 @@ public final class WorldEditor {
                 () -> read(world, spec -> spec.gameMode().mode()).orElse(ForcedGameMode.Mode.NONE),
                 (viewer, mode) -> word(viewer, Keys.WORLD_EDITOR_GAME_MODE_VALUE, Map.of("mode", mode.id())),
                 mode -> write(world, List.of("game-mode", "mode"), mode.id()),
+                scheduler));
+    }
+
+    /**
+     * The gate a new plot here starts behind.
+     *
+     * <p>Only what a plot starts with. An owner who already chose keeps their choice: a click here is a
+     * default for the next claim, never a change to somebody's plot behind their back.
+     */
+    private EditableProperty visitPolicy(String world) {
+        return values.shown(new ToggleProperty<>(
+                Keys.WORLD_EDITOR_VISIT_POLICY.path(),
+                Material.OAK_FENCE_GATE,
+                List.of(VisitPolicy.values()),
+                () -> read(world, PlotWorldSpec::visitPolicy).orElse(VisitPolicy.OPEN),
+                (viewer, policy) -> word(viewer, Keys.WORLD_EDITOR_VISIT_POLICY_VALUE, Map.of("policy", policy.id())),
+                policy -> write(world, List.of("visit-policy"), policy.id()),
+                scheduler));
+    }
+
+    /** Whether a world editor's edits are held inside the plot the player may build on. */
+    private EditableProperty guardEdits(String world) {
+        return values.shown(ToggleProperty.ofBoolean(
+                Keys.WORLD_EDITOR_GUARD_EDITS.path(),
+                Material.SHIELD,
+                () -> read(world, PlotWorldSpec::guardEdits).orElse(Boolean.TRUE),
+                (viewer, on) ->
+                        word(viewer, Boolean.TRUE.equals(on) ? Keys.WORLD_EDITOR_YES : Keys.WORLD_EDITOR_NO, Map.of()),
+                on -> write(world, List.of("guard-edits"), on),
                 scheduler));
     }
 
