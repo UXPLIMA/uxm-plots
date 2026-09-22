@@ -141,4 +141,12 @@ tasks.withType<Test>().configureEach {
     // Pinned, because an unset max heap is a quarter of the host RAM. A CI runner then
     // gets far less than a workstation, and the parallel MockBukkit servers run out.
     maxHeapSize = "2g"
+    // The guards read more than the code: the documents in docs/, and the brief beside the
+    // workspace. Neither was an input, so a change to either alone left the test task up to
+    // date and the build green without running the guards that read them. The brief is
+    // another checkout and may not be there, on a runner for one, so it counts only when it is.
+    inputs.dir("docs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("documents")
+    inputs.files(listOf(file("../../uxm-briefs/uxm-plots.md")).filter { it.exists() })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("brief")
 }

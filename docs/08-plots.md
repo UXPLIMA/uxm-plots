@@ -140,7 +140,46 @@ bytecode from every `async` call and fails the build when work on that lane can 
 Block work goes through `PlotWorkQueue`, one queue per plot, batched inside one chunk and
 paced against a TPS floor the operator sets.
 
-## 11. Where to look
+Money moves where it lives. An item or experience is inside a player and moves on that player's
+lane; a database currency moves on the async lane. `Payments` picks the lane from the currency,
+a use case that moves money says what moves through the `Wallets` port, and
+`MoneyMovesWhereItLivesTest` holds everything else to it. An effect list is read where it is
+asked for and run on the player's own lane, because a `[give-money]` line is a write to an
+inventory.
+
+## 11. The windows
+
+Every window is a file under `menus/`, drawn through the menu engine, which is also what makes
+it a native form for a Bedrock player. A tile is a blank name and one lore line,
+`tile:<colour> @<key> fact fact`, and each fact is a `label` and a `value` in the message files:
+`EveryTileFactIsWrittenTest` reads the library's grammar and holds every shipped tile to it.
+
+| File | What it is | Opened from |
+|------|------------|-------------|
+| `panel.conf` | one plot: its facts, its level, and the doors to the rest | `/plot` on a plot |
+| `flags.conf` | every flag of the plot as a switch | the panel |
+| `members.conf` | who builds here and who is kept off, and the shared session | the panel, `/plot members` |
+| `member.conf` | one member's four grades as switches, remove and ban | the members window |
+| `sessions.conf` | every building session open to join | `/plot sessions` |
+| `gallery.conf` | every build, sorted, filtered and searched, and a random visit | `/plot browse` |
+| `guestbook.conf` | a plot's notes | `/plot guestbook` |
+| `shop.conf` | the decoration shop, over a plot when opened from its panel | `/plot shop`, the panel |
+| `board.conf` | the boards | `/plot leaderboard` |
+| `contest.conf` | the contests, running and upcoming | `/contest` |
+| `scorecard.conf` | a voter's score for one entry, by category | each stop of `/contest tour` |
+| `hall.conf` | every contest ever closed and the build that won | the contest window |
+| `staff.conf` | the report queue | `/uxmplots reports` |
+| `inactive.conf` | the plots nobody has come back to | `/uxmplots inactive`, the queue |
+| `bench.conf` | what staff may do to the plot they stand on | `/uxmplots staff`, the queue |
+
+A button that opens a staff window, or does a staff verb, asks for the node its command asks
+for, as the button's view and as the click's requirement, through `plots:holds:<node>`.
+
+The world and contest editors are windows too, laid out by `editors/world.conf` and
+`editors/contest.conf`. Every setting a world or a contest holds as one value has a button there
+or a written reason in `EveryOneValueSettingHasAButtonTest`.
+
+## 12. Where to look
 
 | Question | File |
 |----------|------|
