@@ -329,7 +329,8 @@ final class AsyncLaneAsksNoRegionTest {
     }
 
     /**
-     * From the line a call is written on to the line its closing bracket is on, and the column it opens at.
+     * From the line a call is written on to the line its closing bracket is on, with the column it opens at
+     * and the column that bracket closes at.
      *
      * <p>Read out of the source, because the class file knows the line of a call and nothing about where its
      * arguments end. A class that cannot be found on disk answers nothing, which leaves the walk with no
@@ -355,7 +356,7 @@ final class AsyncLaneAsksNoRegionTest {
                 } else if (letter == ')') {
                     depth--;
                     if (depth == 0) {
-                        return Optional.of(new int[] {line, index + 1, at});
+                        return Optional.of(new int[] {line, index + 1, at, column});
                     }
                 }
             }
@@ -503,16 +504,23 @@ final class AsyncLaneAsksNoRegionTest {
     /**
      * Whether a call written inside a closure runs on the thread of the method it is written in.
      *
-     * <p>The innermost call whose argument list holds the line decides, the way the lanes are read above:
-     * a closure handed to {@code ifPresent} runs here, and one handed to the scheduler or to a callback of
-     * ours runs wherever that sends it. A closure with no call around it that can be found is read as it
-     * always was, as somewhere else.
+     * <p>Every call whose argument list holds the position is asked, and not only the innermost. A closure
+     * runs here when it sits inside a call from the table above and inside nothing that sends it anywhere:
+     * one hop to the scheduler, or to a callback of ours, anywhere around it and everything inside that hop
+     * belongs to wherever the hop goes. Asking only the innermost read the {@code forEach} inside an entity
+     * closure as the async caller's thread, and uxmJobs reported a crossing that was not there.
+     *
+     * <p>Any other call around the position is neither, and is left out: a line written as an argument of
+     * a logger or a message inside the closure is still inside the closure, and runs where the closure does.
+     *
+     * <p>Positions, not lines. A call opening and closing on the access's own line before it, such as the
+     * {@code List.of} a one line {@code forEach} is called on, does not hold it, and a call opening to its
+     * right is its argument and does not hold it either.
      */
     private static boolean runsWhereItIsWritten(JavaCodeUnit unit, JavaAccess<?> access) {
         int line = access.getLineNumber();
         int column = columnOf(unit.getOwner(), access.getTarget().getName(), line);
-        int[] innermost = null;
-        boolean here = false;
+        boolean inPlace = false;
         for (JavaAccess<?> around : everyAccessOf(unit)) {
             if (!isACall(around) || around.equals(access)) {
                 continue;
@@ -523,27 +531,30 @@ final class AsyncLaneAsksNoRegionTest {
             }
             int[] span = spanOf(unit.getOwner(), around.getTarget().getName(), around.getLineNumber())
                     .orElse(null);
-            if (span == null || line < span[0] || line > span[1]) {
+            if (span == null || !holds(span, line, column)) {
                 continue;
             }
-            if (span[0] == line && column >= 0 && span[2] >= column) {
-                // Opens on the access's own line and to the right of it, so it is an argument of the access
-                // or something after it, and not a call the access sits inside. Without this the tie below
-                // handed a one line forEach to the getConsoleSender written inside it.
-                continue;
+            if (sendsElsewhere(around)) {
+                return false;
             }
-            // Two calls can open and close on the same two lines, a closure handed to ifPresent that hands
-            // one on to the scheduler. Lines cannot tell those apart, so the call opening further right wins
-            // the tie: it is the one inside.
-            if (innermost == null
-                    || span[0] > innermost[0]
-                    || (span[0] == innermost[0] && span[1] < innermost[1])
-                    || (span[0] == innermost[0] && span[1] == innermost[1] && span[2] > innermost[2])) {
-                innermost = span;
-                here = isIn(SAME_THREAD, around.getTargetOwner(), around);
+            if (isIn(SAME_THREAD, around.getTargetOwner(), around)) {
+                inPlace = true;
             }
         }
-        return here;
+        return inPlace;
+    }
+
+    /** Whether a call's argument list holds a position: after its opening bracket and before its closing one. */
+    private static boolean holds(int[] span, int line, int column) {
+        boolean afterOpening = line > span[0] || (line == span[0] && column > span[2]);
+        boolean beforeClosing = line < span[1] || (line == span[1] && (column < 0 || column < span[3]));
+        return afterOpening && beforeClosing;
+    }
+
+    /** Whether a call hands the closure it is given to another thread: the scheduler, or a callback of ours. */
+    private static boolean sendsElsewhere(JavaAccess<?> call) {
+        String owner = call.getTargetOwner().getName();
+        return owner.equals(SCHEDULER) || owner.startsWith(OURS);
     }
 
     /** The column a call opens at on its line, or minus one when the source cannot say. */
