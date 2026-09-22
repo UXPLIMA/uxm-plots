@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.inbound;
 
+import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,8 @@ import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.contest.ContestSchedule;
+import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
@@ -72,6 +75,9 @@ public final class StaffBench {
 
         /** Let go of a contest lock on it, or put the lock back. */
         void unlock(Player staff);
+
+        /** End the phase a contest is in, so the next one starts now. */
+        void endPhase(Player staff, String contest);
     }
 
     private final PlotLocations where;
@@ -82,6 +88,10 @@ public final class StaffBench {
     private final AbandonPlot abandon;
     private final ClaimedWalls walls;
     private final ContestFreeze freeze;
+    private final com.uxplima.plots.adapter.outbound.contest.ContestFiles contests;
+    private final com.uxplima.plots.adapter.outbound.contest.ContestSheet sheet;
+    private final java.time.Clock clock;
+    private final java.time.ZoneId zone;
     private final Messages messages;
     private final Scheduler scheduler;
     private final Logger logger;
@@ -95,6 +105,10 @@ public final class StaffBench {
             AbandonPlot abandon,
             ClaimedWalls walls,
             ContestFreeze freeze,
+            com.uxplima.plots.adapter.outbound.contest.ContestFiles contests,
+            com.uxplima.plots.adapter.outbound.contest.ContestSheet sheet,
+            java.time.Clock clock,
+            java.time.ZoneId zone,
             Messages messages,
             Scheduler scheduler,
             Logger logger) {
@@ -106,6 +120,10 @@ public final class StaffBench {
         this.abandon = Objects.requireNonNull(abandon, "abandon");
         this.walls = Objects.requireNonNull(walls, "walls");
         this.freeze = Objects.requireNonNull(freeze, "freeze");
+        this.contests = Objects.requireNonNull(contests, "contests");
+        this.sheet = Objects.requireNonNull(sheet, "sheet");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.zone = Objects.requireNonNull(zone, "zone");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -149,6 +167,11 @@ public final class StaffBench {
             @Override
             public void unlock(Player staff) {
                 standingOn(staff, plot -> scheduler.async(() -> letGoOf(staff, plot)));
+            }
+
+            @Override
+            public void endPhase(Player staff, String contest) {
+                scheduler.async(() -> endThePhase(staff, contest));
             }
         };
     }
@@ -216,6 +239,45 @@ public final class StaffBench {
     }
 
     /**
+     * End the phase a contest is in.
+     *
+     * <p><b>A phase is not a thing that can be ended.</b> It is read off the clock: which one a contest is
+     * in is decided by four numbers in its file and the time of day, and there is nowhere to write "this
+     * one is over". So ending one is moving the clock the contest is read against, which the schedule
+     * works out and this writes back as one number.
+     *
+     * <p>Written to the file rather than held in memory, unlike the lock above, because the two are
+     * different in kind: a lock lifted is a decision about this afternoon, and a phase ended is the
+     * contest's own schedule from now on. A server restarted an hour later must not put the phase back.
+     */
+    private void endThePhase(Player staff, String contest) {
+        Optional<ContestSpec> held = contests.find(contest);
+        if (held.isEmpty()) {
+            messages.send(staff, Keys.ADMIN_BENCH_NO_SUCH_CONTEST, Text.placeholder("input", contest));
+            return;
+        }
+        Optional<ContestSchedule> ended = held.get().schedule().endingThePhaseNow(clock.instant());
+        if (ended.isEmpty()) {
+            messages.send(staff, Keys.ADMIN_BENCH_REFUSED, Text.placeholder("verb", "phase"));
+            return;
+        }
+        if (!sheet.write(
+                held.get().id(),
+                java.util.List.of("schedule", "announced-at"),
+                LocalDateTime.ofInstant(ended.get().announcedAt(), zone).toString())) {
+            messages.send(staff, Keys.ADMIN_BENCH_REFUSED, Text.placeholder("verb", "phase"));
+            return;
+        }
+        contests.reload();
+        said(staff, null, "phase=" + contest);
+        messages.send(
+                staff,
+                Keys.ADMIN_BENCH_PHASE_ENDED,
+                Text.placeholder("contest", held.get().id()),
+                Text.placeholder("phase", held.get().phaseAt(clock.instant()).id()));
+    }
+
+    /**
      * The plot they are standing on, read on the thread that owns them.
      *
      * <p>Every verb starts here, and none of them reads anything else before it: asking a player where they
@@ -246,7 +308,7 @@ public final class StaffBench {
      * <p>Not a nicety. These are the verbs that take a build down and hand a plot to somebody else, and a
      * line in a log is the difference between an answer and a shrug.
      */
-    private void said(Player staff, PlotId plot, String verb) {
+    private void said(Player staff, @Nullable PlotId plot, String verb) {
         logger.info("event=staff_bench staff={} plot={} verb={}", staff.getName(), plot, verb);
     }
 }

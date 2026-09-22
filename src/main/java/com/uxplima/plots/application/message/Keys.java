@@ -87,6 +87,11 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    ADMIN_BENCH_NO_SUCH_CONTEST(
+            "admin.bench.no-such-contest", "<etag:'ERROR'> <body>There is no contest called <value><input><body>."),
+    ADMIN_BENCH_PHASE_ENDED(
+            "admin.bench.phase-ended",
+            "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
     ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
     ADMIN_BENCH_REFUSED("admin.bench.refused", "<etag:'ERROR'> <body><value><verb><body> was refused."),
     ADMIN_BENCH_HANDED_OVER(

@@ -165,4 +165,79 @@ final class ContestScheduleTest {
             assertThat(tight.phaseAt(MONDAY.plus(Duration.ofHours(25)))).isEqualTo(ContestPhase.JUDGING);
         }
     }
+
+    @Nested
+    @DisplayName("ending a phase")
+    final class EndingAPhase {
+
+        @Test
+        @DisplayName("moves the clock the contest is read against, so the phase ends on the second")
+        void thephaseEndsNow() {
+            Instant halfway = MONDAY.plus(Duration.ofHours(36));
+
+            ContestSchedule ended = once.endingThePhaseNow(halfway).orElseThrow();
+
+            assertThat(once.phaseAt(halfway))
+                    .describedAs("building, with thirty six hours left of seventy two")
+                    .isEqualTo(ContestPhase.BUILDING);
+            assertThat(ended.phaseAt(halfway))
+                    .describedAs("a phase is not a thing that can be ended: it is read off the clock, so"
+                            + " ending one means moving the clock")
+                    .isEqualTo(ContestPhase.LOCKED);
+            assertThat(ended.lockedFrom()).isEqualTo(halfway);
+        }
+
+        @Test
+        @DisplayName("keeps every length the operator wrote")
+        void thelengthsAreKept() {
+            ContestSchedule ended =
+                    once.endingThePhaseNow(MONDAY.plus(Duration.ofHours(36))).orElseThrow();
+
+            assertThat(ended.building()).isEqualTo(once.building());
+            assertThat(ended.locked()).isEqualTo(once.locked());
+            assertThat(ended.judging())
+                    .describedAs("the phases after this one are still the ones they were written to be")
+                    .isEqualTo(once.judging());
+        }
+
+        @Test
+        @DisplayName("ends the announcement by opening the building, which is what staff mean by it")
+        void endingTheAnnouncementOpensBuilding() {
+            Instant before = MONDAY.minus(Duration.ofHours(5));
+
+            ContestSchedule ended = once.endingThePhaseNow(before).orElseThrow();
+
+            assertThat(once.phaseAt(before)).isEqualTo(ContestPhase.ANNOUNCED);
+            assertThat(ended.phaseAt(before)).isEqualTo(ContestPhase.BUILDING);
+            assertThat(ended.buildingFrom()).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("hands back nothing for a contest that is over, because there is no phase left")
+        void aclosedContestHasNothingToEnd() {
+            Instant after = MONDAY.plus(Duration.ofDays(30));
+
+            assertThat(once.endingThePhaseNow(after))
+                    .describedAs("a contest that ran once and finished is finished. Shifting its clock"
+                            + " would start it again, which is not what anybody typing this means")
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("a repeating contest keeps repeating, moved back by the same amount")
+        void arepeatKeepsItsBeat() {
+            ContestSchedule weekly = new ContestSchedule(
+                    MONDAY, Duration.ofHours(72), Duration.ofHours(12), Duration.ofHours(48), Repeat.WEEKLY);
+            Instant inTheThirdRun = MONDAY.plus(Duration.ofDays(14)).plus(Duration.ofHours(36));
+
+            ContestSchedule ended = weekly.endingThePhaseNow(inTheThirdRun).orElseThrow();
+
+            assertThat(weekly.phaseAt(inTheThirdRun)).isEqualTo(ContestPhase.BUILDING);
+            assertThat(ended.phaseAt(inTheThirdRun))
+                    .describedAs("the run somebody is in is the one that ends, and the beat it repeats on"
+                            + " is the one the operator wrote")
+                    .isEqualTo(ContestPhase.LOCKED);
+            assertThat(ended.repeat()).isEqualTo(Repeat.WEEKLY);
+        }
+    }
 }

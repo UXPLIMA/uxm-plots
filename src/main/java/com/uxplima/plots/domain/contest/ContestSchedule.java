@@ -119,6 +119,35 @@ public record ContestSchedule(
     }
 
     /**
+     * The same schedule with the phase it is in ending now.
+     *
+     * <p>Requirement eighty one lets a member of staff end a phase. <b>A phase is not a thing that can be
+     * ended.</b> It is read off the clock: which one a contest is in is decided by four numbers and the
+     * time of day, and there is nowhere to write "this one is over". Ending one therefore means moving the
+     * clock the contest is read against, which is one number and not four.
+     *
+     * <p>So the whole schedule is shifted back by exactly the time the phase had left. Every boundary moves
+     * with it, so the phase ends on the second and the ones after it keep the lengths the operator wrote. A
+     * repeating contest keeps repeating on its own beat, moved back by the same amount.
+     *
+     * <p>The announcement time in the file becomes a time nobody announced anything at, and that is what it
+     * always was: the origin the other three numbers are measured from, not a record of when somebody typed
+     * it.
+     *
+     * @return nothing when the contest is closed for good, because there is no phase left to end
+     */
+    public Optional<ContestSchedule> endingThePhaseNow(Instant now) {
+        Objects.requireNonNull(now, "now");
+        if (phaseAt(now) == ContestPhase.CLOSED && repeat.every().isEmpty()) {
+            return Optional.empty();
+        }
+        return phaseEndsAt(now)
+                .map(ends -> Duration.between(now, ends))
+                .filter(left -> !left.isNegative())
+                .map(left -> new ContestSchedule(announcedAt.minus(left), building, locked, judging, repeat));
+    }
+
+    /**
      * How long until the phase ends, which is never negative.
      *
      * <p>Zero rather than a negative when a contest is closed for good. Nothing counts down from a contest

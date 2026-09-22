@@ -219,6 +219,9 @@ permissions:
   uxmplots.admin.world:
     description: Set a plot world up in game
     default: op
+  uxmplots.admin.phase:
+    description: End the phase a contest is in, so the next one starts now
+    default: op
   uxmplots.admin.reset:
     description: Put any plot back as the generator made it
     default: op

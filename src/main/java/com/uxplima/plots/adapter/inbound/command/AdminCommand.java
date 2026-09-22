@@ -328,6 +328,19 @@ public final class AdminCommand {
     }
 
     /**
+     * End the phase a contest is in, so the next one starts now.
+     *
+     * <p>A contest by name rather than the plot they are standing on, because a contest is not anywhere. It
+     * is the one verb on the bench that is about a file instead of a square of ground.
+     */
+    @Subcommand("phase")
+    @Permission("uxmplots.admin.phase")
+    @PlayerOnly
+    public void phase(Sender sender, @Arg("contest") String contest) {
+        bench.endPhase(sender.player().orElseThrow(), contest);
+    }
+
+    /**
      * Plant a board where you are standing.
      *
      * <p>Standing where it goes rather than typing coordinates, because an operator deciding where a

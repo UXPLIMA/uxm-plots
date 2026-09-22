@@ -2806,6 +2806,14 @@ final class PluginModule {
                                             Objects.requireNonNull(
                                                     claimedWalls, "the wall marker is built with the commands"),
                                             Objects.requireNonNull(freeze, "the freeze is built with the stores"),
+                                            contests,
+                                            new ContestSheet(
+                                                    plugin.getDataFolder()
+                                                            .toPath()
+                                                            .resolve(ContestFiles.FOLDER),
+                                                    this::sayOnce),
+                                            Clock.systemUTC(),
+                                            java.time.ZoneId.systemDefault(),
                                             messages,
                                             scheduler,
                                             plugin.getSLF4JLogger())

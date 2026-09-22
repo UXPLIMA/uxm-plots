@@ -45,9 +45,19 @@ final class EveryBenchVerbIsWrittenDownTest {
     /** A method of the seam: a return type, a name, and an argument list ending in a semicolon. */
     private static final Pattern VERB = Pattern.compile("(?m)^\\s{8}void (\\w+)\\(Player staff[^)]*\\);");
 
-    /** What writes something that cannot be taken back. */
+    /**
+     * What writes something that cannot be taken back.
+     *
+     * <p>Written out rather than found, and that is the weak part of this test: a verb that writes in a
+     * sixth way is a verb this list does not see. It has already happened once. Ending a contest phase
+     * writes a file through the sheet rather than a row through a repository, and a break that took its log
+     * line out passed until the call was added here.
+     *
+     * <p>The list is short because the bench is narrow, and anybody adding a verb to it reads this file
+     * anyway: the guard above demands a command and a node for the verb, so they are already here.
+     */
     private static final List<String> WRITES =
-            List.of("plots.save(", "abandon.run(", "freeze.unlock(", "freeze.relock(");
+            List.of("plots.save(", "abandon.run(", "freeze.unlock(", "freeze.relock(", "sheet.write(");
 
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)
@@ -176,21 +186,46 @@ final class EveryBenchVerbIsWrittenDownTest {
     }
 
     @Test
-    @DisplayName("every verb takes the coordinate before it touches a store")
+    @DisplayName("a verb about a plot takes the coordinate before it touches a store")
     void thecoordinateIsTakenFirst() throws IOException {
-        String verbs = bodyOf(codeOf(BENCH), "Verbs verbs()").replaceAll("\\s+", "");
+        String bench = codeOf(BENCH);
+        String verbs = bodyOf(bench, "Verbs verbs()").replaceAll("\\s+", "");
+        List<String> wrong = new ArrayList<>();
 
-        assertThat(verbs.split("standingOn\\(staff,plot->", -1).length - 1)
+        for (String verb : everyVerb()) {
+            String body = bodyOf(verbs, "publicvoid" + verb + "(");
+            // A verb that never mentions a plot is not about one: ending a contest phase names its own
+            // subject, because a contest is not anywhere. Counting every verb was the first version of
+            // this and it broke on the day one arrived that has nothing to stand on.
+            if (body.contains("plot") && !body.startsWith("{standingOn(staff,plot->")) {
+                wrong.add(verb);
+            }
+        }
+
+        assertThat(wrong)
                 .describedAs("a player's location belongs to the region that owns them, and asking for it"
-                        + " from the async lane is the one call Folia does not forgive. Every verb starts"
-                        + " with it and none of them reads anything else first")
-                .isEqualTo(everyVerb().size());
+                        + " from the async lane is the one call Folia does not forgive")
+                .isEmpty();
         // The order and not the presence. Counting the calls passed a break that moved one inside the
         // async lambda: the call was still there, on the wrong thread, and the general async guard could
         // not see it either because the location is read one method away.
         assertThat(verbs)
                 .describedAs("inside the lane, it is the same call on a thread that owns nothing")
                 .doesNotContain("async(()->standingOn(");
+    }
+
+    @Test
+    @DisplayName("a file this plugin caches is read again after it is written")
+    void awrittenFileIsReadBack() throws IOException {
+        String body = bodyOf(codeOf(BENCH), "void endThePhase(").replaceAll("\\s+", "");
+
+        assertThat(body.indexOf("sheet.write("))
+                .describedAs("the contests are held in memory and read on every tick that draws a boss"
+                        + " bar. Written and not read back, the file says one phase and the server says"
+                        + " another until somebody reloads, which is the worst kind of half done: the"
+                        + " operator typed the command, was told it worked, and nothing changed")
+                .isNotNegative()
+                .isLessThan(body.indexOf("contests.reload()"));
     }
 
     @Test
