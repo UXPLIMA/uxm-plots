@@ -2635,7 +2635,13 @@ final class PluginModule {
             estatePoll.cancel();
             estatePoll = null;
         }
-        estate = null;
+        if (estate != null) {
+            // The poll is stopped first and the transport closed second, so nothing is in flight when its
+            // listeners go. A reload that only dropped this reference left the client's own threads
+            // running and its subscription live, handing frames to closures over stores that had shut.
+            estate.close();
+            estate = null;
+        }
         if (contestWatchTick != null) {
             contestWatchTick.cancel();
             contestWatchTick = null;

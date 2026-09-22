@@ -149,6 +149,19 @@ public final class TableEstate implements Estate {
         return "sql";
     }
 
+    /**
+     * Let the table go.
+     *
+     * <p>The connection is the plugin's own pool and is closed with it, and the timer that polls belongs
+     * to whoever started it. What is held here is the list of listeners, and they are closures over the
+     * stores: a poll already in flight when the plugin goes down would hand a row to one of them and it
+     * would read a pool that is closing.
+     */
+    @Override
+    public void close() {
+        listeners.clear();
+    }
+
     private void tellEverybody(Change what, String about) {
         for (BiConsumer<Change, String> listener : listeners) {
             try {

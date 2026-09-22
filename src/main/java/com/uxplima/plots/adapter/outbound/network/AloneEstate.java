@@ -33,4 +33,11 @@ public final class AloneEstate implements Estate {
     public String name() {
         return "none";
     }
+
+    /** Nothing is held, because a server on its own opens nothing. */
+    @Override
+    public void close() {
+        // Deliberately empty. Written out rather than inherited so that the next transport to hold
+        // something has to answer the question rather than get the answer for free.
+    }
 }

@@ -87,6 +87,19 @@ public final class ChannelEstate implements Estate {
     }
 
     /**
+     * Let the channel go.
+     *
+     * <p>The listeners are dropped before the bus is closed, so a frame that is already on its way up from
+     * the client's thread reaches nobody. Those listeners hold the stores this plugin is in the middle of
+     * shutting, and one of them reading a closed pool is the failure this order exists to avoid.
+     */
+    @Override
+    public void close() {
+        listeners.clear();
+        bus.close();
+    }
+
+    /**
      * One frame off the wire.
      *
      * <p>Arrives on the client's own pub/sub thread, which owns no region and must not be held. Nothing

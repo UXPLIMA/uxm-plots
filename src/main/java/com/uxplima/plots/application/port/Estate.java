@@ -45,4 +45,19 @@ public interface Estate {
 
     /** What this transport is called, for the doctor's line. */
     String name();
+
+    /**
+     * Give back whatever this transport is holding.
+     *
+     * <p>A reload disables and enables the plugin again, so a transport that holds a connection, a thread
+     * pool or a subscription leaks one of each per reload. <b>The channel transport held all three and
+     * nothing ever closed it.</b> Dropping the reference is not enough: the client's own threads keep
+     * running, the subscription keeps arriving, and the listeners it calls are closures over stores that
+     * have been shut.
+     *
+     * <p>Not a default. A transport that holds nothing writes an empty body and says so in a line, which
+     * is a decision somebody made; a default no-op is the same code with nobody having thought about it,
+     * and the next transport to hold something inherits the leak.
+     */
+    void close();
 }
