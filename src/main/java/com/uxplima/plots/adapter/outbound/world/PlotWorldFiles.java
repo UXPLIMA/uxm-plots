@@ -18,12 +18,13 @@ import java.util.stream.Stream;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.EntityLimits;
-import com.uxplima.plots.domain.world.FloorPattern;
 import com.uxplima.plots.domain.world.ForcedGameMode;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.PregenPlan;
+import com.uxplima.plots.domain.world.Surface;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
@@ -175,7 +176,7 @@ public final class PlotWorldFiles implements PlotWorlds {
                     // then lets one command write over all of them is a world whose protection is
                     // decoration, and an operator who wants that has to say so.
                     root.node("guard-edits").getBoolean(true),
-                    floors(root, fileName)));
+                    patterns(root, fileName)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
@@ -185,34 +186,43 @@ public final class PlotWorldFiles implements PlotWorlds {
     }
 
     /**
-     * The floors this world offers, in the order the operator wrote them.
+     * The patterns this world offers for each face of a plot, in the order the operator wrote them.
      *
-     * <p>A world with no block is a world whose only floor is the one the generator laid, which is every
-     * world until an operator writes a catalogue. An entry this release cannot read is dropped with a line
-     * rather than stopping the world from loading: one bad floor must never cost an operator their world.
+     * <p>One block rather than three, and one loop rather than three, because a floor, a wall and a border
+     * differ only in which shape they are laid over. Three readers would be three chances to read the gate
+     * differently, and the one that was wrong would be whichever face an operator happened not to sell.
+     *
+     * <p>A world with no block offers nothing, which is every world until an operator writes a catalogue.
+     * An entry naming no material is dropped with a line rather than stopping the world from loading: one
+     * bad pattern must never cost an operator their world.
      */
-    private List<FloorPattern> floors(ConfigurationNode root, String fileName) {
-        List<FloorPattern> offered = new ArrayList<>();
-        for (Map.Entry<Object, ? extends ConfigurationNode> named :
-                root.node("floors").childrenMap().entrySet()) {
-            ConfigurationNode written = named.getValue();
-            List<FloorPattern.Weighted> parts = new ArrayList<>();
-            for (ConfigurationNode part : written.node("materials").childrenList()) {
-                String material = part.node("material").getString("");
-                if (!material.isBlank()) {
-                    parts.add(new FloorPattern.Weighted(
-                            material, Math.max(1, part.node("weight").getInt(1))));
+    private Map<Surface, List<BlockPattern>> patterns(ConfigurationNode root, String fileName) {
+        Map<Surface, List<BlockPattern>> offered = new LinkedHashMap<>();
+        for (Surface surface : Surface.values()) {
+            List<BlockPattern> forFace = new ArrayList<>();
+            for (Map.Entry<Object, ? extends ConfigurationNode> named :
+                    root.node("patterns", surface.id()).childrenMap().entrySet()) {
+                ConfigurationNode written = named.getValue();
+                List<BlockPattern.Weighted> parts = new ArrayList<>();
+                for (ConfigurationNode part : written.node("materials").childrenList()) {
+                    String material = part.node("material").getString("");
+                    if (!material.isBlank()) {
+                        parts.add(new BlockPattern.Weighted(
+                                material, Math.max(1, part.node("weight").getInt(1))));
+                    }
                 }
+                if (parts.isEmpty()) {
+                    problems.accept(fileName + " offers a " + surface.id() + " called '" + named.getKey()
+                            + "' that names no material");
+                    continue;
+                }
+                forFace.add(new BlockPattern(
+                        String.valueOf(named.getKey()),
+                        parts,
+                        Math.max(1, written.node("tile").getInt(1)),
+                        written.node("permission").getString("")));
             }
-            if (parts.isEmpty()) {
-                problems.accept(fileName + " offers a floor called '" + named.getKey() + "' that names no material");
-                continue;
-            }
-            offered.add(new FloorPattern(
-                    String.valueOf(named.getKey()),
-                    parts,
-                    Math.max(1, written.node("tile").getInt(1)),
-                    written.node("permission").getString("")));
+            offered.put(surface, List.copyOf(forFace));
         }
         return offered;
     }

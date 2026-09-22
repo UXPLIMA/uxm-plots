@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.Optional;
 
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotGrid;
@@ -119,7 +118,7 @@ final class PlansTest {
         @Test
         @DisplayName("touches the ring and nothing inside it")
         void ittouchesTheRing() {
-            WallPlan plan = new WallPlan(plot, -61, Optional.of("STONE"), Optional.of("STONE_SLAB"));
+            WallPlan plan = new WallPlan(plot, -61, List.of("STONE"), List.of("STONE_SLAB"), 1);
 
             assertThat(plan.materialAt(0, -61, 3)).contains("STONE");
             assertThat(plan.materialAt(0, -60, 3)).contains("STONE_SLAB");
@@ -138,9 +137,43 @@ final class PlansTest {
         }
 
         @Test
+        @DisplayName("the ring carries a pattern, the same way the ground does")
+        void theringCarriesAPattern() {
+            WallPlan plan = new WallPlan(plot, -61, List.of("STONE", "ANDESITE"), List.of(), 1);
+
+            // Counted from the plot's own corner, so the same pattern lands the same way on every plot
+            // rather than being cut differently depending on where the plot sits.
+            assertThat(plan.materialAt(0, -61, 0)).contains("STONE");
+            assertThat(plan.materialAt(0, -61, 1)).contains("ANDESITE");
+            assertThat(plan.materialAt(0, -61, 2)).contains("STONE");
+        }
+
+        @Test
+        @DisplayName("a tile widens the run, so a coarse ring is one number and not a longer list")
+        void atileWidensTheRun() {
+            WallPlan plan = new WallPlan(plot, -61, List.of("STONE", "ANDESITE"), List.of(), 2);
+
+            assertThat(plan.materialAt(0, -61, 0)).contains("STONE");
+            assertThat(plan.materialAt(0, -61, 1)).contains("STONE");
+            assertThat(plan.materialAt(0, -61, 2)).contains("ANDESITE");
+        }
+
+        @Test
+        @DisplayName("a face left out of the plan is left standing, which is how a border is laid alone")
+        void anemptyListLeavesThatHeight() {
+            WallPlan border = new WallPlan(plot, -61, List.of(), List.of("QUARTZ_SLAB"), 1);
+
+            assertThat(border.materialAt(0, -61, 3))
+                    .describedAs("an owner laying a border has said nothing about the wall under it, and"
+                            + " a plan that wrote both would take down a wall they had paid for")
+                    .isEmpty();
+            assertThat(border.materialAt(0, -60, 3)).contains("QUARTZ_SLAB");
+        }
+
+        @Test
         @DisplayName("a wall plan that changes nothing is refused")
         void anemptyWallIsRefused() {
-            assertThatThrownBy(() -> new WallPlan(plot, 0, Optional.empty(), Optional.empty()))
+            assertThatThrownBy(() -> new WallPlan(plot, 0, List.of(), List.of(), 1))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

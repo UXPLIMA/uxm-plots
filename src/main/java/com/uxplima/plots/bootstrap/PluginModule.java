@@ -996,7 +996,7 @@ final class PluginModule {
                                 messages,
                                 () -> settings.current().mergeFloor()),
                         layouts,
-                        new com.uxplima.plots.adapter.inbound.PlotFloors(
+                        new com.uxplima.plots.adapter.inbound.PlotSurfaces(
                                 built,
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 messages,

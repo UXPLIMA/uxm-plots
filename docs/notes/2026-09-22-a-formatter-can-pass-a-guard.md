@@ -326,3 +326,31 @@ Both are the same mistake in different clothes, and it is the one this document 
 read.** Neither of these would have been found by re-reading the test. Both took ninety seconds of
 breaking it on purpose, and the second only appeared because the first fix was applied and the break
 was run again rather than assumed fixed.
+
+## The thirteenth hole: a cut between two marks that read backwards
+
+Not a guard this time. The tool that edits the code.
+
+Moving the floor commands into a block of three faces meant cutting the old two out of `PlotCommand`
+and putting the new six in their place. The cut was written as the text between the start of the floor
+block and the start of the block after it, which was the reset. That is a fine way to describe a cut
+and it was the wrong description of this file: the clear command had been inserted one slice earlier
+directly above the floor one, so the mark that was supposed to come second came first. The slice
+between them was empty. An empty slice matches at position zero, so the six new commands were written
+to the top of the file, above the package line, and the two old ones stayed where they were.
+
+The compiler caught it, loudly and immediately, which is the only reason this is a note rather than a
+defect. It would not have been caught if the two blocks had been in the order the edit assumed and the
+slice had merely been too short.
+
+**A cut between two marks asserts that the first mark comes before the second.** One line, before the
+cut, every time:
+
+```python
+assert start < end, "the slice reads backwards, which would have matched nothing"
+```
+
+This is the eleventh hole again, in the other direction. That one said to read back the thing you
+meant to change after an edit that matched text. This one says the same about an edit that matched
+*positions*: a position pair is as capable of quietly meaning nothing as a search string is, and an
+empty range is the quietest thing a text edit can do.

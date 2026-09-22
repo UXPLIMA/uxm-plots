@@ -134,7 +134,7 @@ final class EditBoundariesTest {
                 SPEC.gameMode(),
                 SPEC.pregen(),
                 false,
-                java.util.List.of());
+                java.util.Map.of());
         EditBoundaries boundaries =
                 new EditBoundaries(new OneWorld(unguarded), new These(List.of()), edit -> told.add(edit.player()));
 

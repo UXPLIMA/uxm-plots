@@ -8,7 +8,7 @@ import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * One floor an owner may put on their plot, out of the world's own catalogue.
+ * One look an owner may put on a face of their plot, out of the world's own catalogue.
  *
  * <p><b>A pattern is a list and never a block.</b> The two things anybody actually asks for are a
  * chequerboard and a mix, and neither is expressible with one material. Every product in this market that
@@ -21,9 +21,9 @@ import org.jspecify.annotations.NullMarked;
  * nobody could match across two plots.
  *
  * <p><b>A permission or a purchase may gate one.</b> The name here is the node an operator hands out; the
- * purchase side is the unlock store, under {@link #KIND}, which is the same store the discs use and which
- * grants for good rather than per plot. A blank name is a floor everybody has, which is what a world's
- * plain floors should be.
+ * purchase side is the unlock store, under {@link Surface#kind()}, which is the same store the discs use
+ * and which grants for good rather than per plot. A blank name is one everybody has, which is what a
+ * world's plain patterns should be.
  *
  * @param id what a player types and what an unlock is written under
  * @param parts the materials and their weights, in the order they repeat
@@ -31,10 +31,7 @@ import org.jspecify.annotations.NullMarked;
  * @param permission the node that grants it, or blank when the operator asks nothing
  */
 @NullMarked
-public record FloorPattern(String id, List<Weighted> parts, int tile, String permission) {
-
-    /** The namespace a bought floor is written under, so a floor called {@code cat} is not the disc. */
-    public static final String KIND = "floor";
+public record BlockPattern(String id, List<Weighted> parts, int tile, String permission) {
 
     /**
      * One material and how much of the floor it takes.
@@ -48,24 +45,24 @@ public record FloorPattern(String id, List<Weighted> parts, int tile, String per
         public Weighted {
             Objects.requireNonNull(material, "material");
             if (material.isBlank()) {
-                throw new IllegalArgumentException("a part of a floor names no material");
+                throw new IllegalArgumentException("a part of a pattern names no material");
             }
             if (weight < 1) {
                 throw new IllegalArgumentException(
-                        "a material that fills no slot is not part of the floor, got " + weight);
+                        "a material that fills no slot is not part of the pattern, got " + weight);
             }
         }
     }
 
-    public FloorPattern {
+    public BlockPattern {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(parts, "parts");
         Objects.requireNonNull(permission, "permission");
         if (id.isBlank()) {
-            throw new IllegalArgumentException("a floor with no name is one nobody can ask for");
+            throw new IllegalArgumentException("a pattern with no name is one nobody can ask for");
         }
         if (parts.isEmpty()) {
-            throw new IllegalArgumentException("the floor '" + id + "' names no material");
+            throw new IllegalArgumentException("the pattern '" + id + "' names no material");
         }
         if (tile < 1) {
             throw new IllegalArgumentException("a pattern square is at least one block wide, got " + tile);
@@ -90,7 +87,7 @@ public record FloorPattern(String id, List<Weighted> parts, int tile, String per
         return List.copyOf(laid);
     }
 
-    /** Whether the operator asked nothing for it, which is a floor every owner in the world may lay. */
+    /** Whether the operator asked nothing for it, which is a pattern every owner in the world may lay. */
     public boolean freeToAll() {
         return permission.isBlank();
     }

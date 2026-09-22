@@ -87,15 +87,35 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    PLOT_WALL_UNKNOWN(
+            "plot.wall.unknown",
+            "<etag:'ERROR'> <body>This world has no wall called <value><pattern><body>. Try <value>/plot wall list<body>."),
+    PLOT_WALL_LOCKED("plot.wall.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may build yet."),
+    PLOT_WALL_LAYING("plot.wall.laying", "<tag:'PLOTS'> <body>Building the wall in <value><pattern><body>."),
+    PLOT_WALL_DONE("plot.wall.done", "<tag:'PLOTS'> <body>The wall is up. <muted><changed> blocks."),
+    PLOT_WALL_NONE("plot.wall.none", "<tag:'PLOTS'> <body>This world offers no walls of its own."),
+    PLOT_WALL_ROW("plot.wall.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
+    PLOT_WALL_ROW_LOCKED("plot.wall.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
+
+    PLOT_BORDER_UNKNOWN(
+            "plot.border.unknown",
+            "<etag:'ERROR'> <body>This world has no border called <value><pattern><body>. Try <value>/plot border list<body>."),
+    PLOT_BORDER_LOCKED("plot.border.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may lay yet."),
+    PLOT_BORDER_LAYING("plot.border.laying", "<tag:'PLOTS'> <body>Laying the border in <value><pattern><body>."),
+    PLOT_BORDER_DONE("plot.border.done", "<tag:'PLOTS'> <body>The border is down. <muted><changed> blocks."),
+    PLOT_BORDER_NONE("plot.border.none", "<tag:'PLOTS'> <body>This world offers no borders of its own."),
+    PLOT_BORDER_ROW("plot.border.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
+    PLOT_BORDER_ROW_LOCKED("plot.border.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
+
     PLOT_FLOOR_UNKNOWN(
             "plot.floor.unknown",
-            "<etag:'ERROR'> <body>This world has no floor called <value><floor><body>. Try <value>/plot floor list<body>."),
-    PLOT_FLOOR_LOCKED("plot.floor.locked", "<etag:'ERROR'> <body><value><floor><body> is not one you may lay yet."),
-    PLOT_FLOOR_LAYING("plot.floor.laying", "<tag:'PLOTS'> <body>Laying <value><floor><body>."),
+            "<etag:'ERROR'> <body>This world has no floor called <value><pattern><body>. Try <value>/plot floor list<body>."),
+    PLOT_FLOOR_LOCKED("plot.floor.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may lay yet."),
+    PLOT_FLOOR_LAYING("plot.floor.laying", "<tag:'PLOTS'> <body>Laying <value><pattern><body>."),
     PLOT_FLOOR_DONE("plot.floor.done", "<tag:'PLOTS'> <body>The floor is down. <muted><changed> blocks."),
     PLOT_FLOOR_NONE("plot.floor.none", "<tag:'PLOTS'> <body>This world offers no floors of its own."),
-    PLOT_FLOOR_ROW("plot.floor.row", "<body>- <value><floor><body> <muted>(<blocks> in the repeat)"),
-    PLOT_FLOOR_ROW_LOCKED("plot.floor.row-locked", "<muted>- <floor> (<blocks> in the repeat, not yours yet)"),
+    PLOT_FLOOR_ROW("plot.floor.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
+    PLOT_FLOOR_ROW_LOCKED("plot.floor.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
     PLOT_RESET_ASK(
             "plot.reset.ask",
             "<warn>This takes everything on this plot down and cannot be undone. Type <value><command><warn> again to go ahead."),
@@ -793,7 +813,7 @@ public enum Keys implements MessageKey {
     PLOT_FEEL_HEADER("plot.feel.header", "<h:'What you may choose'>"),
     PLOT_FEEL_LINE("plot.feel.line", "<body>- <value><id><dim> <word>"),
     PLOT_FEEL_NONE("plot.feel.none", "<dim>the operator offers none"),
-    PLOT_BORDER_SHOWN("plot.border.shown", "<tag:'PLOTS'> <body>There is the edge."),
+    PLOT_OUTLINE_SHOWN("plot.outline.shown", "<tag:'PLOTS'> <body>There is the edge."),
 
     // A plot whose redstone ran too fast. Switching it off is half of what an operator needs; the other
     // half is that somebody knows, because a plot that goes quiet with no explanation is a ticket.

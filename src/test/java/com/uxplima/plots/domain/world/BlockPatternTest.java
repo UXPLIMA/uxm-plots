@@ -17,17 +17,17 @@ import org.junit.jupiter.api.Test;
  * Weights as slots keep the whole thing decided by position, which is what the plan that lays it has always
  * assumed, and it is why the plan needed no change to learn about weights.
  */
-final class FloorPatternTest {
+final class BlockPatternTest {
 
-    private static FloorPattern of(FloorPattern.Weighted... parts) {
-        return new FloorPattern("test", List.of(parts), 1, "");
+    private static BlockPattern of(BlockPattern.Weighted... parts) {
+        return new BlockPattern("test", List.of(parts), 1, "");
     }
 
     @Test
     @DisplayName("a weight is how many of the repeating slots a material takes")
     void aweightIsSlots() {
-        FloorPattern veined =
-                of(new FloorPattern.Weighted("smooth_stone", 3), new FloorPattern.Weighted("gold_block", 1));
+        BlockPattern veined =
+                of(new BlockPattern.Weighted("smooth_stone", 3), new BlockPattern.Weighted("gold_block", 1));
 
         assertThat(veined.sequence())
                 .describedAs("three parts stone to one part gold is four slots, three of them stone")
@@ -37,7 +37,7 @@ final class FloorPatternTest {
     @Test
     @DisplayName("the same pattern lays the same way every time it is asked")
     void thesameEveryTime() {
-        FloorPattern mixed = of(new FloorPattern.Weighted("stone", 2), new FloorPattern.Weighted("andesite", 1));
+        BlockPattern mixed = of(new BlockPattern.Weighted("stone", 2), new BlockPattern.Weighted("andesite", 1));
 
         assertThat(mixed.sequence())
                 .describedAs("a floor decided by a dice roll would be a different floor on every plot it"
@@ -48,8 +48,8 @@ final class FloorPatternTest {
     @Test
     @DisplayName("two materials of one weight each alternate, which is the chequerboard everybody asks for")
     void onetoOneAlternates() {
-        FloorPattern chequer =
-                of(new FloorPattern.Weighted("white_concrete", 1), new FloorPattern.Weighted("light_gray_concrete", 1));
+        BlockPattern chequer =
+                of(new BlockPattern.Weighted("white_concrete", 1), new BlockPattern.Weighted("light_gray_concrete", 1));
 
         assertThat(chequer.sequence()).containsExactly("white_concrete", "light_gray_concrete");
     }
@@ -57,7 +57,7 @@ final class FloorPatternTest {
     @Test
     @DisplayName("a material that fills no slot is not part of the floor")
     void aweightBelowOneIsRefused() {
-        assertThatThrownBy(() -> new FloorPattern.Weighted("stone", 0))
+        assertThatThrownBy(() -> new BlockPattern.Weighted("stone", 0))
                 .describedAs("a weight of zero would silently drop a material the operator wrote down,"
                         + " and the floor they got would be missing a colour with nothing to say why")
                 .isInstanceOf(IllegalArgumentException.class);
@@ -66,22 +66,22 @@ final class FloorPatternTest {
     @Test
     @DisplayName("a floor naming no material is refused rather than laid as nothing")
     void anemptyFloorIsRefused() {
-        assertThatThrownBy(() -> new FloorPattern("empty", List.of(), 1, ""))
+        assertThatThrownBy(() -> new BlockPattern("empty", List.of(), 1, ""))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("a square is at least one block wide")
     void atileBelowOneIsRefused() {
-        assertThatThrownBy(() -> new FloorPattern("thin", List.of(new FloorPattern.Weighted("stone", 1)), 0, ""))
+        assertThatThrownBy(() -> new BlockPattern("thin", List.of(new BlockPattern.Weighted("stone", 1)), 0, ""))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("a floor with no node is one every owner in the world has")
     void ablankNodeIsFreeToAll() {
-        assertThat(of(new FloorPattern.Weighted("stone", 1)).freeToAll()).isTrue();
-        assertThat(new FloorPattern("gold", List.of(new FloorPattern.Weighted("gold_block", 1)), 1, "a.node")
+        assertThat(of(new BlockPattern.Weighted("stone", 1)).freeToAll()).isTrue();
+        assertThat(new BlockPattern("gold", List.of(new BlockPattern.Weighted("gold_block", 1)), 1, "a.node")
                         .freeToAll())
                 .isFalse();
     }
@@ -89,7 +89,7 @@ final class FloorPatternTest {
     @Test
     @DisplayName("a name is matched however it was typed, because a player types what they read")
     void anameIsLowered() {
-        assertThat(new FloorPattern("Gold-Veined", List.of(new FloorPattern.Weighted("gold_block", 1)), 1, "").id())
+        assertThat(new BlockPattern("Gold-Veined", List.of(new BlockPattern.Weighted("gold_block", 1)), 1, "").id())
                 .isEqualTo("gold-veined");
     }
 }

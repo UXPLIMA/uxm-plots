@@ -18,9 +18,9 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.PlotChat;
-import com.uxplima.plots.adapter.inbound.PlotFloors;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
+import com.uxplima.plots.adapter.inbound.PlotSurfaces;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
@@ -74,6 +74,7 @@ import com.uxplima.plots.domain.gallery.GalleryQuery;
 import com.uxplima.plots.domain.personality.Kind;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.Surface;
 import com.uxplima.uxmlib.command.Sender;
 import com.uxplima.uxmlib.command.annotation.PlayerNames;
 import com.uxplima.uxmlib.command.annotation.SuggestUsing;
@@ -213,7 +214,7 @@ public final class PlotCommand {
             PlotRents rents,
             PlotMerges merges,
             PlotTemplates templates,
-            PlotFloors floors,
+            PlotSurfaces surfaces,
             PlotSlots slots,
             PlotShowcase showcase,
             java.util.function.Consumer<Player> boardWindow,
@@ -222,7 +223,7 @@ public final class PlotCommand {
 
         public Wiring {
             Objects.requireNonNull(showcase, "showcase");
-            Objects.requireNonNull(floors, "floors");
+            Objects.requireNonNull(surfaces, "surfaces");
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
@@ -669,18 +670,24 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.replies().owned(asking, wiring.owning().everything(asking.getUniqueId())));
     }
 
-    /** Draw this plot's edge in the air for a few seconds. No block is placed. */
-    @Subcommand("border")
-    @Permission("uxmplots.border")
+    /**
+     * Draw this plot's edge in the air for a few seconds. No block is placed.
+     *
+     * <p>It was called {@code border} and it is called {@code outline} now, because a border is a thing
+     * made of blocks that an owner chooses and this is a line in the air that goes away. Two verbs under
+     * one word is how somebody types the wrong one.
+     */
+    @Subcommand("outline")
+    @Permission("uxmplots.outline")
     @PlayerOnly
-    public void border(Sender sender) {
+    public void outline(Sender sender) {
         Player asking = player(sender);
         Optional<PlotId> id = plotUnder(asking);
         if (id.isEmpty()) {
             return;
         }
         wiring.outline().show(asking, id.get());
-        messages.send(asking, Keys.PLOT_BORDER_SHOWN);
+        messages.send(asking, Keys.PLOT_OUTLINE_SHOWN);
     }
 
     /**
@@ -863,22 +870,61 @@ public final class PlotCommand {
     /**
      * Lay one of the world's floors on the plot you are standing on.
      *
-     * <p>It does not ask first, unlike a reset. A floor writes one layer and leaves the build standing, so
-     * the worst a mistyped name does is a floor somebody did not want, undone by laying the old one again.
+     * <p>None of the three faces asks first, unlike a reset. They write one course and leave the build
+     * standing, so the worst a mistyped name does is a look somebody did not want, undone by laying the
+     * old one again.
      */
     @Subcommand("floor")
     @Permission("uxmplots.floor")
     @PlayerOnly
-    public void floor(Sender sender, @Arg("floor") String named) {
-        onTheirOwnPlot(sender, (player, id, world) -> wiring.floors().lay(player, id, world, named));
+    public void floor(Sender sender, @Arg("pattern") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.FLOOR, named));
     }
 
-    /** Read what this world offers and which of them are yours. */
+    /** Read what floors this world offers and which of them are yours. */
     @Subcommand("floor list")
     @Permission("uxmplots.floor")
     @PlayerOnly
     public void floorList(Sender sender) {
-        onTheirOwnPlot(sender, (player, id, world) -> wiring.floors().list(player, world));
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.FLOOR));
+    }
+
+    /** Build the ring around your plot out of one of the world's walls. */
+    @Subcommand("wall")
+    @Permission("uxmplots.wall")
+    @PlayerOnly
+    public void wall(Sender sender, @Arg("pattern") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.WALL, named));
+    }
+
+    /** Read what walls this world offers and which of them are yours. */
+    @Subcommand("wall list")
+    @Permission("uxmplots.wall")
+    @PlayerOnly
+    public void wallList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.WALL));
+    }
+
+    /**
+     * Lay one of the world's borders on the course on top of your wall.
+     *
+     * <p>It is the course a claim repaints to say a plot is taken, and an owner's own border stands over
+     * that mark while they hold the plot. That is the right way round: the mark is for people looking for
+     * a free plot, and a plot with an owner is not one. Giving the plot up puts the mark back.
+     */
+    @Subcommand("border")
+    @Permission("uxmplots.border")
+    @PlayerOnly
+    public void border(Sender sender, @Arg("pattern") String named) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.BORDER, named));
+    }
+
+    /** Read what borders this world offers and which of them are yours. */
+    @Subcommand("border list")
+    @Permission("uxmplots.border")
+    @PlayerOnly
+    public void borderList(Sender sender) {
+        onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.BORDER));
     }
 
     /**

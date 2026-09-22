@@ -57,7 +57,7 @@ public record PlotWorldSpec(
         ForcedGameMode gameMode,
         PregenPlan pregen,
         boolean guardEdits,
-        List<FloorPattern> floors) {
+        Map<Surface, List<BlockPattern>> patterns) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -78,8 +78,8 @@ public record PlotWorldSpec(
         Objects.requireNonNull(starterTemplate, "starterTemplate");
         Objects.requireNonNull(gameMode, "gameMode");
         Objects.requireNonNull(pregen, "pregen");
-        Objects.requireNonNull(floors, "floors");
-        floors = List.copyOf(floors);
+        Objects.requireNonNull(patterns, "patterns");
+        patterns = Map.copyOf(patterns);
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
@@ -159,18 +159,29 @@ public record PlotWorldSpec(
                 gameMode,
                 pregen,
                 guardEdits,
-                floors);
+                patterns);
     }
 
     /**
-     * The floor an owner asked for, when this world offers one by that name.
+     * What this world offers for one face of a plot, in the order the operator wrote them.
      *
-     * <p>A world that offers none hands back nothing for every name, which is what a world whose operator
-     * has written no catalogue does. Matched without case, because a player types what they read.
+     * <p>Empty for a face the operator wrote no catalogue for, which is every face until they write one.
      */
-    public java.util.Optional<FloorPattern> floor(String id) {
+    public List<BlockPattern> patternsFor(Surface surface) {
+        Objects.requireNonNull(surface, "surface");
+        return patterns.getOrDefault(surface, List.of());
+    }
+
+    /**
+     * The pattern an owner asked for, when this world offers one by that name for that face.
+     *
+     * <p>Matched without case, because a player types what they read. A world that offers none hands back
+     * nothing for every name, which is what a world whose operator has written no catalogue does.
+     */
+    public java.util.Optional<BlockPattern> pattern(Surface surface, String id) {
+        Objects.requireNonNull(surface, "surface");
         Objects.requireNonNull(id, "id");
-        for (FloorPattern pattern : floors) {
+        for (BlockPattern pattern : patternsFor(surface)) {
             if (pattern.id().equalsIgnoreCase(id.trim())) {
                 return java.util.Optional.of(pattern);
             }

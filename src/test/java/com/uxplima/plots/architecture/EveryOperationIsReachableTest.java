@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * adapter, it holds every verb that writes blocks on a plot, and nothing was watching it.
  *
  * <p><b>Two of its methods were dead.</b> {@code markClaimed} carried a comment saying that a claim runs
- * it, and no claim did: every wall on every server kept the colour the generator laid down. {@code setFloor}
+ * it, and no claim did: every wall on every server kept the colour the generator laid down. {@code setSurface}
  * was written whole, with a plan behind it and a test under the plan, and no command ever reached it. Both
  * compiled, both were covered by their own tests, and neither did anything at all.
  *
@@ -98,7 +98,7 @@ final class EveryOperationIsReachableTest {
         assertThat(found)
                 .describedAs("a reader that finds no operation would let every test below pass by having"
                         + " nothing to demand, which is how a guard dies quietly")
-                .contains("reset", "setFloor", "markClaimed", "snapshot", "restore");
+                .contains("reset", "clear", "setSurface", "markClaimed", "snapshot", "restore");
         return found;
     }
 
@@ -147,20 +147,20 @@ final class EveryOperationIsReachableTest {
     @Test
     @DisplayName("a floor is refused before it is laid, not after")
     void thegateComesBeforeTheWork() throws IOException {
-        String body = bodyOf(codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotFloors.java"))), "void lay(")
+        String body = bodyOf(codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotSurfaces.java"))), "void lay(")
                 .replaceAll("\\s+", "");
 
         assertThat(body.indexOf("mayLay("))
                 .describedAs("a floor laid and then refused is a floor the owner has and was told they"
                         + " may not have, which is worse than either answer on its own")
                 .isNotNegative()
-                .isLessThan(body.indexOf("operations.setFloor("));
+                .isLessThan(body.indexOf("operations.setSurface("));
     }
 
     @Test
     @DisplayName("the gate is asked off the thread the command arrived on, because it reads a database")
     void thegateIsAskedOnTheAsyncLane() throws IOException {
-        String body = bodyOf(codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotFloors.java"))), "void lay(")
+        String body = bodyOf(codeOf(MAIN.resolve(Path.of("adapter", "inbound", "PlotSurfaces.java"))), "void lay(")
                 .replaceAll("\\s+", "");
 
         assertThat(body.indexOf("scheduler.async("))

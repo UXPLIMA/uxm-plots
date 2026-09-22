@@ -10,12 +10,14 @@ import org.bukkit.World;
 
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.work.BlockPlan;
 import com.uxplima.plots.domain.work.ClearPlan;
 import com.uxplima.plots.domain.work.FloorPlan;
 import com.uxplima.plots.domain.work.ResetPlan;
 import com.uxplima.plots.domain.work.WallPlan;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.Surface;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -191,18 +193,35 @@ public final class PlotOperations {
                 whenDone);
     }
 
-    /** Repaint the ground of a plot without touching what is standing on it. */
-    public Optional<Integer> setFloor(
+    /**
+     * Repaint one face of a plot, without touching what is standing on it.
+     *
+     * <p>One method for the three faces. A floor, a wall and a border differ only in which shape the
+     * pattern is laid over, and the shape is the plan's business rather than this one's: three methods here
+     * would be three places to get the height wrong, and the height is the thing nobody checks by reading.
+     *
+     * @param pattern the materials in the order they repeat, which is a weighted pattern already laid out
+     * @return empty when the world has gone
+     */
+    public Optional<Integer> setSurface(
             PlotId plot,
             PlotWorldSpec world,
+            Surface surface,
             List<String> pattern,
             int tile,
             Consumer<PlotWorkQueue.Outcome> whenDone) {
-        return submit(
-                plot,
-                world,
-                from -> new FloorPlan(boundsOf(plot, world), world.layers().topY(), pattern, tile),
-                whenDone);
+        return submit(plot, world, from -> plan(plot, world, surface, pattern, tile), whenDone);
+    }
+
+    /** Which shape a face is, which is the whole of what tells the three apart. */
+    private static BlockPlan plan(PlotId plot, PlotWorldSpec world, Surface surface, List<String> pattern, int tile) {
+        PlotBounds bounds = boundsOf(plot, world);
+        int ground = world.layers().topY();
+        return switch (surface) {
+            case FLOOR -> new FloorPlan(bounds, ground, pattern, tile);
+            case WALL -> new WallPlan(bounds, ground, pattern, List.of(), tile);
+            case BORDER -> new WallPlan(bounds, ground, List.of(), pattern, tile);
+        };
     }
 
     /**
