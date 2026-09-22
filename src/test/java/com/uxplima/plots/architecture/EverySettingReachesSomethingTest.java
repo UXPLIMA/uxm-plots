@@ -54,15 +54,18 @@ import org.junit.jupiter.api.Test;
  * tree. Every {@code new Owner.Rules(} in the reader is a settings record, wherever it is declared, and
  * the next one somebody writes is demanded on the day they write it.
  *
- * <p><b>A known limit, written down rather than left to be discovered.</b> The two tests above match a
- * component by the name of its accessor and nothing else, so two records with a component of the same
- * name vouch for each other: three names are shared among the records the reader declares, and six
- * components sit behind them. The handed out test does not have that weakness, because a record somebody
- * else holds is held as a {@code Supplier<Owner.Rules>} and the type is therefore written down where it
- * is used, so the search is scoped to the files that name the class. The same scoping was tried on the
- * records the reader declares and it fails fifty four of them, because those are reached through
- * {@code settings.current().something().value()} and no file names the type at all. A tighter rule for
- * that half needs something other than a text search.
+ * <p><b>And a component is read off the record it belongs to, not by its name anywhere.</b> By name
+ * alone was the first rule and it let two records with a component of the same name vouch for each
+ * other. Three names are shared among the records the reader declares and six components sit behind
+ * them: {@code Redstone.enabled} could have been deleted from every listener on the server and
+ * {@code Bars.enabled} would have answered for it.
+ *
+ * <p>Two ways of reading count, because the plugin holds one of these two ways. A class that holds a
+ * record directly, as a {@code Supplier<PluginSettings.Redstone>} or a field, writes the type down where
+ * it does so, and the search is scoped to the files that name it. A class that does not goes through the
+ * chain from the snapshot and writes the accessor down instead:
+ * {@code settings.current().protection().redstone().enabled()}. Scoping on the type alone was tried and
+ * it fails fifty four components that are read perfectly well, which is what the chain is for.
  */
 final class EverySettingReachesSomethingTest {
 
@@ -118,8 +121,19 @@ final class EverySettingReachesSomethingTest {
         return code;
     }
 
+    /** One component of a record: what it is, and what it answers to. */
+    private record Component(String type, String name) {}
+
     /** One settings record: what it carries, and the body that may carry it further. */
-    private record Settings(String name, List<String> components, String body) {}
+    private record Settings(String name, List<Component> components, String body) {
+
+        /** Just the names, for the places that only need to know what to look for. */
+        List<String> names() {
+            List<String> found = new ArrayList<>();
+            components.forEach(one -> found.add(one.name()));
+            return found;
+        }
+    }
 
     /**
      * Every settings record and the components it carries.
@@ -154,11 +168,11 @@ final class EverySettingReachesSomethingTest {
             if (close < 0) {
                 continue;
             }
-            List<String> components = new ArrayList<>();
+            List<Component> components = new ArrayList<>();
             for (String written : code.substring(open + 1, close).split(",(?![^<>]*>)", -1)) {
                 Matcher name = COMPONENT.matcher(written.strip());
                 if (name.find()) {
-                    components.add(name.group(1));
+                    components.add(new Component(typeOf(written.strip(), name.group(1)), name.group(1)));
                 }
             }
             if (!components.isEmpty() && wanted.test(record.group(1))) {
@@ -171,6 +185,19 @@ final class EverySettingReachesSomethingTest {
                         + " having nothing to demand, which is how a guard dies quietly")
                 .isNotEmpty();
         return found;
+    }
+
+    /**
+     * The type a component is declared as, by its last word.
+     *
+     * <p>{@code PluginSettings.Redstone redstone} is a Redstone and {@code List<String> lines} is not a
+     * record at all, which is the answer that matters: only a type that is itself a settings record gives
+     * this guard an accessor to read a chain through.
+     */
+    private static String typeOf(String written, String name) {
+        String before = written.substring(0, written.lastIndexOf(name)).strip();
+        Matcher word = Pattern.compile("([A-Za-z0-9_]+)[>\\]]*$").matcher(before);
+        return word.find() ? word.group(1) : before;
     }
 
     private static List<String> named(List<Settings> found) {
@@ -219,14 +246,19 @@ final class EverySettingReachesSomethingTest {
             }
         }
         List<String> unread = new ArrayList<>();
+        List<Settings> settings = everySetting();
+        Map<String, List<String>> accessors = accessorsOf(settings);
 
-        for (Settings record : everySetting()) {
+        for (Settings record : settings) {
             // A record whose own answers nobody asks for is a record that reaches nothing, whatever its
             // body does with its components. So the second chance is only a chance when the body itself
             // is read.
-            boolean bodyIsRead = askedFor(code, methodsIn(record.body()));
-            for (String component : record.components()) {
-                if (askedFor(code, List.of(component))) {
+            boolean bodyIsRead = false;
+            for (String method : methodsIn(record.body())) {
+                bodyIsRead = bodyIsRead || reaches(code, record.name(), accessors, method);
+            }
+            for (String component : record.names()) {
+                if (reaches(code, record.name(), accessors, component)) {
                     continue;
                 }
                 if (bodyIsRead && record.body().contains(component)) {
@@ -261,7 +293,7 @@ final class EverySettingReachesSomethingTest {
 
         for (Settings record : everySettingIn(spec)) {
             boolean bodyIsRead = askedFor(code, methodsIn(record.body()));
-            for (String component : record.components()) {
+            for (String component : record.names()) {
                 if (askedFor(code, List.of(component))
                         || (bodyIsRead && record.body().contains(component))) {
                     continue;
@@ -308,6 +340,60 @@ final class EverySettingReachesSomethingTest {
             at = left.indexOf(call);
         }
         return left;
+    }
+
+    /**
+     * How each settings record is reached from the one above it.
+     *
+     * <p>{@code Redstone} is what {@code Protection.redstone()} answers with, so a file that reads
+     * {@code .redstone().enabled()} has read the redstone switch. {@code Snapshot} is the top of the tree
+     * and nothing holds it, so its own accessor is written in: it is what {@code current()} answers with.
+     */
+    private static Map<String, List<String>> accessorsOf(List<Settings> settings) {
+        Map<String, List<String>> found = new LinkedHashMap<>();
+        found.put("Snapshot", new ArrayList<>(List.of("current")));
+        List<String> names = named(settings);
+        for (Settings record : settings) {
+            for (Component component : record.components()) {
+                if (names.contains(component.type())) {
+                    found.computeIfAbsent(component.type(), one -> new ArrayList<>())
+                            .add(component.name());
+                }
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Whether anything outside the reader reads {@code component} <b>off this record</b>.
+     *
+     * <p>By name alone was the old rule and two records with a component of the same name vouched for
+     * each other under it. Three names are shared among these records and six components sit behind them:
+     * {@code Redstone.enabled} could be deleted from every listener on the server and {@code Bars.enabled}
+     * would have answered for it.
+     *
+     * <p>Two ways of reading count, because there are two ways the plugin holds one of these. A file that
+     * names the type holds it directly, as a {@code Supplier<PluginSettings.Redstone>} or a field, and the
+     * type is written down there. A file that does not goes through the chain from the snapshot, and then
+     * the accessor is written down instead: {@code settings.current().protection().redstone().enabled()}.
+     */
+    private static boolean reaches(
+            List<String> code, String record, Map<String, List<String>> accessors, String component) {
+        Pattern named = Pattern.compile("\\b" + record + "\\b");
+        for (String source : code) {
+            if (!source.contains("." + component + "()")) {
+                continue;
+            }
+            if (named.matcher(source).find()) {
+                return true;
+            }
+            for (String accessor : accessors.getOrDefault(record, List.of())) {
+                if (source.contains("." + accessor + "()." + component + "()")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Whether anything outside the reader asks for one of these by name. */
@@ -410,7 +496,7 @@ final class EverySettingReachesSomethingTest {
             Settings record = handed.record();
             List<String> code = whereverSees(handed.owner());
             boolean bodyIsRead = askedFor(code, methodsIn(record.body()));
-            for (String component : record.components()) {
+            for (String component : record.names()) {
                 if (askedFor(code, List.of(component))
                         || (bodyIsRead && record.body().contains(component))) {
                     continue;
@@ -435,7 +521,7 @@ final class EverySettingReachesSomethingTest {
     void therecordsHandedOutAreFound() throws IOException {
         Map<String, List<String>> found = new LinkedHashMap<>();
         everySettingHandedOut()
-                .forEach(one -> found.put(one.owner(), one.record().components()));
+                .forEach(one -> found.put(one.owner(), one.record().names()));
 
         assertThat(found)
                 .describedAs("the reader builds several rules records for other classes to hold, so a walk"
@@ -451,10 +537,30 @@ final class EverySettingReachesSomethingTest {
     }
 
     @Test
+    @DisplayName("more than one record has a component called the same thing, which is why reading is scoped")
+    void morethanOneRecordSharesAName() throws IOException {
+        Map<String, List<String>> owners = new LinkedHashMap<>();
+        for (Settings record : everySetting()) {
+            for (String component : record.names()) {
+                owners.computeIfAbsent(component, one -> new ArrayList<>()).add(record.name());
+            }
+        }
+
+        // The precondition the old rule quietly depended on and never had. If this list ever empties, the
+        // scoping above stops earning its keep and somebody should be told rather than left to find it.
+        assertThat(owners.get("enabled"))
+                .describedAs("two records with a component of the same name vouch for each other under a"
+                        + " search by name, so this is the shape the scoping exists for")
+                .hasSizeGreaterThan(1);
+        assertThat(owners.get("every")).hasSizeGreaterThan(1);
+        assertThat(owners.get("plots")).hasSizeGreaterThan(1);
+    }
+
+    @Test
     @DisplayName("the reader really finds a setting, so a clean pass is not a reader that finds none")
     void thereaderFindsThem() throws IOException {
         Map<String, List<String>> found = new LinkedHashMap<>();
-        everySetting().forEach(one -> found.put(one.name(), one.components()));
+        everySetting().forEach(one -> found.put(one.name(), one.names()));
 
         assertThat(found.get("Redstone"))
                 .describedAs("if the component reader stopped working, every setting would read as"
