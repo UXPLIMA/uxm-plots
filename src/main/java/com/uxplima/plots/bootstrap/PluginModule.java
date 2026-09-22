@@ -1104,6 +1104,7 @@ final class PluginModule {
                                 messages,
                                 scheduler,
                                 plugin.getSLF4JLogger())),
+                        new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
                         this::openBoards,
                         words -> announce(Announcement.REPORT_FILED, words),
                         // The draw is the only place this plugin wants a random number, and the thread local
@@ -2984,7 +2985,8 @@ final class PluginModule {
                                             messages,
                                             scheduler,
                                             plugin.getSLF4JLogger())
-                                    .verbs()),
+                                    .verbs(),
+                            new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
                     resolvers,
                     scheduler);
         }

@@ -104,7 +104,8 @@ final class CommandRenameTest {
                 (player, on) -> {},
                 (player, board, name) -> {},
                 player -> {},
-                bench());
+                bench(),
+                new com.uxplima.plots.adapter.inbound.PlotsByName(new NoPlots(), messages()));
 
         assertThat(AnnotatedCommands.buildNode(handler, resolvers).getLiteral()).isEqualTo("renamed");
     }
@@ -126,6 +127,12 @@ final class CommandRenameTest {
         @Override
         public java.util.Optional<com.uxplima.plots.domain.Plot> find(com.uxplima.plots.domain.PlotId id) {
             return java.util.Optional.empty();
+        }
+
+        @Override
+        public java.util.List<com.uxplima.plots.domain.Plot> named(String name) {
+
+            return java.util.List.of();
         }
 
         @Override

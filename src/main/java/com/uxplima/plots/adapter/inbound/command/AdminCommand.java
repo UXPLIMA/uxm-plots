@@ -34,6 +34,9 @@ public final class AdminCommand {
     private final Supplier<List<HealthCheck>> health;
     private final Supplier<InactivePlots> inactive;
     private final java.util.function.Function<java.util.UUID, String> names;
+    /** What turns what somebody typed into a plot, by id or by the name its owner gave it. */
+    private final com.uxplima.plots.adapter.inbound.PlotsByName byName;
+
     /** Deciding a report, which a command and a window both do and neither of them writes twice. */
     private final Supplier<com.uxplima.plots.adapter.inbound.ReportDesk> desk;
 
@@ -79,7 +82,8 @@ public final class AdminCommand {
             java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning,
             Planting planting,
             java.util.function.Consumer<org.bukkit.entity.Player> queueWindow,
-            com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench) {
+            com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
+            com.uxplima.plots.adapter.inbound.PlotsByName byName) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -88,6 +92,7 @@ public final class AdminCommand {
         this.inactive = Objects.requireNonNull(inactive, "inactive");
         this.names = Objects.requireNonNull(names, "names");
         this.desk = Objects.requireNonNull(desk, "desk");
+        this.byName = Objects.requireNonNull(byName, "byName");
         this.worldEditor = Objects.requireNonNull(worldEditor, "worldEditor");
         this.pinning = Objects.requireNonNull(pinning, "pinning");
         this.planting = Objects.requireNonNull(planting, "planting");
@@ -177,18 +182,15 @@ public final class AdminCommand {
     @PlayerOnly
     public void report(Sender sender, @Arg("plot") String written, @Arg("decision") String decision) {
         org.bukkit.entity.Player staff = sender.player().orElseThrow();
-        java.util.Optional<com.uxplima.plots.domain.PlotId> plot = com.uxplima.plots.domain.PlotId.parse(written);
         java.util.Optional<com.uxplima.plots.domain.report.ReportState> wanted =
                 com.uxplima.plots.domain.report.ReportState.parse(decision);
-        if (plot.isEmpty()) {
-            messages.send(staff, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
-            return;
-        }
         if (wanted.isEmpty() || wanted.get().isOpen()) {
             messages.send(staff, Keys.ADMIN_REPORT_UNKNOWN_DECISION);
             return;
         }
-        scheduler.async(() -> desk.get().decideOldestOn(staff, plot.get(), wanted.get()));
+        // The name is looked up in the plot store, so this reads storage and belongs on the async lane.
+        scheduler.async(() ->
+                byName.of(staff, written).ifPresent(plot -> desk.get().decideOldestOn(staff, plot, wanted.get())));
     }
 
     /**

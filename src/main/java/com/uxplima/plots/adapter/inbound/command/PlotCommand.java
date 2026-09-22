@@ -23,6 +23,7 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.PlotOutline;
 import com.uxplima.plots.adapter.inbound.PlotSurfaces;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
+import com.uxplima.plots.adapter.inbound.PlotsByName;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.gui.BookOpener;
 import com.uxplima.plots.adapter.inbound.gui.GalleryOpener;
@@ -221,11 +222,13 @@ public final class PlotCommand {
             PlotBiomes biomes,
             PlotSlots slots,
             PlotShowcase showcase,
+            PlotsByName byName,
             java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             DoubleSupplier dice) {
 
         public Wiring {
+            Objects.requireNonNull(byName, "byName");
             Objects.requireNonNull(showcase, "showcase");
             Objects.requireNonNull(surfaces, "surfaces");
             Objects.requireNonNull(biomes, "biomes");
@@ -1176,18 +1179,16 @@ public final class PlotCommand {
                         player, wiring.plots().ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
     }
 
-    /** Go to a plot by its id, such as creative:-3;5. */
+    /** Go to a plot by its id, such as creative:-3;5, or by the name its owner gave it. */
     @Subcommand("tp")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void tp(Sender sender, @Arg("plot") String written) {
         Player player = player(sender);
-        Optional<PlotId> parsed = PlotId.parse(written);
-        if (parsed.isEmpty()) {
-            messages.send(player, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
-            return;
-        }
-        scheduler.async(() -> wiring.travel().goToPlot(player, parsed.get()));
+        // Read on the async lane, because a name is looked up in the plot store and an id is not.
+        scheduler.async(() -> wiring.byName()
+                .of(player, written)
+                .ifPresent(id -> wiring.travel().goToPlot(player, id)));
     }
 
     /**

@@ -50,6 +50,10 @@ public enum Keys implements MessageKey {
     PLOT_NO_SUCH_PLOT_OF_YOURS(
             "plot.no-such-plot-of-yours",
             "<etag:'ERROR'> <body>You have <value><count><body> plots, so there is no number <value><index><body>."),
+    PLOT_SEVERAL_NAMED(
+            "plot.several-named",
+            "<etag:'ERROR'> <body>More than one plot is called <value><input><body>: <value><plots><body>."
+                    + " Say which one."),
     PLOT_UNKNOWN_PLOT("plot.unknown-plot", "<etag:'ERROR'> <body><value><input><body> is not a plot."),
     PLOT_UNKNOWN_PLAYER("plot.unknown-player", "<etag:'ERROR'> <body>This server has never seen <value><name><body>."),
     PLOT_THEY_HAVE_NONE("plot.they-have-none", "<etag:'ERROR'> <body><value><name><body> has no plot."),

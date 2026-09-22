@@ -265,6 +265,12 @@ final class EntryListenerTest {
         }
 
         @Override
+        public java.util.List<com.uxplima.plots.domain.Plot> named(String name) {
+
+            return java.util.List.of();
+        }
+
+        @Override
         public List<Plot> all() {
             return List.copyOf(claimed.values());
         }

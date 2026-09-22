@@ -56,6 +56,25 @@ public final class MergedPlots implements PlotRepository {
         return plots.find(rootOf(id));
     }
 
+    /**
+     * Every plot carrying this name, answered through the merge the way everything else here is.
+     *
+     * <p>A member of a group is named by its root, because a name belongs to the build and a merged
+     * build is one build. Without this a player who named a merged plot could reach half of it.
+     */
+    @Override
+    public List<Plot> named(String name) {
+        Objects.requireNonNull(name, "name");
+        List<Plot> roots = new ArrayList<>();
+        for (Plot plot : plots.named(name)) {
+            Plot root = plots.find(rootOf(plot.id())).orElse(plot);
+            if (!roots.contains(root)) {
+                roots.add(root);
+            }
+        }
+        return List.copyOf(roots);
+    }
+
     @Override
     public List<Plot> all() {
         List<Plot> roots = new ArrayList<>();

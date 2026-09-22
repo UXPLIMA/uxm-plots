@@ -220,6 +220,23 @@ public final class SqlPlotRepository implements PlotRepository {
     }
 
     @Override
+    public List<Plot> named(String name) {
+        Objects.requireNonNull(name, "name");
+        String wanted = name.strip();
+        if (wanted.isEmpty()) {
+            return List.of();
+        }
+        // Off the map this store already holds, so a name costs what an id costs. The plots are all here
+        // because everything else about this repository reads them from here too.
+        return loaded.values().stream()
+                .filter(plot -> plot.displayName()
+                        .map(held -> held.value().equalsIgnoreCase(wanted))
+                        .orElse(false))
+                .sorted(java.util.Comparator.comparing(plot -> plot.id().toString()))
+                .toList();
+    }
+
+    @Override
     public List<Plot> all() {
         return List.copyOf(loaded.values());
     }
