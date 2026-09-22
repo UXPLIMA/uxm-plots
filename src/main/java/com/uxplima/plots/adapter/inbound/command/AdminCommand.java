@@ -52,6 +52,9 @@ public final class AdminCommand {
     /** The report queue as a window, which is the only way a Bedrock member of staff reaches it. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> queueWindow;
 
+    /** The marked plots as a window, for the same reason and on the same bench. */
+    private final java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow;
+
     /** What a member of staff may do to any plot, whoever owns it. */
     private final com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench;
 
@@ -82,6 +85,7 @@ public final class AdminCommand {
             java.util.function.BiConsumer<org.bukkit.entity.Player, Boolean> pinning,
             Planting planting,
             java.util.function.Consumer<org.bukkit.entity.Player> queueWindow,
+            java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
             com.uxplima.plots.adapter.inbound.PlotsByName byName) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -97,6 +101,7 @@ public final class AdminCommand {
         this.pinning = Objects.requireNonNull(pinning, "pinning");
         this.planting = Objects.requireNonNull(planting, "planting");
         this.queueWindow = Objects.requireNonNull(queueWindow, "queueWindow");
+        this.inactiveWindow = Objects.requireNonNull(inactiveWindow, "inactiveWindow");
         this.bench = Objects.requireNonNull(bench, "bench");
     }
 
@@ -202,6 +207,14 @@ public final class AdminCommand {
     @Subcommand("inactive")
     @Permission("uxmplots.admin.inactive")
     public void inactive(Sender sender) {
+        // A player gets the window, for the reason the report queue gets one: requirement seventy eight
+        // says the marked plot is a decision somebody makes, and a list with no verb on it is not a
+        // decision anybody can make. A console has no inventory, so it keeps the list.
+        java.util.Optional<org.bukkit.entity.Player> staff = sender.player();
+        if (staff.isPresent()) {
+            inactiveWindow.accept(staff.get());
+            return;
+        }
         scheduler.async(() -> {
             java.util.List<InactivePlots.Dormant> expired = inactive.get().expired();
             messages.send(sender.bukkit(), Keys.ADMIN_INACTIVE_HEADER);

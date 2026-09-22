@@ -56,6 +56,18 @@ public final class InactivePlots {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
+    /**
+     * Whether this server marks anything at all.
+     *
+     * <p>Asked because an empty list has two meanings and they are not the same. Nothing marked because
+     * everybody came back is a server working; nothing marked because the period is zero is a server that
+     * will never mark anything, and an operator who cannot tell those apart reads the first as the second
+     * and goes looking for the defect.
+     */
+    public boolean isOn() {
+        return rules.get().isOn();
+    }
+
     /** Where one plot's owner has got to. */
     public Dormancy.State stateOf(Plot plot) {
         Objects.requireNonNull(plot, "plot");

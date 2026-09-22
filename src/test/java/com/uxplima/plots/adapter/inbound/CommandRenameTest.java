@@ -104,6 +104,7 @@ final class CommandRenameTest {
                 (player, on) -> {},
                 (player, board, name) -> {},
                 player -> {},
+                player -> {},
                 bench(),
                 new com.uxplima.plots.adapter.inbound.PlotsByName(new NoPlots(), messages()));
 

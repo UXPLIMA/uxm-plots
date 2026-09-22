@@ -531,6 +531,19 @@ public enum Keys implements MessageKey {
     ADMIN_INACTIVE_OFF(
             "admin.inactive.off",
             "<etag:'ERROR'> <body>Nothing expires on this server. Set expiry.expire-after-days to turn it on."),
+    // Releasing a marked plot is asked twice, the way every one way verb in this plugin is. It hands the
+    // square to whoever claims it next with the ratings, the guestbook and the tips going with it, and the
+    // owner it is taken from is by definition not here to be asked.
+    ADMIN_INACTIVE_RELEASE_ASK(
+            "admin.inactive.release-ask",
+            "<warn>Releasing <value><plot><warn> hands the square to whoever claims it next, with its"
+                    + " ratings, its guestbook and its tips. A picture is kept. Right click again to"
+                    + " release it."),
+    ADMIN_INACTIVE_RELEASED(
+            "admin.inactive.released", "<tag:'PLOTS'> <body>Released <value><plot><body>. A picture was kept."),
+    ADMIN_INACTIVE_RELEASE_FAILED(
+            "admin.inactive.release-failed",
+            "<etag:'ERROR'> <body><value><plot><body> was not released. The console has the reason."),
     // The plot channel. A line is drawn for each listener in their own language rather than rendered
     // once, because a channel is a handful of people and the alternative is everybody reading the
     // plugin's own words in whichever language the console happens to be set to.

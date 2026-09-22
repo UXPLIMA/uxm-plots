@@ -76,6 +76,7 @@ import com.uxplima.plots.adapter.inbound.gui.ContestMenu;
 import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
+import com.uxplima.plots.adapter.inbound.gui.InactiveMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ScorecardMenu;
@@ -407,6 +408,12 @@ final class PluginModule {
 
     /** The report queue as a window, which is the only way a Bedrock member of staff reaches it. */
     private @Nullable StaffMenu staffWindow;
+
+    /** The marked plots as a window, which is the other half of the same bench. */
+    private @Nullable InactiveMenu inactiveWindow;
+
+    /** Releasing a marked plot, built long after the windows are and handed over once it exists. */
+    private @Nullable PlotRelease releasing;
 
     private @Nullable PlotOperations operations;
 
@@ -1260,6 +1267,17 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
+        this.inactiveWindow = new InactiveMenu(
+                bindings,
+                open,
+                () -> Objects.requireNonNull(inactive, "the inactive list is built with the stores"),
+                this::releaseByHand,
+                confirmations,
+                messages,
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                scheduler,
+                directory::of,
+                Clock.systemUTC());
         this.book = new GuestbookMenu(
                 bindings,
                 open,
@@ -1790,6 +1808,7 @@ final class PluginModule {
             open.read(StaffMenu.MENU, StaffMenu.ROWS);
             open.read(ScorecardMenu.MENU, ScorecardMenu.ROWS);
             open.read(ContestMenu.MENU, ContestMenu.ROWS);
+            open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
         }
     }
 
@@ -1900,6 +1919,32 @@ final class PluginModule {
         StaffMenu window = this.staffWindow;
         if (window != null) {
             window.open(staff);
+        }
+    }
+
+    /**
+     * Show the marked plots as a window.
+     *
+     * <p>Nothing happens for a console, which has the list in front of it already and no inventory to put
+     * a window in.
+     */
+    private void openTheInactiveList(org.bukkit.entity.Player staff) {
+        InactiveMenu window = this.inactiveWindow;
+        if (window != null) {
+            window.open(staff);
+        }
+    }
+
+    /**
+     * Release one marked plot because a member of staff decided to.
+     *
+     * <p>Nothing happens before the release is built, which is after the windows are. A click that early
+     * is a click on a server that has not finished starting.
+     */
+    private void releaseByHand(org.bukkit.entity.Player staff, InactivePlots.Dormant dormant) {
+        PlotRelease taking = this.releasing;
+        if (taking != null) {
+            taking.byHand(staff, dormant);
         }
     }
 
@@ -2340,7 +2385,9 @@ final class PluginModule {
                 worlds,
                 Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
                 () -> settings.current().expiry(),
+                messages,
                 plugin.getSLF4JLogger());
+        this.releasing = releasing;
         this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
         PlotAccess access = new PlotAccess(
                 locations,
@@ -2954,6 +3001,7 @@ final class PluginModule {
                             this::pinTheBuildTheyAreIn,
                             this::plantABoard,
                             this::openTheQueue,
+                            this::openTheInactiveList,
                             new StaffBench(
                                             locations,
                                             directory,
