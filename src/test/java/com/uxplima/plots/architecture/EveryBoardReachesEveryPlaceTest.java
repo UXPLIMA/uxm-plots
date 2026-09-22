@@ -31,11 +31,16 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Requirement eighty six: five boards at least, every one of them built.
  *
- * <p>The clause after it, the one asking that each board reach three places, is deliberately not claimed
- * here. It wants a menu, a hologram an operator plants anywhere and a player clicks, and placeholders.
- * What this file proves is the menu, and that every board has a word in both languages. The other two
- * places are not read by anything here, so claiming them would be pointing somebody at a file that does
- * not hold them.
+ * <p>Requirement eighty seven is the clause after it: each board reaches three places, a menu, a hologram
+ * an operator plants anywhere and a player clicks to be taken there, and placeholders. It used to say
+ * here that this file proved only the menu, which was true, so the other two are held now as well.
+ *
+ * <p>They are held differently, and the difference is the point. The window has a button per board and
+ * has to, because a button is a slot and a word an operator wrote. <b>The other two places must have no
+ * list of boards at all.</b> A hologram is planted by naming a board in a file and a placeholder is asked
+ * for by name, so both of them read the enum, and a board added on a Tuesday is plantable and readable on
+ * the Tuesday. The day one of them grows a switch over the six is the day the seventh reaches two places
+ * out of three, and the one it misses is invisible.
  */
 final class EveryBoardReachesEveryPlaceTest {
 
@@ -48,6 +53,15 @@ final class EveryBoardReachesEveryPlaceTest {
 
     /** The window, which is the third place and the one this plugin was missing. */
     private static final Path WINDOW = Path.of("src", "main", "resources", "menus", "board.conf");
+
+    /** Where a board an operator planted is read out of their file. */
+    private static final Path POSTS = MAIN.resolve(Path.of("adapter", "outbound", "BoardPosts.java"));
+
+    /** Where a planted board is hung in the world and answers a click. */
+    private static final Path SIGNS = MAIN.resolve(Path.of("adapter", "inbound", "BoardSigns.java"));
+
+    /** Where a board is asked for by name, which is the third place. */
+    private static final Path PLACEHOLDERS = MAIN.resolve(Path.of("adapter", "outbound", "PlotPlaceholders.java"));
 
     /** A constant of the enum: a name in capitals at the start of a line, before a comma or a semicolon. */
     private static final Pattern DECLARED = Pattern.compile("(?m)^\\s{4}([A-Z][A-Z_]*)\\s*[,;]");
@@ -187,5 +201,71 @@ final class EveryBoardReachesEveryPlaceTest {
         assertThat(Files.readString(WINDOW, StandardCharsets.UTF_8))
                 .describedAs("and the window draws the list the code fills")
                 .contains("source = \"plots:board\"");
+    }
+
+    @Test
+    @DisplayName("a board is planted by naming it, and the planting knows no board by name")
+    void everyboardCanBePlanted() throws IOException {
+        String posts = codeOf(POSTS);
+
+        // The second place. An operator writes a board's name in their file and this reads it off the
+        // enum, so the seventh board is plantable on the afternoon somebody adds it.
+        assertThat(posts)
+                .describedAs("a planted board is a board named in a file, so the name has to be read"
+                        + " rather than looked up on a list somebody keeps in Java")
+                .contains("BoardKind.parse(");
+        for (String kind : everyBoard()) {
+            assertThat(posts)
+                    .describedAs(
+                            "naming %s here would be a list of boards, and a list is how the next"
+                                    + " one reaches two places out of three",
+                            kind)
+                    .doesNotContain("BoardKind." + kind);
+        }
+    }
+
+    @Test
+    @DisplayName("a planted line is clicked to be taken there, to the build it was drawn with")
+    void aplantedLineTakesYouThere() throws IOException {
+        String signs = codeOf(SIGNS);
+
+        // Requirement eighty seven asks for a hologram a player clicks to be taken there, so a board on a
+        // wall that only reads is two thirds of it. The plot is held on the line rather than looked up at
+        // click time: a board is rebuilt on a timer, and looking it up again sends somebody to a build
+        // they never saw.
+        assertThat(signs)
+                .describedAs("a line has to answer a click and the click has to go somewhere")
+                .contains("interactions.clickable(")
+                .contains("line.clicked(click.player())");
+        for (String kind : everyBoard()) {
+            assertThat(signs)
+                    .describedAs(
+                            "and hanging one knows no board by name either, or %s would be the one"
+                                    + " that hangs and the seventh the one that does not",
+                            kind)
+                    .doesNotContain("BoardKind." + kind);
+        }
+    }
+
+    @Test
+    @DisplayName("a board is asked for by name in a placeholder, and that reads the enum too")
+    void everyboardHasAPlaceholder() throws IOException {
+        String placeholders = codeOf(PLACEHOLDERS);
+
+        // The third place, and the one somebody sees without asking for it: a line on a scoreboard.
+        assertThat(placeholders)
+                .describedAs("a placeholder is a name somebody typed into another plugin's file, so it is"
+                        + " read off the enum rather than matched against a list")
+                .contains("BoardKind.parse(");
+        assertThat(placeholders)
+                .describedAs("and each line answers the three things a board row has")
+                .contains("case \"name\"")
+                .contains("case \"value\"")
+                .contains("case \"plot\"");
+        for (String kind : everyBoard()) {
+            assertThat(placeholders)
+                    .describedAs("naming %s here is the list again, in the place nobody looks at", kind)
+                    .doesNotContain("BoardKind." + kind);
+        }
     }
 }
