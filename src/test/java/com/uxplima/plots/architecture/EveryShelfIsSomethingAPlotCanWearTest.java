@@ -157,15 +157,33 @@ final class EveryShelfIsSomethingAPlotCanWearTest {
                 .isEmpty();
     }
 
+    /**
+     * Every shelf requirement seventy one names, by the word the window filters on.
+     *
+     * <p>The faces are read off the enum below. These are the other three, and they are written here
+     * because each is a kind in its own file rather than a member of a type: a disc and an ambience are
+     * entries of {@code personality.conf}, a sign theme is a block of {@code hologram.conf}, and a badge
+     * is a word in {@code tags.conf}.
+     */
+    private static final List<String> THEOTHERS = List.of("music", "ambience", "hologram", "tag");
+
     @Test
-    @DisplayName("the window has a button for every face, or the shelf is one nobody can reach")
-    void thewindowReachesEveryFace() throws IOException {
+    @DisplayName("the window has a button for every shelf, or the shelf is one nobody can reach")
+    void thewindowReachesEveryShelf() throws IOException {
         String menu = Files.readString(MENU, StandardCharsets.UTF_8).replaceAll("(?m)^\\s*#[^\\n]*", "");
         List<String> unreachable = new ArrayList<>();
 
+        // The four faces and the four that are not faces. Reading only the faces is how two of
+        // requirement seventy one's seven shelves were sold and had no button: the sign themes and the
+        // badges were both reachable by command and by nothing a player clicks.
         for (String face : everyFace()) {
             if (!menu.contains("kind=" + face)) {
                 unreachable.add(face);
+            }
+        }
+        for (String shelf : THEOTHERS) {
+            if (!menu.contains("kind=" + shelf)) {
+                unreachable.add(shelf);
             }
         }
 
