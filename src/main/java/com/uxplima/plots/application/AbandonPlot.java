@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.uxplima.plots.application.port.GuestbookRepository;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.RatingRepository;
+import com.uxplima.plots.application.port.ReportRepository;
 import com.uxplima.plots.application.port.TipRepository;
 import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.Plot;
@@ -38,17 +39,29 @@ public final class AbandonPlot {
     private final GuestbookRepository notes;
     private final TipRepository tips;
 
+    /**
+     * What somebody said was wrong with the build, which goes with the build.
+     *
+     * <p>Last onto this list and the one that was missing. A report outlives the plot only if nobody
+     * forgets it: a build handed back with an open report keeps the report, a new owner claims the same
+     * ground, and the queue still holds a complaint about a build nobody can see. The member of staff who
+     * works through it teleports to somebody else's plot and decides on it.
+     */
+    private final ReportRepository reports;
+
     public AbandonPlot(
             PlotRepository plots,
             RatingRepository ratings,
             VisitRepository visits,
             GuestbookRepository notes,
-            TipRepository tips) {
+            TipRepository tips,
+            ReportRepository reports) {
         this.plots = Objects.requireNonNull(plots, "plots");
         this.ratings = Objects.requireNonNull(ratings, "ratings");
         this.visits = Objects.requireNonNull(visits, "visits");
         this.notes = Objects.requireNonNull(notes, "notes");
         this.tips = Objects.requireNonNull(tips, "tips");
+        this.reports = Objects.requireNonNull(reports, "reports");
     }
 
     /** What happened. */
@@ -82,6 +95,7 @@ public final class AbandonPlot {
         visits.forget(id);
         notes.forget(id);
         tips.forget(id);
+        reports.forget(id);
         return new Outcome.Abandoned(plot);
     }
 }

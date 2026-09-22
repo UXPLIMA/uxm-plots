@@ -4,7 +4,6 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -76,11 +75,6 @@ public final class SqlMergeRepository implements MergeRepository {
     /** How many plots are part of a merge, which the doctor reports. */
     public int size() {
         return byMember.size();
-    }
-
-    @Override
-    public List<Merged> all() {
-        return List.copyOf(new LinkedHashSet<>(byMember.values()));
     }
 
     @Override

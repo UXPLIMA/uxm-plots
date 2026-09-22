@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.NoteText;
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.report.Report;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +25,8 @@ final class AbandonPlotTest {
     private final FakeForgetting told = new FakeForgetting();
     private final FakeGuestbookRepository notes = new FakeGuestbookRepository();
     private final FakeTipRepository tipped = new FakeTipRepository();
-    private final AbandonPlot abandon = new AbandonPlot(plots, told, told, notes, tipped);
+    private final FakeReportRepository filed = new FakeReportRepository();
+    private final AbandonPlot abandon = new AbandonPlot(plots, told, told, notes, tipped, filed);
 
     @Test
     @DisplayName("the owner gives it back, and the row goes")
@@ -41,12 +44,17 @@ final class AbandonPlotTest {
         // A plot is a square on a grid and the next player to claim it gets the same id. A rating left
         // behind is somebody inheriting four and a half stars for a build they never saw.
         plots.given(Plot.claimedBy(id, owner, NOW));
+        filed.save(Report.filed(id, member, NoteText.of("griefed", 120, java.util.List.of()), NOW));
 
         abandon.run(owner, id);
 
         assertThat(told.forgotten).containsExactly(id, id);
         assertThat(notes.forgotten).containsExactly(id);
         assertThat(tipped.forgotten).containsExactly(id);
+        // The one that was missing. A report left behind is a complaint in the queue about a build nobody
+        // can see, and the member of staff who works through it teleports to the next owner's plot and
+        // decides on it.
+        assertThat(filed.size()).isZero();
     }
 
     @Test
@@ -59,6 +67,7 @@ final class AbandonPlotTest {
         assertThat(told.forgotten).isEmpty();
         assertThat(notes.forgotten).isEmpty();
         assertThat(tipped.forgotten).isEmpty();
+        assertThat(filed.size()).isZero();
     }
 
     @Test

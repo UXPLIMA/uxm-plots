@@ -16,11 +16,6 @@ final class FakeMergeRepository implements MergeRepository {
     private final List<Merged> held = new ArrayList<>();
 
     @Override
-    public List<Merged> all() {
-        return List.copyOf(held);
-    }
-
-    @Override
     public Optional<Merged> groupHolding(PlotId plot) {
         return held.stream().filter(group -> group.holds(plot)).findFirst();
     }

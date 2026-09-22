@@ -119,8 +119,8 @@ public final class SqlArchiveRepository implements ArchiveRepository {
         return List.copyOf(found);
     }
 
-    @Override
-    public List<ArchivedBuild> of(String contest) {
+    /** What one contest kept, best place first. Private since nothing outside asks it. */
+    private List<ArchivedBuild> of(String contest) {
         Objects.requireNonNull(contest, "contest");
         return loaded.getOrDefault(contest, List.of());
     }

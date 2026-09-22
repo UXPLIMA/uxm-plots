@@ -856,7 +856,8 @@ final class PluginModule {
                 Objects.requireNonNull(ratings, "ratings"),
                 Objects.requireNonNull(visits, "visits"),
                 Objects.requireNonNull(notes, "notes"),
-                Objects.requireNonNull(tips, "tips"));
+                Objects.requireNonNull(tips, "tips"),
+                Objects.requireNonNull(reportsHeld, "reports"));
         // What each plot has won, walked once. Everything that wants an honour reads a map: the archive
         // is every build every contest ever kept, and a hologram line asking it a question would walk the
         // whole of that for every plot near every player.
@@ -2253,7 +2254,8 @@ final class PluginModule {
                         Objects.requireNonNull(ratings, "ratings"),
                         Objects.requireNonNull(visits, "visits"),
                         Objects.requireNonNull(notes, "notes"),
-                        Objects.requireNonNull(tips, "tips")),
+                        Objects.requireNonNull(tips, "tips"),
+                        Objects.requireNonNull(reportsHeld, "reports")),
                 Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
                 worlds,
                 Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
@@ -2820,7 +2822,11 @@ final class PluginModule {
                             contests,
                             messages,
                             Clock.systemUTC(),
-                            new EnterContest(Objects.requireNonNull(entries, "entries"), repository, Clock.systemUTC()),
+                            new EnterContest(
+                                    Objects.requireNonNull(entries, "entries"),
+                                    repository,
+                                    Objects.requireNonNull(votes, "votes"),
+                                    Clock.systemUTC()),
                             locations,
                             directory,
                             scheduler,
@@ -2876,7 +2882,8 @@ final class PluginModule {
                                                     Objects.requireNonNull(ratings, "ratings"),
                                                     Objects.requireNonNull(visits, "visits"),
                                                     Objects.requireNonNull(notes, "notes"),
-                                                    Objects.requireNonNull(tips, "tips")),
+                                                    Objects.requireNonNull(tips, "tips"),
+                                                    Objects.requireNonNull(reportsHeld, "reports")),
                                             Objects.requireNonNull(
                                                     claimedWalls, "the wall marker is built with the commands"),
                                             Objects.requireNonNull(freeze, "the freeze is built with the stores"),

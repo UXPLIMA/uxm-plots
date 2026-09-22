@@ -1,6 +1,5 @@
 package com.uxplima.plots.application.port;
 
-import java.util.List;
 import java.util.Optional;
 
 import com.uxplima.plots.domain.PlotId;
@@ -15,9 +14,6 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 public interface MergeRepository {
-
-    /** Every group, which the doctor counts and staff read. */
-    List<Merged> all();
 
     /** The group holding one plot, whether it is the root or not. */
     Optional<Merged> groupHolding(PlotId plot);

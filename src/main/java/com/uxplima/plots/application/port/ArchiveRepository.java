@@ -18,9 +18,6 @@ public interface ArchiveRepository {
     /** Everything kept, newest contest first. */
     List<ArchivedBuild> all();
 
-    /** What one contest kept, best place first. */
-    List<ArchivedBuild> of(String contest);
-
     /** One build, when it was kept. */
     Optional<ArchivedBuild> at(String contest, int place);
 

@@ -17,8 +17,7 @@ final class FakeArchiveRepository implements ArchiveRepository {
         return List.copyOf(held);
     }
 
-    @Override
-    public List<ArchivedBuild> of(String contest) {
+    private List<ArchivedBuild> of(String contest) {
         return held.stream().filter(build -> build.contest().equals(contest)).toList();
     }
 

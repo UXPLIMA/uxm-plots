@@ -7,16 +7,19 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSchedule;
 import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.plots.domain.contest.EntryMode;
 import com.uxplima.plots.domain.contest.Judging;
 import com.uxplima.plots.domain.contest.Repeat;
@@ -44,10 +47,11 @@ final class EnterContestTest {
 
     private final FakePlotRepository plots = new FakePlotRepository();
     private final FakeContestEntryRepository entries = new FakeContestEntryRepository();
+    private final FakeContestVoteRepository votes = new FakeContestVoteRepository();
 
     private Instant now = OPENS.plus(Duration.ofHours(1));
 
-    private final EnterContest entering = new EnterContest(entries, plots, new Clock() {
+    private final EnterContest entering = new EnterContest(entries, plots, votes, new Clock() {
 
         @Override
         public ZoneId getZone() {
@@ -179,6 +183,37 @@ final class EnterContestTest {
                             org.assertj.core.api.InstanceOfAssertFactories.type(EnterContest.Outcome.Withdrawn.class))
                     .satisfies(gone -> assertThat(gone.entryRemoved()).isTrue());
             assertThat(entries.entryOn(plot)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("takes the scores with it, or the same build entered again inherits them")
+        void takesTheScoresWithIt() {
+            // Votes are keyed to the contest and the build, not to the entry row. Left behind, the same
+            // builder entering the same plot an hour later starts on somebody else's score, and the
+            // voters cannot put it right: the store still says they have judged that build, so the tour
+            // never offers it to them again.
+            plots.given(Plot.claimedBy(plot, owner, OPENS));
+            entering.enter(owner, contest(0), plot, null);
+            votes.save(new ContestVote(
+                    "build-off", plot, stranger, Map.of(ContestVote.OVERALL, new Stars(5)), OPENS, false));
+
+            entering.withdraw(owner, contest(0));
+
+            assertThat(votes.on("build-off", plot)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("keeps a team's scores, because the build is still entered")
+        void keepsTheTeamsScores() {
+            plots.given(Plot.claimedBy(plot, owner, OPENS).withMember(friend, Set.of(TrustGrade.BUILD)));
+            entering.enter(owner, contest(0), plot, "The Bricklayers");
+            entering.join(friend, contest(0), plot);
+            votes.save(new ContestVote(
+                    "build-off", plot, stranger, Map.of(ContestVote.OVERALL, new Stars(4)), OPENS, false));
+
+            entering.withdraw(friend, contest(0));
+
+            assertThat(votes.on("build-off", plot)).hasSize(1);
         }
 
         @Test

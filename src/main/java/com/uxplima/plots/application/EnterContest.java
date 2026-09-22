@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.uxplima.plots.application.port.ContestEntryRepository;
+import com.uxplima.plots.application.port.ContestVoteRepository;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.Plot;
@@ -78,11 +79,25 @@ public final class EnterContest {
 
     private final ContestEntryRepository entries;
     private final PlotRepository plots;
+
+    /**
+     * What was scored on an entry, which does not outlive the entry.
+     *
+     * <p>Votes are keyed to the contest and the build, not to the entry row. So an entry withdrawn while
+     * entries are still open leaves its scores behind, and the same builder entering the same plot again
+     * an hour later inherits them. <b>The voters cannot undo it either:</b> the store still says they have
+     * judged that build, so the vote tour never offers it to them again and the score it carries is one
+     * nobody can now change. They were paid for the vote the first time as well.
+     */
+    private final ContestVoteRepository votes;
+
     private final Clock clock;
 
-    public EnterContest(ContestEntryRepository entries, PlotRepository plots, Clock clock) {
+    public EnterContest(
+            ContestEntryRepository entries, PlotRepository plots, ContestVoteRepository votes, Clock clock) {
         this.entries = Objects.requireNonNull(entries, "entries");
         this.plots = Objects.requireNonNull(plots, "plots");
+        this.votes = Objects.requireNonNull(votes, "votes");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -207,7 +222,10 @@ public final class EnterContest {
         }
         Optional<ContestEntry> left = entry.get().without(player);
         if (left.isEmpty()) {
+            // The last builder is out, so the entry goes and its scores go with it. A team that still has
+            // somebody in it keeps both: the build is still entered and what people thought of it stands.
             entries.remove(contest.id(), entry.get().plot());
+            votes.forget(contest.id(), entry.get().plot());
             return new Outcome.Withdrawn(entry.get(), true);
         }
         entries.save(left.get());

@@ -39,6 +39,17 @@ import org.junit.jupiter.api.Test;
  * <p>An implementation does not count as a caller. A class that says {@code implements PlotRepository} and
  * writes the method body is answering the promise, not using it, and a port whose only mention is its own
  * implementation is exactly the shape this catches.
+ *
+ * <p><b>The call has to be on something of that type.</b> Asking only whether a file contains
+ * {@code .close(} anywhere was what this did first, and it let {@code Estate.close} through on the day it
+ * was added: {@code PlotCommand} calls {@code sessions().close(player, id)} on a build session, and
+ * {@code .close(} is {@code .close(}. The hole is not random. The likely name for a port method is the
+ * name everything else uses for the same idea: close, save, load, find, all, of, size, name, forget. Those
+ * are most of a port, and every one of them is a word some other type in the tree also answers to.
+ *
+ * <p>So a call counts when it is made on a name declared as the port or as one of the classes that answer
+ * it. The second half matters: the composition root holds several stores by their concrete type so the
+ * doctor can count rows, and a rule that only accepted the interface would call those methods dead.
  */
 final class EveryPortMethodIsCalledTest {
 
@@ -64,8 +75,9 @@ final class EveryPortMethodIsCalledTest {
 
         for (Map.Entry<String, Set<String>> port : ports.entrySet()) {
             List<String> callers = callersOf(port.getKey());
+            Set<String> names = namesOf(port.getKey());
             for (String method : port.getValue()) {
-                if (callers.stream().noneMatch(source -> source.contains("." + method + "("))) {
+                if (callers.stream().noneMatch(source -> calls(source, names, method))) {
                     dead.add(port.getKey() + "." + method);
                 }
             }
@@ -135,6 +147,78 @@ final class EveryPortMethodIsCalledTest {
                     continue;
                 }
                 sources.add(source);
+            }
+        }
+        return sources;
+    }
+
+    /** A class, a record or an enum, by name. */
+    private static final Pattern DEFINES =
+            Pattern.compile("(?m)^(?:public |final |abstract )*(?:class|record|enum) (\\w+)");
+
+    /**
+     * Every name in the tree that holds one of these: a field, a parameter, a local, or a method returning
+     * one.
+     *
+     * <p>Both the port and the classes that answer it, for the reason in the class comment. Gathered from
+     * the whole tree rather than per file, which is looser than it could be and deliberately so: this
+     * guard is looking for a method nobody calls at all, and a name used for a plot repository in one file
+     * is not going to be used for something else in another.
+     */
+    private static Set<String> namesOf(String port) throws IOException {
+        Set<String> kinds = new LinkedHashSet<>();
+        kinds.add(port);
+        Set<String> names = new LinkedHashSet<>();
+        List<String> all = everySource();
+        for (String source : all) {
+            if (implementsIt(source, port)) {
+                Matcher defines = DEFINES.matcher(source);
+                while (defines.find()) {
+                    kinds.add(defines.group(1));
+                }
+            }
+        }
+        for (String source : all) {
+            for (String kind : kinds) {
+                add(
+                        names,
+                        Pattern.compile("\\b" + kind + "\\s+(\\w+)\\s*[;,)=]").matcher(source));
+                add(names, Pattern.compile("\\b" + kind + "\\s+(\\w+)\\s*\\(").matcher(source));
+                add(
+                        names,
+                        Pattern.compile("\\b" + kind + ">\\s+(\\w+)\\s*[;,)=]").matcher(source));
+            }
+        }
+        return names;
+    }
+
+    private static void add(Set<String> names, Matcher found) {
+        while (found.find()) {
+            names.add(found.group(1));
+        }
+    }
+
+    /** Whether this source calls the method on something that holds the port. */
+    private static boolean calls(String source, Set<String> names, String method) {
+        for (String name : names) {
+            if (source.contains(name + "." + method + "(")
+                    || source.contains(name + "()." + method + "(")
+                    || source.contains(name + ".get()." + method + "(")
+                    || source.contains(name + "::" + method)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every source in the tree, read once. */
+    private static List<String> everySource() throws IOException {
+        List<String> sources = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(SOURCE_ROOT)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java"))
+                    .sorted()
+                    .toList()) {
+                sources.add(Files.readString(file, StandardCharsets.UTF_8));
             }
         }
         return sources;
