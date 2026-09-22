@@ -67,8 +67,31 @@ public final class Effects {
         if (lines.isEmpty()) {
             return false;
         }
+        ActionList parsed;
         try {
-            ActionList.parse(lines).run(context(player));
+            // Read here, on whatever thread asked. Reading touches nothing, so a line that cannot be read
+            // is still answered false to the caller rather than discovered a tick later on another thread.
+            parsed = ActionList.parse(lines);
+        } catch (RuntimeException unreadable) {
+            logger.warn("An effect list could not be run for {}", player.getName(), unreadable);
+            return false;
+        }
+        if (server.isOwnedByCurrentRegion(player)) {
+            return runParsed(player, parsed);
+        }
+        // Run where the player is. A list is asked for from the async lane as often as not: a contest
+        // vote is judged there, and a report is decided there. The lines themselves are not all safe off
+        // the player's thread: a [give-money] paid in an item currency puts items into an inventory, and
+        // an inventory belongs to the region that owns its player. The config tells an operator to write
+        // exactly that line to pay a reporter.
+        scheduler.entity(player, () -> runParsed(player, parsed));
+        return true;
+    }
+
+    /** Run a list that has been read, on the player's own thread. */
+    private boolean runParsed(Player player, ActionList parsed) {
+        try {
+            parsed.run(context(player));
             return true;
         } catch (ActionCostException refused) {
             // A price nobody can pay is the operator's gate doing its job, not a fault. It is said once

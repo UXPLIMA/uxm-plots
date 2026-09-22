@@ -47,6 +47,7 @@ final class EffectsTest {
     private PlayerMock player;
     private Logger logger;
     private Effects effects;
+    private DirectScheduler lanes;
 
     @BeforeEach
     void setUp() {
@@ -55,7 +56,8 @@ final class EffectsTest {
         logger = mock(Logger.class);
         // A server with no economy declared, which is what refuses the cost below. It is also the most
         // common server: every shipped price here is zero and nothing has to be installed.
-        effects = new Effects(logger, server, new DirectScheduler(), EffectsTest::noMonies);
+        lanes = new DirectScheduler();
+        effects = new Effects(logger, server, lanes, EffectsTest::noMonies);
     }
 
     @AfterEach
@@ -93,6 +95,54 @@ final class EffectsTest {
         } finally {
             Operands.forgetEverything();
         }
+    }
+
+    @Test
+    @DisplayName("a list asked for on the player's own thread runs there and then")
+    void aListOnThePlayersThreadRunsAtOnce() {
+        int before = lanes.scheduled;
+
+        assertThat(effects.run(player, List.of("[message] here"))).isTrue();
+
+        assertThat(lanes.scheduled)
+                .describedAs("nothing to hand over: the caller is already where the player is")
+                .isEqualTo(before);
+        assertThat(player.nextMessage()).contains("here");
+    }
+
+    @Test
+    @DisplayName("a list asked for off the player's thread is handed to the player's own lane")
+    void aListOffThePlayersThreadGoesToThePlayer() throws InterruptedException {
+        int before = lanes.scheduled;
+        boolean[] answered = new boolean[1];
+
+        // The async lane, which is where a contest vote is judged and a report is decided. A line paid in an
+        // item currency puts items into an inventory, and an inventory belongs to its player's region.
+        Thread elsewhere = new Thread(() -> answered[0] = effects.run(player, List.of("[message] there")));
+        elsewhere.start();
+        elsewhere.join();
+
+        assertThat(answered[0])
+                .describedAs("a list that was read is a list that will run, so the caller keeps its answer")
+                .isTrue();
+        assertThat(lanes.scheduled)
+                .describedAs("run on the player's lane, not on the thread that asked")
+                .isEqualTo(before + 1);
+        assertThat(player.nextMessage()).contains("there");
+    }
+
+    @Test
+    @DisplayName("a list that cannot be read is answered false wherever it was asked from")
+    void anUnreadableListIsFalseOffThread() throws InterruptedException {
+        boolean[] answered = {true};
+
+        Thread elsewhere = new Thread(() -> answered[0] = effects.run(player, List.of("[not-a-verb] x")));
+        elsewhere.start();
+        elsewhere.join();
+
+        assertThat(answered[0])
+                .describedAs("read before the hop, so the caller can still say its own line")
+                .isFalse();
     }
 
     @Test

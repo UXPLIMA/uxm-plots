@@ -67,6 +67,16 @@ final class EveryShippedPriceWorksBareTest {
      */
     private static final Pattern NAMED = Pattern.compile("(?:^|[\\s{,])[a-z-]*currency\\s*=\\s*\"?([a-z0-9-]+)\"?");
 
+    /**
+     * Money an effect line moves, {@code [give-money] diamonds 1}, which names its currency before the amount.
+     *
+     * <p>A reward is as often a line as a block. The vote reward and the reporter's reward are effect lists,
+     * and a currency written there was invisible to the reader above, so a shipped line paying in a money
+     * the server has not got would have passed. A line with the amount alone names no currency and means the
+     * preferred one, which is not a name to check.
+     */
+    private static final Pattern MOVED = Pattern.compile("\\[(?:give|take)-money\\]\\s+([a-z][a-z0-9-]*)\\s+\\S");
+
     @Test
     @DisplayName("the shipped currency file offers something that works with nothing else installed")
     void theshippedFileWorksBare() throws IOException {
@@ -99,10 +109,9 @@ final class EveryShippedPriceWorksBareTest {
                 if (file.equals(CURRENCIES)) {
                     continue;
                 }
-                Matcher named = NAMED.matcher(withoutComments(file));
-                while (named.find()) {
-                    if (!ids.contains(named.group(1))) {
-                        unpayable.add(file.getFileName() + " prices in '" + named.group(1) + "'");
+                for (String named : currenciesIn(withoutComments(file))) {
+                    if (!ids.contains(named)) {
+                        unpayable.add(file.getFileName() + " prices in '" + named + "'");
                     }
                 }
             }
@@ -167,6 +176,11 @@ final class EveryShippedPriceWorksBareTest {
         assertThat(currenciesIn("  tips-currency = \"diamonds\"")).containsExactly("diamonds");
         assertThat(currenciesIn("  sponsored-currency = \"\"")).isEmpty();
         assertThat(currenciesIn("  currency = \"\"")).isEmpty();
+        assertThat(currenciesIn("    \"[give-money] diamonds 1\"")).containsExactly("diamonds");
+        assertThat(currenciesIn("    \"[take-money] coins 50\"")).containsExactly("coins");
+        assertThat(currenciesIn("    \"[give-money] 5\""))
+                .describedAs("the amount alone is the preferred money, and names nothing to check")
+                .isEmpty();
     }
 
     /** Every currency one piece of text names. */
@@ -175,6 +189,10 @@ final class EveryShippedPriceWorksBareTest {
         Matcher named = NAMED.matcher(text);
         while (named.find()) {
             found.add(named.group(1));
+        }
+        Matcher moved = MOVED.matcher(text);
+        while (moved.find()) {
+            found.add(moved.group(1));
         }
         return found;
     }
