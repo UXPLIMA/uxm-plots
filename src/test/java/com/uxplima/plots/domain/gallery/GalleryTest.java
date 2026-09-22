@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotListing;
 import com.uxplima.plots.domain.PlotName;
@@ -19,10 +20,15 @@ import org.junit.jupiter.api.Test;
 /**
  * What the gallery shows and in what order.
  *
- * <p>The cases below are the ones a player would complain about. A hidden plot in a list. A search for a
- * builder's name that only matches plot names. A filter over two tags that hands back everything wearing
- * either. And the one this market gets wrong everywhere: a single five sitting above a build forty people
- * rated four.
+ * <p>Requirement forty is what a player can ask it for: filter by tag, sort by rating, by visits, by
+ * trending, by newest, by tips received, hold to a single world, and search by owner or by plot name.
+ * Every one of those is a case below, because a list that answers six of the eight looks finished and the
+ * two it drops are only missing to whoever went looking for them.
+ *
+ * <p>The cases are written as the ones a player would complain about. A hidden plot in a list. A search
+ * for a builder's name that only matches plot names. A filter over two tags that hands back everything
+ * wearing either. And the one this market gets wrong everywhere: a single five sitting above a build
+ * forty people rated four.
  */
 final class GalleryTest {
 
@@ -163,6 +169,25 @@ final class GalleryTest {
         }
 
         @Test
+        @DisplayName("puts the most tipped first, in the one currency the gallery is read in")
+        void ordersByTips() {
+            CurrencyId diamonds = new CurrencyId("diamonds");
+            CurrencyId coins = new CurrencyId("coins");
+            GalleryCard generous = tipped(card("creative", 1, "Ayse", "Generous"), diamonds, 40L);
+            GalleryCard modest = tipped(card("creative", 2, "Bora", "Modest"), diamonds, 5L);
+            GalleryCard elsewhere = tipped(card("creative", 3, "Cem", "Elsewhere"), coins, 900L);
+            List<GalleryCard> all = List.of(modest, elsewhere, generous);
+
+            List<GalleryCard> sorted = new java.util.ArrayList<>(all);
+            sorted.sort(GallerySort.TIPS.best(CONFIDENCE, PRIOR, diamonds));
+
+            // One currency and never added up, because there is no exchange rate here and this plugin
+            // will never invent one. Nine hundred of another money is not more than five of this one, it
+            // is not on this order at all.
+            assertThat(sorted).containsExactly(generous, modest, elsewhere);
+        }
+
+        @Test
         @DisplayName("is total, so two plots that tie never change places between restarts")
         void breaksATieOnTheId() {
             GalleryCard first = card("creative", 1, "Ayse", "One");
@@ -230,6 +255,20 @@ final class GalleryTest {
 
     private static GalleryCard visited(GalleryCard card, int visitors) {
         return like(card, card.listing(), card.claimedAt(), card.score(), visitors);
+    }
+
+    private static GalleryCard tipped(GalleryCard card, CurrencyId currency, long amount) {
+        return new GalleryCard(
+                card.id(),
+                card.owner(),
+                card.ownerName(),
+                card.name(),
+                card.listing(),
+                card.claimedAt(),
+                card.score(),
+                card.visitors(),
+                java.util.Map.of(
+                        currency, new com.uxplima.plots.domain.Money(currency, java.math.BigDecimal.valueOf(amount))));
     }
 
     private static GalleryCard aged(GalleryCard card, Instant claimedAt) {
