@@ -438,6 +438,20 @@ public final class PlotCommand {
                                                                 .categories()))));
     }
 
+    /** Read what one kind of personality has on offer. A branch rather than the word list after the kind. */
+    @FromConfig(value = "feel-list", fallbackName = "feel list", description = "Read what one kind has on offer")
+    @Permission("uxmplots.feel")
+    @PlayerOnly
+    public void feelList(Sender sender, @Arg("kind") String written) {
+        Player asking = player(sender);
+        Optional<Kind> kind = Kind.parse(written);
+        if (kind.isEmpty()) {
+            messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
+            return;
+        }
+        wiring.replies().feelings(asking, kind.get(), wiring.feelings());
+    }
+
     /**
      * Choose what this plot sounds and looks like: its music, its ambience, its hour or its sky.
      *
@@ -445,7 +459,7 @@ public final class PlotCommand {
      * renaming four commands instead of one is four chances to forget.
      *
      * <p>With nothing typed after the kind, the choice comes off and the plot follows the world again.
-     * With the word {@code list}, it says what is on offer.
+     * What is on offer is feel list, a branch of its own.
      */
     @FromConfig(
             value = "feel",
@@ -461,10 +475,6 @@ public final class PlotCommand {
         Optional<Kind> kind = Kind.parse(written);
         if (kind.isEmpty()) {
             messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
-            return;
-        }
-        if ("list".equalsIgnoreCase(choice.trim())) {
-            wiring.replies().feelings(asking, kind.get(), wiring.feelings());
             return;
         }
         onThePlotUnder(
@@ -554,11 +564,24 @@ public final class PlotCommand {
             Sender sender,
             @Arg("price") String price,
             @Arg(value = "currency", optional = true, def = "") String currency) {
-        if ("cancel".equalsIgnoreCase(price.trim())) {
-            onThePlotUnder(sender, (player, plot) -> wiring.sales().unlist(player, plot));
-            return;
-        }
         onThePlotUnder(sender, (player, plot) -> wiring.sales().list(player, plot, price, currency));
+    }
+
+    /**
+     * Take the sale sign off the plot you are standing on.
+     *
+     * <p>A branch of its own rather than a word typed where the price goes, so an operator renames it, gives
+     * it an alias or turns it off in commands.conf like every other verb, and a server in another language
+     * does not have to type the English one.
+     */
+    @FromConfig(
+            value = "sell-cancel",
+            fallbackName = "sell cancel",
+            description = "Take a plot of yours off the market")
+    @Permission("uxmplots.sell")
+    @PlayerOnly
+    public void sellCancel(Sender sender) {
+        onThePlotUnder(sender, (player, plot) -> wiring.sales().unlist(player, plot));
     }
 
     /**
@@ -583,11 +606,18 @@ public final class PlotCommand {
             onThePlotUnder(sender, (player, plot) -> wiring.rents().take(player, plot));
             return;
         }
-        if ("cancel".equalsIgnoreCase(price.trim())) {
-            onThePlotUnder(sender, (player, plot) -> wiring.rents().withdraw(player, plot));
-            return;
-        }
         onThePlotUnder(sender, (player, plot) -> wiring.rents().offer(player, plot, price, currency, days));
+    }
+
+    /** Take the rent sign down. Anybody renting keeps what they paid for. A branch, for the reason sell cancel is. */
+    @FromConfig(
+            value = "rent-cancel",
+            fallbackName = "rent cancel",
+            description = "Stop offering a plot of yours to rent")
+    @Permission("uxmplots.rent")
+    @PlayerOnly
+    public void rentCancel(Sender sender) {
+        onThePlotUnder(sender, (player, plot) -> wiring.rents().withdraw(player, plot));
     }
 
     /**
@@ -617,24 +647,28 @@ public final class PlotCommand {
             description = "Put a layout the operator keeps down on a plot of yours")
     @Permission("uxmplots.template")
     @PlayerOnly
-    public void template(
-            Sender sender,
-            @Arg(value = "name", optional = true, def = "") String name,
-            @Arg(value = "as", optional = true, def = "") String as) {
+    public void template(Sender sender, @Arg(value = "name", optional = true, def = "") String name) {
         Player asking = player(sender);
         if (name.isBlank()) {
             wiring.templates().list(asking);
             return;
         }
-        if ("save".equalsIgnoreCase(name.trim())) {
-            if (!asking.hasPermission("uxmplots.template.save")) {
-                messages.send(asking, Keys.COMMAND_NO_PERMISSION);
-                return;
-            }
-            onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().save(player, plot, world, as));
-            return;
-        }
         onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().apply(player, plot, world, name));
+    }
+
+    /**
+     * Keep the plot you are standing on as a layout the server hands out.
+     *
+     * <p>A branch behind its own node rather than the word save typed where a template's name goes. The
+     * handler used to read the node itself and send a refusal of its own, which is the one thing a handler
+     * here never does: the library reads the node, and a node it reads is one that hides the branch from
+     * whoever lacks it rather than answering them with a line nobody can reword.
+     */
+    @FromConfig(value = "template-save", fallbackName = "template save", description = "Keep a plot as a layout")
+    @Permission("uxmplots.template.save")
+    @PlayerOnly
+    public void templateSave(Sender sender, @Arg(value = "as", optional = true, def = "") String as) {
+        onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().save(player, plot, world, as));
     }
 
     /** Break the group up. The builds stay: a house across the seam gets a road through it. */
@@ -652,13 +686,18 @@ public final class PlotCommand {
             description = "Read what you are renting and what you rent out")
     @Permission("uxmplots.rent")
     @PlayerOnly
-    public void renting(Sender sender, @Arg(value = "what", optional = true, def = "") String what) {
+    public void renting(Sender sender) {
         Player asking = player(sender);
-        if ("mine".equalsIgnoreCase(what.trim())) {
-            scheduler.async(() -> wiring.rents().mine(asking));
-            return;
-        }
         scheduler.async(() -> wiring.rents().market(asking));
+    }
+
+    /** Read what you rent and what you rent out. A branch rather than the word mine after renting. */
+    @FromConfig(value = "renting-mine", fallbackName = "renting mine", description = "Read what you rent and rent out")
+    @Permission("uxmplots.rent")
+    @PlayerOnly
+    public void rentingMine(Sender sender) {
+        Player asking = player(sender);
+        scheduler.async(() -> wiring.rents().mine(asking));
     }
 
     /**
@@ -670,13 +709,18 @@ public final class PlotCommand {
     @FromConfig(value = "slots", fallbackName = "slots", description = "Read how much room you have, and buy more")
     @Permission("uxmplots.slots")
     @PlayerOnly
-    public void slots(Sender sender, @Arg(value = "buy", optional = true, def = "") String buy) {
+    public void slots(Sender sender) {
         Player asking = player(sender);
-        if ("buy".equalsIgnoreCase(buy.trim())) {
-            scheduler.async(() -> wiring.slots().buy(asking));
-            return;
-        }
         scheduler.async(() -> wiring.slots().show(asking));
+    }
+
+    /** Buy another plot's worth of room. A branch, for the reason sell cancel is. */
+    @FromConfig(value = "slots-buy", fallbackName = "slots buy", description = "Buy room for another plot")
+    @Permission("uxmplots.slots")
+    @PlayerOnly
+    public void slotsBuy(Sender sender) {
+        Player asking = player(sender);
+        scheduler.async(() -> wiring.slots().buy(asking));
     }
 
     /** Read which plots are on the market. */
@@ -782,15 +826,23 @@ public final class PlotCommand {
                         wiring.replies().followed(player, verbs.follow().stop(player.getUniqueId(), subject), who));
     }
 
-    /** Keep following somebody and hear nothing from them, or hear from them again. */
+    /** Keep following somebody and hear nothing from them. */
     @FromConfig(value = "mute", fallbackName = "mute", description = "Keep following somebody without hearing about it")
     @Permission("uxmplots.follow")
     @PlayerOnly
-    public void mute(
-            Sender sender,
-            @Arg("player") @SuggestUsing(PlayerNames.KEY) String who,
-            @Arg(value = "quiet", optional = true) String written) {
-        boolean quiet = written == null || !"off".equalsIgnoreCase(written.trim());
+    public void mute(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
+        muting(sender, who, true);
+    }
+
+    /** Hear from somebody you follow again. A branch rather than the word off after mute, as sell cancel is. */
+    @FromConfig(value = "unmute", fallbackName = "unmute", description = "Hear from somebody you follow again")
+    @Permission("uxmplots.follow")
+    @PlayerOnly
+    public void unmute(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
+        muting(sender, who, false);
+    }
+
+    private void muting(Sender sender, String who, boolean quiet) {
         aboutPlayer(
                 sender,
                 who,
