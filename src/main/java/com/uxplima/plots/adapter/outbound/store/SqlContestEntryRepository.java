@@ -40,7 +40,8 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
     private static final String ENTRY = "uxmplots_entry";
     private static final String BUILDER = "uxmplots_entry_builder";
 
-    private static final String SELECT_ENTRIES = "SELECT contest, world, x, z, team_name, entered_at FROM " + ENTRY;
+    private static final String SELECT_ENTRIES =
+            "SELECT contest, world, x, z, team_name, entrant_id, entered_at FROM " + ENTRY;
     private static final String SELECT_BUILDERS = "SELECT contest, world, x, z, player_id FROM " + BUILDER;
     private static final String DELETE_ENTRY =
             "DELETE FROM " + ENTRY + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
@@ -48,8 +49,8 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
             "DELETE FROM " + BUILDER + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
     private static final String DELETE_CONTEST_ENTRIES = "DELETE FROM " + ENTRY + " WHERE contest = ?";
     private static final String DELETE_CONTEST_BUILDERS = "DELETE FROM " + BUILDER + " WHERE contest = ?";
-    private static final String INSERT_ENTRY =
-            "INSERT INTO " + ENTRY + " (contest, world, x, z, team_name, entered_at) VALUES (?, ?, ?, ?, ?, ?)";
+    private static final String INSERT_ENTRY = "INSERT INTO " + ENTRY
+            + " (contest, world, x, z, team_name, entrant_id, entered_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String INSERT_BUILDER =
             "INSERT INTO " + BUILDER + " (contest, world, x, z, player_id) VALUES (?, ?, ?, ?, ?)";
 
@@ -68,6 +69,7 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
     public void load() {
         Map<String, Map<PlotId, Instant>> when = new LinkedHashMap<>();
         Map<String, Map<PlotId, String>> teams = new LinkedHashMap<>();
+        Map<String, Map<PlotId, UUID>> entrants = new LinkedHashMap<>();
         Map<String, Map<PlotId, Set<UUID>>> builders = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
@@ -79,6 +81,13 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
                 String team = row.getString("team_name");
                 if (team != null && !team.isBlank()) {
                     teams.computeIfAbsent(contest, key -> new LinkedHashMap<>()).put(plot, team);
+                }
+                // Null on every row written before the column existed. Left null rather than guessed at,
+                // and the end of a contest falls back to the old rule for those.
+                String entrant = row.getString("entrant_id");
+                if (entrant != null && !entrant.isBlank()) {
+                    entrants.computeIfAbsent(contest, key -> new LinkedHashMap<>())
+                            .put(plot, UUID.fromString(entrant));
                 }
                 return contest;
             });
@@ -109,6 +118,7 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
                                     plot,
                                     behind,
                                     teams.getOrDefault(contest, Map.of()).get(plot),
+                                    entrants.getOrDefault(contest, Map.of()).get(plot),
                                     entered));
         }));
     }
@@ -162,7 +172,9 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
             sql.update(INSERT_ENTRY, statement -> {
                 bind(statement, entry.contest(), entry.plot());
                 statement.setString(5, entry.team().orElse(null));
-                statement.setLong(6, entry.enteredAt().toEpochMilli());
+                statement.setString(
+                        6, entry.entrant() == null ? null : entry.entrant().toString());
+                statement.setLong(7, entry.enteredAt().toEpochMilli());
             });
             for (UUID builder : entry.builders()) {
                 sql.update(INSERT_BUILDER, statement -> {

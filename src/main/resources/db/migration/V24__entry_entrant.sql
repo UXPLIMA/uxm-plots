@@ -1,0 +1,13 @@
+-- Who entered, beside everybody who built.
+--
+-- A team is a set of builders and a set has no first. The set was the whole record of a team, so the
+-- one question the end of a contest has to answer, which of them keeps the plot the contest handed
+-- out, had nothing to read: it was answered by whichever uuid sorted first, which is stable across a
+-- restart and means nothing to the four people who built the thing.
+--
+-- The setting that asks for it is called leave-with-the-entrant. This is the entrant.
+--
+-- Null on every row written before this column existed, and on nothing since. A row with no entrant
+-- falls back to the old rule rather than to nobody: the contest it belongs to is one that was already
+-- running, and the end of it is not the moment to refuse to hand a plot over.
+ALTER TABLE uxmplots_entry ADD COLUMN entrant_id VARCHAR(36) NULL;

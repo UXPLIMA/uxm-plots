@@ -36,6 +36,7 @@ public record ContestEntry(
         PlotId plot,
         Set<UUID> builders,
         @Nullable String teamName,
+        @Nullable UUID entrant,
         Instant enteredAt) {
 
     /** The longest a team name may be, which is what fits beside a place on a result line. */
@@ -57,12 +58,32 @@ public record ContestEntry(
 
     /** One person entering a plot they build on. */
     public static ContestEntry alone(String contest, PlotId plot, UUID builder, Instant when) {
-        return new ContestEntry(contest, plot, Set.of(builder), null, when);
+        return new ContestEntry(contest, plot, Set.of(builder), null, builder, when);
     }
 
-    /** A team entering one build. Every member builds on it and every member is paid. */
-    public static ContestEntry team(String contest, PlotId plot, Set<UUID> builders, String name, Instant when) {
-        return new ContestEntry(contest, plot, builders, name, when);
+    /**
+     * A team entering one build. Every member builds on it and every member is paid.
+     *
+     * <p>The entrant is whoever put it in, which is the one of them a set cannot remember. A team is a
+     * set of builders and a set has no first, so the question the end of a contest asks, which of them
+     * keeps the plot it handed out, had nothing to read: it was answered by whichever id sorted first,
+     * which is stable across a restart and means nothing at all to the four people who built the thing.
+     *
+     * @param entrant whoever entered it, which is null only on a row written before this was kept
+     */
+    public static ContestEntry team(
+            String contest, PlotId plot, Set<UUID> builders, String name, @Nullable UUID entrant, Instant when) {
+        return new ContestEntry(contest, plot, builders, name, entrant, when);
+    }
+
+    /**
+     * Whoever entered it, when that is known and is still behind it.
+     *
+     * <p>Empty when they have left the team, because somebody who took themselves out of a contest is not
+     * somebody to hand a plot to, and empty on an entry written before the entrant was kept.
+     */
+    public Optional<UUID> enteredBy() {
+        return Optional.ofNullable(entrant).filter(builders::contains);
     }
 
     /** What the team is called, when this is a team. */
@@ -88,7 +109,7 @@ public record ContestEntry(
         }
         Set<UUID> joined = new LinkedHashSet<>(builders);
         joined.add(builder);
-        return new ContestEntry(contest, plot, joined, teamName, enteredAt);
+        return new ContestEntry(contest, plot, joined, teamName, entrant, enteredAt);
     }
 
     /**
@@ -106,6 +127,6 @@ public record ContestEntry(
         left.remove(builder);
         return left.isEmpty()
                 ? Optional.empty()
-                : Optional.of(new ContestEntry(contest, plot, left, teamName, enteredAt));
+                : Optional.of(new ContestEntry(contest, plot, left, teamName, entrant, enteredAt));
     }
 }

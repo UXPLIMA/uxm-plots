@@ -155,7 +155,7 @@ public final class EnterContest {
         }
         ContestEntry entry = teamName == null
                 ? ContestEntry.alone(contest.id(), plot, player, now)
-                : ContestEntry.team(contest.id(), plot, Set.of(player), teamName, now);
+                : ContestEntry.team(contest.id(), plot, Set.of(player), teamName, player, now);
         entries.save(entry);
         return new Outcome.Entered(entry);
     }

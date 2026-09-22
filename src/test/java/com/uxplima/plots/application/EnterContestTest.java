@@ -34,6 +34,11 @@ import org.junit.jupiter.api.Test;
  * plot they already own. The other is handed out next door, in {@code HandOutAPlotTest}. A contest is one
  * mode or the other and each refuses the other's ground, which is the last case in the first block below.
  *
+ * <p>Requirement fifty is here too, in the part of it this class decides: a team may enter, every member
+ * is on the entry, and plot ownership is untouched. What a team is worth at the end is proved where that
+ * happens, in {@code SettleContestTest}, and what a team cannot do is written down in
+ * {@code docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md}.
+ *
  * <p>The case that carries the design is the one before it: whatever happens, the plot is exactly as
  * owned afterwards as it was before. A plugin that entered a contest by moving the plot would have to
  * move it back, and the code that moves it back runs once a month and loses somebody's build the first
@@ -182,7 +187,7 @@ final class EnterContestTest {
             // pays: a join with no gate is a stranger waiting for a good build and being paid for it. The
             // three ways out each need a decision the brief does not make, so this holds the refusal as
             // it stands and docs/notes/2026-09-22-a-team-cannot-be-joined-on-a-fresh-plot.md says why.
-            entries.save(ContestEntry.team("build-off", plot, Set.of(owner), "The Bricklayers", OPENS));
+            entries.save(ContestEntry.team("build-off", plot, Set.of(owner), "The Bricklayers", owner, OPENS));
 
             assertThat(entering.join(friend, fresh(), plot)).isEqualTo(new EnterContest.Outcome.NotClaimed(plot));
         }

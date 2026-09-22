@@ -91,7 +91,8 @@ final class JudgeEntryTest {
         @Test
         @DisplayName("never let somebody judge a build they are behind, however many accounts they have")
         void refuseTheBuilder() {
-            entries.save(ContestEntry.team("build-off", plot, Set.of(builder, mate), "The Bricklayers", OPENS));
+            entries.save(
+                    ContestEntry.team("build-off", plot, Set.of(builder, mate), "The Bricklayers", builder, OPENS));
 
             assertThat(judging.judge(builder, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);
             assertThat(judging.judge(mate, contest(), plot, five())).isInstanceOf(JudgeEntry.Outcome.TheirOwn.class);

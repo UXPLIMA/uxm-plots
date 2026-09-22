@@ -95,7 +95,7 @@ public final class HandOutAPlot {
         }
         ContestEntry entry = teamName == null
                 ? ContestEntry.alone(contest.id(), free.get(), player, now)
-                : ContestEntry.team(contest.id(), free.get(), Set.of(player), teamName, now);
+                : ContestEntry.team(contest.id(), free.get(), Set.of(player), teamName, player, now);
         entries.save(entry);
         return new Outcome.Given(entry);
     }

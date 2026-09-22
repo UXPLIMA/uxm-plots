@@ -87,6 +87,15 @@ public final class ContestGroundReturn {
      * <p>One entrant, because a plot has one owner. A team keeps its build under whoever entered it, and
      * everybody else on the team is written on as somebody who may build there, which is the closest thing
      * a plot can be to shared and is what the team already had.
+     *
+     * <p>Whoever entered it, and that sentence used to be a comment rather than the code. A team is a set
+     * of builders and a set has no first, so the plot went to whichever id sorted first: stable across a
+     * restart, and meaningless to the four people who built the thing. The setting that asks for this is
+     * called leave with the entrant.
+     *
+     * <p>The old rule is still the fallback, for an entry written before the entrant was kept and for one
+     * whose entrant has left the team. Both are a contest that is already over, and the end of it is not
+     * the moment to refuse to hand a plot to anybody.
      */
     private void leave(ContestEntry entry) {
         if (plots.find(entry.plot()).isPresent()) {
@@ -96,12 +105,13 @@ public final class ContestGroundReturn {
             logger.warn("event=contest_ground_already_claimed contest={} plot={}", entry.contest(), entry.plot());
             return;
         }
-        // Whichever of them sorts first, so the same team gets the same keeper however the set happened to
-        // be built. An arbitrary owner would be a different owner after a restart, which is not something
-        // to hand somebody as a prize.
-        UUID keeper = entry.builders().stream()
-                .min(java.util.Comparator.comparing(UUID::toString))
-                .orElseThrow();
+        UUID keeper = entry.enteredBy()
+                .orElseGet(() -> entry.builders().stream()
+                        // Whichever of them sorts first, so the same team gets the same keeper however the set
+                        // happened to be built. An arbitrary owner would be a different owner after a restart,
+                        // which is not something to hand somebody as a prize.
+                        .min(java.util.Comparator.comparing(UUID::toString))
+                        .orElseThrow());
         Plot given = Plot.claimedBy(entry.plot(), keeper, clock.instant());
         for (UUID member : entry.builders()) {
             if (!member.equals(keeper)) {

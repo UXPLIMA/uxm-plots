@@ -44,6 +44,10 @@ import org.junit.jupiter.api.Test;
  * <p>The row is read against the run the clock is in now, off the moment judging closed, so a result from
  * a run before this one is not this run's result. No column was added for it: a run is a stretch of time
  * and a result already carries a time.
+ *
+ * <p>Requirement fifty ends here: every member of a team is paid and the result names the team. Paying
+ * the place once and asking four people to divide it would start an argument every month, and a result
+ * that named whoever happened to be first in a set would name a different person after a restart.
  */
 final class SettleContestTest {
 
@@ -115,7 +119,8 @@ final class SettleContestTest {
         @Test
         @DisplayName("names everybody behind a team, because a team is paid member by member")
         void namesEverybodyBehindATeam() {
-            entries.save(ContestEntry.team("build-off", plot, Set.of(builder, mate), "The Bricklayers", OPENS));
+            entries.save(
+                    ContestEntry.team("build-off", plot, Set.of(builder, mate), "The Bricklayers", builder, OPENS));
             now = AFTER;
 
             SettleContest.Outcome outcome = settling.run(contest());

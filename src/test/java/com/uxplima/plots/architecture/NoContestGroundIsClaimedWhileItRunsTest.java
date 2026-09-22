@@ -24,6 +24,12 @@ import org.junit.jupiter.api.Test;
  * <p>So the entry is the right to build, and it expires the way the contest does: worked out from the
  * clock, never stored, nothing to undo. Ownership is touched exactly once, at the end, by the one class
  * whose whole job is to do what the file said.
+ *
+ * <p>Requirement sixty five is that file's sentence: a contest that handed out fresh plots says in its own
+ * file what happens to them. Both answers are here, and the one that gives a plot away has to give it to
+ * the person the setting is named after. <b>It did not.</b> A team is a set of builders and a set has no
+ * first, so the plot went to whichever id sorted first, while the comment above that line said "whoever
+ * entered it": stable across a restart, and meaningless to the four people who built the thing.
  */
 final class NoContestGroundIsClaimedWhileItRunsTest {
 
@@ -85,5 +91,34 @@ final class NoContestGroundIsClaimedWhileItRunsTest {
                         + " leave-with-the-entrant in the contest's own file")
                 .contains("Afterwards.LEAVE_WITH_THE_ENTRANT")
                 .contains("plots.save(given)");
+    }
+
+    @Test
+    @DisplayName("the plot goes to whoever entered it, which is what the setting is called")
+    void thekeeperIsTheEntrant() throws IOException {
+        String returning = codeOf(RETURNING).replaceAll("\\s+", "");
+
+        // The setting is called leave-with-the-entrant. Sorting the set is the fallback for an entry
+        // written before the entrant was kept and for one whose entrant has left the team, and it has to
+        // stay a fallback: it was the whole rule, under a comment that said this one.
+        assertThat(returning.indexOf("UUIDkeeper=entry.enteredBy().orElseGet("))
+                .describedAs("a set of builders has no first, so a plot handed to the lowest id is a plot"
+                        + " handed to nobody in particular in front of four people who built it")
+                .isNotNegative()
+                .isLessThan(returning.indexOf("Comparator.comparing(UUID::toString)"));
+    }
+
+    @Test
+    @DisplayName("both answers the file may give are here, and the pool one keeps nothing")
+    void bothAnswersAreHere() throws IOException {
+        String returning = codeOf(RETURNING);
+
+        assertThat(returning)
+                .describedAs("requirement sixty five is two answers and a contest names one of them")
+                .contains("Afterwards.LEAVE_WITH_THE_ENTRANT");
+        assertThat(returning)
+                .describedAs("and the other puts the ground back rather than leaving a cleared plot owned"
+                        + " by the entrant, which would be the same thing with extra steps")
+                .contains("operations.reset(");
     }
 }
