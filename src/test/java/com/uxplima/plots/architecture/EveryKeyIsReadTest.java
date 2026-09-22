@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.uxmlib.gui.style.MenuTiles;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,11 +32,12 @@ import org.junit.jupiter.api.Test;
  * an item, and nothing ever drew it, because the create button beside it already says exactly that. The
  * line was taken out of both catalogues rather than found a home, which is the other honest answer.
  *
- * <p>There is one allowance and it is checked rather than asserted. The {@code command.} block is the
+ * <p>There are two allowances and each is checked rather than asserted. The {@code command.} block is the
  * command layer's own, and uxmLib looks those paths up by name through {@link
  * com.uxplima.uxmlib.command.annotation.CommandMessages#fromCatalogue}, so no constant of ours is ever
- * named in our code. The test below proves the plugin really reaches the code that reads that block, so the
- * excuse cannot outlive the reason for it.
+ * named in our code. The {@code menu.lore.} block is the tile's own: a lore line a window writes as a tile
+ * is drawn by the library's {@link MenuTiles}, which looks up the two headings by path. A case below proves
+ * each reason still holds, so neither excuse can outlive it.
  */
 final class EveryKeyIsReadTest {
 
@@ -48,9 +50,10 @@ final class EveryKeyIsReadTest {
     /**
      * The block uxmLib reads by path rather than through a constant of ours.
      *
-     * <p>One block and not two. uxmSkills also excuses {@code menu.lore.}, because it draws its tiles
-     * through the library's {@code MenuTiles} and those two paths are looked up by name there. This plugin
-     * draws its own and names both constants, so nothing is excused that the code could not name.
+     * <p>Two blocks, and both for the same reason. The command layer reads the first. The second is read by
+     * {@code MenuTiles} whenever a window writes a tile, which every window this plugin ships does. The
+     * sentence that stood here said this plugin drew its own tiles and excused one block; it had stopped
+     * being true when the windows moved onto tiles, and the list had moved with them while the words had not.
      */
     private static final List<String> LIBRARY_BLOCKS = List.of("command.", "menu.lore.");
 
@@ -63,6 +66,30 @@ final class EveryKeyIsReadTest {
                         + " implements CommandMessages itself, and one of the two has to be here.")
                 .anyMatch(source -> source.contains("CommandMessages.fromCatalogue(")
                         || source.contains("implements CommandMessages"));
+    }
+
+    @Test
+    @DisplayName("the lore block is read by the library, because a shipped window writes a tile")
+    void theLibraryReallyReadsTheLoreBlock() throws IOException {
+        List<String> tiled = new ArrayList<>();
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("menus"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    // A tile an operator has not uncommented is a tile nobody draws, so only a live line
+                    // earns the library its read.
+                    if (!line.strip().startsWith("#") && line.contains("\"" + MenuTiles.MARK)) {
+                        tiled.add(file.getFileName().toString());
+                        break;
+                    }
+                }
+            }
+        }
+
+        assertThat(tiled)
+                .describedAs("No shipped window writes a tile, so nothing ever asks for menu.lore.description"
+                        + " or menu.lore.details, and the allowance above is excusing two dead lines. Take"
+                        + " the block out of LIBRARY_BLOCKS and let the case below decide what to do with it.")
+                .isNotEmpty();
     }
 
     @Test
