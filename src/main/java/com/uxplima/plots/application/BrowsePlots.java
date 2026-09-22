@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.DoubleSupplier;
 import java.util.function.Predicate;
 
 import com.uxplima.plots.application.port.PlotCards;
+import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.gallery.GalleryCard;
 import com.uxplima.plots.domain.gallery.GalleryQuery;
@@ -96,6 +98,37 @@ public final class BrowsePlots {
         // Floating point can leave a sliver over after subtracting every weight. The last card is the
         // honest answer rather than nothing: the pool is not empty, so somebody has to be picked.
         return Optional.of(pool.get(pool.size() - 1));
+    }
+
+    /**
+     * Whether sending this player to this plot would waste the draw.
+     *
+     * <p>Three ways it would. They have been before, which is what the button is for. The gate would turn
+     * them away, so they would arrive at a refusal. <b>Or it is their own build, or one they are trusted
+     * on</b>, which is the one that had been left out.
+     *
+     * <p>That last one cannot be answered by asking whether they have been before, and it reads as though
+     * it could. The visit counter never writes down the owner or the crew, on purpose: a visit is somebody
+     * coming to see a build and counting the people who made it would turn the number into a measure of
+     * how busy they were. So "have you been here" is empty for exactly the plots a player knows best, and
+     * the button that sends them somewhere new sent them home.
+     *
+     * <p>A rule rather than a line in the command, because it is a question about what the gallery is for
+     * and the command only knows how to look the facts up.
+     *
+     * @param held the plot, or nothing when it is not claimed
+     * @param beenBefore whether this player has a visit recorded on it
+     */
+    public static boolean notWorthSending(Optional<Plot> held, UUID player, boolean beenBefore) {
+        Objects.requireNonNull(held, "held");
+        Objects.requireNonNull(player, "player");
+        if (beenBefore) {
+            return true;
+        }
+        // Unclaimed is left out as well. A random button that dropped somebody on bare ground would look
+        // like the thing was broken rather than like there was nothing to show them.
+        return held.map(plot -> !plot.admits(player) || plot.isOwner(player) || plot.isMember(player))
+                .orElse(true);
     }
 
     private static double weightOf(GalleryCard card) {

@@ -1567,15 +1567,16 @@ public final class PlotCommand {
         });
     }
 
-    /** Whether sending this player to this plot would waste the draw: they have been, or it would refuse them. */
+    /**
+     * Whether sending this player to this plot would waste the draw.
+     *
+     * <p>The facts are looked up here and the rule is {@code BrowsePlots}'s, because whether a build is
+     * somewhere worth sending somebody is a question about what the gallery is for.
+     */
     private boolean notWorthSending(Player player, PlotId plot) {
-        if (wiring.visits().lastVisit(plot, player.getUniqueId()).isPresent()) {
-            return true;
-        }
-        return wiring.plots()
-                .find(plot)
-                .map(held -> !held.admits(player.getUniqueId()))
-                .orElse(true);
+        boolean beenBefore =
+                wiring.visits().lastVisit(plot, player.getUniqueId()).isPresent();
+        return BrowsePlots.notWorthSending(wiring.plots().find(plot), player.getUniqueId(), beenBefore);
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */

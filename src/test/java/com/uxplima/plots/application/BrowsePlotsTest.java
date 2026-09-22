@@ -8,10 +8,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotListing;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.PlotScore;
+import com.uxplima.plots.domain.TrustGrade;
+import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.gallery.GalleryCard;
 import com.uxplima.plots.domain.gallery.GalleryQuery;
 import com.uxplima.plots.domain.gallery.GallerySort;
@@ -22,10 +25,19 @@ import org.junit.jupiter.api.Test;
 /**
  * Reading the gallery, and the draw behind the random button.
  *
- * <p>The draw is the part worth proving. A uniform pick sends the thousandth visitor to the plot that
+ * <p>Requirement forty one: the button sends a player to a plot they have not seen, weighted towards the
+ * ones that need eyes. Both halves are proved here.
+ *
+ * <p>The weighting is worth proving because a uniform pick sends the thousandth visitor to the plot that
  * already has a thousand, which is the opposite of what the button is for, and a weighting nobody checks
  * is a weighting that quietly becomes uniform the day somebody simplifies it. The dice come in from
  * outside, so every case below is an exact number rather than a run of a thousand draws and a hope.
+ *
+ * <p><b>"Not seen" is the half that was wrong.</b> It was answered by asking the visit store whether this
+ * player had been there, and the visit counter never writes down the owner or the crew, on purpose: a
+ * visit is somebody coming to see a build, and counting the people who made it would turn the number into
+ * a measure of how busy they were. So the store says no for exactly the plots a player knows best, and the
+ * button that sends them somewhere new sent them home.
  */
 final class BrowsePlotsTest {
 
@@ -121,6 +133,73 @@ final class BrowsePlotsTest {
                     GalleryQuery.EVERYTHING.inWorld("creative"), plot -> false, () -> 0.99d, CONFIDENCE, PRIOR);
 
             assertThat(picked).contains(here);
+        }
+    }
+
+    @Nested
+    @DisplayName("what is worth sending somebody to")
+    final class WorthSending {
+
+        private final UUID player = UUID.randomUUID();
+
+        @Test
+        @DisplayName("a build they have already been to is not")
+        void abuildTheyHaveSeen() {
+            Plot theirs = Plot.claimedBy(PlotId.of("creative", 1, 1), UUID.randomUUID(), NOW);
+
+            assertThat(BrowsePlots.notWorthSending(Optional.of(theirs), player, true))
+                    .describedAs("which is the whole of what the button is for")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("their own build is not, whatever the visit store says about it")
+        void theirOwnBuild() {
+            Plot mine = Plot.claimedBy(PlotId.of("creative", 1, 1), player, NOW);
+
+            // The visit store says no, because the counter never writes down an owner's own presence. A
+            // rule that trusted it sends a player with ten plots to one of their own.
+            assertThat(BrowsePlots.notWorthSending(Optional.of(mine), player, false))
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("nor is one they are trusted on, for the same reason")
+        void abuildTheyWorkOn() {
+            Plot theirs = Plot.claimedBy(PlotId.of("creative", 1, 1), UUID.randomUUID(), NOW)
+                    .withMember(player, java.util.Set.of(TrustGrade.BUILD));
+
+            assertThat(BrowsePlots.notWorthSending(Optional.of(theirs), player, false))
+                    .describedAs(
+                            "the crew are not counted as visitors either, so the store is silent" + " about them too")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("a build whose gate would turn them away is not, because they would arrive at a refusal")
+        void abuildThatWouldRefuseThem() {
+            Plot shut = Plot.claimedBy(PlotId.of("creative", 1, 1), UUID.randomUUID(), NOW)
+                    .withListing(PlotListing.DEFAULT.withPolicy(VisitPolicy.CLOSED));
+
+            assertThat(BrowsePlots.notWorthSending(Optional.of(shut), player, false))
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("nothing to stand on is not either")
+        void unclaimedGround() {
+            assertThat(BrowsePlots.notWorthSending(Optional.empty(), player, false))
+                    .describedAs("dropping somebody on bare ground reads as the button being broken")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("somebody else's open build they have never seen is exactly what it is for")
+        void astrangersBuild() {
+            Plot theirs = Plot.claimedBy(PlotId.of("creative", 1, 1), UUID.randomUUID(), NOW);
+
+            assertThat(BrowsePlots.notWorthSending(Optional.of(theirs), player, false))
+                    .isFalse();
         }
     }
 
