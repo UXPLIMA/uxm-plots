@@ -154,10 +154,66 @@ final class EveryGuardThisPluginNeedsIsHereTest {
     }
 
     @Test
+    @DisplayName("a plugin that reads an operator's line guards that it reads through Operands")
+    void theoperandsGuardIsHere() throws IOException {
+        if (!sourceHolds("ActionContext.builder(") && !sourceHolds("ConditionRequest.builder(")) {
+            return;
+        }
+        // Not any guard with Operands in its name. OperandsResolvePlaceholdersTest asks that no reader uses
+        // the identity resolver, and it passes on a plugin that never installs a skill source; a first
+        // version of this case accepted it and a break that took the skill guard away passed.
+        assertThat(guardNamed("StandardOperands") || guardNamed("SkillSource"))
+                .describedAs("uxmLib is relocated into each plugin, so the skill source a line reads is this"
+                        + " plugin's own and nothing another plugin installs reaches it. Without the guard a"
+                        + " skill comparison an operator writes is never true and nothing says so.")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a plugin that asks the content hooks guards that their plugins load first")
+    void thevendorGuardIsHere() throws IOException {
+        if (!sourceHolds("ContentHooks.")) {
+            return;
+        }
+        assertThat(guardNamed("VendorLoadsFirst") || guardNamed("SkillSource"))
+                .describedAs("a content hook is built once at start, and a plugin it talks to that loads"
+                        + " later is one it never finds")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a plugin that builds an editor guards that every button is drawn and every setting has one")
+    void theeditorGuardsAreHere() throws IOException {
+        if (!sourceHolds("EntityEditorView.")) {
+            return;
+        }
+        assertThat(guardNamed("ButtonHasASlot"))
+                .describedAs("the window draws a button only where its layout has a slot, and says nothing"
+                        + " about the rest")
+                .isTrue();
+        assertThat(guardNamed("SettingHasAButton"))
+                .describedAs("a setting added to a file is a setting nobody can reach in game until the"
+                        + " editor grows with it")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("a plugin whose shutdown takes things down guards that each is built once")
+    void theteardownGuardIsHere() throws IOException {
+        if (!sourceHolds("voidshutdown()")) {
+            return;
+        }
+        assertThat(guardNamed("ShutdownTakesDown"))
+                .describedAs("a helper called twice overwrites the handle to its first build, and shutdown"
+                        + " then leaves that one running")
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("every question above is one this plugin really has to answer")
     void everygateIsOpenHere() throws IOException {
         // Each case above returns early when this plugin does not have the thing, which is right and is
-        // also how all seven could quietly become nothing. This plugin has all seven today, so the early
+        // also how all eleven could quietly become nothing. This plugin has all eleven today, so the early
         // return is unreachable, and if one of these ever goes false it is a feature that left rather
         // than a guard that is passing on air.
         assertThat(sourceHolds("ActionContext.builder("))
@@ -175,6 +231,15 @@ final class EveryGuardThisPluginNeedsIsHereTest {
                 .isTrue();
         assertThat(shipsACatalogue()).describedAs("ships a catalogue").isTrue();
         assertThat(shipsWindows()).describedAs("ships a window").isTrue();
+        assertThat(sourceHolds("ContentHooks."))
+                .describedAs("asks the content hooks")
+                .isTrue();
+        assertThat(sourceHolds("EntityEditorView."))
+                .describedAs("builds an editor")
+                .isTrue();
+        assertThat(sourceHolds("voidshutdown()"))
+                .describedAs("takes things down at stop")
+                .isTrue();
     }
 
     @Test
