@@ -248,6 +248,26 @@ public final class PluginHealth {
     }
 
     /**
+     * How many Discord events have somewhere to go.
+     *
+     * <p>Zero is not a warning. It is the shipped file, where every address is empty, and a server that
+     * does not use Discord is most servers.
+     *
+     * <p>The second number is how many contests the phase watch is holding, which is the one part of
+     * this that runs whether or not anything is wired: it is what notices a contest opening.
+     *
+     * <p>No address is ever printed here or anywhere else. A webhook URL is a credential: anybody holding
+     * one can post into that channel as the server for ever, and an operator pasting a console line into
+     * a support thread must not be handing it out.
+     */
+    public static HealthCheck discord(IntSupplier wired, int howMany, IntSupplier watched) {
+        return check(
+                "discord",
+                () -> HealthResult.ok(wired.getAsInt() + " of " + howMany + " events wired, " + watched.getAsInt()
+                        + " contests watched"));
+    }
+
+    /**
      * How many players have bought room for another plot.
      *
      * <p>Only ever climbs, because nothing takes a bought slot back. An operator who wants to undo a

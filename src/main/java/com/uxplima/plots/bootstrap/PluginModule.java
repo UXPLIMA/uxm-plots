@@ -22,6 +22,7 @@ import com.uxplima.plots.adapter.inbound.ContestFreeze;
 import com.uxplima.plots.adapter.inbound.ContestGround;
 import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
+import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
@@ -72,6 +73,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
+import com.uxplima.plots.adapter.outbound.Announcements;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
@@ -154,6 +156,8 @@ import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.BuildSession;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.notice.Announcement;
 import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.plots.domain.world.PlotTerrain;
@@ -261,6 +265,14 @@ final class PluginModule {
      * that, and the sweep spawns and removes entities, which is the one thing here worth doing rarely.
      */
     private static final Duration SIGN_SWEEP = Duration.ofSeconds(3);
+
+    /**
+     * How often the contests are looked at to see whether one has moved on.
+     *
+     * <p>Half a minute. A phase change is a thing a channel hears about, and being thirty seconds late to
+     * a Discord message nobody is waiting for costs nothing at all.
+     */
+    private static final Duration CONTEST_WATCH = Duration.ofSeconds(30);
 
     /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
@@ -387,6 +399,14 @@ final class PluginModule {
 
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
+
+    /** Where a Discord channel is told things, held so the doctor can say how many are wired up. */
+    private @Nullable Announcements announcements;
+
+    /** The watch that notices a contest has moved on, and the timer that runs it. */
+    private @Nullable ContestWatch contestWatch;
+
+    private @Nullable TaskHandle contestWatchTick;
 
     /** How many extra plots each player has paid for, which the limit adds on top of their node. */
     private @Nullable SqlSlotRepository slots;
@@ -658,7 +678,17 @@ final class PluginModule {
                 new Payments(scheduler),
                 replies,
                 messages,
-                plot -> worlds.find(plot.world()).ifPresent(world -> layouts.startOff(plot, world)),
+                plot -> {
+                    worlds.find(plot.world()).ifPresent(world -> layouts.startOff(plot, world));
+                    Announcements said = announcements;
+                    if (said != null) {
+                        said.say(
+                                Announcement.PLOT_CLAIMED,
+                                java.util.Map.of(
+                                        "plot", plot.toString(),
+                                        "player", directory.of(claimedBy(plot, repository))));
+                    }
+                },
                 plugin.getSLF4JLogger());
         return new PlotCommand(
                 messages,
@@ -754,6 +784,7 @@ final class PluginModule {
                                 messages,
                                 plugin.getServer(),
                                 scheduler,
+                                words -> announce(Announcement.PLOT_SOLD, words),
                                 plugin.getSLF4JLogger()),
                         new PlotRents(
                                 Objects.requireNonNull(renting, "renting is built with the stores"),
@@ -782,6 +813,7 @@ final class PluginModule {
                                 messages,
                                 scheduler,
                                 plugin.getSLF4JLogger()),
+                        words -> announce(Announcement.REPORT_FILED, words),
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));
@@ -1099,6 +1131,29 @@ final class PluginModule {
                 .orElse(false);
     }
 
+    /**
+     * Say something to Discord, if anything is listening.
+     *
+     * <p>One place that checks, because the announcements are built partway through the wiring and every
+     * caller would otherwise have its own null check written slightly differently.
+     */
+    private void announce(Announcement event, java.util.Map<String, String> words) {
+        Announcements said = announcements;
+        if (said != null) {
+            said.say(event, words);
+        }
+    }
+
+    /**
+     * Who holds a plot, for a line that names them.
+     *
+     * <p>Read back off the store rather than carried in, because the claim has already been written by
+     * the time anybody is told about it and the store is the one answer.
+     */
+    private static java.util.UUID claimedBy(PlotId plot, PlotRepository plots) {
+        return plots.find(plot).map(com.uxplima.plots.domain.Plot::owner).orElse(new java.util.UUID(0L, 0L));
+    }
+
     /** The sign's file, which the sweep and the doctor both read. */
     private SignFile signs() {
         return signWriting;
@@ -1352,6 +1407,18 @@ final class PluginModule {
                 plugin.getSLF4JLogger());
         this.feeling = felt;
         this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
+        Announcements toDiscord = new Announcements(
+                plugin.getDataFolder().toPath().resolve(Announcements.FILE),
+                scheduler,
+                this::sayOnce,
+                plugin.getSLF4JLogger());
+        this.announcements = toDiscord;
+        // A phase is worked out from the clock, so nothing changes at the moment one does and something
+        // has to look. This is the cheapest watch in the plugin: a handful of files and a comparison.
+        ContestWatch watching = new ContestWatch(
+                contests::all, Objects.requireNonNull(entries, "entries"), toDiscord, Clock.systemUTC());
+        this.contestWatch = watching;
+        this.contestWatchTick = scheduler.asyncTimer(CONTEST_WATCH, CONTEST_WATCH, handle -> watching.sweep());
         // One bar per contest and language rather than per player, and everything in it worked out from
         // the clock on every pass. Nothing is counted down, so a restart needs no catching up.
         ContestBossBar bars = new ContestBossBar(
@@ -1403,6 +1470,25 @@ final class PluginModule {
                         operations(scheduler),
                         Clock.systemUTC(),
                         plugin.getSLF4JLogger())::settle,
+                (contest, result) -> {
+                    Announcements said = announcements;
+                    if (said != null) {
+                        said.say(
+                                Announcement.CONTEST_RESULT,
+                                java.util.Map.of(
+                                        "contest",
+                                        contest.name(),
+                                        "winner",
+                                        result.team()
+                                                .orElseGet(() -> directory.of(result.builders()
+                                                        .iterator()
+                                                        .next())),
+                                        "place",
+                                        String.valueOf(result.place()),
+                                        "score",
+                                        String.format(java.util.Locale.ROOT, "%.2f", result.score())));
+                    }
+                },
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
         PlotRelease releasing = new PlotRelease(
@@ -1536,6 +1622,16 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.discord(
+                        () -> {
+                            Announcements toDiscord = announcements;
+                            return toDiscord == null ? 0 : toDiscord.wiredUp();
+                        },
+                        Announcement.values().length,
+                        () -> {
+                            ContestWatch watching = contestWatch;
+                            return watching == null ? 0 : watching.watching();
+                        }),
                 PluginHealth.slots(() -> {
                     SqlSlotRepository bought = slots;
                     return bought == null ? 0 : bought.buyers();
@@ -1668,6 +1764,12 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (contestWatchTick != null) {
+            contestWatchTick.cancel();
+            contestWatchTick = null;
+        }
+        contestWatch = null;
+        announcements = null;
         if (signSweep != null) {
             signSweep.cancel();
             signSweep = null;
@@ -1855,7 +1957,8 @@ final class PluginModule {
                             () -> Objects.requireNonNull(inactive, "the inactive list is built with the stores"),
                             directory::of,
                             () -> Objects.requireNonNull(reporting, "the reports are built with the commands"),
-                            this::payTheReporter),
+                            this::payTheReporter,
+                            words -> announce(Announcement.REPORT_DECIDED, words)),
                     resolvers,
                     scheduler);
         }
@@ -1984,6 +2087,7 @@ final class PluginModule {
         saveIfAbsent(dataFolder, CurrencyFiles.FILE);
         saveIfAbsent(dataFolder, LevelFile.FILE);
         saveIfAbsent(dataFolder, SignFile.FILE);
+        saveIfAbsent(dataFolder, Announcements.FILE);
         saveSharedTheme(dataFolder);
         // One shipped world, so that a first install has something to generate rather than a folder an
         // operator has to guess the grammar of.

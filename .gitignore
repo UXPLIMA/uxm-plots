@@ -55,3 +55,9 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# An operator's own webhook addresses, if a dev server ever writes one here. A webhook URL is a
+# credential and nothing of ours carries one. The shipped copy under src/main/resources has every
+# address empty and is version controlled, which is why this pattern is anchored rather than loose.
+/discord.conf
+/run/**/discord.conf

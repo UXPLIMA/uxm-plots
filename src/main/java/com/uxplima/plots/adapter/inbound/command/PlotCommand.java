@@ -213,6 +213,7 @@ public final class PlotCommand {
             PlotMerges merges,
             PlotTemplates templates,
             PlotSlots slots,
+            java.util.function.Consumer<java.util.Map<String, String>> announcing,
             DoubleSupplier dice) {
 
         public Wiring {
@@ -245,6 +246,7 @@ public final class PlotCommand {
             Objects.requireNonNull(merges, "merges");
             Objects.requireNonNull(templates, "templates");
             Objects.requireNonNull(slots, "slots");
+            Objects.requireNonNull(announcing, "announcing");
             Objects.requireNonNull(owning, "owning");
             Objects.requireNonNull(dice, "dice");
         }
@@ -1077,6 +1079,14 @@ public final class PlotCommand {
         onThePlotUnder(sender, (player, id) -> {
             Reports.Outcome outcome = verbs.reports().file(player.getUniqueId(), id, reason);
             messages.send(player, reportedAs(outcome), reportPlaceholders(outcome));
+            if (outcome instanceof Reports.Outcome.Filed filed) {
+                // Staff read this one in a channel of their own. Nobody is watching the server for it.
+                wiring.announcing()
+                        .accept(java.util.Map.of(
+                                "plot", id.toString(),
+                                "reporter", player.getName(),
+                                "reason", filed.report().reason().value()));
+            }
         });
     }
 

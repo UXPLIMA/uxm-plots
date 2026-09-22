@@ -42,6 +42,14 @@ public final class PlotSales {
     private final Messages messages;
     private final Server server;
     private final Scheduler scheduler;
+    /**
+     * Told what was sold, to whom and for how much.
+     *
+     * <p>A seam rather than the sender, for the same reason everything else here is one: a sale has
+     * nothing to do with whether anybody is listening on Discord.
+     */
+    private final java.util.function.Consumer<java.util.Map<String, String>> announcing;
+
     private final Logger logger;
 
     public PlotSales(
@@ -51,6 +59,7 @@ public final class PlotSales {
             Messages messages,
             Server server,
             Scheduler scheduler,
+            java.util.function.Consumer<java.util.Map<String, String>> announcing,
             Logger logger) {
         this.selling = Objects.requireNonNull(selling, "selling");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
@@ -58,6 +67,7 @@ public final class PlotSales {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.announcing = Objects.requireNonNull(announcing, "announcing");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -163,6 +173,11 @@ public final class PlotSales {
                 payments.payMaybeAway(seller, server, currency, price, given -> {});
                 return;
             }
+            announcing.accept(java.util.Map.of(
+                    "plot", plot.toString(),
+                    "seller", names.of(seller),
+                    "buyer", buyer.getName(),
+                    "price", price.toString()));
             tellTheSeller(buyer, seller, price);
         });
     }

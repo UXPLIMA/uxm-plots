@@ -58,12 +58,16 @@ public final class ContestSettlement {
     private final BiConsumer<UUID, String> placed;
     private final BiConsumer<ContestSpec, List<ContestResult>> archiving;
     private final java.util.function.Consumer<ContestSpec> ground;
+    private final BiConsumer<ContestSpec, ContestResult> announcing;
     private final Logger logger;
 
     /**
      * @param archiving told what a contest kept, before anybody is paid and before anybody is told. The
      *     entry unfreezes the moment judging closes, so the earliest photograph there is, is the one taken
      *     here.
+     * @param announcing told each winning place, with the contest it belongs to, so a channel can be
+     *     told. A seam rather than the sender, because settling a contest has nothing to do with whether
+     *     anybody is listening on Discord.
      * @param ground told which contest is over, so the plots it handed out go back to the pool or stay
      *     with the entrants. Told after the archiving and not before: the build that won has to be on disk
      *     before any ground is cleared.
@@ -86,6 +90,7 @@ public final class ContestSettlement {
             BiConsumer<UUID, String> placed,
             BiConsumer<ContestSpec, List<ContestResult>> archiving,
             java.util.function.Consumer<ContestSpec> ground,
+            BiConsumer<ContestSpec, ContestResult> announcing,
             Logger logger) {
         this.settling = Objects.requireNonNull(settling, "settling");
         this.contests = Objects.requireNonNull(contests, "contests");
@@ -100,6 +105,7 @@ public final class ContestSettlement {
         this.placed = Objects.requireNonNull(placed, "placed");
         this.archiving = Objects.requireNonNull(archiving, "archiving");
         this.ground = Objects.requireNonNull(ground, "ground");
+        this.announcing = Objects.requireNonNull(announcing, "announcing");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -140,6 +146,7 @@ public final class ContestSettlement {
                 continue;
             }
             String who = nameOf(result);
+            announcing.accept(contest, result);
             for (UUID winner : result.paid()) {
                 placed.accept(winner, String.valueOf(result.place()));
             }

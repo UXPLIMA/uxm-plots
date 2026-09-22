@@ -38,6 +38,9 @@ public final class AdminCommand {
     private final Supplier<Reports> reports;
     private final java.util.function.Consumer<java.util.UUID> payTheReporter;
 
+    /** Told when staff decide about a report, so a channel can be told too. */
+    private final java.util.function.Consumer<java.util.Map<String, String>> announcing;
+
     public AdminCommand(
             PluginSettings settings,
             Messages messages,
@@ -47,7 +50,8 @@ public final class AdminCommand {
             Supplier<InactivePlots> inactive,
             java.util.function.Function<java.util.UUID, String> names,
             Supplier<Reports> reports,
-            java.util.function.Consumer<java.util.UUID> payTheReporter) {
+            java.util.function.Consumer<java.util.UUID> payTheReporter,
+            java.util.function.Consumer<java.util.Map<String, String>> announcing) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -57,6 +61,7 @@ public final class AdminCommand {
         this.names = Objects.requireNonNull(names, "names");
         this.reports = Objects.requireNonNull(reports, "reports");
         this.payTheReporter = Objects.requireNonNull(payTheReporter, "payTheReporter");
+        this.announcing = Objects.requireNonNull(announcing, "announcing");
     }
 
     /**
@@ -169,6 +174,10 @@ public final class AdminCommand {
         switch (outcome) {
             case Reports.Outcome.Decided decided -> {
                 messages.send(staff, Keys.ADMIN_REPORT_DECIDED, Text.placeholder("decision", decision.id()));
+                announcing.accept(java.util.Map.of(
+                        "plot", plot.toString(),
+                        "decision", decision.id(),
+                        "staff", staff.getName()));
                 if (decided.paysTheReporter()) {
                     payTheReporter.accept(decided.report().reporter());
                 }
