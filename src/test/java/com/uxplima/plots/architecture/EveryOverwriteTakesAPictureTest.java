@@ -38,24 +38,27 @@ final class EveryOverwriteTakesAPictureTest {
     private static final Path MAIN = Path.of("src", "main", "java", "com", "uxplima", "plots");
 
     /**
-     * Each verb: the file, the method it lives in, the call that takes the picture, and the call that
-     * starts the writing.
+     * Each verb, keyed by the file and the method it lives in: the call that takes the picture, and the
+     * call that starts the writing.
      *
      * <p>Named one by one rather than found by pattern. A verb added to this plugin is a line added here,
      * and that is the point: somebody who adds a fifth way to overwrite a plot has to read this list.
      *
-     * <p>The method is named too, and it has to be. A first draft of this compared where the picture is
-     * taken in one method against where the blocks are written in another, further down the file, and
-     * passed a break that wrote the blocks first. The call named here is the one that appears in the same
-     * method as the picture, which is the only comparison that means anything.
+     * <p>The method is part of the key, and it has to be, twice over. A first draft compared where the
+     * picture is taken in one method against where the blocks are written in another further down the
+     * file, and passed a break that wrote the blocks first. A second draft keyed the list by file, and a
+     * second overwriting verb added to a file already on the list was invisible to it: that is exactly
+     * what happened when the starter layout was added to {@code PlotTemplates}.
      */
     private static final Map<String, String[]> VERBS = Map.of(
-            "adapter/inbound/PlotTemplates.java",
-                    new String[] {"public void apply(", "snapshots.takeQuietly(", "putDown("},
-            "adapter/inbound/PlotRelease.java",
-                    new String[] {"private void release(", "snapshots.takeQuietly(", "abandon.run("},
-            "adapter/outbound/snapshot/PlotSnapshots.java",
-                    new String[] {"public void resetKeepingAPicture(", "operations.snapshot(", "reset(player"});
+            "adapter/inbound/PlotTemplates.java#public void apply(",
+                    new String[] {"snapshots.takeQuietly(", "putDown("},
+            "adapter/inbound/PlotTemplates.java#public void startOff(",
+                    new String[] {"snapshots.takeQuietly(", "putDownQuietly("},
+            "adapter/inbound/PlotRelease.java#private void release(",
+                    new String[] {"snapshots.takeQuietly(", "abandon.run("},
+            "adapter/outbound/snapshot/PlotSnapshots.java#public void resetKeepingAPicture(",
+                    new String[] {"operations.snapshot(", "reset(player"});
 
     /** The body of one method, so a call further down the file cannot answer for the one being checked. */
     private static String methodOf(Path file, String signature) throws IOException {
@@ -79,14 +82,15 @@ final class EveryOverwriteTakesAPictureTest {
         List<String> wrong = new ArrayList<>();
 
         for (Map.Entry<String, String[]> verb : VERBS.entrySet()) {
-            String method = methodOf(MAIN.resolve(verb.getKey()), verb.getValue()[0]);
-            int picture = method.indexOf(verb.getValue()[1]);
+            String[] where = verb.getKey().split("#", 2);
+            String method = methodOf(MAIN.resolve(where[0]), where[1]);
+            int picture = method.indexOf(verb.getValue()[0]);
             // The last write rather than the first. The reset has two paths: one photographed, and one the
             // operator turned the photograph off for in the shipped settings. The rule is that there is a
             // write which happens after a picture; test two is what holds it to being inside the callback.
-            int writes = method.lastIndexOf(verb.getValue()[2]);
+            int writes = method.lastIndexOf(verb.getValue()[1]);
             if (picture < 0 || writes < 0 || picture > writes) {
-                wrong.add(verb.getKey() + " " + verb.getValue()[0]);
+                wrong.add(verb.getKey());
             }
         }
 
@@ -123,6 +127,10 @@ final class EveryOverwriteTakesAPictureTest {
                 .isNotNegative();
     }
 
+    /** A method declaration, so a write call can be traced back to the verb it belongs to. */
+    private static final java.util.regex.Pattern DECLARED =
+            java.util.regex.Pattern.compile("(?m)^    (?:public|private|protected)[^;{]*\\(");
+
     @Test
     @DisplayName("every verb that writes blocks is on the list")
     void thelistIsComplete() throws IOException {
@@ -132,21 +140,50 @@ final class EveryOverwriteTakesAPictureTest {
             for (Path file :
                     files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String relative = MAIN.relativize(file).toString().replace('\\', '/');
-                if (VERBS.containsKey(relative)) {
-                    continue;
-                }
                 String code = codeOf(file);
                 // The two calls that write over a whole plot. A reset of a plot nobody owns is not one of
                 // them: that is ground going back to the generator and there is nothing to photograph.
-                if (code.contains("operations.show(") || code.contains("operations.restore(")) {
-                    unlisted.add(relative);
+                for (String call : List.of("operations.show(", "operations.restore(")) {
+                    int at = code.indexOf(call);
+                    while (at >= 0) {
+                        String verb = relative + "#" + enclosing(code, at);
+                        if (!VERBS.containsKey(verb) && !ALLOWED.contains(verb)) {
+                            unlisted.add(verb);
+                        }
+                        at = code.indexOf(call, at + 1);
+                    }
                 }
             }
         }
 
         assertThat(unlisted)
-                .describedAs("a fifth way to write over a plot has to be added to VERBS above, which is"
-                        + " the whole point of the list being written by hand")
-                .containsExactly("adapter/inbound/ViewingPlots.java");
+                .describedAs("a new way to write over a plot has to be added to VERBS above, and it is"
+                        + " keyed by the method rather than the file because a second verb added to a file"
+                        + " already on the list was once invisible here")
+                .isEmpty();
+    }
+
+    /**
+     * The verbs that write over a plot and are right not to photograph it.
+     *
+     * <p>A viewing plot is ground the operator set aside for the plugin to write over, and it is refused
+     * unless nobody owns it. There is nothing on it anybody would want back, and photographing it every
+     * few minutes would fill a disk with pictures of last week's contest winner.
+     */
+    private static final List<String> ALLOWED = List.of(
+            "adapter/inbound/ViewingPlots.java#private void paste(",
+            "adapter/inbound/PlotTemplates.java#private void putDown(",
+            "adapter/inbound/PlotTemplates.java#private void putDownQuietly(",
+            "adapter/outbound/snapshot/PlotSnapshots.java#public void restore(");
+
+    /** Which method a position in a file sits in. */
+    private static String enclosing(String code, int at) {
+        String before = code.substring(0, at);
+        java.util.regex.Matcher found = DECLARED.matcher(before);
+        String last = "";
+        while (found.find()) {
+            last = found.group().strip();
+        }
+        return last;
     }
 }

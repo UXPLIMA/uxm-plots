@@ -58,7 +58,8 @@ public final class Worlds {
                 free.flagDefaults(),
                 free.lockedFlags(),
                 free.entities(),
-                price);
+                price,
+                "");
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -84,6 +85,7 @@ public final class Worlds {
                 flagDefaults,
                 lockedFlags,
                 entities,
-                PlotPrice.FREE);
+                PlotPrice.FREE,
+                "");
     }
 }

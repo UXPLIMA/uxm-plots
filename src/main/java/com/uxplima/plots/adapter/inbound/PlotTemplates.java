@@ -122,6 +122,53 @@ public final class PlotTemplates {
         });
     }
 
+    /**
+     * Put this world's starter layout on a plot somebody has just claimed.
+     *
+     * <p>Quiet: the person who claimed a plot asked for a plot, and a line about a template is a line
+     * about the plugin's machinery rather than about anything they did.
+     *
+     * <p>A world that names no starter does nothing, which is every world until an operator writes one.
+     * A world naming a layout that has since been deleted also does nothing, and says so in the console:
+     * a claim is not the moment to refuse somebody a plot because a file is missing.
+     *
+     * <p>The plot is photographed first, like everything else here that writes over blocks, and it is not
+     * a formality. A plot somebody abandoned and somebody else has just claimed still has the last
+     * owner's build on it.
+     */
+    public void startOff(PlotId plot, PlotWorldSpec world) {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(world, "world");
+
+        String name = world.starter().orElse(null);
+        if (name == null) {
+            return;
+        }
+        scheduler.async(() -> {
+            BlockSnapshot layout;
+            try {
+                layout = files.read(name).orElse(null);
+            } catch (IOException unreadable) {
+                logger.warn("event=starter_unreadable world={} name={}", world.world(), name, unreadable);
+                return;
+            }
+            if (layout == null) {
+                logger.warn("event=starter_missing world={} name={}", world.world(), name);
+                return;
+            }
+            snapshots.takeQuietly(plot, world, () -> putDownQuietly(plot, world, layout));
+        });
+    }
+
+    /** The same laying down with nobody to tell, which a starter layout is. */
+    private void putDownQuietly(PlotId plot, PlotWorldSpec world, BlockSnapshot layout) {
+        operations.show(plot, world, layout, outcome -> {
+            if (!outcome.finished()) {
+                logger.warn("event=starter_unfinished plot={}", plot);
+            }
+        });
+    }
+
     /** Write the file, then say it is kept. */
     private void write(Player keeper, PlotId plot, String name, BlockSnapshot taken) {
         scheduler.async(() -> {

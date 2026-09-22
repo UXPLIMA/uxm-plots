@@ -127,7 +127,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     flagDefaults(root),
                     lockedFlags(root),
                     entities(root),
-                    price(root)));
+                    price(root),
+                    root.node("starter-template").getString("")));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {

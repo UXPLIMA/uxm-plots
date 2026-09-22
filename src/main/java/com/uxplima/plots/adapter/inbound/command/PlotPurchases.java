@@ -41,6 +41,15 @@ public final class PlotPurchases {
     private final Payments payments;
     private final PlotReplies replies;
     private final Messages messages;
+    /**
+     * Told which plot was just claimed, so the world's starter layout can go on it.
+     *
+     * <p>A seam rather than the templates themselves, because taking money for a plot has nothing to do
+     * with what is standing on it afterwards, and a purchase that knew would be one nobody can test
+     * without a folder of template files.
+     */
+    private final java.util.function.Consumer<com.uxplima.plots.domain.PlotId> starter;
+
     private final Logger logger;
 
     public PlotPurchases(
@@ -50,6 +59,7 @@ public final class PlotPurchases {
             Payments payments,
             PlotReplies replies,
             Messages messages,
+            java.util.function.Consumer<com.uxplima.plots.domain.PlotId> starter,
             Logger logger) {
         this.claim = Objects.requireNonNull(claim, "claim");
         this.abandon = Objects.requireNonNull(abandon, "abandon");
@@ -57,7 +67,20 @@ public final class PlotPurchases {
         this.payments = Objects.requireNonNull(payments, "payments");
         this.replies = Objects.requireNonNull(replies, "replies");
         this.messages = Objects.requireNonNull(messages, "messages");
+        this.starter = Objects.requireNonNull(starter, "starter");
         this.logger = Objects.requireNonNull(logger, "logger");
+    }
+
+    /**
+     * Put the world's starter layout on a plot that has just been claimed.
+     *
+     * <p>Here rather than at each call site. There are two ways to claim a plot today and there will be
+     * more, and a starter layout applied by the callers is a starter layout the third caller forgets.
+     */
+    private void started(ClaimPlot.Outcome outcome) {
+        if (outcome instanceof ClaimPlot.Outcome.Claimed taken) {
+            starter.accept(taken.plot().id());
+        }
     }
 
     /**
@@ -72,7 +95,11 @@ public final class PlotPurchases {
         Objects.requireNonNull(then, "then");
 
         switch (prices.forNextPlot(buyer.getUniqueId(), id.world())) {
-            case PriceOfNextPlot.Answer.Free ignored -> then.accept(claim.run(buyer.getUniqueId(), id));
+            case PriceOfNextPlot.Answer.Free ignored -> {
+                ClaimPlot.Outcome outcome = claim.run(buyer.getUniqueId(), id);
+                started(outcome);
+                then.accept(outcome);
+            }
             case PriceOfNextPlot.Answer.NoSuchWorld ignored -> messages.send(buyer, Keys.PLOT_NOT_A_PLOT_WORLD);
             case PriceOfNextPlot.Answer.CannotBePaid wanted ->
                 messages.send(
@@ -94,6 +121,7 @@ public final class PlotPurchases {
                                 buyer,
                                 Keys.PLOT_PRICE_PAID,
                                 Text.placeholder("price", costs.amount().toString()));
+                        started(outcome);
                         then.accept(outcome);
                         return;
                     }

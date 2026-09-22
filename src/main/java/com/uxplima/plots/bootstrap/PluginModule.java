@@ -637,8 +637,23 @@ final class PluginModule {
         PriceOfNextPlot pricing = new PriceOfNextPlot(repository, worlds, Objects.requireNonNull(money, "money"));
         // One of these, shared by the typed claim, the auto claim and the abandon. Two would be two places
         // for the money to move in a different order from the claim being written.
+        PlotTemplates layouts = new PlotTemplates(
+                new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)),
+                snapshots,
+                built,
+                messages,
+                scheduler,
+                Clock.systemUTC(),
+                plugin.getSLF4JLogger());
         PlotPurchases purchases = new PlotPurchases(
-                claim, giveBack, pricing, new Payments(scheduler), replies, messages, plugin.getSLF4JLogger());
+                claim,
+                giveBack,
+                pricing,
+                new Payments(scheduler),
+                replies,
+                messages,
+                plot -> worlds.find(plot.world()).ifPresent(world -> layouts.startOff(plot, world)),
+                plugin.getSLF4JLogger());
         return new PlotCommand(
                 messages,
                 choices,
@@ -750,15 +765,7 @@ final class PluginModule {
                                 worlds,
                                 messages,
                                 () -> settings.current().mergeFloor()),
-                        new PlotTemplates(
-                                new TemplateFiles(
-                                        plugin.getDataFolder().toPath().resolve(TEMPLATES)),
-                                snapshots,
-                                built,
-                                messages,
-                                scheduler,
-                                Clock.systemUTC(),
-                                plugin.getSLF4JLogger()),
+                        layouts,
                         // The draw is the only place this plugin wants a random number, and the thread local
                         // generator is the one that costs nothing when several regions ask at once.
                         () -> ThreadLocalRandom.current().nextDouble()));

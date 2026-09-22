@@ -110,3 +110,32 @@ a picture", and that the write is inside the callback rather than beside it, whi
 **Read the code the guard is about before writing the assertion.** Two of the four holes in this file
 were found by breaking; this one was found by the guard failing on code that was right, which is the
 cheaper of the two ways.
+
+
+## Fifth: a list of files where the rule is about verbs
+
+2026-09-22, adding the starter layout.
+
+`EveryOverwriteTakesAPictureTest` holds a hand written list of the verbs that write over a plot, so
+that adding a new one means reading the list. I added one: a world's starter layout, applied on claim,
+in `PlotTemplates`, which was already on the list.
+
+The guard passed. The list was keyed by file.
+
+The rule is about verbs and the key was a file, so a second verb in a listed file was invisible. It is
+now keyed by `file#method`, and the completeness check traces each write call back to its enclosing
+method rather than only noticing which files contain one.
+
+This one was found by expecting the guard to fail and finding that it did not, which is the same
+instrument as the other four and the only one that has ever worked here.
+
+## The five, in one line each
+
+1. Match the formatted text and the formatter moves it. Read whitespace-free.
+2. Name the wrong ways and you miss one. Name the right ones.
+3. Search a file and you read the wrong method. Search the method.
+4. Assert a rule you have not read the code for and you fail correct code.
+5. Key a list by file when the rule is about verbs and a second verb hides.
+
+All five passed their own suite cleanly. Every one was found the same way: **predict how many of a
+guard's tests will fail before you break it, and count.**

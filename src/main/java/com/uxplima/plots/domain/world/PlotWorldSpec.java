@@ -46,13 +46,26 @@ public record PlotWorldSpec(
         Map<PlotFlag, Boolean> flagDefaults,
         Set<PlotFlag> lockedFlags,
         EntityLimits entities,
-        PlotPrice price) {
+        PlotPrice price,
+        String starterTemplate) {
+
+    /**
+     * The layout a plot in this world starts with, when it starts with one.
+     *
+     * <p>Empty for a world that hands out bare ground, which is every world until an operator writes a
+     * name. A name the operator has since deleted is the same as no name: a claim is not the moment to
+     * refuse somebody a plot because a file is missing.
+     */
+    public java.util.Optional<String> starter() {
+        return starterTemplate.isBlank() ? java.util.Optional.empty() : java.util.Optional.of(starterTemplate);
+    }
 
     public PlotWorldSpec {
         Objects.requireNonNull(flagDefaults, "flagDefaults");
         Objects.requireNonNull(lockedFlags, "lockedFlags");
         Objects.requireNonNull(entities, "entities");
         Objects.requireNonNull(price, "price");
+        Objects.requireNonNull(starterTemplate, "starterTemplate");
         flagDefaults = Map.copyOf(flagDefaults);
         lockedFlags = Set.copyOf(lockedFlags);
         Objects.requireNonNull(world, "world");
