@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -21,8 +22,8 @@ import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
  * <p><b>It reads the file before it writes it, always, and it writes back the very tree it read.</b> That is
  * the whole of this class and it is not a detail. A contest file holds more than this release knows how to
  * edit: the reward ladder, the jury, the categories, the fresh plot pool, and the operator's own comments
- * saying why the judging hours are what they are. An editor that built a fresh tree out of the eleven
- * settings it has buttons for would save a file with everything else gone, and the operator would find out
+ * saying why the judging hours are what they are. An editor that built a fresh tree out of the settings
+ * it has buttons for would save a file with everything else gone, and the operator would find out
  * when the contest paid nobody.
  *
  * <p>A key this release has never heard of survives for the same reason, which is what lets a server run a
@@ -56,10 +57,25 @@ public final class ContestSheet {
      * @return whether the file now holds it
      */
     public boolean write(String id, List<String> path, Object value) {
-        Objects.requireNonNull(id, "id");
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(value, "value");
-        if (path.isEmpty()) {
+        return write(id, Map.of(path, value));
+    }
+
+    /**
+     * Put several lines into the contest {@code id} in one save, and leave every other line as it stands.
+     *
+     * <p>Some settings are only readable together. The two shares of a score add up to one, and a file
+     * saved between the first and the second write is a file the reader refuses: the contest drops out of
+     * the list for as long as the gap lasts, and for good if the second write fails. One save is one file
+     * that was either right before or right after.
+     *
+     * @return whether the file now holds every one of them
+     */
+    public boolean write(String id, Map<List<String>, Object> lines) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(lines, "lines");
+        if (lines.isEmpty() || lines.keySet().stream().anyMatch(List::isEmpty)) {
             throw new IllegalArgumentException("a contest setting is written at some path, and this names none");
         }
         Path file = fileOf(id);
@@ -70,10 +86,12 @@ public final class ContestSheet {
         HoconConfigurationLoader loader =
                 HoconConfigurationLoader.builder().path(file).build();
         try {
-            // Loaded first and saved back. The tree that goes out is the tree that came in, with one node
+            // Loaded first and saved back. The tree that goes out is the tree that came in, with these nodes
             // changed, so everything this release does not know about is still in the file afterwards.
             CommentedConfigurationNode root = loader.load();
-            root.node(path.toArray()).set(value);
+            for (Map.Entry<List<String>, Object> line : lines.entrySet()) {
+                root.node(line.getKey().toArray()).set(line.getValue());
+            }
             loader.save(root);
             return true;
         } catch (ConfigurateException unwritable) {

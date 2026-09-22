@@ -110,7 +110,7 @@ public final class EditorLayouts {
             return new Editor(
                     new EntityEditorLayout(
                             root.node("rows").getInt(fallback.rows()),
-                            slots(root, fallback.propertySlots()),
+                            slots(root, fallback.propertySlots(), name),
                             root.node("back-slot").getInt(fallback.backSlot()),
                             deleteSlot(root, fallback.deleteSlot()),
                             material(root.node("back-icon").getString(""), fallback.backIcon()),
@@ -156,13 +156,29 @@ public final class EditorLayouts {
         return found;
     }
 
-    /** The slots the property buttons fill, in order, or the shipped ones when the file lists none. */
-    private static List<Integer> slots(ConfigurationNode root, List<Integer> fallback) {
+    /**
+     * The slots the property buttons fill, in order, or the shipped ones when the file lists none.
+     *
+     * <p>A list shorter than the shipped one is read as written, and said. The window draws a button only
+     * where there is a slot for it and says nothing about the rest, so the file an operator kept from an
+     * older release would hide every button added since, with no line anywhere to say they exist. The
+     * shipped list has one slot per button the editor can draw, which is what makes it the measure.
+     */
+    private List<Integer> slots(ConfigurationNode root, List<Integer> fallback, String name) {
         List<Integer> written = new ArrayList<>();
         for (ConfigurationNode slot : root.node("property-slots").childrenList()) {
             written.add(slot.getInt());
         }
-        return written.isEmpty() ? fallback : written;
+        if (written.isEmpty()) {
+            return fallback;
+        }
+        if (written.size() < fallback.size()) {
+            problems.accept(name + SUFFIX + " places " + written.size() + " buttons and the editor has "
+                    + fallback.size() + ", so the last " + (fallback.size() - written.size())
+                    + " are not drawn. Add their slots to property-slots, or delete the file for the"
+                    + " shipped shape.");
+        }
+        return written;
     }
 
     /**

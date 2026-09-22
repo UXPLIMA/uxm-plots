@@ -89,6 +89,28 @@ final class EditorLayoutsTest {
     }
 
     @Test
+    @DisplayName("a file with fewer slots than buttons still draws, and says how many buttons it hides")
+    void tooFewSlotsAreSaid() throws IOException {
+        write("property-slots = [1, 2]\n");
+
+        assertThat(layouts.read("contest", SHIPPED).layout().propertySlots())
+                .describedAs("the operator's shape is still theirs; it is the silence that was wrong")
+                .containsExactly(1, 2);
+        assertThat(said).hasSize(1);
+        assertThat(said.getFirst()).contains("contest.conf").contains("the last 1");
+    }
+
+    @Test
+    @DisplayName("a file with a slot for every button says nothing")
+    void enoughSlotsAreSilent() throws IOException {
+        write("property-slots = [1, 2, 3]\n");
+
+        layouts.read("contest", SHIPPED);
+
+        assertThat(said).isEmpty();
+    }
+
+    @Test
     @DisplayName("a negative delete slot takes the delete button away, which is how an editor is made safe")
     void aNegativeDeleteSlotTakesItAway() throws IOException {
         write("delete-slot = -1\n");

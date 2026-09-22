@@ -633,6 +633,16 @@ public enum Keys implements MessageKey {
     CONTEST_EDITOR_JUDGING("contest.editor.judging", "<body>Hours of judging"),
     CONTEST_EDITOR_REPEAT("contest.editor.repeat", "<body>How often it comes round"),
     CONTEST_EDITOR_REPEAT_VALUE("contest.editor.repeat-value", "<repeat>"),
+    CONTEST_EDITOR_FEE("contest.editor.fee", "<body>What it costs to enter"),
+    CONTEST_EDITOR_FEE_PROMPT(
+            "contest.editor.fee-prompt", "<body>Type an amount and a currency, like 32 diamonds. Zero is free."),
+    CONTEST_EDITOR_PUBLIC_SHARE("contest.editor.public-share", "<body>Percent of the score the public decides"),
+    CONTEST_EDITOR_STOOD_FOR("contest.editor.stood-for", "<body>Seconds a voter spends in an entry first"),
+    CONTEST_EDITOR_JURY_PERMISSION("contest.editor.jury-permission", "<body>The node that makes a judge"),
+    CONTEST_EDITOR_JURY_PERMISSION_PROMPT(
+            "contest.editor.jury-permission-prompt", "<body>Type the node, or nothing for none."),
+    CONTEST_EDITOR_AFTERWARDS("contest.editor.afterwards", "<body>What becomes of the plots afterwards"),
+    CONTEST_EDITOR_AFTERWARDS_VALUE("contest.editor.afterwards-value", "<afterwards>"),
     CONTEST_EDITOR_YES("contest.editor.yes", "yes"),
     CONTEST_EDITOR_NO("contest.editor.no", "no"),
 

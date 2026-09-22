@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.outbound.contest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -8,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
  * The editor's pen: one line changes and the rest of the file is still there afterwards.
  *
  * <p>This is the whole of what makes an in game editor safe on a file an operator also writes by hand. A
- * contest file holds more than the eleven settings the editor has buttons for, and the parts it does not
+ * contest file holds more than the settings the editor has buttons for, and the parts it does not
  * know are the expensive ones: the reward ladder is what a contest pays out, and an editor that dropped it
  * would be discovered on the day nobody got paid.
  */
@@ -75,6 +77,31 @@ final class ContestSheetTest {
                 .isTrue();
 
         assertThat(read()).contains("96").contains("judging-hours");
+    }
+
+    @Test
+    @DisplayName("lines only readable together are written in one save, so no file between them is refused")
+    void severalLinesAreOneSave() throws IOException {
+        assertThat(sheet.write(
+                        "autumn",
+                        Map.of(
+                                List.of("judging", "public-share"), 0.6d,
+                                List.of("judging", "jury-share"), 0.4d)))
+                .isTrue();
+
+        String after = read();
+        assertThat(after).contains("public-share=0.6").contains("jury-share=0.4");
+        assertThat(after)
+                .describedAs("a write of two lines is still a write of the tree that was read")
+                .contains("money 5000")
+                .contains("something-a-later-release-adds");
+        assertThat(said).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a batch naming no line is a caller's mistake, not a file written with nothing changed")
+    void anEmptyBatchIsRefused() {
+        assertThatThrownBy(() -> sheet.write("autumn", Map.of())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

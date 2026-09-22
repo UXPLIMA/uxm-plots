@@ -77,8 +77,7 @@ final class AnEditorWritesBackTheFileItReadTest {
      * ordering read across two methods answers a question nobody asked: that defect has been shipped here
      * as well.
      */
-    private static String bodyOf(String code, String signature) {
-        int at = code.indexOf(signature);
+    private static String bodyOf(String code, String signature, int at) {
         assertThat(at)
                 .describedAs(
                         "the guard is looking for '%s' and this file no longer has it, so it is"
@@ -101,10 +100,57 @@ final class AnEditorWritesBackTheFileItReadTest {
         throw new IllegalStateException("the method " + signature + " has no closing brace");
     }
 
+    /** The signature every write of the sheet starts with, however many of them there are. */
+    private static final String WRITE = "publicbooleanwrite(";
+
+    /** The body of every write the sheet has, one per overload. */
+    private static List<String> writes() throws IOException {
+        String code = codeOf(SHEET);
+        List<String> bodies = new ArrayList<>();
+        for (int at = code.indexOf(WRITE); at >= 0; at = code.indexOf(WRITE, at + WRITE.length())) {
+            bodies.add(bodyOf(code, WRITE, at));
+        }
+        return bodies;
+    }
+
+    /**
+     * The one write that saves, which is the pen.
+     *
+     * <p>Found by what it does rather than by being first. The sheet has a write of one line that hands its
+     * line to a write of several, and a guard that read the first write it met would read a delegate and
+     * miss the save entirely. The case below it keeps the pen to one: a second save is a second pen.
+     */
+    private static String pen() throws IOException {
+        List<String> saving =
+                writes().stream().filter(body -> body.contains("loader.save(")).toList();
+        assertThat(saving)
+                .describedAs("exactly one write of the sheet saves. None is a sheet that writes nothing, and two"
+                        + " are two copies of the read before write rule, one of which will drift")
+                .hasSize(1);
+        return saving.getFirst();
+    }
+
+    @Test
+    @DisplayName("the sheet saves in one place, so there is one pen to guard")
+    void thereIsOnePen() throws IOException {
+        String code = codeOf(SHEET);
+        int saves = 0;
+        for (int at = code.indexOf("loader.save("); at >= 0; at = code.indexOf("loader.save(", at + 1)) {
+            saves++;
+        }
+        assertThat(saves)
+                .describedAs("every save outside the pen is a save this guard does not read")
+                .isEqualTo(1);
+        assertThat(writes())
+                .describedAs("the guard found no write at all, which is a signature that stopped matching")
+                .isNotEmpty();
+        pen();
+    }
+
     @Test
     @DisplayName("the pen loads the file before it saves it")
     void itLoadsBeforeItSaves() throws IOException {
-        String body = bodyOf(codeOf(SHEET), "publicbooleanwrite(");
+        String body = pen();
 
         int loaded = body.indexOf("loader.load()");
         int saved = body.indexOf("loader.save(");
@@ -123,7 +169,9 @@ final class AnEditorWritesBackTheFileItReadTest {
     @Test
     @DisplayName("the pen builds no tree of its own, and puts no bytes down without the loader")
     void itBuildsNoTreeOfItsOwn() throws IOException {
-        String body = bodyOf(codeOf(SHEET), "publicbooleanwrite(");
+        // Every write, not only the pen: a delegate that built a tree and handed it on would be the loss
+        // this guard is about, one method away from where it looks.
+        String body = String.join("", writes());
         List<String> found = new ArrayList<>();
 
         for (String verb : FRESH_TREE) {
@@ -172,12 +220,12 @@ final class AnEditorWritesBackTheFileItReadTest {
     @Test
     @DisplayName("the pen really writes, so a clean pass is not an editor that changes nothing")
     void thePenReallyWrites() throws IOException {
-        String body = bodyOf(codeOf(SHEET), "publicbooleanwrite(");
+        String body = pen();
 
         assertThat(body)
                 .describedAs("if the save went, the three tests above would all pass by nothing ever"
                         + " reaching a disk, which is how a guard dies quietly")
                 .contains("loader.save(")
-                .contains("root.node(path.toArray()).set(");
+                .containsPattern("root\\.node\\([^;]*\\.toArray\\(\\)\\)\\.set\\(");
     }
 }

@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.inbound.gui;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -17,8 +19,12 @@ import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.contest.ContestSheet;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.domain.Money;
+import com.uxplima.plots.domain.contest.Afterwards;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.contest.EntryMode;
+import com.uxplima.plots.domain.contest.Judging;
 import com.uxplima.plots.domain.contest.Repeat;
 import com.uxplima.uxmlib.gui.GuiText;
 import com.uxplima.uxmlib.gui.style.MenuTitles;
@@ -65,8 +71,11 @@ public final class ContestEditor {
     /** The input point the operator's anvil, chat or sign choice is read under. */
     private static final String INPUT_KEY = "plots.contest-editor";
 
-    /** Where the eleven buttons sit with no file of the operator's own. */
-    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22);
+    /**
+     * Where the buttons sit with no file of the operator's own: one slot for every button the editor can
+     * draw, which is sixteen when the contest hands out its own ground and fifteen when it does not.
+     */
+    private static final List<Integer> SLOTS = List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29);
 
     private static final int BACK_SLOT = 40;
     private static final int DELETE_SLOT = 44;
@@ -78,6 +87,8 @@ public final class ContestEditor {
     private static final String STEPS_BUILDING = "building-hours";
     private static final String STEPS_LOCKED = "locked-hours";
     private static final String STEPS_JUDGING = "judging-hours";
+    private static final String STEPS_PUBLIC_SHARE = "public-share";
+    private static final String STEPS_STOOD_FOR = "must-have-stood-for-seconds";
 
     /** What those buttons step by when the operator has written nothing of their own. */
     private static final EditorLayouts.Steps CAPACITY = new EditorLayouts.Steps(1L, 10L, 0L, 10_000L);
@@ -87,6 +98,21 @@ public final class ContestEditor {
 
     /** The locked phase alone may be nothing at all: a contest can go straight from building to judging. */
     private static final EditorLayouts.Steps LOCKED_HOURS = new EditorLayouts.Steps(1L, 24L, 0L, 8_760L);
+
+    /** A share of the score, in whole percent. */
+    private static final EditorLayouts.Steps PERCENT = new EditorLayouts.Steps(5L, 5L, 0L, 100L);
+
+    /** How long a voter stands in an entry before they may judge it: nothing at all, up to a day. */
+    private static final EditorLayouts.Steps STOOD_FOR = new EditorLayouts.Steps(10L, 6L, 0L, 86_400L);
+
+    /** A whole percent, which is how an operator thinks about a share and how the button draws one. */
+    private static final double HUNDRED = 100.0d;
+
+    /** A permission node is one word: letters, digits, dots, dashes and underscores. */
+    private static final Pattern NODE = Pattern.compile("[A-Za-z0-9._*-]+");
+
+    /** What stands between an amount and its currency when an operator types a fee. */
+    private static final Pattern SPACES = Pattern.compile("\\s+");
 
     /** The longest a name, a theme or a description may be, so no button can write an unreadable tile. */
     private static final int LONGEST = 200;
@@ -152,7 +178,7 @@ public final class ContestEditor {
         return view;
     }
 
-    /** What the window looks like with no file: five rows, eleven buttons, back and delete on the last. */
+    /** What the window looks like with no file: five rows, three rows of buttons, back and delete on the last. */
     private static EntityEditorLayout shipped() {
         return new EntityEditorLayout(
                 ROWS,
@@ -165,9 +191,14 @@ public final class ContestEditor {
     }
 
     /**
-     * The eleven buttons, read off the contest as the file has it right now.
+     * The buttons, read off the contest as the file has it right now.
      *
-     * <p>A contest whose file went under the open window has no buttons rather than eleven empty ones. The
+     * <p>Every setting a contest holds as one value has one. What a contest holds as a list, the reward
+     * ladder, the effect lists, the named jury and the categories, stays in the file: a chest window is no
+     * place to write a ladder, and {@link ContestSheet} writes back the very tree it read, so those lists are
+     * still there after every click here.
+     *
+     * <p>A contest whose file went under the open window has no buttons rather than empty ones. The
      * operator is looking at something that no longer exists, and drawing values for it would invite them
      * to write one back into a file nothing would read.
      */
@@ -247,6 +278,18 @@ public final class ContestEditor {
                 spec -> spec.schedule().judging().toHours(),
                 List.of("schedule", "judging-hours")));
         buttons.add(repeat(id));
+        buttons.add(fee(id));
+        buttons.add(publicShare(id, contest.judging()));
+        buttons.add(number(
+                id,
+                Keys.CONTEST_EDITOR_STOOD_FOR,
+                Material.SPYGLASS,
+                STEPS_STOOD_FOR,
+                STOOD_FOR,
+                spec -> spec.judging().mustHaveStoodFor().toSeconds(),
+                List.of("judging", "must-have-stood-for-seconds")));
+        buttons.add(juryPermission(id));
+        contest.ground().ifPresent(ground -> buttons.add(afterwards(id)));
         return List.copyOf(buttons);
     }
 
@@ -339,6 +382,90 @@ public final class ContestEditor {
     }
 
     /**
+     * What it costs to enter, typed as an amount and a currency.
+     *
+     * <p>One button for two lines of the file, because a fee is only a fee when it has both. A contest that
+     * is free holds no currency the reader keeps, so two buttons would draw a blank currency beside a zero
+     * and the operator could not see what they had written into either.
+     */
+    private EditableProperty fee(String id) {
+        return values.shown(new TextProperty(
+                INPUT_KEY,
+                Keys.CONTEST_EDITOR_FEE.path(),
+                Keys.CONTEST_EDITOR_FEE_PROMPT.path(),
+                Material.GOLD_INGOT,
+                () -> read(id, spec -> spec.fee().map(ContestEditor::shownFee).orElse("0"))
+                        .orElse("0"),
+                ContestEditor::acceptFee,
+                accepted -> write(id, feeLines(accepted)),
+                prompt,
+                scheduler));
+    }
+
+    /**
+     * How much of the score the public decides, in whole percent. The jury has the rest.
+     *
+     * <p>Both shares are written in one save, because the reader refuses a file whose shares do not add up
+     * to one. A contest that names no jury is held at the whole score: a jury share with nobody to cast it
+     * is a contest the reader refuses, and every entry in it would score short of what it earned.
+     */
+    private EditableProperty publicShare(String id, Judging judging) {
+        EditorLayouts.Steps steps = editor.stepsFor(STEPS_PUBLIC_SHARE, PERCENT);
+        long lowest = judging.namesAJury() ? steps.min() : (long) HUNDRED;
+        return values.shown(new NumberProperty(
+                Keys.CONTEST_EDITOR_PUBLIC_SHARE.path(),
+                Material.BELL,
+                () -> read(id, spec -> Math.round(spec.judging().publicShare() * HUNDRED))
+                        .orElse((long) HUNDRED),
+                steps.step(),
+                steps.shift(),
+                Math.min(lowest, (long) HUNDRED),
+                Math.min(steps.max(), (long) HUNDRED),
+                percent -> write(
+                        id,
+                        Map.of(
+                                List.of("judging", "public-share"), percent / HUNDRED,
+                                List.of("judging", "jury-share"), (HUNDRED - percent) / HUNDRED)),
+                scheduler));
+    }
+
+    /**
+     * The node that makes somebody a judge.
+     *
+     * <p>It may be emptied only while the jury has no share, or while the file names judges one by one. A
+     * jury worth part of the score with nobody on it is a contest the reader refuses.
+     */
+    private EditableProperty juryPermission(String id) {
+        return values.shown(new TextProperty(
+                INPUT_KEY,
+                Keys.CONTEST_EDITOR_JURY_PERMISSION.path(),
+                Keys.CONTEST_EDITOR_JURY_PERMISSION_PROMPT.path(),
+                Material.GOLDEN_HELMET,
+                () -> read(id, spec -> spec.judging().juryPermission()).orElse(""),
+                typed -> acceptNode(typed, read(id, ContestSpec::judging)),
+                typed -> write(id, List.of("judging", "jury-permission"), typed),
+                prompt,
+                scheduler));
+    }
+
+    /** What becomes of the ground a contest handed out, once judging closes. */
+    private EditableProperty afterwards(String id) {
+        return values.shown(new ToggleProperty<>(
+                Keys.CONTEST_EDITOR_AFTERWARDS.path(),
+                Material.GRASS_BLOCK,
+                List.of(Afterwards.values()),
+                () -> read(
+                                id,
+                                spec -> spec.ground()
+                                        .map(ground -> ground.afterwards())
+                                        .orElse(Afterwards.DEFAULT))
+                        .orElse(Afterwards.DEFAULT),
+                (viewer, after) -> word(viewer, Keys.CONTEST_EDITOR_AFTERWARDS_VALUE, Map.of("afterwards", after.id())),
+                after -> write(id, List.of("fresh-plots", "afterwards"), after.id()),
+                scheduler));
+    }
+
+    /**
      * Take the contest away, which is deleting its file.
      *
      * <p>Nothing that was won goes with it. An archived build and a result are their own records and this
@@ -373,8 +500,13 @@ public final class ContestEditor {
      * rather than a new number over a file that never took it.
      */
     private void write(String id, List<String> path, Object value) {
+        write(id, Map.of(path, value));
+    }
+
+    /** Several lines in one save, for the settings the reader only accepts together. */
+    private void write(String id, Map<List<String>, Object> lines) {
         scheduler.async(() -> {
-            if (sheet.write(id, path, value)) {
+            if (sheet.write(id, lines)) {
                 contests.reload();
             }
         });
@@ -406,5 +538,74 @@ public final class ContestEditor {
 
     private String word(Player viewer, Keys key, Map<String, String> placeholders) {
         return values.word(viewer, key.path(), placeholders);
+    }
+
+    /** A fee as the button draws it: the amount and the currency, the way the operator types one. */
+    private static String shownFee(Money fee) {
+        return fee.amount().stripTrailingZeros().toPlainString() + " "
+                + fee.currency().id();
+    }
+
+    /**
+     * A fee the file could read back: nothing or zero for free, or an amount and a currency.
+     *
+     * <p>Refused rather than guessed when it is anything else. A fee that read as free because somebody
+     * typed a comma is a contest that takes nothing from the people it pays, and nothing would say so.
+     */
+    static Optional<String> acceptFee(String typed) {
+        List<String> words = List.of(SPACES.split(typed.trim()));
+        if (words.size() == 1 && (words.get(0).isEmpty() || isZero(words.get(0)))) {
+            return Optional.of("0");
+        }
+        if (words.size() != 2) {
+            return Optional.empty();
+        }
+        try {
+            BigDecimal amount = new BigDecimal(words.get(0));
+            if (amount.signum() < 0) {
+                return Optional.empty();
+            }
+            if (amount.signum() == 0) {
+                return Optional.of("0");
+            }
+            return CurrencyId.parse(words.get(1)).map(currency -> amount.toPlainString() + " " + currency.id());
+        } catch (NumberFormatException notANumber) {
+            return Optional.empty();
+        }
+    }
+
+    /** The lines an accepted fee writes: the amount always, the currency when there is one. */
+    static Map<List<String>, Object> feeLines(String accepted) {
+        List<String> words = List.of(SPACES.split(accepted));
+        double amount = Double.parseDouble(words.get(0));
+        if (words.size() == 1) {
+            return Map.of(List.of("entry-fee", "amount"), amount);
+        }
+        return Map.of(List.of("entry-fee", "amount"), amount, List.of("entry-fee", "currency"), words.get(1));
+    }
+
+    /**
+     * A jury node the file could read back and the reader would still accept.
+     *
+     * <p>Blank is allowed only where the jury is worth nothing or is named one by one, because a jury with a
+     * share and nobody on it is a contest the reader refuses.
+     */
+    static Optional<String> acceptNode(String typed, Optional<Judging> judging) {
+        String trimmed = typed.trim();
+        if (trimmed.isEmpty()) {
+            boolean stillNamed = judging.map(
+                            now -> !now.juryVotes() || !now.jury().isEmpty())
+                    .orElse(Boolean.FALSE);
+            return stillNamed ? Optional.of("") : Optional.empty();
+        }
+        return trimmed.length() <= LONGEST && NODE.matcher(trimmed).matches() ? Optional.of(trimmed) : Optional.empty();
+    }
+
+    private static boolean isZero(String written) {
+        try {
+            return new BigDecimal(written).signum() == 0;
+        } catch (NumberFormatException notANumber) {
+            return false;
+        }
     }
 }
