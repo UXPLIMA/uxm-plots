@@ -44,6 +44,40 @@ final class EveryAnnouncementIsItsOwnWebhookTest {
 
     private static final Path SHIPPED = Path.of("src", "main", "resources", "discord.conf");
 
+    private static final Path BRIEF = Path.of("..", "..", "uxm-briefs", "uxm-plots.md");
+
+    /**
+     * Each of requirement eighty two's own words, beside the event it is.
+     *
+     * <p>The two sides below agree with each other and would go on agreeing if the brief named an eighth
+     * event that nobody built: the enum would not have it, the file would not have it, and both scans
+     * read only those two. That is how thirty one of requirement thirteen's thirty two flags passed
+     * every guard for months.
+     */
+    private static java.util.Map<String, String> whatTheBriefNames() {
+        java.util.Map<String, String> named = new java.util.LinkedHashMap<>();
+        named.put("A contest announced", "contest-announced");
+        named.put("judging opened", "judging-opened");
+        named.put("a result", "contest-result");
+        named.put("a report filed", "report-filed");
+        named.put("a report decided", "report-decided");
+        named.put("a plot claimed", "plot-claimed");
+        named.put("a plot sold", "plot-sold");
+        return named;
+    }
+
+    /** Requirement eighty two, as it stands in the brief today, with its line breaks folded away. */
+    private static String requirementEightyTwo() throws IOException {
+        String brief = Files.readString(BRIEF, StandardCharsets.UTF_8);
+        int at = brief.indexOf("82. **One webhook per event");
+        assertThat(at)
+                .describedAs("requirement eighty two is not where this guard looks for it, so the words"
+                        + " below are describing a sentence nobody has read since")
+                .isNotNegative();
+        int next = brief.indexOf("\n83. ", at);
+        return brief.substring(at, next < 0 ? brief.length() : next).replaceAll("\\s+", " ");
+    }
+
     /** A constant of the enum: a name on its own line, with or without the comma the last one lacks. */
     private static final Pattern A_KIND = Pattern.compile("(?m)^    ([A-Z][A-Z_]*)\\s*(?:,|;|$)");
 
@@ -74,6 +108,43 @@ final class EveryAnnouncementIsItsOwnWebhookTest {
             found.add(block.group(1));
         }
         return found;
+    }
+
+    @Test
+    @DisplayName("every event the brief names is one this plugin can announce")
+    void everyeventTheBriefNamesExists() throws IOException {
+        Set<String> have = everyEvent();
+        List<String> missing = new ArrayList<>();
+
+        for (java.util.Map.Entry<String, String> named : whatTheBriefNames().entrySet()) {
+            if (!have.contains(named.getValue())) {
+                missing.add(named.getKey() + " (" + named.getValue() + ")");
+            }
+        }
+
+        assertThat(missing)
+                .describedAs("requirement eighty two names an event this plugin cannot announce. An"
+                        + " operator reading the brief sets a channel up for it and waits.")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("every word this table places is a word the brief still writes")
+    void thetableStillDescribesTheBrief() throws IOException {
+        String requirement = requirementEightyTwo();
+        List<String> gone = new ArrayList<>();
+
+        for (String word : whatTheBriefNames().keySet()) {
+            if (!requirement.contains(word)) {
+                gone.add(word);
+            }
+        }
+
+        assertThat(gone)
+                .describedAs("a word here is not in requirement eighty two any more. Either the brief was"
+                        + " rewritten and this table is holding an old promise, or the word was never"
+                        + " right.")
+                .isEmpty();
     }
 
     @Test
