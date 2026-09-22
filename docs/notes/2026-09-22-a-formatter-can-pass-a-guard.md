@@ -162,3 +162,26 @@ This one found a real defect on its first run, before any break. The load report
 `unreadable.getMessage()`, and a configuration parse error quotes the line it could not read, which on
 that file is the line with the address on it. Nobody had to think of that; the guard asked whether any
 failure's own words reach a log, and one did.
+
+
+## Seventh: asking a question is not checking the answer
+
+2026-09-22, proving `ANoteIsWrittenBeforeTheTransferTest`.
+
+The guard says a stale handoff note must not be acted on. It checked that `stillMeantAt(` appears in
+the method.
+
+It does not check that anything happens when the answer is no. A version that asks, writes the answer
+to the log, and then goes ahead anyway would have passed, and that is not a hypothetical shape: it is
+exactly what somebody produces while "keeping the diagnostics" and removing a rule they think is in
+the way.
+
+The guard now checks that a `return;` sits between the question and the action.
+
+This is a different mistake from the other six. Those were about reading the wrong text. This one read
+the right text and asked too little of it. **A guard that checks a call is present is checking that
+somebody typed a word.**
+
+Deleting the check outright, incidentally, does not compile: the field holding the operator's setting
+goes unread and Error Prone refuses it. That is worth knowing and is not a substitute, because the
+version that compiles is the version somebody would actually write.

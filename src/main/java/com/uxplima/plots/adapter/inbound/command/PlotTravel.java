@@ -49,6 +49,14 @@ public final class PlotTravel {
     private final PlotPurchases purchases;
     private final PlotReplies replies;
 
+    /**
+     * How somebody reaches a plot that is not on this server.
+     *
+     * <p>A supplier because the estate is built after the commands are, and a command holding it
+     * directly would be a command holding null for it.
+     */
+    private final java.util.function.Supplier<com.uxplima.plots.adapter.inbound.CrossServerVisits> across;
+
     public PlotTravel(
             Messages messages,
             Scheduler scheduler,
@@ -58,7 +66,8 @@ public final class PlotTravel {
             PluginSettings settings,
             FindFreePlot free,
             PlotPurchases purchases,
-            PlotReplies replies) {
+            PlotReplies replies,
+            java.util.function.Supplier<com.uxplima.plots.adapter.inbound.CrossServerVisits> across) {
         this.messages = Objects.requireNonNull(messages, "messages");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -68,6 +77,7 @@ public final class PlotTravel {
         this.free = Objects.requireNonNull(free, "free");
         this.purchases = Objects.requireNonNull(purchases, "purchases");
         this.replies = Objects.requireNonNull(replies, "replies");
+        this.across = Objects.requireNonNull(across, "across");
     }
 
     /**
@@ -150,7 +160,12 @@ public final class PlotTravel {
         }
         Optional<PlotWorldSpec> world = worlds.find(id.world());
         if (world.isEmpty()) {
-            messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
+            // Not a world here. On a network it may be a world somewhere else, and the estate knows
+            // where: a plot world lives on exactly one server. On a single server this says no, which is
+            // the same answer it gave before there was a network at all.
+            if (!across.get().send(player, id)) {
+                messages.send(player, Keys.PLOT_VISIT_NOWHERE);
+            }
             return;
         }
         goTo(player, world.get(), id);

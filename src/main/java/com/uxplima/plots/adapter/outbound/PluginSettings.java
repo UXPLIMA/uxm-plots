@@ -642,7 +642,14 @@ public final class PluginSettings {
      * @param keepFor how long a row is kept before it is swept
      */
     public record Network(
-            String transport, String name, Duration every, Duration keepFor, String redisUri, String channel) {
+            String transport,
+            String name,
+            Duration every,
+            Duration keepFor,
+            String redisUri,
+            String channel,
+            Duration stale,
+            Duration handoffWithin) {
 
         public Network {
             Objects.requireNonNull(transport, "transport");
@@ -651,6 +658,8 @@ public final class PluginSettings {
             Objects.requireNonNull(keepFor, "keepFor");
             Objects.requireNonNull(redisUri, "redisUri");
             Objects.requireNonNull(channel, "channel");
+            Objects.requireNonNull(stale, "stale");
+            Objects.requireNonNull(handoffWithin, "handoffWithin");
             if (every.isZero() || every.isNegative()) {
                 throw new IllegalArgumentException("network.poll-seconds has to be a length of time");
             }
@@ -679,7 +688,9 @@ public final class PluginSettings {
                 Duration.ofSeconds(config.getLong("network.poll-seconds", 2L)),
                 Duration.ofMinutes(config.getLong("network.keep-minutes", 30L)),
                 config.getString("network.redis-uri", ""),
-                config.getString("network.channel", "uxmplots"));
+                config.getString("network.channel", "uxmplots"),
+                Duration.ofMinutes(config.getLong("network.server-stale-minutes", 3L)),
+                Duration.ofSeconds(config.getLong("network.handoff-seconds", 60L)));
     }
 
     /**

@@ -595,6 +595,13 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>A name is letters, numbers, hyphens and underscores. Not" + " <value><input><body>."),
     PLOT_TEMPLATE_FAILED("plot.template.failed", "<etag:'ERROR'> <body>That did not work. Nothing was changed."),
 
+    // Visiting a plot on another server. The plot's world says which server has it, and the proxy moves
+    // them: everything else about the plot is in the database both servers already share.
+    PLOT_VISIT_ACROSS(
+            "plot.visit.across", "<tag:'PLOTS'> <body>That build is on <value><server><body>. Taking you over."),
+    PLOT_VISIT_NOWHERE(
+            "plot.visit.nowhere", "<etag:'ERROR'> <body>No server on this network has that world right now."),
+
     // Holding plots as one. Everything about a merged plot is answered by its root, so a merged area
     // has one owner, one trust list, one set of flags and one of everything else.
     PLOT_MERGE_JOINED(

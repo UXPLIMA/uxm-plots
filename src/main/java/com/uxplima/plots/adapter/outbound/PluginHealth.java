@@ -248,6 +248,17 @@ public final class PluginHealth {
     }
 
     /**
+     * How many plot worlds the estate knows about, anywhere.
+     *
+     * <p>Includes this server's own, so a server on its own reads the number of worlds it runs. It is
+     * the line that tells an operator whether the other servers are talking: a network where this reads
+     * one is a network that is not one.
+     */
+    public static HealthCheck estateWorlds(IntSupplier known) {
+        return check("estate worlds", () -> HealthResult.ok(known.getAsInt() + " reachable"));
+    }
+
+    /**
      * Which transport this server hears the others on, and whether the wire is up.
      *
      * <p>A server on its own reads "none" and is well. A server that named a transport and has no wire is

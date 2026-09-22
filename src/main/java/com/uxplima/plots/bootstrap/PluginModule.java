@@ -23,6 +23,7 @@ import com.uxplima.plots.adapter.inbound.ContestGround;
 import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
+import com.uxplima.plots.adapter.inbound.CrossServerVisits;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
@@ -64,6 +65,7 @@ import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
 import com.uxplima.plots.adapter.inbound.gui.PlotTokens;
 import com.uxplima.plots.adapter.inbound.gui.ShopMenu;
 import com.uxplima.plots.adapter.inbound.gui.Windows;
+import com.uxplima.plots.adapter.inbound.listener.ArrivalListener;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
@@ -99,6 +101,7 @@ import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.TemplateFiles;
 import com.uxplima.plots.adapter.outbound.store.MergedPlots;
+import com.uxplima.plots.adapter.outbound.store.SqlAcrossServers;
 import com.uxplima.plots.adapter.outbound.store.SqlArchiveRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestEntryRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlContestResultRepository;
@@ -281,6 +284,14 @@ final class PluginModule {
     private static final Duration CONTEST_WATCH = Duration.ofSeconds(30);
 
     /**
+     * How often this server says it is still here and still has its worlds.
+     *
+     * <p>A minute. It is two writes and a read, and the number that matters is how long a crashed
+     * server's worlds keep answering, which is the stale setting and not this.
+     */
+    private static final Duration HERE_I_AM = Duration.ofMinutes(1);
+
+    /**
      * The folder beside the plugins that our suite keeps its one theme file in. The library asks for the
      * name rather than choosing it, because which plugins form a suite is our convention and not its
      * business.
@@ -405,6 +416,15 @@ final class PluginModule {
 
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
+
+    /** Where the estate's worlds are, held so a visit can cross and the doctor can count them. */
+    private @Nullable SqlAcrossServers whereEverythingIs;
+
+    /** How somebody reaches a plot that is not on this server. */
+    private @Nullable CrossServerVisits across;
+
+    /** The timer that says this server is still here and still has its worlds. */
+    private @Nullable TaskHandle hereIAm;
 
     /** The other servers, held so the doctor can name the transport and say whether the wire is up. */
     private @Nullable Estate estate;
@@ -770,7 +790,8 @@ final class PluginModule {
                                 settings,
                                 free,
                                 purchases,
-                                replies)),
+                                replies,
+                                () -> Objects.requireNonNull(across, "the estate is built with the stores"))),
                         gate,
                         purchases,
                         this::openPanel,
@@ -1477,6 +1498,39 @@ final class PluginModule {
                 plugin.getSLF4JLogger());
         this.feeling = felt;
         this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
+        SqlAcrossServers estateWorlds = new SqlAcrossServers(
+                opened, Clock.systemUTC(), settings.current().network().stale());
+        estateWorlds.load();
+        this.whereEverythingIs = estateWorlds;
+        this.across = new CrossServerVisits(
+                plugin,
+                estateWorlds,
+                messages,
+                scheduler,
+                () -> settings.current().network().handoffWithin(),
+                Clock.systemUTC(),
+                plugin.getSLF4JLogger());
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CrossServerVisits.channel());
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new ArrivalListener(
+                                Objects.requireNonNull(across, "the estate is built with the stores"),
+                                scheduler,
+                                (arriving, plot) -> Objects.requireNonNull(travel, "travel is built with the commands")
+                                        .goToPlot(arriving, plot)),
+                        plugin);
+        // Written again on a timer rather than once at boot. A server that crashes never gets to say it
+        // is leaving, so nothing may depend on it saying so: its rows simply stop being refreshed.
+        String meOnTheWire = nameOnTheWire(settings.current().network());
+        this.hereIAm = scheduler.asyncTimer(
+                Duration.ZERO,
+                HERE_I_AM,
+                handle -> estateWorlds.hereIAm(
+                        meOnTheWire,
+                        worlds.all().stream()
+                                .map(com.uxplima.plots.domain.world.PlotWorldSpec::world)
+                                .toList()));
         // The other servers. A server on its own gets one that does nothing, which is what most of them
         // run for ever and costs one method call per change.
         PluginSettings.Network network = settings.current().network();
@@ -1727,6 +1781,10 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.estateWorlds(() -> {
+                    SqlAcrossServers known = whereEverythingIs;
+                    return known == null ? 0 : known.worldsKnown();
+                }),
                 PluginHealth.estate(
                         () -> {
                             Estate others = estate;
@@ -1878,6 +1936,12 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (hereIAm != null) {
+            hereIAm.cancel();
+            hereIAm = null;
+        }
+        across = null;
+        whereEverythingIs = null;
         if (estatePoll != null) {
             estatePoll.cancel();
             estatePoll = null;
