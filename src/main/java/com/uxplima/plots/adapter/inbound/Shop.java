@@ -27,6 +27,12 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>Every refusal happens before anything is taken. A player whose money went and whose disc did not
  * arrive forgives nothing, and the order here is the same one a plot purchase and a tip already use.
+ *
+ * <p><b>That sentence was not true.</b> Whether the thing was already theirs was asked only by the use
+ * case, after the money had moved, so the second press on something bought charged again and answered
+ * that it was already theirs. The use case's own rule, that a second press takes no second payment, was
+ * the one thing the till skipped. It is asked first now, and a second press that races the first past
+ * that question has its money put back.
  */
 @NullMarked
 public final class Shop {
@@ -37,7 +43,17 @@ public final class Shop {
     private final Messages messages;
     private final Scheduler scheduler;
 
-    public Shop(Shelves shelves, WhatTheyOwn owning, Currencies currencies, Messages messages, Scheduler scheduler) {
+    /** Where money that could not be put back is written, with what an operator needs to repay it. */
+    private final org.slf4j.Logger logger;
+
+    public Shop(
+            Shelves shelves,
+            WhatTheyOwn owning,
+            Currencies currencies,
+            Messages messages,
+            Scheduler scheduler,
+            org.slf4j.Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
         this.shelves = Objects.requireNonNull(shelves, "shelves");
         this.owning = Objects.requireNonNull(owning, "owning");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
@@ -150,6 +166,11 @@ public final class Shop {
             messages.send(shopper, Keys.SHOP_NOT_FOR_SALE, Text.placeholder("word", entry.word()));
             return;
         }
+        if (owning.owns(shopper.getUniqueId(), kind, entry.id())) {
+            // Asked before the money, because asked after it the answer comes too late to keep it.
+            messages.send(shopper, Keys.SHOP_ALREADY_YOURS, Text.placeholder("word", entry.word()));
+            return;
+        }
         Currency currency = currencies.find(price.currency()).orElse(null);
         if (currency == null || !currency.isReady()) {
             // Told rather than attempted. A currency this server cannot use is an operator's mistake, and
@@ -162,18 +183,39 @@ public final class Shop {
         }
         // The lane the money lives on, which is the player's own region for a currency that lives inside
         // them and the async lane for one that lives in a database. Payments knows which; nothing here does.
-        new Payments(scheduler).charge(shopper, currency, price, paid -> answer(shopper, kind, entry, paid));
+        Payments payments = new Payments(scheduler);
+        payments.charge(shopper, currency, price, paid -> {
+            if (!paid) {
+                messages.send(shopper, Keys.SHOP_NOT_ENOUGH, Text.placeholder("price", price.toString()));
+                return;
+            }
+            WhatTheyOwn.Bought bought = answer(shopper, kind, entry);
+            if (!(bought instanceof WhatTheyOwn.Bought.Paid)) {
+                putBack(shopper, currency, price, payments, bought);
+            }
+        });
     }
 
-    /** What to say once the wallet has answered, and the unlock written when it said yes. */
-    private void answer(Player shopper, String kind, Offer entry, boolean paid) {
-        if (!paid) {
-            messages.send(
-                    shopper,
-                    Keys.SHOP_NOT_ENOUGH,
-                    Text.placeholder("price", entry.costs().map(Money::toString).orElse("")));
-            return;
-        }
+    /**
+     * Hand the money back for something that was paid for and not bought.
+     *
+     * <p>Two presses in the same moment both pass the question asked before the money, and the second one
+     * learns it was already theirs only once it has paid.
+     */
+    private void putBack(Player shopper, Currency currency, Money price, Payments payments, WhatTheyOwn.Bought why) {
+        payments.pay(shopper, currency, price, back -> {
+            if (!Boolean.TRUE.equals(back)) {
+                logger.warn(
+                        "event=shop_refund_failed player={} price={} because={}",
+                        shopper.getUniqueId(),
+                        price,
+                        why.getClass().getSimpleName());
+            }
+        });
+    }
+
+    /** Write the unlock for something paid for, say what came of it, and hand the answer back. */
+    private WhatTheyOwn.Bought answer(Player shopper, String kind, Offer entry) {
         WhatTheyOwn.Bought bought = owning.buy(
                 shopper.getUniqueId(),
                 new WhatTheyOwn.OnOffer(kind, entry.id(), entry.permission(), entry.price()),
@@ -197,6 +239,7 @@ public final class Shop {
                         Keys.SHOP_NOT_ENOUGH,
                         Text.placeholder("price", poor.price().toString()));
         }
+        return bought;
     }
 
     /** Which line a row reads as: owned, granted, on sale, or free to everybody. */
