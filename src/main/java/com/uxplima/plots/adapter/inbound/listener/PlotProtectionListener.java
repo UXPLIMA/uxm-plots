@@ -1,10 +1,13 @@
 package com.uxplima.plots.adapter.inbound.listener;
 
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -13,6 +16,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
@@ -21,7 +25,11 @@ import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 
 import com.uxplima.plots.adapter.inbound.PlotAccess;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
@@ -41,10 +49,29 @@ import org.jspecify.annotations.Nullable;
  * refuses should refuse before anything else spends work on the event; cancelled events are skipped because
  * something else has already refused and saying so twice helps nobody.
  *
+ * <p>The brief calls it the obvious layer and writes it as one sentence with eleven verbs in it. Four of
+ * them were missing for months and each looked covered: a boat and an item on the floor had a flag and no
+ * grade, so an owner could open them to everybody or to nobody and had no third answer; a spawn egg was
+ * asked for the grade a door needs; and a pearl was asked nothing at all, which is a wall with nobody at
+ * the gate. {@code EveryVerbOfTheObviousLayerTest} is why they will not go missing again.
+ *
  * <p>The cross boundary layer is not here. A piston, a dispenser and a flowing liquid start outside the plot
  * they reach into, so they ask a different question and they live in their own listener.
  */
 public final class PlotProtectionListener implements Listener {
+
+    /**
+     * The two ways a player arrives somewhere without walking there.
+     *
+     * <p>The brief names a pearl and a chorus fruit in the same sentence as breaking a block, and the
+     * reason is that a plot's wall, its locked door and its one narrow way in are the build. A throw that
+     * ignores all three is not a visit, and it is the oldest way into a room whose owner left no door.
+     *
+     * <p>{@code CONSUMABLE_EFFECT} and not {@code CHORUS_FRUIT}: the fruit's own cause is deprecated for
+     * removal, and the server now reports everything you eat that moves you under the one name.
+     */
+    private static final Set<TeleportCause> CARRIED_OVER_WALLS =
+            EnumSet.of(TeleportCause.ENDER_PEARL, TeleportCause.CONSUMABLE_EFFECT);
 
     private final PlotAccess access;
     private final Refusals refusals;
@@ -96,7 +123,7 @@ public final class PlotProtectionListener implements Listener {
         if (block == null) {
             return;
         }
-        TrustGrade needed = holdsItems(block) ? TrustGrade.CONTAINER : TrustGrade.INTERACT;
+        TrustGrade needed = gradeFor(event.getItem(), block);
         if (refuse(event.getPlayer(), block.getLocation(), needed)) {
             event.setCancelled(true);
         }
@@ -160,6 +187,63 @@ public final class PlotProtectionListener implements Listener {
         event.setCancelled(refuse(player, hit.getLocation(), TrustGrade.BUILD));
     }
 
+    /**
+     * Getting into somebody else's boat.
+     *
+     * <p>An interaction and not a build. A boat is a thing that is touched and given back, the way a door
+     * is, and an owner who trusted a neighbour to open their doors trusted them with the boat at the
+     * landing. The flag layer asks the other question, which is whether anybody at all may use one here.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVehicleEnter(VehicleEnterEvent event) {
+        if (!(event.getEntered() instanceof Player player)) {
+            return;
+        }
+        event.setCancelled(refuse(player, event.getVehicle().getLocation(), TrustGrade.INTERACT));
+    }
+
+    /**
+     * Picking something up off a plot that is not yours.
+     *
+     * <p>A build and not an interaction: an item on the floor of somebody's plot is their property as much
+     * as the chest it came out of, and a visitor who walks a hopper line clean has emptied the plot without
+     * breaking one block.
+     *
+     * <p><b>What you dropped yourself stays yours.</b> A visitor who fumbles a stack on a friend's plot and
+     * then watches it despawn in front of them has not been protected from anything, and the plugin that
+     * did it reads as broken rather than strict. The server remembers who threw an item, so this costs one
+     * comparison and no memory of our own.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPickUp(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        Item item = event.getItem();
+        if (player.getUniqueId().equals(item.getThrower())) {
+            return;
+        }
+        event.setCancelled(refuse(player, item.getLocation(), TrustGrade.BUILD));
+    }
+
+    /**
+     * Landing on a plot rather than walking onto it.
+     *
+     * <p>This is not the question the entry rule asks. That one is whether a player may be on the plot at
+     * all, and a public plot answers yes to everybody. This one is whether they may be *inside* it, and a
+     * pearl over a wall is the whole point of the wall.
+     *
+     * <p>The pearl is spent either way. It was thrown before the server knew where it would land, and a
+     * plugin that handed it back would be handing back a free throw at every wall on the server.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        if (!CARRIED_OVER_WALLS.contains(event.getCause())) {
+            return;
+        }
+        event.setCancelled(refuse(event.getPlayer(), event.getTo(), TrustGrade.BUILD));
+    }
+
     /** Let go of what was remembered about a player who has left. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
@@ -192,6 +276,30 @@ public final class PlotProtectionListener implements Listener {
         }
         refusals.sayFlagOff(player, flag);
         return true;
+    }
+
+    /**
+     * Which grade a right click on a block needs.
+     *
+     * <p>Three answers and not two. A chest is a container. <b>A spawn egg is a build:</b> it leaves a
+     * living thing standing on the plot after the click is over, and somebody trusted to open a door was
+     * not thereby trusted to fill the plot with cows. Everything else is an interaction.
+     */
+    private static TrustGrade gradeFor(@Nullable ItemStack held, Block block) {
+        if (isSpawnEgg(held)) {
+            return TrustGrade.BUILD;
+        }
+        return holdsItems(block) ? TrustGrade.CONTAINER : TrustGrade.INTERACT;
+    }
+
+    /**
+     * Whether what is in hand is a spawn egg.
+     *
+     * <p>Read off the name because the server publishes no list of them. Every mob that exists has one,
+     * each version adds mobs, and a list written here would be short on the day that version landed.
+     */
+    private static boolean isSpawnEgg(@Nullable ItemStack held) {
+        return held != null && held.getType().name().endsWith("_SPAWN_EGG");
     }
 
     /** Whether this block keeps items, which is what makes opening it a container question. */
