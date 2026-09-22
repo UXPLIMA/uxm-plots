@@ -484,12 +484,14 @@ public final class PlotCommand {
             wiring.shopWindow().open(asking, plotUnder(asking).orElse(null));
             return;
         }
-        Optional<Kind> kind = Kind.parse(written);
-        if (kind.isEmpty()) {
+        // Whatever the shop says it sells, which is no longer this plugin's list: an operator who adds a
+        // shelf to their shop file adds a word here on the same afternoon.
+        String kind = written.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!wiring.shop().kinds().contains(kind)) {
             messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
             return;
         }
-        scheduler.async(() -> wiring.shop().show(asking, kind.get()));
+        scheduler.async(() -> wiring.shop().show(asking, kind));
     }
 
     /**
@@ -514,12 +516,12 @@ public final class PlotCommand {
             onThePlotUnder(sender, (player, plot) -> wiring.sales().buy(player, plot));
             return;
         }
-        Optional<Kind> kind = Kind.parse(written);
-        if (kind.isEmpty() || id.isBlank()) {
+        String kind = written.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!wiring.shop().kinds().contains(kind) || id.isBlank()) {
             messages.send(asking, Keys.PLOT_FEEL_UNKNOWN_KIND);
             return;
         }
-        scheduler.async(() -> wiring.shop().buy(asking, kind.get(), id));
+        scheduler.async(() -> wiring.shop().buy(asking, kind, id));
     }
 
     /**

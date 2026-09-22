@@ -91,6 +91,7 @@ import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
 import com.uxplima.plots.adapter.inbound.listener.WorldFlagListener;
+import com.uxplima.plots.adapter.outbound.AllShelves;
 import com.uxplima.plots.adapter.outbound.Announcements;
 import com.uxplima.plots.adapter.outbound.BoardPosts;
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
@@ -100,12 +101,14 @@ import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.NoteFilters;
 import com.uxplima.plots.adapter.outbound.PermissionPlotLimits;
 import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
+import com.uxplima.plots.adapter.outbound.PersonalityShelves;
 import com.uxplima.plots.adapter.outbound.PlotCardSource;
 import com.uxplima.plots.adapter.outbound.PlotPlaceholders;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PlotWords;
 import com.uxplima.plots.adapter.outbound.PluginHealth;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.ShopCatalogue;
 import com.uxplima.plots.adapter.outbound.ShopWords;
 import com.uxplima.plots.adapter.outbound.SignFile;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
@@ -190,13 +193,17 @@ import com.uxplima.plots.application.port.Estate;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.application.port.Shelves;
 import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.network.Change;
 import com.uxplima.plots.domain.notice.Announcement;
 import com.uxplima.plots.domain.safety.ItemRule;
+import com.uxplima.plots.domain.shop.Offer;
 import com.uxplima.plots.domain.social.Milestone;
+import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.PlotTerrain;
+import com.uxplima.plots.domain.world.Surface;
 import com.uxplima.uxmlib.bedrock.BedrockDetector;
 import com.uxplima.uxmlib.bedrock.BedrockScreen;
 import com.uxplima.uxmlib.command.annotation.AnnotatedCommands;
@@ -338,6 +345,13 @@ final class PluginModule {
 
     private final PlotWorldFiles worlds;
     private final TagCatalogue tags;
+
+    /** The price list for everything that is not a disc, read from its own file beside the others. */
+    private final ShopCatalogue shopPrices;
+
+    /** Everything on offer, read as one list, which is the only thing the till ever asks. */
+    private final Shelves shelves;
+
     private final PersonalityCatalogue feelings;
     private final SignFile signWriting;
     private final ContestFiles contests;
@@ -706,7 +720,10 @@ final class PluginModule {
                 this::sayOnce,
                 new WorldShapes(plugin.getServer().getWorldContainer().toPath(), this::sayOnce)::settle);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
+        this.shopPrices = new ShopCatalogue(dataFolder, this::sayOnce);
         this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
+        // The discs first, so a kind both files name is the one that also says what the thing is.
+        this.shelves = new AllShelves(List.of(new PersonalityShelves(feelings), shopPrices));
         this.signWriting = new SignFile(dataFolder.resolve(SignFile.FILE), this::sayOnce);
         // The economy is resolved once, here, and a server with none gets a bridge that says so rather
         // than a null anybody has to check. Whether a currency can be used is the currency's own answer.
@@ -983,7 +1000,7 @@ final class PluginModule {
                         new PlotOutline(
                                 worlds, scheduler, () -> settings.current().outline()),
                         new Shop(
-                                feelings,
+                                shelves(),
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 Objects.requireNonNull(money, "money"),
                                 messages,
@@ -1156,7 +1173,7 @@ final class PluginModule {
                 bindings,
                 open,
                 new Shop(
-                        feelings,
+                        shelves(),
                         Objects.requireNonNull(owning, "the shop is built with the stores"),
                         Objects.requireNonNull(money, "money"),
                         messages,
@@ -1660,6 +1677,35 @@ final class PluginModule {
         NoteFilters made = new NoteFilters(plugin.getServer());
         this.noteFilters = made;
         return made;
+    }
+
+    /**
+     * Offers of a face that no world in this estate has a pattern for.
+     *
+     * <p>Only the four faces, because they are the only kinds whose meaning lives in another file. A disc
+     * carries its own sound and cannot be sold without one.
+     */
+    private List<String> offersNoWorldWears() {
+        List<String> stray = new java.util.ArrayList<>();
+        for (Surface surface : Surface.values()) {
+            java.util.Set<String> known = new java.util.LinkedHashSet<>();
+            for (com.uxplima.plots.domain.world.PlotWorldSpec world : worlds.all()) {
+                for (BlockPattern pattern : world.patternsFor(surface)) {
+                    known.add(pattern.id());
+                }
+            }
+            for (Offer offer : shelves.of(surface.kind())) {
+                if (!known.contains(offer.id())) {
+                    stray.add(surface.kind() + " '" + offer.id() + "'");
+                }
+            }
+        }
+        return List.copyOf(stray);
+    }
+
+    /** Everything on offer, which is the discs and whatever else the operator put a price on. */
+    private Shelves shelves() {
+        return shelves;
     }
 
     /** The plot worlds this server runs, read from the folder beside the configuration. */
@@ -2224,6 +2270,7 @@ final class PluginModule {
                 PluginHealth.worlds(worlds::count),
                 PluginHealth.worldShapes(worlds::refusedShapes),
                 PluginHealth.noteFilter(noteFilters()::filteredBy),
+                PluginHealth.shopOffers(this::offersNoWorldWears),
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),

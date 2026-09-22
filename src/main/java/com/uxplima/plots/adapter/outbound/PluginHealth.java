@@ -77,6 +77,28 @@ public final class PluginHealth {
     }
 
     /**
+     * Whether everything the shop sells is something a plot can actually wear.
+     *
+     * <p>A price list and the thing it prices live in two files on purpose: a world says what a floor is
+     * made of, and the shop says what it costs. The price of that is a name that has to match, and a name
+     * that does not is money taken for an unlock nothing will ever read.
+     *
+     * <p>Nobody finds this from inside the game. The shop draws the row, the wallet takes the money, the
+     * unlock is written, and the floor is still not on the list when they type the command. It looks like
+     * the purchase failed and it did not.
+     */
+    public static HealthCheck shopOffers(Supplier<List<String>> soldButUnknown) {
+        return check("shop offers", () -> {
+            List<String> named = soldButUnknown.get();
+            return named.isEmpty()
+                    ? HealthResult.ok("everything on sale is something a plot can wear")
+                    : HealthResult.warn(String.join(", ", named)
+                            + " are on sale and no world offers them. Somebody who buys one pays for an"
+                            + " unlock nothing reads, and it looks to them like the purchase failed");
+        });
+    }
+
+    /**
      * Whether anything on this server reads a guestbook note before it is written.
      *
      * <p>Worth a line because a hook is invisible from inside the game. An operator who installed a

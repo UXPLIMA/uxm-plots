@@ -87,6 +87,10 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
+    SHOP_USED_ELSEWHERE(
+            "shop.used-elsewhere",
+            "<tag:'PLOTS'> <body>This is yours now. A <value><kind><body> goes on with its own command."),
+
     PLOT_GUESTBOOK_HELD_BACK(
             "plot.guestbook.held-back",
             "<etag:'ERROR'> <body>What you wrote was not accepted by this server's own filter."),

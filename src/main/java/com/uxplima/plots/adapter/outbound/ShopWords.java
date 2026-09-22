@@ -44,7 +44,7 @@ public final class ShopWords {
         Map<String, Function<Shop.Row, String>> map = new LinkedHashMap<>();
         map.put("shop_id", row -> row.entry().id());
         map.put("shop_word", row -> row.entry().word());
-        map.put("shop_kind", row -> row.kind().id());
+        map.put("shop_kind", Shop.Row::kind);
         // Empty rather than a zero for something that is not for sale. A price of nought reads as free,
         // and a thing behind a permission node is not free: it is not for sale at all.
         map.put("shop_price", row -> row.entry().costs().map(Money::toString).orElse(""));

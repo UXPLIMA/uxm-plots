@@ -104,7 +104,7 @@ public final class ShopMenu {
         bindings.condition(CONDITION_ON_A_PLOT, (context, arguments) -> plotOf(context) != null);
         bindings.placeholder(
                 PLACEHOLDER_KIND,
-                context -> shopping(context).map(state -> state.kind().id()).orElse(""));
+                context -> shopping(context).map(state -> state.kind()).orElse(""));
     }
 
     /**
@@ -117,14 +117,14 @@ public final class ShopMenu {
     static final class Shopping {
 
         private final @Nullable PlotId plot;
-        private Kind kind = Kind.MUSIC;
+        private String kind = Kind.MUSIC.id();
         private int found;
 
         Shopping(@Nullable PlotId plot) {
             this.plot = plot;
         }
 
-        void answered(Kind showing, int rows) {
+        void answered(String showing, int rows) {
             this.kind = showing;
             this.found = rows;
         }
@@ -133,7 +133,7 @@ public final class ShopMenu {
             return plot;
         }
 
-        Kind kind() {
+        String kind() {
             return kind;
         }
 
@@ -154,7 +154,7 @@ public final class ShopMenu {
 
     /** One page of one catalogue, as this viewer stands to it right now. */
     private PagedResult<Shop.Row> page(MenuContext context, PageRequest request) {
-        Kind kind = kindOf(request);
+        String kind = kindOf(request);
         List<Shop.Row> rows = shop.rows(context.viewer(), kind);
         shopping(context).ifPresent(state -> state.answered(kind, rows.size()));
 
@@ -185,15 +185,23 @@ public final class ShopMenu {
             messages.send(shopper, Keys.SHOP_NOT_ON_A_PLOT);
             return;
         }
+        // Only the four the shop started with go on a plot from here. A floor is laid with its own verb
+        // over the ground it belongs to, and a button that pretended otherwise would be a button that
+        // reports a change nothing made.
+        Kind feeling = Kind.parse(row.kind()).orElse(null);
+        if (feeling == null) {
+            messages.send(
+                    shopper, Keys.SHOP_USED_ELSEWHERE, com.uxplima.uxmlib.text.Text.placeholder("kind", row.kind()));
+            return;
+        }
         scheduler.async(() -> {
-            SetPersonality.Outcome outcome = feel.set(
-                    shopper.getUniqueId(), plot, row.kind(), row.entry().id());
+            SetPersonality.Outcome outcome =
+                    feel.set(shopper.getUniqueId(), plot, feeling, row.entry().id());
             if (outcome instanceof SetPersonality.Outcome.Changed) {
                 messages.send(
                         shopper,
                         Keys.PLOT_FEEL_SET,
-                        com.uxplima.uxmlib.text.Text.placeholder(
-                                "kind", row.kind().id()),
+                        com.uxplima.uxmlib.text.Text.placeholder("kind", row.kind()),
                         com.uxplima.uxmlib.text.Text.placeholder(
                                 "choice", row.entry().id()));
             } else if (outcome instanceof SetPersonality.Outcome.NotAllowed) {
@@ -202,8 +210,7 @@ public final class ShopMenu {
                 messages.send(
                         shopper,
                         Keys.PLOT_FEEL_NOT_ON_OFFER,
-                        com.uxplima.uxmlib.text.Text.placeholder(
-                                "kind", row.kind().id()),
+                        com.uxplima.uxmlib.text.Text.placeholder("kind", row.kind()),
                         com.uxplima.uxmlib.text.Text.placeholder(
                                 "input", row.entry().id()));
             }
@@ -216,8 +223,9 @@ public final class ShopMenu {
      * <p>A kind this plugin does not know shows the discs rather than nothing, the same way a sort it does
      * not know leaves the order alone: one word in one file must never empty a window.
      */
-    static Kind kindOf(PageRequest request) {
-        return Kind.parse(request.filters().getOrDefault(FILTER_KIND, "")).orElse(Kind.MUSIC);
+    static String kindOf(PageRequest request) {
+        String written = request.filters().getOrDefault(FILTER_KIND, "").trim();
+        return written.isEmpty() ? Kind.MUSIC.id() : written.toLowerCase(java.util.Locale.ROOT);
     }
 
     private static Optional<Shopping> shopping(MenuContext context) {

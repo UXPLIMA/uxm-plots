@@ -6,13 +6,13 @@ import java.util.Optional;
 
 import org.bukkit.entity.Player;
 
-import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
 import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.application.port.Shelves;
 import com.uxplima.plots.domain.Money;
-import com.uxplima.plots.domain.personality.Kind;
+import com.uxplima.plots.domain.shop.Offer;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -31,19 +31,14 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class Shop {
 
-    private final PersonalityCatalogue catalogue;
+    private final Shelves shelves;
     private final WhatTheyOwn owning;
     private final Currencies currencies;
     private final Messages messages;
     private final Scheduler scheduler;
 
-    public Shop(
-            PersonalityCatalogue catalogue,
-            WhatTheyOwn owning,
-            Currencies currencies,
-            Messages messages,
-            Scheduler scheduler) {
-        this.catalogue = Objects.requireNonNull(catalogue, "catalogue");
+    public Shop(Shelves shelves, WhatTheyOwn owning, Currencies currencies, Messages messages, Scheduler scheduler) {
+        this.shelves = Objects.requireNonNull(shelves, "shelves");
         this.owning = Objects.requireNonNull(owning, "owning");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -58,11 +53,15 @@ public final class Shop {
      * yours" on the thing they have just bought.
      */
     @NullMarked
-    public record Row(Kind kind, PersonalityCatalogue.Entry entry, boolean owned, boolean granted) {
+    public record Row(Offer entry, boolean owned, boolean granted) {
 
         public Row {
-            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(entry, "entry");
+        }
+
+        /** The namespace this row is sold under, which a window and the till both name. */
+        public String kind() {
+            return entry.kind();
         }
 
         /** Whether this player may use it, by any of the three ways. */
@@ -91,32 +90,36 @@ public final class Shop {
     }
 
     /** Every row of one kind, as this player stands to them right now. */
-    public List<Row> rows(Player shopper, Kind kind) {
+    public List<Row> rows(Player shopper, String kind) {
         Objects.requireNonNull(shopper, "shopper");
         Objects.requireNonNull(kind, "kind");
         List<Row> found = new java.util.ArrayList<>();
-        for (PersonalityCatalogue.Entry entry : catalogue.of(kind)) {
+        for (Offer entry : shelves.of(kind)) {
             found.add(new Row(
-                    kind,
                     entry,
-                    owning.owns(shopper.getUniqueId(), kind.id(), entry.id()),
+                    owning.owns(shopper.getUniqueId(), kind, entry.id()),
                     !entry.permission().isBlank() && shopper.hasPermission(entry.permission())));
         }
         return List.copyOf(found);
     }
 
+    /** Every kind this server sells anything of, which a window draws a button per. */
+    public List<String> kinds() {
+        return shelves.kinds();
+    }
+
     /** What the operator sells of one kind, with what each costs and whether this player has it. */
-    public void show(Player shopper, Kind kind) {
+    public void show(Player shopper, String kind) {
         Objects.requireNonNull(shopper, "shopper");
         Objects.requireNonNull(kind, "kind");
 
-        List<PersonalityCatalogue.Entry> entries = catalogue.of(kind);
-        messages.send(shopper, Keys.SHOP_HEADER, Text.placeholder("kind", kind.id()));
+        List<Offer> entries = shelves.of(kind);
+        messages.send(shopper, Keys.SHOP_HEADER, Text.placeholder("kind", kind));
         if (entries.isEmpty()) {
             messages.send(shopper, Keys.SHOP_NONE);
             return;
         }
-        for (PersonalityCatalogue.Entry entry : entries) {
+        for (Offer entry : entries) {
             messages.send(
                     shopper,
                     lineFor(shopper, kind, entry),
@@ -131,17 +134,17 @@ public final class Shop {
      *
      * <p>Called from the async lane, because it reads the unlock store and a wallet.
      */
-    public void buy(Player shopper, Kind kind, String id) {
+    public void buy(Player shopper, String kind, String id) {
         Objects.requireNonNull(shopper, "shopper");
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(id, "id");
 
-        Optional<PersonalityCatalogue.Entry> found = catalogue.find(kind, id);
+        Optional<Offer> found = shelves.find(kind, id);
         if (found.isEmpty()) {
             messages.send(shopper, Keys.SHOP_NO_SUCH, Text.placeholder("input", id));
             return;
         }
-        PersonalityCatalogue.Entry entry = found.get();
+        Offer entry = found.get();
         Money price = entry.costs().orElse(null);
         if (price == null) {
             messages.send(shopper, Keys.SHOP_NOT_FOR_SALE, Text.placeholder("word", entry.word()));
@@ -163,7 +166,7 @@ public final class Shop {
     }
 
     /** What to say once the wallet has answered, and the unlock written when it said yes. */
-    private void answer(Player shopper, Kind kind, PersonalityCatalogue.Entry entry, boolean paid) {
+    private void answer(Player shopper, String kind, Offer entry, boolean paid) {
         if (!paid) {
             messages.send(
                     shopper,
@@ -173,7 +176,7 @@ public final class Shop {
         }
         WhatTheyOwn.Bought bought = owning.buy(
                 shopper.getUniqueId(),
-                new WhatTheyOwn.OnOffer(kind.id(), entry.id(), entry.permission(), entry.price()),
+                new WhatTheyOwn.OnOffer(kind, entry.id(), entry.permission(), entry.price()),
                 // The money has already moved, so this says yes: the payment is the step above, and the
                 // use case's own ordering is what protects a caller that has not paid yet.
                 price -> true);
@@ -197,11 +200,11 @@ public final class Shop {
     }
 
     /** Which line a row reads as: owned, granted, on sale, or free to everybody. */
-    private Keys lineFor(Player shopper, Kind kind, PersonalityCatalogue.Entry entry) {
+    private Keys lineFor(Player shopper, String kind, Offer entry) {
         if (entry.freeToAll()) {
             return Keys.SHOP_LINE_FREE;
         }
-        if (owning.owns(shopper.getUniqueId(), kind.id(), entry.id())) {
+        if (owning.owns(shopper.getUniqueId(), kind, entry.id())) {
             return Keys.SHOP_LINE_OWNED;
         }
         if (!entry.permission().isBlank() && shopper.hasPermission(entry.permission())) {
