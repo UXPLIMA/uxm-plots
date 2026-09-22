@@ -5,7 +5,9 @@ import java.util.Objects;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -17,7 +19,9 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
@@ -110,6 +114,51 @@ public final class PlayerFlagListener implements Listener {
     public void onVehicle(VehicleEnterEvent event) {
         if (event.getEntered() instanceof Player
                 && flags.isOff(event.getVehicle().getLocation(), PlotFlag.VEHICLE_USE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * An item frame or an armour stand, used by somebody who is not its owner's crew.
+     *
+     * <p>These are flags rather than trust, so an owner who turns one off has turned it off for
+     * everybody including themselves. A museum whose frames nobody may empty is the ordinary reason, and
+     * an owner who wants their own back turns it on again.
+     *
+     * <p>The armour stand has its own event as well, because taking the helmet off one is not a
+     * right click on it: the server tells a plugin about the manipulation and not about the click.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onUseEntity(PlayerInteractEntityEvent event) {
+        Entity clicked = event.getRightClicked();
+        if (clicked instanceof ItemFrame && flags.isOff(clicked.getLocation(), PlotFlag.ITEM_FRAME_USE)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (clicked instanceof ArmorStand && flags.isOff(clicked.getLocation(), PlotFlag.ARMOUR_STAND_USE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Taking something off an armour stand, or putting something on it. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onArmourStand(PlayerArmorStandManipulateEvent event) {
+        if (flags.isOff(event.getRightClicked().getLocation(), PlotFlag.ARMOUR_STAND_USE)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Emptying an item frame by hitting it.
+     *
+     * <p>The other half of the frame flag and the half everybody forgets: a frame is emptied by punching
+     * it, not by clicking it, so a plugin that guards only the click guards nothing at all.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHitFrame(EntityDamageByEntityEvent event) {
+        if (event.getEntity() instanceof ItemFrame
+                && attackerOf(event.getDamager()) instanceof Player
+                && flags.isOff(event.getEntity().getLocation(), PlotFlag.ITEM_FRAME_USE)) {
             event.setCancelled(true);
         }
     }

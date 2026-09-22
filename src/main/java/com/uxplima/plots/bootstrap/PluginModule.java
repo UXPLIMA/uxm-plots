@@ -77,6 +77,7 @@ import com.uxplima.plots.adapter.inbound.listener.ArrivalListener;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
+import com.uxplima.plots.adapter.inbound.listener.EntryListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.GameModeListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
@@ -2025,6 +2026,16 @@ final class PluginModule {
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
+        // The entry flag. It has to hold against walking as well as against a teleport: a plot that
+        // refuses a visit command and lets anybody stroll in over the wall is a plot that is not closed.
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new EntryListener(
+                                flagLookup,
+                                (player, at) -> access.decide(player, at, com.uxplima.plots.domain.TrustGrade.BUILD)
+                                        .allowed()),
+                        plugin);
         RedstoneLimiter redstone = new RedstoneLimiter(
                 () -> settings.current().protection().redstone(),
                 // Told once per pause. Switching a plot off is half of what an operator needs;
