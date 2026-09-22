@@ -45,6 +45,9 @@ public final class PersonalityCatalogue {
      * @param icon the block a menu draws it with
      * @param value what it means to the server: a sound name, a particle name, a number of ticks, or one
      *     of clear, rain and storm. Read by whatever sends it and never by this class
+     * @param loop how long between plays, or zero for something played once. A disc runs for minutes and
+     *     is played once; a sound loop is two seconds long and falls silent unless something sends it
+     *     again. Only the music list reads it
      * @param permission who may use it, empty when everybody may
      * @param price what it costs to unlock, or nothing when it is not for sale. Bought once and used on
      *     every plot the buyer will ever hold
@@ -54,10 +57,31 @@ public final class PersonalityCatalogue {
             String word,
             String icon,
             String value,
+            java.time.Duration loop,
             String permission,
             @org.jspecify.annotations.Nullable Money price) {
 
+        /** Whether this is something sent again while somebody stands there, rather than played once. */
+        public boolean loops() {
+            return !loop.isZero() && !loop.isNegative();
+        }
+
+        /**
+         * Whether a sound sent at {@code playedAt} has run out by {@code now}.
+         *
+         * <p>Here rather than where it is sent, because it is a fact about the entry and not about the
+         * player. An entry with no length is never due again, which is what makes a disc a disc: it runs
+         * for minutes, and sending it again every few seconds is a plot where the first note plays over
+         * and over and the tune never arrives.
+         */
+        public boolean dueAgain(java.time.Instant playedAt, java.time.Instant now) {
+            Objects.requireNonNull(playedAt, "playedAt");
+            Objects.requireNonNull(now, "now");
+            return loops() && !now.isBefore(playedAt.plus(loop));
+        }
+
         public Entry {
+            Objects.requireNonNull(loop, "loop");
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(word, "word");
             Objects.requireNonNull(icon, "icon");
@@ -164,6 +188,8 @@ public final class PersonalityCatalogue {
                     node.node("word").getString(id),
                     node.node("icon").getString("PAPER"),
                     value,
+                    java.time.Duration.ofSeconds(
+                            Math.max(0L, node.node("loop-seconds").getLong(0L))),
                     node.node("permission").getString(""),
                     priceOf(node, kind, id)));
         }

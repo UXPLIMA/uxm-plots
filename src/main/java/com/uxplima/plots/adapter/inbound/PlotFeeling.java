@@ -42,8 +42,12 @@ import org.slf4j.Logger;
 @NullMarked
 public final class PlotFeeling {
 
-    /** What somebody is currently being sent, so nothing is sent twice and everything is taken back once. */
-    private record Sent(PlotId plot, Personality personality) {}
+    /**
+     * What somebody is currently being sent, so nothing is sent twice and everything is taken back once.
+     *
+     * @param playedAt when the music was last sent, which is what a loop counts from
+     */
+    private record Sent(PlotId plot, Personality personality, java.time.Instant playedAt) {}
 
     /** How far out from a player the ambience is drawn, which is far enough to be around them. */
     private static final double AMBIENCE_SPREAD = 3.0d;
@@ -59,6 +63,10 @@ public final class PlotFeeling {
     private final PlotRepository plots;
     private final PersonalityCatalogue catalogue;
     private final Supplier<Integer> ambienceCount;
+
+    /** Handed in, so a loop is proved by moving a clock rather than by waiting for one. */
+    private final java.time.Clock clock;
+
     private final Logger logger;
 
     /** Who is being sent what. Lost on a restart, which is right: none of it outlives a session anyway. */
@@ -70,12 +78,14 @@ public final class PlotFeeling {
             PlotRepository plots,
             PersonalityCatalogue catalogue,
             Supplier<Integer> ambienceCount,
+            java.time.Clock clock,
             Logger logger) {
         this.server = Objects.requireNonNull(server, "server");
         this.standing = Objects.requireNonNull(standing, "standing");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue");
         this.ambienceCount = Objects.requireNonNull(ambienceCount, "ambienceCount");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -95,8 +105,13 @@ public final class PlotFeeling {
                     && Objects.equals(already.plot(), where)
                     && already.personality().equals(wanted)) {
                 // Standing where they were, and the owner has changed nothing. The ambience is still drawn,
-                // because particles do not last; nothing else is sent again.
+                // because particles do not last, and a sound loop is sent again when its length has run
+                // out. A disc is not: it plays for minutes and sending it again would start it over.
                 drawAmbience(player, wanted);
+                if (loopIsDue(wanted, already.playedAt())) {
+                    sendMusic(player, wanted);
+                    sent.put(who, new Sent(already.plot(), already.personality(), clock.instant()));
+                }
                 continue;
             }
             if (already != null) {
@@ -107,7 +122,7 @@ public final class PlotFeeling {
                 continue;
             }
             send(player, wanted);
-            sent.put(who, new Sent(where, wanted));
+            sent.put(who, new Sent(where, wanted, clock.instant()));
         }
         // Anybody who has gone. Their overrides went with their session, so there is nothing to take back
         // and this is only stopping the map from growing with everybody who has ever logged in.
@@ -145,13 +160,36 @@ public final class PlotFeeling {
                         // move with the world's. A plot set to noon is noon here all night.
                         .ifPresent(at -> player.setPlayerTime(at, false)));
         entryValue(personality, Kind.WEATHER).ifPresent(sky -> skyOf(sky).ifPresent(player::setPlayerWeather));
-        // Sent as a record rather than as a generic sound, so a player who has turned the music slider
-        // down has turned this down with it. A plot's disc is music and should answer to the music slider.
+        sendMusic(player, personality);
+        drawAmbience(player, personality);
+    }
+
+    /**
+     * Play whatever this plot sounds like, to this one player.
+     *
+     * <p>Sent as a record rather than as a generic sound, so a player who has turned the music slider down
+     * has turned this down with it. A plot's disc is music and should answer to the music slider.
+     *
+     * <p>Its own method because two things send it now: arriving, and a loop coming round again.
+     */
+    private void sendMusic(Player player, Personality personality) {
         entryValue(personality, Kind.MUSIC)
                 .flatMap(PlotFeeling::keyOf)
                 .ifPresent(disc ->
                         player.playSound(net.kyori.adventure.sound.Sound.sound(disc, Source.RECORD, 1.0f, 1.0f)));
-        drawAmbience(player, personality);
+    }
+
+    /**
+     * Whether this plot's sound is one that needs sending again, and whether its length has run out.
+     *
+     * <p><b>A disc is not looped.</b> It runs for minutes; sending it again every few seconds would be a
+     * plot where the first note plays over and over and the tune never arrives. Only an entry the operator
+     * gave a length to comes round again, and the length is how long the sound is.
+     */
+    private boolean loopIsDue(Personality personality, java.time.Instant playedAt) {
+        return entry(personality, Kind.MUSIC)
+                .map(music -> music.dueAgain(playedAt, clock.instant()))
+                .orElse(false);
     }
 
     private void takeBack(Player player, Personality personality) {
@@ -175,7 +213,12 @@ public final class PlotFeeling {
 
     /** What the catalogue says this plot's choice means, or nothing when it no longer offers it. */
     private Optional<String> entryValue(Personality personality, Kind kind) {
-        return personality.of(kind).flatMap(id -> catalogue.find(kind, id)).map(PersonalityCatalogue.Entry::value);
+        return entry(personality, kind).map(PersonalityCatalogue.Entry::value);
+    }
+
+    /** The whole entry, which the loop needs because a length is not a value. */
+    private Optional<PersonalityCatalogue.Entry> entry(Personality personality, Kind kind) {
+        return personality.of(kind).flatMap(id -> catalogue.find(kind, id));
     }
 
     private Optional<Long> ticksOf(String written) {

@@ -1882,6 +1882,7 @@ final class PluginModule {
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 feelings,
                 () -> settings.current().ambienceCount(),
+                Clock.systemUTC(),
                 plugin.getSLF4JLogger());
         this.feeling = felt;
         this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
