@@ -1,0 +1,155 @@
+package com.uxplima.plots.adapter.outbound.network;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
+
+import com.uxplima.plots.application.port.Estate;
+import com.uxplima.plots.domain.network.Change;
+import com.uxplima.plots.domain.network.Heard;
+import com.uxplima.plots.domain.network.Inbox;
+import com.uxplima.uxmlib.storage.sql.Database;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+
+/**
+ * The other servers, through a table they all read.
+ *
+ * <p>The transport for a network that already shares a database and would rather not run a second thing
+ * to keep the boards in step. It is slower than a Redis channel by exactly the poll interval, and that is
+ * the whole of the trade: a plot claimed on one server is known on the others a second or two later, which
+ * for a board, a contest and a claim is nobody's problem.
+ *
+ * <p>Which rows are this server's own and which it has already had is {@link Inbox}'s decision, and it is
+ * there rather than here because those are the two things that are wrong in production and right in every
+ * test anybody thinks to write. This class reads rows and writes rows.
+ *
+ * <p>Nothing here blocks a caller. Telling is one insert on the async lane and hearing is a timer.
+ */
+@NullMarked
+public final class TableEstate implements Estate {
+
+    private static final String TABLE = "uxmplots_change";
+
+    private static final String NEWEST = "SELECT MAX(id) AS newest FROM " + TABLE;
+    private static final String SINCE = "SELECT id, sender, kind, about FROM " + TABLE + " WHERE id > ? ORDER BY id";
+    private static final String INSERT =
+            "INSERT INTO " + TABLE + " (id, sent_at, sender, kind, about) VALUES (?, ?, ?, ?, ?)";
+    private static final String SWEEP = "DELETE FROM " + TABLE + " WHERE sent_at < ?";
+
+    private final Database database;
+    private final String me;
+    private final Clock clock;
+    private final Duration keepFor;
+    private final Logger logger;
+
+    /** Which rows are ours and which we have had. Built at boot, once the table's newest id is known. */
+    private volatile Inbox inbox;
+
+    /** What a row is given for an id, which has to be unique across every server writing here. */
+    private final AtomicLong nextId = new AtomicLong(0L);
+
+    private final List<BiConsumer<Change, String>> listeners = new ArrayList<>();
+
+    public TableEstate(Database database, String me, Clock clock, Duration keepFor, Logger logger) {
+        this.database = Objects.requireNonNull(database, "database");
+        this.me = Objects.requireNonNull(me, "me");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.keepFor = Objects.requireNonNull(keepFor, "keepFor");
+        this.logger = Objects.requireNonNull(logger, "logger");
+        this.inbox = new Inbox(me, -1L);
+    }
+
+    /**
+     * Find where the table is up to, and start from there.
+     *
+     * <p>Called once, at boot, off the main thread. Everything before this point is already in the
+     * database this server has just loaded, so replaying it would be a week of re-reads finding the same
+     * rows.
+     */
+    public void start() {
+        long[] newest = {-1L};
+        database.inTransaction(sql -> sql.query(NEWEST, statement -> {}, row -> {
+            newest[0] = row.getLong("newest");
+            return newest[0];
+        }));
+        inbox = new Inbox(me, newest[0]);
+        nextId.set(newest[0] + 1);
+    }
+
+    @Override
+    public void tell(Change what, String about) {
+        Objects.requireNonNull(what, "what");
+        Objects.requireNonNull(about, "about");
+        long id = nextId.getAndIncrement();
+        long now = clock.instant().toEpochMilli();
+        database.inTransaction(sql -> sql.update(INSERT, statement -> {
+            statement.setLong(1, id);
+            statement.setLong(2, now);
+            statement.setString(3, me);
+            statement.setString(4, what.id());
+            statement.setString(5, about);
+        }));
+    }
+
+    @Override
+    public void listen(BiConsumer<Change, String> onChange) {
+        Objects.requireNonNull(onChange, "onChange");
+        listeners.add(onChange);
+    }
+
+    /**
+     * Read what the others have said since last time, and sweep what is old.
+     *
+     * <p>Runs on the async lane, on a timer. Cheap: an indexed read of the rows past one number, which on
+     * a quiet estate is none at all.
+     */
+    public void poll() {
+        List<Heard> arrived = new ArrayList<>();
+        long from = inbox.seen();
+        database.inTransaction(sql -> {
+            sql.query(SINCE, statement -> statement.setLong(1, from), row -> {
+                long id = row.getLong("id");
+                // A kind this release does not know is dropped here rather than carried as a string. An
+                // older jar reading a newer estate's message skips it rather than throwing over it.
+                String sender = row.getString("sender");
+                String about = row.getString("about");
+                Change.parse(row.getString("kind")).ifPresent(what -> arrived.add(new Heard(id, sender, what, about)));
+                return id;
+            });
+            sql.update(
+                    SWEEP,
+                    statement ->
+                            statement.setLong(1, clock.instant().minus(keepFor).toEpochMilli()));
+        });
+        for (Heard one : inbox.sift(arrived)) {
+            tellEverybody(one.what(), one.about());
+        }
+    }
+
+    /** The newest change this server has dealt with, which the doctor reports as a sign of life. */
+    public long lastSeen() {
+        return inbox.seen();
+    }
+
+    @Override
+    public String name() {
+        return "sql";
+    }
+
+    private void tellEverybody(Change what, String about) {
+        for (BiConsumer<Change, String> listener : listeners) {
+            try {
+                listener.accept(what, about);
+            } catch (RuntimeException broken) {
+                // One listener failing must not cost the others their message, and must not stop the
+                // poll: the next pass would read the same rows again and fail in the same place for ever.
+                logger.warn("event=change_listener_failed kind={} about={}", what.id(), about, broken);
+            }
+        }
+    }
+}

@@ -248,6 +248,25 @@ public final class PluginHealth {
     }
 
     /**
+     * Which transport this server hears the others on, and whether the wire is up.
+     *
+     * <p>A server on its own reads "none" and is well. A server that named a transport and has no wire is
+     * a server whose boards are quietly a week out of date, which is exactly the failure nothing else
+     * would ever show.
+     */
+    public static HealthCheck estate(Supplier<String> transport, java.util.function.BooleanSupplier up) {
+        return check("network", () -> {
+            String named = transport.get();
+            if ("none".equals(named)) {
+                return HealthResult.ok("this server is on its own");
+            }
+            return up.getAsBoolean()
+                    ? HealthResult.ok(named + ", and the wire is up")
+                    : HealthResult.warn(named + ", and the wire is down: the boards here will go stale");
+        });
+    }
+
+    /**
      * How many Discord events have somewhere to go.
      *
      * <p>Zero is not a warning. It is the shipped file, where every address is empty, and a server that

@@ -24,6 +24,7 @@ import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
+import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
 import com.uxplima.plots.adapter.inbound.OwnerGate;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotAccess;
@@ -90,6 +91,8 @@ import com.uxplima.plots.adapter.outbound.SignFile;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.currency.CurrencyFiles;
+import com.uxplima.plots.adapter.outbound.network.AloneEstate;
+import com.uxplima.plots.adapter.outbound.network.TableEstate;
 import com.uxplima.plots.adapter.outbound.snapshot.ArchiveFiles;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.snapshot.SnapshotFiles;
@@ -152,11 +155,13 @@ import com.uxplima.plots.application.TipBuilder;
 import com.uxplima.plots.application.VoteRewards;
 import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.application.port.Estate;
 import com.uxplima.plots.application.port.PlotLimits;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.BuildSession;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.network.Change;
 import com.uxplima.plots.domain.notice.Announcement;
 import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
@@ -399,6 +404,12 @@ final class PluginModule {
 
     /** Which plots are on the market, held so the doctor can count them. */
     private @Nullable SqlSaleRepository saleRows;
+
+    /** The other servers, held so the doctor can name the transport and say whether the wire is up. */
+    private @Nullable Estate estate;
+
+    /** The timer that reads the change table, when the transport is the database. */
+    private @Nullable TaskHandle estatePoll;
 
     /** Where a Discord channel is told things, held so the doctor can say how many are wired up. */
     private @Nullable Announcements announcements;
@@ -650,6 +661,9 @@ final class PluginModule {
         this.boards = walls;
         Duration boardRefresh = settings.current().boards().refreshEvery();
         this.boardRefresh = scheduler.asyncTimer(boardRefresh, boardRefresh, handle -> walls.rebuild());
+        // No board message goes out, on purpose. Every server rebuilds its own boards on its own timer,
+        // and what they are built from is refreshed by the plot and vote messages, so telling the estate
+        // would be every server telling every other to do what it was already about to do.
         this.vocabulary = new PlotWords(
                 holding(new PlotCardSource(
                         repository,
@@ -680,6 +694,7 @@ final class PluginModule {
                 messages,
                 plot -> {
                     worlds.find(plot.world()).ifPresent(world -> layouts.startOff(plot, world));
+                    tellTheEstate(Change.PLOT, plot.toString());
                     Announcements said = announcements;
                     if (said != null) {
                         said.say(
@@ -784,7 +799,10 @@ final class PluginModule {
                                 messages,
                                 plugin.getServer(),
                                 scheduler,
-                                words -> announce(Announcement.PLOT_SOLD, words),
+                                words -> {
+                                    tellTheEstate(Change.PLOT, words.getOrDefault("plot", ""));
+                                    announce(Announcement.PLOT_SOLD, words);
+                                },
                                 plugin.getSLF4JLogger()),
                         new PlotRents(
                                 Objects.requireNonNull(renting, "renting is built with the stores"),
@@ -1132,6 +1150,21 @@ final class PluginModule {
     }
 
     /**
+     * Tell the other servers something changed, if there are any.
+     *
+     * <p>One place that checks, because the estate is built partway through the wiring and every caller
+     * would otherwise have its own null check written slightly differently.
+     *
+     * <p>What goes out is what changed and never what it changed to: the receiver reads the row.
+     */
+    private void tellTheEstate(Change what, String about) {
+        Estate others = estate;
+        if (others != null) {
+            others.tell(what, about);
+        }
+    }
+
+    /**
      * Say something to Discord, if anything is listening.
      *
      * <p>One place that checks, because the announcements are built partway through the wiring and every
@@ -1407,6 +1440,44 @@ final class PluginModule {
                 plugin.getSLF4JLogger());
         this.feeling = felt;
         this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
+        // The other servers. A server on its own gets one that does nothing, which is what most of them
+        // run for ever and costs one method call per change.
+        PluginSettings.Network network = settings.current().network();
+        Estate others;
+        if (network.alone()) {
+            others = new AloneEstate();
+        } else {
+            TableEstate table = new TableEstate(
+                    opened,
+                    network.name().isBlank()
+                            ? plugin.getServer().getPort() + "-" + java.util.UUID.randomUUID()
+                            : network.name(),
+                    Clock.systemUTC(),
+                    network.keepFor(),
+                    plugin.getSLF4JLogger());
+            table.start();
+            this.estatePoll = scheduler.asyncTimer(network.every(), network.every(), handle -> table.poll());
+            others = table;
+        }
+        this.estate = others;
+        // Every answer is the same shape: read it again. A message says what changed and never what it
+        // changed to, so the only thing to do about one is to go and look.
+        others.listen(new HeardFromTheEstate(
+                        repository::load,
+                        () -> {
+                            rated.load();
+                            judged.load();
+                        },
+                        () -> {
+                            entered.load();
+                            placed.load();
+                        },
+                        () -> {
+                            bought.load();
+                            slotsBought.load();
+                        },
+                        plugin.getSLF4JLogger())
+                .asListener());
         Announcements toDiscord = new Announcements(
                 plugin.getDataFolder().toPath().resolve(Announcements.FILE),
                 scheduler,
@@ -1471,6 +1542,7 @@ final class PluginModule {
                         Clock.systemUTC(),
                         plugin.getSLF4JLogger())::settle,
                 (contest, result) -> {
+                    tellTheEstate(Change.CONTEST, contest.id());
                     Announcements said = announcements;
                     if (said != null) {
                         said.say(
@@ -1622,6 +1694,15 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
+                PluginHealth.estate(
+                        () -> {
+                            Estate others = estate;
+                            return others == null ? "none" : others.name();
+                        },
+                        () -> {
+                            Estate others = estate;
+                            return others == null || others.healthy();
+                        }),
                 PluginHealth.discord(
                         () -> {
                             Announcements toDiscord = announcements;
@@ -1764,6 +1845,11 @@ final class PluginModule {
             menus = null;
         }
         Guis.uninstall();
+        if (estatePoll != null) {
+            estatePoll.cancel();
+            estatePoll = null;
+        }
+        estate = null;
         if (contestWatchTick != null) {
             contestWatchTick.cancel();
             contestWatchTick = null;

@@ -79,6 +79,7 @@ public final class PluginSettings {
             int ambienceCount,
             int signRadius,
             int mergeFloor,
+            Network network,
             BuyASlot.Rules slots,
             ItemLimits items,
             java.util.List<String> itemTaken,
@@ -445,6 +446,7 @@ public final class PluginSettings {
                 config.getInt("personality.ambience-particles", 3),
                 config.getInt("personality.sign-radius-plots", 2),
                 config.getInt("merge.most-plots", 4),
+                network(config),
                 slots(config),
                 items(config),
                 config.getList("crash-items.on-taken", String.class),
@@ -625,6 +627,44 @@ public final class PluginSettings {
                     Milestone.PLACED, onPlaced,
                     Milestone.LEVELLED, onLevelled);
         }
+    }
+
+    /**
+     * How this server hears from the others.
+     *
+     * <p>{@code none} is on its own, which is most servers and what this ships as. {@code sql} is a table
+     * everybody polls, for a network that already shares a database. {@code redis} is a channel.
+     *
+     * @param transport which of the three
+     * @param name what this server calls itself on the wire, so it can skip its own messages. Empty and
+     *     one is made up at boot, which is right for a server that never had two copies of a name
+     * @param every how often the table is polled, which the other two transports ignore
+     * @param keepFor how long a row is kept before it is swept
+     */
+    public record Network(String transport, String name, Duration every, Duration keepFor) {
+
+        public Network {
+            Objects.requireNonNull(transport, "transport");
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(every, "every");
+            Objects.requireNonNull(keepFor, "keepFor");
+            if (every.isZero() || every.isNegative()) {
+                throw new IllegalArgumentException("network.poll-seconds has to be a length of time");
+            }
+        }
+
+        /** Whether this server is on its own, which is every server until an operator writes otherwise. */
+        public boolean alone() {
+            return !"sql".equalsIgnoreCase(transport) && !"redis".equalsIgnoreCase(transport);
+        }
+    }
+
+    private static Network network(HoconConfig config) {
+        return new Network(
+                config.getString("network.transport", "none"),
+                config.getString("network.server-name", ""),
+                Duration.ofSeconds(config.getLong("network.poll-seconds", 2L)),
+                Duration.ofMinutes(config.getLong("network.keep-minutes", 30L)));
     }
 
     /**
