@@ -487,6 +487,9 @@ public enum Keys implements MessageKey {
             "contest.wrong-categories",
             "<etag:'ERROR'> <body>A judge scores every category: <value><categories><body>."),
     CONTEST_NOT_A_JUDGE("contest.not-a-judge", "<etag:'ERROR'> <body>Only a judge scores by category."),
+    // Said rather than swallowed. A vote this contest gives no share to is a vote that would be stored,
+    // answered with a score and then left out of the reckoning, and the voter would never know.
+    CONTEST_JURY_ONLY("contest.jury-only", "<etag:'ERROR'> <body>A jury decides this one. Your vote would not count."),
     CONTEST_TOUR_NEXT("contest.tour.next", "<tag:'PLOTS'> <body>Taking you to an entry you have not judged."),
     CONTEST_TOUR_DONE("contest.tour.done", "<tag:'PLOTS'> <body>You have judged everything in that contest."),
     CONTEST_STANDING_HEADER("contest.standing.header", "<h:'How it stands'>"),

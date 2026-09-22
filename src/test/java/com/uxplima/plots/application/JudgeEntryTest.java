@@ -33,6 +33,13 @@ import org.junit.jupiter.api.Test;
  * <p>The first one is the one every competitor leaves open, so it is tested first and it is checked first
  * in the code: nobody judges an entry they built. A contest without it is won by whoever entered with three
  * accounts, and no amount of dwell time or cooldown makes up for it.
+ *
+ * <p><b>The sixth is requirement fifty four read from the voter's side.</b> Judging is public, jury, or a
+ * weighted mix, so a contest that gives the public no share of it is a contest the public cannot vote in,
+ * and a contest with no jury share has nobody judging it however many people hold the node. Both were
+ * taken and then silently left out of the reckoning, which is the worst shape a refusal can take: the
+ * voter is told it counted and only a standing compared against what they thought they had said would
+ * ever show it.
  */
 final class JudgeEntryTest {
 
@@ -127,8 +134,48 @@ final class JudgeEntryTest {
         void refuseCategoriesFromThePublic() {
             entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
 
-            assertThat(judging.judge(visitor, withCategories(), plot, Map.of("build", new Stars(5))))
+            // A contest the public does vote in, or the answer would be that their vote counts for
+            // nothing at all rather than that categories are the jury's.
+            assertThat(judging.judge(visitor, mixedWithCategories(), plot, Map.of("build", new Stars(5))))
                     .isInstanceOf(JudgeEntry.Outcome.NotAJudge.class);
+        }
+
+        @Test
+        @DisplayName("refuse the public outright on a contest a jury decides on its own")
+        void refuseThePublicOnAJuryContest() {
+            entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
+
+            // Requirement fifty four: judging is public, jury, or a weighted mix. A contest that gives
+            // the public no share of it is a contest the public cannot vote in, and the vote used to be
+            // taken: stored, answered with a score, paid for by the vote reward, and then left out of the
+            // reckoning because the share it would be weighed by is nothing.
+            assertThat(judging.judge(visitor, withCategories(), plot, Map.of(ContestVote.OVERALL, new Stars(5))))
+                    .isInstanceOf(JudgeEntry.Outcome.OnlyAJuryVotes.class);
+            assertThat(votes.on("build-off", plot))
+                    .describedAs("and nothing is written, or the standing would carry a vote the reckoning"
+                            + " never looks at")
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("a judge on a contest with no jury votes as a player, and it counts")
+        void ajudgeWithoutAJuryIsAPlayer() {
+            entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
+
+            // The node says who may judge. A contest that asked for no jury asked nobody to judge it, so
+            // filing their vote as a jury vote would drop it into the same hole from the other side: a
+            // staff member's vote stored and then weighed by a share of nothing.
+            assertThat(judging.judge(judge, contest(), plot, Map.of(ContestVote.OVERALL, new Stars(4))))
+                    .isInstanceOf(JudgeEntry.Outcome.Judged.class);
+            assertThat(votes.on("build-off", plot))
+                    .singleElement()
+                    .satisfies(vote -> assertThat(vote.jury()).isFalse());
+            assertThat(judging.standing(contest())
+                            .get(0)
+                            .score()
+                            .rankedBy(contest().judging()))
+                    .describedAs("counted, which is the whole of the difference")
+                    .isEqualTo(4.0d);
         }
 
         @Test
@@ -280,6 +327,12 @@ final class JudgeEntryTest {
 
     private static ContestSpec mixed() {
         return spec(new Judging(0.5d, 0.5d, Duration.ofSeconds(60), "judge.node", Set.of(), List.of()));
+    }
+
+    /** Categories on a contest the public still has half of, so the public may vote and may not score parts. */
+    private static ContestSpec mixedWithCategories() {
+        return spec(new Judging(
+                0.5d, 0.5d, Duration.ofSeconds(60), "judge.node", Set.of(), List.of("build", "detail", "theme")));
     }
 
     private static ContestSpec withCategories() {

@@ -33,6 +33,17 @@ import org.jspecify.annotations.NullMarked;
  * which is longer than the everyday rating's because this decides who gets paid. One vote per person per
  * entry, changeable until judging closes. And only a judge scores by category.
  *
+ * <p><b>And a sixth, which is requirement fifty four's other side.</b> Judging is public, jury, or a
+ * weighted mix, and a contest that gives the public no share of it is a contest the public cannot vote
+ * in. That vote used to be taken: stored, answered with a score, counted towards the vote reward, and
+ * then left out of the reckoning, because the share it would have been weighed by is nothing. The voter
+ * is told it counted and the only way anybody ever finds out is by comparing a standing against what
+ * they thought they had said.
+ *
+ * <p>The same sentence read the other way is why a judge on a contest with no jury is simply a player.
+ * The node says who may judge; a contest that asked for no jury asked nobody to judge it, and filing
+ * their vote as a jury vote would drop it into the same hole.
+ *
  * <p>The tour asks the same object. A tour that decided for itself which entries to offer would be a second
  * opinion about who may judge what, and the copy that drifts is the one nobody reads.
  */
@@ -69,6 +80,16 @@ public final class JudgeEntry {
 
         /** Only a judge scores by category. */
         record NotAJudge() implements Outcome {}
+
+        /**
+         * This contest is decided by its jury alone, so a vote from anybody else counts for nothing.
+         *
+         * <p>Refused rather than taken. A vote that is stored, answered with a score and then left out of
+         * the reckoning is worse than one that is turned away: the voter is told it counted, the vote
+         * reward pays them for casting it, and the only way anybody finds out is by comparing a standing
+         * against what they thought they had said.
+         */
+        record OnlyAJuryVotes() implements Outcome {}
     }
 
     private final ContestEntryRepository entries;
@@ -79,7 +100,8 @@ public final class JudgeEntry {
 
     /**
      * @param isJudge whether this player is on the contest's jury, which needs a permission node and so
-     *     cannot be answered here
+     *     cannot be answered here. Whether the contest has a jury at all is asked here, because that is
+     *     the contest's own file
      */
     public JudgeEntry(
             ContestEntryRepository entries,
@@ -120,7 +142,14 @@ public final class JudgeEntry {
         if (entry.isBuiltBy(voter)) {
             return new Outcome.TheirOwn(entry);
         }
-        boolean judge = Boolean.TRUE.equals(isJudge.apply(voter, contest));
+        // A judge on a contest with no jury share is a player. Their vote counts publicly rather than
+        // being filed as a jury vote and then left out of a reckoning that has no jury side to it: the
+        // node says who may judge, and a contest that asked for no jury asked nobody to judge it.
+        boolean judge = Boolean.TRUE.equals(isJudge.apply(voter, contest))
+                && contest.judging().juryVotes();
+        if (!judge && !contest.judging().publicVotes()) {
+            return new Outcome.OnlyAJuryVotes();
+        }
         Optional<Outcome> wrong = checkCategories(contest, scores, judge);
         if (wrong.isPresent()) {
             return wrong.get();

@@ -450,6 +450,7 @@ public final class ContestCommand {
                         Keys.CONTEST_WRONG_CATEGORIES,
                         Text.placeholder("categories", String.join(", ", wanted.wanted())));
             case JudgeEntry.Outcome.NotAJudge notAJudge -> messages.send(player, Keys.CONTEST_NOT_A_JUDGE);
+            case JudgeEntry.Outcome.OnlyAJuryVotes juryOnly -> messages.send(player, Keys.CONTEST_JURY_ONLY);
         }
     }
 

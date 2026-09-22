@@ -290,6 +290,7 @@ public final class ScorecardMenu {
                         Keys.CONTEST_WRONG_CATEGORIES,
                         Text.placeholder("categories", String.join(", ", wrong.wanted())));
             case JudgeEntry.Outcome.NotAJudge judge -> messages.send(viewer, Keys.CONTEST_NOT_A_JUDGE);
+            case JudgeEntry.Outcome.OnlyAJuryVotes juryOnly -> messages.send(viewer, Keys.CONTEST_JURY_ONLY);
         }
     }
 
