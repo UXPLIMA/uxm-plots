@@ -1217,6 +1217,12 @@ final class PluginModule {
                 bindings.pagedLists());
         this.menus = engine;
         MenuBasics.register(bindings, engine);
+        // Whether the viewer holds a node, written plots:holds:<node>. A button that opens another window has
+        // to ask what that window's command asks, or a member of staff with one node walks into a list the
+        // server never gave them. Named in this plugin's own space rather than as the library's perm, which
+        // the library's loader names and nothing registers.
+        bindings.condition(
+                HOLDS, (context, arguments) -> context.viewer().hasPermission(arguments.getOrDefault("value", "")));
         MenuPlaceholders.registerPaging(bindings.placeholders());
         MenuListener clicks = new MenuListener(renderer, bindings.actions(), bindings.conditions(), scheduler, plugin);
         clicks.install();
@@ -1557,6 +1563,9 @@ final class PluginModule {
             open.open(player);
         }
     }
+
+    /** The condition a window file gates a button on a permission node with. */
+    private static final String HOLDS = "plots:holds";
 
     /** Keep the one random visit, so the gallery's button draws the way the command does. */
     private RandomVisit holding(RandomVisit built) {
