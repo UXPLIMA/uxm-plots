@@ -17,6 +17,7 @@ import com.uxplima.plots.domain.Money;
 import com.uxplima.uxmlib.condition.ItemStore;
 import com.uxplima.uxmlib.condition.Wallet;
 import com.uxplima.uxmlib.condition.action.ActionContext;
+import com.uxplima.uxmlib.condition.action.ActionCostException;
 import com.uxplima.uxmlib.condition.action.ActionList;
 import com.uxplima.uxmlib.content.Operands;
 import com.uxplima.uxmlib.scheduler.Scheduler;
@@ -68,6 +69,16 @@ public final class Effects {
         }
         try {
             ActionList.parse(lines).run(context(player));
+            return true;
+        } catch (ActionCostException refused) {
+            // A price nobody can pay is the operator's gate doing its job, not a fault. It is said once
+            // at debug and never with a stack trace: a busy server would otherwise fill its log with a
+            // rule working, and an operator reading warnings would go looking for a defect.
+            //
+            // And it answers true. The list ran and stopped where the cost said it should, so everything
+            // before the cost has already been said. False means nothing ran, which invites the caller to
+            // put this plugin's own line on top of words the player has just read.
+            logger.debug("event=effect_cost_refused player={} reason={}", player.getName(), refused.getMessage());
             return true;
         } catch (RuntimeException unreadable) {
             logger.warn("An effect list could not be run for {}", player.getName(), unreadable);

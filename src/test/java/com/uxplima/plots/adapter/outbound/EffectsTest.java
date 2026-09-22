@@ -1,0 +1,109 @@
+package com.uxplima.plots.adapter.outbound;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.uxplima.plots.application.port.Currencies;
+import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.domain.CurrencyId;
+import com.uxplima.plots.testing.DirectScheduler;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.slf4j.Logger;
+
+/**
+ * What the one effect runner does when a list does not go to plan.
+ *
+ * <p>Two failures arrive here and they are not the same thing, though both are a {@code RuntimeException}
+ * and one {@code catch} answered both until today.
+ *
+ * <p>A line the engine cannot read is a fault. The operator wrote something the grammar does not have,
+ * nothing about it will ever work, and it belongs in the console with everything that helps them find it.
+ *
+ * <p>A cost that cannot be paid is not a fault. It is the gate the operator built, doing its job, and
+ * the player it refused already knows: the lines before the cost have been said. Logging it as a fault
+ * fills a busy server's console with a rule working, and answering "nothing ran" invites the caller to
+ * put this plugin's own wording on top of words the player has just read.
+ */
+final class EffectsTest {
+
+    private ServerMock server;
+    private PlayerMock player;
+    private Logger logger;
+    private Effects effects;
+
+    @BeforeEach
+    void setUp() {
+        server = MockBukkit.mock();
+        player = server.addPlayer();
+        logger = mock(Logger.class);
+        // A server with no economy declared, which is what refuses the cost below. It is also the most
+        // common server: every shipped price here is zero and nothing has to be installed.
+        effects = new Effects(logger, server, new DirectScheduler(), EffectsTest::noMonies);
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    @Test
+    @DisplayName("a cost nobody can pay stops the list and is not a fault")
+    void arefusedCostIsNotAFault() {
+        boolean ran = effects.run(player, List.of("[message] before", "[take-money] 50", "[message] after"));
+
+        assertThat(ran)
+                .describedAs("the list ran and stopped where the operator's own cost said it should. False"
+                        + " means nothing ran, and the caller would then say its own line on top of the"
+                        + " words the player has already read.")
+                .isTrue();
+        verify(logger, never()).warn(anyString(), anyString(), any(Throwable.class));
+    }
+
+    @Test
+    @DisplayName("a line the engine cannot read is a fault, and it is said out loud")
+    void anunreadableLineIsAFault() {
+        boolean ran = effects.run(player, List.of("[not-a-verb] whatever"));
+
+        assertThat(ran)
+                .describedAs("nothing ran, so the caller falls back to its own line rather than leaving"
+                        + " the player with no answer at all")
+                .isFalse();
+        verify(logger).warn(anyString(), anyString(), any(Throwable.class));
+    }
+
+    @Test
+    @DisplayName("an empty list is the operator asking for this plugin's own words")
+    void anemptyListRunsNothing() {
+        assertThat(effects.run(player, List.of())).isFalse();
+        verify(logger, never()).warn(anyString(), anyString(), any(Throwable.class));
+    }
+
+    /** A server with nothing declared, so every currency is unknown and every cost is refused. */
+    private static Currencies noMonies() {
+        return new Currencies() {
+
+            @Override
+            public Optional<Currency> find(CurrencyId id) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Currency> preferred() {
+                return Optional.empty();
+            }
+        };
+    }
+}

@@ -99,15 +99,20 @@ final class EverySeamTheEffectEngineOffersIsWiredTest {
     }
 
     @Test
-    @DisplayName("one file builds a context, which is the file this guard reads")
-    void onlyoneFileBuildsAContext() throws IOException {
+    @DisplayName("one file builds a context and one file runs a list, and it is the same file")
+    void onlyoneFileRunsAList() throws IOException {
         List<String> builders = new ArrayList<>();
+        List<String> runners = new ArrayList<>();
 
         try (Stream<Path> files = Files.walk(Path.of("src", "main", "java"))) {
             for (Path file :
                     files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (codeOf(file).contains("ActionContext.builder(")) {
+                String code = codeOf(file).replaceAll("\\s+", "");
+                if (code.contains("ActionContext.builder(")) {
                     builders.add(file.getFileName().toString());
+                }
+                if (code.contains("ActionList.parse(")) {
+                    runners.add(file.getFileName().toString());
                 }
             }
         }
@@ -116,6 +121,12 @@ final class EverySeamTheEffectEngineOffersIsWiredTest {
                 .describedAs("a second place that builds a context is wired by whoever wrote it and"
                         + " forgotten by this guard. Run the list through Effects, or add the file here"
                         + " and say why it is its own.")
+                .containsExactly(RUNNER.getFileName().toString());
+        assertThat(runners)
+                .describedAs("a second place that runs a list answers a refused cost its own way. This"
+                        + " one tells the two apart: a line the engine cannot read is a fault and goes to"
+                        + " the console, a cost nobody can pay is the operator's gate working and does"
+                        + " not. A copy of that decision is the copy that keeps the old answer.")
                 .containsExactly(RUNNER.getFileName().toString());
     }
 
