@@ -139,3 +139,26 @@ instrument as the other four and the only one that has ever worked here.
 
 All five passed their own suite cleanly. Every one was found the same way: **predict how many of a
 guard's tests will fail before you break it, and count.**
+
+
+## Sixth, and it is the first one again
+
+2026-09-22, proving `NoWebhookAddressIsEverWrittenDownTest`.
+
+The guard checks that nothing logs a webhook address. It looked for the offending text on the same
+line as the `logger.warn`. The formatter wraps a long log call across four lines, so the break that
+logged a failure's own message sat on a line of its own and the guard never saw it.
+
+That is hole one, three weeks of lessons later, in a guard written by somebody who had just written
+the note about hole one. It now reads statements rather than lines: find the opening of the call, take
+everything to the closing `);`, and search that.
+
+**Writing the lesson down is not the same as having learnt it.** The thing that caught it was not
+memory, it was the count: two breaks, one failure.
+
+## And the best outcome a guard can have
+
+This one found a real defect on its first run, before any break. The load reported
+`unreadable.getMessage()`, and a configuration parse error quotes the line it could not read, which on
+that file is the line with the address on it. Nobody had to think of that; the guard asked whether any
+failure's own words reach a log, and one did.
