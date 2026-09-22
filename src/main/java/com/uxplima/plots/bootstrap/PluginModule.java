@@ -434,6 +434,9 @@ final class PluginModule {
     /** The one draw that sends a player to a build they have not seen, shared by the command and the gallery. */
     private @Nullable RandomVisit randomVisit;
 
+    /** A plot's members and bans as a window, reached from the panel and from /plot members. */
+    private @Nullable MembersMenu membersWindow;
+
     /** The open building sessions as a window, which requirement 46 says a player joins from. */
     private @Nullable SessionsMenu sessionsWindow;
 
@@ -1161,6 +1164,7 @@ final class PluginModule {
                         new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
                         this::openBoards,
                         this::openSessions,
+                        this::openMembers,
                         words -> announce(Announcement.REPORT_FILED, words),
                         holding(new RandomVisit(
                                 () -> Objects.requireNonNull(browse, "the gallery reader is built with the commands"),
@@ -1364,7 +1368,7 @@ final class PluginModule {
                 new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS)),
                 new LiftBan(repository),
                 new PlotReplies(messages, directory, this::levelUnlocksTheFlag));
-        new MembersMenu(
+        this.membersWindow = new MembersMenu(
                 bindings,
                 open,
                 repository,
@@ -1524,6 +1528,14 @@ final class PluginModule {
                 lanes.global(signs::redraw);
             }
         });
+    }
+
+    /** Show a plot's members, once the windows exist. The same seam as the sessions. */
+    private void openMembers(org.bukkit.entity.Player player, com.uxplima.plots.domain.PlotId plot) {
+        MembersMenu open = membersWindow;
+        if (open != null) {
+            open.open(player, plot);
+        }
     }
 
     /** Show the open building sessions, once the windows exist. The same seam as the boards. */
@@ -2058,6 +2070,14 @@ final class PluginModule {
         StaffMenu window = this.staffWindow;
         if (window != null) {
             window.open(staff);
+        }
+    }
+
+    /** Show the staff bench, once the windows exist. */
+    private void openTheBench(org.bukkit.entity.Player staff) {
+        Windows open = windows;
+        if (open != null) {
+            open.open(staff, BenchMenu.MENU, null);
         }
     }
 
@@ -3181,6 +3201,7 @@ final class PluginModule {
                             this::plantABoard,
                             this::openTheQueue,
                             this::openTheInactiveList,
+                            this::openTheBench,
                             holding(new StaffBench(
                                             locations,
                                             directory,

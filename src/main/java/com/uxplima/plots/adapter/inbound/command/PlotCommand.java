@@ -223,6 +223,7 @@ public final class PlotCommand {
             PlotsByName byName,
             java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<Player> sessionWindow,
+            java.util.function.BiConsumer<Player, PlotId> membersWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             RandomVisit randomVisit) {
 
@@ -233,6 +234,7 @@ public final class PlotCommand {
             Objects.requireNonNull(biomes, "biomes");
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(sessionWindow, "sessionWindow");
+            Objects.requireNonNull(membersWindow, "membersWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
             Objects.requireNonNull(replies, "replies");
@@ -803,6 +805,20 @@ public final class PlotCommand {
     public void following(Sender sender) {
         Player asking = player(sender);
         scheduler.async(() -> wiring.replies().following(asking, verbs.follow().followedBy(asking.getUniqueId())));
+    }
+
+    /**
+     * The plot you stand on's members and bans, as a window.
+     *
+     * <p>Grades are four switches there rather than a list typed out after trust, and a Bedrock player taps
+     * them. Adding somebody new stays the trust command below, because a name is typed.
+     */
+    @FromConfig(value = "members", fallbackName = "members", description = "See who builds here and who is kept off")
+    @Permission("uxmplots.trust")
+    @PlayerOnly
+    public void members(Sender sender) {
+        Player player = player(sender);
+        plotUnder(player).ifPresent(plot -> wiring.membersWindow().accept(player, plot));
     }
 
     /** Let somebody build here. Without a grade, they may build and interact and nothing else. */

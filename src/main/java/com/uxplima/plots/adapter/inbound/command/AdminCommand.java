@@ -55,6 +55,9 @@ public final class AdminCommand {
     /** The marked plots as a window, for the same reason and on the same bench. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow;
 
+    /** The staff bench as a window, over whatever plot the member of staff stands on. */
+    private final java.util.function.Consumer<org.bukkit.entity.Player> benchWindow;
+
     /** What a member of staff may do to any plot, whoever owns it. */
     private final com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench;
 
@@ -86,6 +89,7 @@ public final class AdminCommand {
             Planting planting,
             java.util.function.Consumer<org.bukkit.entity.Player> queueWindow,
             java.util.function.Consumer<org.bukkit.entity.Player> inactiveWindow,
+            java.util.function.Consumer<org.bukkit.entity.Player> benchWindow,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
             com.uxplima.plots.adapter.inbound.PlotsByName byName) {
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -102,6 +106,7 @@ public final class AdminCommand {
         this.planting = Objects.requireNonNull(planting, "planting");
         this.queueWindow = Objects.requireNonNull(queueWindow, "queueWindow");
         this.inactiveWindow = Objects.requireNonNull(inactiveWindow, "inactiveWindow");
+        this.benchWindow = Objects.requireNonNull(benchWindow, "benchWindow");
         this.bench = Objects.requireNonNull(bench, "bench");
     }
 
@@ -196,6 +201,22 @@ public final class AdminCommand {
         // The name is looked up in the plot store, so this reads storage and belongs on the async lane.
         scheduler.async(() ->
                 byName.of(staff, written).ifPresent(plot -> desk.get().decideOldestOn(staff, plot, wanted.get())));
+    }
+
+    /**
+     * The staff bench as a window: reset, photograph, take back or unlock the plot you are standing on.
+     *
+     * <p>The node is the report queue's, because the bench is the third part of the same staff window and the
+     * queue's door to it asks that node. Each button inside asks the node of its own command again.
+     */
+    @FromConfig(
+            value = "staff",
+            fallbackName = "staff",
+            description = "Open the staff bench over the plot you stand on")
+    @Permission("uxmplots.admin.reports")
+    @PlayerOnly
+    public void staff(Sender sender) {
+        benchWindow.accept(sender.player().orElseThrow());
     }
 
     /**
