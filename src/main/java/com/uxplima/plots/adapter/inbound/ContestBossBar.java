@@ -88,17 +88,6 @@ public final class ContestBossBar {
     /** One bar per contest and language, held so it is not rebuilt every second. */
     private final Map<String, BossBar> bars = new HashMap<>();
 
-    /**
-     * Who each bar was put on the screen of, the last time round.
-     *
-     * <p>A bar is shared by everybody reading that contest in that language, and it used to come off screens
-     * only when nobody at all was owed it any more. So a player who stopped being owed it while somebody
-     * else still was kept it: an entrant who withdrew watched the countdown of a contest they had left, and
-     * somebody who walked out of the plot worlds carried it with them, for as long as one other person in
-     * their language was still owed it. Remembered per player, so each one loses it on their own.
-     */
-    private Map<String, Set<UUID>> viewers = new HashMap<>();
-
     public ContestBossBar(
             Server server,
             Messages messages,
@@ -156,28 +145,25 @@ public final class ContestBossBar {
             hide(held.getValue());
             return true;
         });
-        // And a bar somebody else is still owed comes off the screens of the people who are not.
-        for (Map.Entry<String, Set<UUID>> before : viewers.entrySet()) {
-            BossBar bar = bars.get(before.getKey());
-            if (bar == null) {
-                continue;
-            }
-            Set<UUID> still = shown.getOrDefault(before.getKey(), Set.of());
-            for (UUID who : before.getValue()) {
-                Player gone = still.contains(who) ? null : server.getPlayer(who);
-                if (gone != null) {
-                    gone.hideBossBar(bar);
+        // And a bar somebody else is still owed comes off the screens of the people who are not. A bar is
+        // shared by everybody reading that contest in that language, and it used to come off screens only
+        // when nobody at all was owed it: an entrant who withdrew watched the countdown of a contest they
+        // had left, for as long as one other person in their language was still in it. Nothing is
+        // remembered to do this, because hiding a bar from somebody who does not have it does nothing.
+        for (Map.Entry<String, BossBar> held : bars.entrySet()) {
+            Set<UUID> owed = shown.getOrDefault(held.getKey(), Set.of());
+            for (Player online : server.getOnlinePlayers()) {
+                if (!owed.contains(online.getUniqueId())) {
+                    online.hideBossBar(held.getValue());
                 }
             }
         }
-        viewers = shown;
     }
 
     /** Take every bar off every screen, which shutting down and turning the setting off both do. */
     public void hideEverything() {
         bars.values().forEach(this::hide);
         bars.clear();
-        viewers = new HashMap<>();
     }
 
     /** How many bars are on screens right now, which the doctor reports. */
