@@ -114,6 +114,26 @@ public final class PlotSlots {
         });
     }
 
+    /**
+     * Hand the money back, and write it down when it did not go back.
+     *
+     * <p>Both of these run after the buyer has already been charged, so the money is theirs and this is
+     * the only line that returns it. <b>The answer used to be thrown away.</b> A refund that failed left
+     * the player paid up for a slot they never got, with nothing anywhere saying so: not a message, not a
+     * line in the console, and no way for the operator to find it except a player who noticed.
+     *
+     * <p>Nothing remembers the debt, for the reason nothing anywhere here does. It is written down with
+     * the name of the player, the amount and which refusal it was, which is what an operator needs to put
+     * one right by hand.
+     */
+    private void putBack(Player buyer, Currency currency, Money price, String why) {
+        new Payments(scheduler).pay(buyer, currency, price, back -> {
+            if (!Boolean.TRUE.equals(back)) {
+                logger.warn("event=slot_refund_failed player={} price={} reason={}", buyer.getUniqueId(), price, why);
+            }
+        });
+    }
+
     /** What came of it, with the money handed back when the slot did not happen after all. */
     private void said(Player buyer, BuyASlot.Outcome outcome, Money price, Currency currency) {
         switch (outcome) {
@@ -126,11 +146,11 @@ public final class PlotSlots {
             case BuyASlot.Outcome.AtTheLimit full -> {
                 // They reached the cap between being charged and being written, which one more click in
                 // the same second does. Their money goes straight back rather than being remembered.
-                new Payments(scheduler).pay(buyer, currency, price, given -> {});
+                putBack(buyer, currency, price, "at-the-limit");
                 messages.send(buyer, Keys.PLOT_SLOT_AT_LIMIT, Text.placeholder("most", String.valueOf(full.most())));
             }
             case BuyASlot.Outcome.NotForSale none -> {
-                new Payments(scheduler).pay(buyer, currency, price, given -> {});
+                putBack(buyer, currency, price, "not-for-sale");
                 messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
             }
             case BuyASlot.Outcome.CannotAfford poor ->

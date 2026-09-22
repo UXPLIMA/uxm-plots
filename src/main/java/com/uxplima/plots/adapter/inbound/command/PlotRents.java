@@ -178,9 +178,31 @@ public final class PlotRents {
             said(tenant, outcome);
             if (!(outcome instanceof RentPlot.Outcome.Renting)) {
                 // The sign came down a second ago, or somebody else took it. Both of them are put back
-                // where they were rather than remembered as owed.
-                payments.pay(tenant, currency, price, given -> {});
-                payments.payMaybeAway(owner, server, currency, price, given -> {});
+                // where they were, and putting the owner back means taking the money off them: this line
+                // used to pay them, so a tenancy that fell through refunded the tenant and paid the owner
+                // twice, out of nothing.
+                undo(tenant, owner, currency, price, payments, plot);
+            }
+        });
+    }
+
+    /**
+     * Put both of them back where they were, and say so when one of them cannot be.
+     *
+     * <p>The tenant is made whole first and always. Nobody pays for a period they did not get. Then the
+     * owner's money comes back off them, which can fail: they may have spent it, or be away with a
+     * currency that lives inside them. Nothing remembers that they owe it, because a second ledger of who
+     * owes what is the one that disagrees with the first. It is written down for the operator instead.
+     */
+    private void undo(Player tenant, UUID owner, Currency currency, Money price, Payments payments, PlotId plot) {
+        payments.pay(tenant, currency, price, back -> {
+            if (!Boolean.TRUE.equals(back)) {
+                logger.warn("event=rent_refund_failed plot={} tenant={} price={}", plot, tenant.getUniqueId(), price);
+            }
+        });
+        payments.chargeMaybeAway(owner, server, currency, price, taken -> {
+            if (!Boolean.TRUE.equals(taken)) {
+                logger.warn("event=rent_unwind_failed plot={} owner={} price={}", plot, owner, price);
             }
         });
     }

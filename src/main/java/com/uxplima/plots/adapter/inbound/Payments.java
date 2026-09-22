@@ -57,25 +57,72 @@ public final class Payments {
      */
     public void payMaybeAway(
             java.util.UUID payee, org.bukkit.Server server, Currency currency, Money amount, Consumer<Boolean> then) {
-        Objects.requireNonNull(payee, "payee");
+        maybeAway(
+                payee,
+                server,
+                currency,
+                () -> currency.give(payee, amount),
+                (here, said) -> pay(here, currency, amount, said),
+                then);
+    }
+
+    /**
+     * Take {@code amount} back from somebody who may not be here, and say whether it happened.
+     *
+     * <p>The other half of {@link #payMaybeAway}, and it exists because there was no way to undo one.
+     * A sale that is paid for and then refused has to put two people back where they were, and putting the
+     * seller back means taking the money off them again. Without this the only verb to hand was the one
+     * that gives, so the code that meant "undo" <b>paid the seller a second time</b> and refunded the
+     * buyer as well: one failed sale made two prices out of nothing.
+     *
+     * <p>It can say no, and a caller has to read that. A seller who has spent the money, or who is away
+     * with a currency that lives inside them, keeps what they were paid, and the only honest thing left
+     * is to write down everything an operator needs to put it right by hand.
+     */
+    public void chargeMaybeAway(
+            java.util.UUID payer, org.bukkit.Server server, Currency currency, Money amount, Consumer<Boolean> then) {
+        maybeAway(
+                payer,
+                server,
+                currency,
+                () -> currency.take(payer, amount),
+                (here, said) -> charge(here, currency, amount, said),
+                then);
+    }
+
+    /**
+     * Move money to or from somebody who may not be here.
+     *
+     * <p>The lane is the currency's, the same as everywhere else here. What is different is that the
+     * person may not exist to have a lane: a currency that lives inside a player cannot reach one who is
+     * away, so the roster is read on the global region first and the answer is no when nobody is found.
+     */
+    private void maybeAway(
+            java.util.UUID who,
+            org.bukkit.Server server,
+            Currency currency,
+            java.util.function.BooleanSupplier offLane,
+            java.util.function.BiConsumer<Player, Consumer<Boolean>> onTheirOwnLane,
+            Consumer<Boolean> then) {
+        Objects.requireNonNull(who, "who");
         Objects.requireNonNull(server, "server");
         Objects.requireNonNull(currency, "currency");
         Objects.requireNonNull(then, "then");
         if (currency.paysOffline()) {
             // Through the same supplier every other path here uses. One shape moving money on the async
             // lane rather than two, and the condition that makes it safe is the one line above.
-            offLane(() -> currency.give(payee, amount), then);
+            offLane(offLane, then);
             return;
         }
         // It lives in the player, so the player has to be found before it can move, and the roster belongs
         // to the global region.
         scheduler.global(() -> {
-            Player here = server.getPlayer(payee);
+            Player here = server.getPlayer(who);
             if (here == null) {
                 scheduler.async(() -> then.accept(false));
                 return;
             }
-            pay(here, currency, amount, then);
+            onTheirOwnLane.accept(here, then);
         });
     }
 

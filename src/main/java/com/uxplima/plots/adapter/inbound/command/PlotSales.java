@@ -183,9 +183,10 @@ public final class PlotSales {
             said(buyer, outcome);
             if (!(outcome instanceof SellPlot.Outcome.Sold)) {
                 // The plot did not move after all, which a sign taken down a second earlier can do. Both
-                // of them are put back where they were.
-                payments.pay(buyer, currency, price, given -> {});
-                payments.payMaybeAway(seller, server, currency, price, given -> {});
+                // of them are put back where they were, and putting the seller back means taking the
+                // money off them: this line used to pay them, so a sale that fell through made the buyer
+                // whole and paid the seller twice, out of nothing.
+                undo(buyer, seller, currency, price, payments, plot);
                 return;
             }
             announcing.accept(java.util.Map.of(
@@ -194,6 +195,31 @@ public final class PlotSales {
                     "buyer", buyer.getName(),
                     "price", price.toString()));
             tellTheSeller(buyer, seller, price);
+        });
+    }
+
+    /**
+     * Put both of them back where they were, and say so when one of them cannot be.
+     *
+     * <p>The buyer is made whole first and always. Nobody is ever out of pocket for a plot they did not
+     * get, and that is worth more than the arithmetic: a player who paid for nothing tells everybody, and
+     * a server that is a price short tells one operator once.
+     *
+     * <p>Then the seller's money comes back off them, which can fail. They may have spent it, or be away
+     * with a currency that lives inside them. <b>Nothing here remembers that they owe it.</b> A second
+     * ledger of who owes what is the one that disagrees with the first, so it is written down for the
+     * operator with everything they need to put it right by hand, and that is all.
+     */
+    private void undo(Player buyer, UUID seller, Currency currency, Money price, Payments payments, PlotId plot) {
+        payments.pay(buyer, currency, price, back -> {
+            if (!Boolean.TRUE.equals(back)) {
+                logger.warn("event=sale_refund_failed plot={} buyer={} price={}", plot, buyer.getUniqueId(), price);
+            }
+        });
+        payments.chargeMaybeAway(seller, server, currency, price, taken -> {
+            if (!Boolean.TRUE.equals(taken)) {
+                logger.warn("event=sale_unwind_failed plot={} seller={} price={}", plot, seller, price);
+            }
         });
     }
 
