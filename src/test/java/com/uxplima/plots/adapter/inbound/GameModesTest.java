@@ -35,6 +35,7 @@ final class GameModesTest {
     private ServerMock server;
     private PlayerMock player;
     private GameModes modes;
+    private final TwoWorlds worlds = new TwoWorlds();
 
     /** Two worlds: one that builds in creative and one that has no opinion at all. */
     private static final PlotWorldSpec CREATIVE = Worlds.forcing("creative", ForcedGameMode.Mode.CREATIVE);
@@ -67,7 +68,7 @@ final class GameModesTest {
         server.setDefaultGameMode(GameMode.SURVIVAL);
         player = server.addPlayer();
         modes = new GameModes(
-                new TwoWorlds(),
+                worlds,
                 server,
                 new Effects(
                         LoggerFactory.getLogger(GameModesTest.class),
@@ -160,6 +161,57 @@ final class GameModesTest {
     }
 
     @Test
+    @DisplayName("a world that stops forcing while somebody is in it still lets them out of its mode")
+    void aReloadDoesNotStrandThem() {
+        // The operator turns creative off in the world file and reloads while a player stands in it in the
+        // creative the world gave them. Walking out used to ask the world as it is now, which says nothing,
+        // so the player carried creative into every survival world on the server.
+        player.setGameMode(GameMode.SURVIVAL);
+        player.teleport(server.getWorld("creative").getSpawnLocation());
+        modes.arrived(player, "lobby");
+        worlds.creativeForces = false;
+
+        player.teleport(server.getWorld("lobby").getSpawnLocation());
+        modes.arrived(player, "creative");
+
+        assertThat(player.getGameMode())
+                .describedAs("the mode this plugin put them in is the mode it takes back, whatever the file says now")
+                .isEqualTo(GameMode.SURVIVAL);
+    }
+
+    @Test
+    @DisplayName("a mode somebody else set in between is theirs, and leaving does not undo it")
+    void aModeSetSinceIsKept() {
+        player.setGameMode(GameMode.SURVIVAL);
+        player.teleport(server.getWorld("creative").getSpawnLocation());
+        modes.arrived(player, "lobby");
+        player.setGameMode(GameMode.ADVENTURE);
+
+        player.teleport(server.getWorld("lobby").getSpawnLocation());
+        modes.arrived(player, "creative");
+
+        assertThat(player.getGameMode())
+                .describedAs("staff put them in adventure after the world put them in creative. The world's"
+                        + " mode is gone, and the one they are in now is not this plugin's to change")
+                .isEqualTo(GameMode.ADVENTURE);
+    }
+
+    @Test
+    @DisplayName("joining into an ordinary world with a forced mode still on them takes it back")
+    void aJoinTakesItBack() {
+        // Logged out in the creative world, and the world stopped forcing before they came back. The server
+        // kept their creative, and nowhere to have come from is no reason to keep it.
+        player.setGameMode(GameMode.SURVIVAL);
+        player.teleport(server.getWorld("creative").getSpawnLocation());
+        modes.arrived(player, "lobby");
+        worlds.creativeForces = false;
+
+        modes.arrived(player, null);
+
+        assertThat(player.getGameMode()).isEqualTo(GameMode.SURVIVAL);
+    }
+
+    @Test
     @DisplayName("the doctor names the worlds that have an opinion")
     void thedoctorNamesThem() {
         assertThat(modes.anyForcing())
@@ -172,17 +224,20 @@ final class GameModesTest {
     /** The two worlds this test runs on, which is all a plot world reader has to answer. */
     private static final class TwoWorlds implements PlotWorlds {
 
+        /** Whether the creative world still forces, which a reload of its file can change under a player. */
+        private boolean creativeForces = true;
+
         @Override
         public Optional<PlotWorldSpec> find(String world) {
             if (CREATIVE.world().equals(world)) {
-                return Optional.of(CREATIVE);
+                return Optional.of(creativeForces ? CREATIVE : Worlds.of("creative"));
             }
             return PLAIN.world().equals(world) ? Optional.of(PLAIN) : Optional.empty();
         }
 
         @Override
         public List<PlotWorldSpec> all() {
-            return List.of(CREATIVE, PLAIN);
+            return List.of(creativeForces ? CREATIVE : Worlds.of("creative"), PLAIN);
         }
     }
 }

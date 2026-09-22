@@ -38,12 +38,22 @@ import org.jspecify.annotations.Nullable;
  * <p>So leaving a forcing world puts somebody on the server's own default mode, and only when the world
  * they left was forcing one. Somebody walking between two ordinary worlds is not touched, and neither is
  * anybody holding the excusing permission: staff keep whatever they set themselves.
+ *
+ * <p><b>The plugin still keeps no list, and the player now carries one line.</b> Whether the world they
+ * left was forcing was asked of the world as its file stands now. An operator who turned creative off and
+ * reloaded while somebody stood in that world in creative left them in creative for good: every world they
+ * walked into said nothing, so nothing took it back. The mode this plugin set is written on the player
+ * instead, in their own saved data, which a crash, a restart and a reload all leave where it is. Leaving
+ * takes it back only while they are still in it, so a mode somebody else set in between stays theirs.
  */
 @NullMarked
 public final class GameModes {
 
     /** What excuses somebody. Staff hold it, and they keep whatever mode they set themselves. */
     public static final String KEEP = "uxmplots.gamemode.keep";
+
+    /** The line on the player that says which mode this plugin put them in. */
+    private static final org.bukkit.NamespacedKey FORCED = new org.bukkit.NamespacedKey("uxmplots", "forced-game-mode");
 
     private final PlotWorlds worlds;
     private final Server server;
@@ -70,7 +80,20 @@ public final class GameModes {
         }
         ForcedGameMode here = asks(player.getWorld().getName());
         if (here.forces()) {
-            put(player, modeOf(here.mode()), here.onEntering(), Keys.WORLD_GAME_MODE_SET);
+            GameMode mode = modeOf(here.mode());
+            put(player, mode, here.onEntering(), Keys.WORLD_GAME_MODE_SET);
+            player.getPersistentDataContainer()
+                    .set(FORCED, org.bukkit.persistence.PersistentDataType.STRING, mode.name());
+            return;
+        }
+        String marked =
+                player.getPersistentDataContainer().get(FORCED, org.bukkit.persistence.PersistentDataType.STRING);
+        if (marked != null) {
+            player.getPersistentDataContainer().remove(FORCED);
+            if (player.getGameMode().name().equals(marked)) {
+                put(player, server.getDefaultGameMode(), here.onLeaving(), Keys.WORLD_GAME_MODE_RESTORED);
+            }
+            // Otherwise somebody put them in another mode since, and that one is theirs.
             return;
         }
         if (cameFrom == null || !asks(cameFrom).forces()) {
@@ -78,6 +101,7 @@ public final class GameModes {
             // change on the way out of a world that never had an opinion about it.
             return;
         }
+        // A player put into the mode before the line on them was written, which only the file can answer for.
         put(player, server.getDefaultGameMode(), here.onLeaving(), Keys.WORLD_GAME_MODE_RESTORED);
     }
 
