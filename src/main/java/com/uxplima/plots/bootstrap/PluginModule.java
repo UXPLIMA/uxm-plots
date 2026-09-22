@@ -127,6 +127,7 @@ import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
 import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
+import com.uxplima.plots.adapter.outbound.world.WorldShapes;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
 import com.uxplima.plots.application.BrowseArchive;
@@ -589,7 +590,13 @@ final class PluginModule {
         extractDefaults(dataFolder);
         this.settings = new PluginSettings(dataFolder.resolve("config.conf"), dataFolder);
         this.languages = readLanguages();
-        this.worlds = new PlotWorldFiles(dataFolder.resolve(WORLDS), this::sayOnce);
+        // The ground has the last word on a world's shape. The record lives in the world's own folder, so
+        // it travels with the world: a database row would be right on this server and wrong the moment
+        // anybody copied a world to another one.
+        this.worlds = new PlotWorldFiles(
+                dataFolder.resolve(WORLDS),
+                this::sayOnce,
+                new WorldShapes(plugin.getServer().getWorldContainer().toPath(), this::sayOnce)::settle);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
         this.signWriting = new SignFile(dataFolder.resolve(SignFile.FILE), this::sayOnce);
@@ -1824,6 +1831,7 @@ final class PluginModule {
         return java.util.List.of(
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
                 PluginHealth.worlds(worlds::count),
+                PluginHealth.worldShapes(worlds::refusedShapes),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;

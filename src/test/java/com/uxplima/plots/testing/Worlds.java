@@ -34,6 +34,11 @@ public final class Worlds {
         return of(name, PlotGrid.of(32, 4), Map.of(), Set.of(), EntityLimits.none());
     }
 
+    /** A world on a grid the test names, for a test about the grid itself. */
+    public static PlotWorldSpec of(String name, PlotGrid grid) {
+        return of(name, grid, Map.of(), Set.of(), EntityLimits.none());
+    }
+
     /** The same, with its own flag defaults and locks. */
     public static PlotWorldSpec withFlags(String name, Map<PlotFlag, Boolean> defaults, Set<PlotFlag> locked) {
         return of(name, PlotGrid.of(32, 4), defaults, locked, EntityLimits.none());

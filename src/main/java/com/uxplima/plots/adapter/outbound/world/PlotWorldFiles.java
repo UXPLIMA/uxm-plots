@@ -13,19 +13,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.PlotFlag;
-import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.PlotPrice;
-import com.uxplima.plots.domain.world.PlotWalls;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
-import com.uxplima.plots.domain.world.WorldLayer;
-import com.uxplima.plots.domain.world.WorldLayers;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
@@ -49,12 +44,6 @@ public final class PlotWorldFiles implements PlotWorlds {
 
     private static final String SUFFIX = ".conf";
 
-    /** What a layer line looks like: a material, a space, and how many blocks deep it is. */
-    private static final int LAYER_PARTS = 2;
-
-    /** How a layer line is cut. Any run of spaces, so an operator may line the file up. */
-    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
-
     private final Path folder;
     private final Consumer<String> problems;
 
@@ -65,33 +54,69 @@ public final class PlotWorldFiles implements PlotWorlds {
      * about the order it hands its entries back in: the immutable map salts its layout per run, so a menu
      * built from it would list the worlds one way today and another way after a restart.
      */
-    private record Snapshot(Map<String, PlotWorldSpec> byName, List<PlotWorldSpec> inOrder) {}
+    private record Snapshot(Map<String, PlotWorldSpec> byName, List<PlotWorldSpec> inOrder, List<String> refused) {}
 
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of());
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of(), List.of());
+
+    /**
+     * What decides the shape a world actually runs on.
+     *
+     * <p>The file says what an operator wants and the ground says what they have. A world that is already
+     * generated keeps the shape it was generated with, whatever the file has since been edited to say, and
+     * this is the seam that enforces it. It is a seam rather than a call because this class is built before
+     * anything else and has no business knowing where the server keeps its worlds.
+     */
+    @FunctionalInterface
+    public interface Settling {
+
+        /** The spec this world runs on, given the one its file describes. */
+        PlotWorldSpec settle(PlotWorldSpec fromFile);
+
+        /** For a test, and for a plugin that has not been told where the worlds are yet. */
+        static Settling asWritten() {
+            return fromFile -> fromFile;
+        }
+    }
+
+    private final Settling settling;
 
     public PlotWorldFiles(Path folder, Consumer<String> problems) {
+        this(folder, problems, Settling.asWritten());
+    }
+
+    public PlotWorldFiles(Path folder, Consumer<String> problems, Settling settling) {
         this.folder = Objects.requireNonNull(folder, "folder");
         this.problems = Objects.requireNonNull(problems, "problems");
+        this.settling = Objects.requireNonNull(settling, "settling");
         reload();
     }
 
     /** Read the folder again. Called at boot and on every reload, and it replaces the whole snapshot. */
     public void reload() {
         Map<String, PlotWorldSpec> found = new LinkedHashMap<>();
+        List<String> refused = new ArrayList<>();
         if (!Files.isDirectory(folder)) {
-            snapshot = new Snapshot(Map.of(), List.of());
+            snapshot = new Snapshot(Map.of(), List.of(), List.of());
             return;
         }
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : files.filter(path -> path.toString().endsWith(SUFFIX))
                     .sorted()
                     .toList()) {
-                readOne(file).ifPresent(world -> found.put(world.world(), world));
+                readOne(file).ifPresent(fromFile -> {
+                    // The ground has the last word. A world whose file asks for a shape it cannot have runs
+                    // on the shape it was generated with, and is named here so the doctor can say so.
+                    PlotWorldSpec running = settling.settle(fromFile);
+                    if (!running.shape().equals(fromFile.shape())) {
+                        refused.add(running.world());
+                    }
+                    found.put(running.world(), running);
+                });
             }
         } catch (IOException unreadable) {
             problems.accept("the worlds folder at " + folder + " could not be listed: " + unreadable.getMessage());
         }
-        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()));
+        snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()), List.copyOf(refused));
     }
 
     @Override
@@ -110,19 +135,31 @@ public final class PlotWorldFiles implements PlotWorlds {
         return snapshot.inOrder().size();
     }
 
+    /**
+     * Every world whose file asks for a shape it cannot have, which is what the doctor reports.
+     *
+     * <p>A console line at boot is read by whoever was watching the console at boot. This is the same fact
+     * asked for on purpose, which is how an operator who inherited the server finds out why their plot size
+     * is not the plot size they wrote.
+     */
+    public List<String> refusedShapes() {
+        return snapshot.refused();
+    }
+
     private Optional<PlotWorldSpec> readOne(Path file) {
         String fileName = file.getFileName().toString();
         String world = fileName.substring(0, fileName.length() - SUFFIX.length());
         try {
             ConfigurationNode root =
                     HoconConfigurationLoader.builder().path(file).build().load();
+            PlotWorldSpec.Shape shape = ShapeCodec.read(root);
             return Optional.of(new PlotWorldSpec(
                     world,
-                    grid(root),
-                    layers(root),
-                    walls(root.node("walls")),
-                    root.node("road-material").getString("SMOOTH_STONE_SLAB"),
-                    root.node("biome").getString("PLAINS"),
+                    shape.grid(),
+                    shape.layers(),
+                    shape.walls(),
+                    shape.roadMaterial(),
+                    shape.biome(),
                     root.node("max-plots-per-player").getInt(0),
                     flagDefaults(root),
                     lockedFlags(root),
@@ -160,47 +197,6 @@ public final class PlotWorldFiles implements PlotWorlds {
                 curve,
                 CurrencyId.parse(written.node("currency").getString("")).orElse(null),
                 BigDecimal.valueOf(written.node("refund-share").getDouble(0.0d)));
-    }
-
-    private static PlotGrid grid(ConfigurationNode root) {
-        return new PlotGrid(
-                root.node("plot-size").getInt(64),
-                root.node("road-size").getInt(7),
-                root.node("origin", "x").getInt(0),
-                root.node("origin", "z").getInt(0));
-    }
-
-    private static WorldLayers layers(ConfigurationNode root) {
-        List<WorldLayer> bands = new ArrayList<>();
-        for (ConfigurationNode line : root.node("layers").childrenList()) {
-            bands.add(layer(line.getString("")));
-        }
-        if (bands.isEmpty()) {
-            bands = List.of(new WorldLayer("BEDROCK", 1), new WorldLayer("DIRT", 2), new WorldLayer("GRASS_BLOCK", 1));
-        }
-        return new WorldLayers(root.node("bottom-y").getInt(-64), bands);
-    }
-
-    /**
-     * One layer line: {@code "dirt 2"}.
-     *
-     * <p>A material and a count rather than a block of two keys, because an operator reads the ground as a
-     * list from the bottom up and a list of four words is the shape that reads like one.
-     */
-    private static WorldLayer layer(String line) {
-        // Splitter rather than String.split, which drops a trailing empty field and would read "dirt 2 "
-        // as a well formed line by accident.
-        List<String> parts = List.of(WHITESPACE.split(line.trim(), -1));
-        if (parts.size() != LAYER_PARTS) {
-            throw new IllegalArgumentException(
-                    "a layer is written as a material and a depth, such as \"dirt 2\", and this reads \"" + line
-                            + "\"");
-        }
-        try {
-            return new WorldLayer(parts.get(0), Integer.parseInt(parts.get(1)));
-        } catch (NumberFormatException notANumber) {
-            throw new IllegalArgumentException("the depth of the layer \"" + line + "\" is not a number");
-        }
     }
 
     /**
@@ -248,12 +244,5 @@ public final class PlotWorldFiles implements PlotWorlds {
                     .ifPresentOrElse(locked::add, () -> problems.accept("there is no flag called \"" + name + "\""));
         }
         return locked;
-    }
-
-    private static PlotWalls walls(ConfigurationNode node) {
-        return new PlotWalls(
-                node.node("body").getString("SMOOTH_STONE"),
-                node.node("unclaimed-top").getString("STONE_SLAB"),
-                node.node("claimed-top").getString("BRICK_SLAB"));
     }
 }

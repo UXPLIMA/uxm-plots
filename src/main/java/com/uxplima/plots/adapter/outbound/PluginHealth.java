@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.outbound;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -52,6 +53,25 @@ public final class PluginHealth {
             return count == 0
                     ? HealthResult.fail("no plot world was read, so every plot command has nowhere to answer about")
                     : HealthResult.ok(count + " read");
+        });
+    }
+
+    /**
+     * Whether every world is running on the shape its file asks for.
+     *
+     * <p>A warning rather than a failure. A world whose file was edited after it was generated runs on
+     * what is in the ground, which is correct and is the whole point, but the operator is looking at a
+     * file that does not describe their server. Named one by one, because the fix is to put one file back
+     * or to make one new world, and neither is findable from a count.
+     */
+    public static HealthCheck worldShapes(Supplier<List<String>> refused) {
+        return check("world shapes", () -> {
+            List<String> named = refused.get();
+            return named.isEmpty()
+                    ? HealthResult.ok("every world runs on the shape its file asks for")
+                    : HealthResult.warn(String.join(", ", named)
+                            + " changed size after being generated, so each runs on what is in its ground"
+                            + " and not on what its file says. A different size needs a new world");
         });
     }
 

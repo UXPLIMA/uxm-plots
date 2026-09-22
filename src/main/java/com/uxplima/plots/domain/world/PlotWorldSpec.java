@@ -120,6 +120,30 @@ public record PlotWorldSpec(
         return new Shape(grid, layers, walls, roadMaterial, biome);
     }
 
+    /**
+     * The same world, on the shape it was actually generated with.
+     *
+     * <p>What the file says about the shape is a wish; what the chunks hold is a fact. When the two
+     * disagree this is how the fact wins, and everything else the operator wrote is still taken from the
+     * file, because a price and a plot limit can change on a world that is already on the ground.
+     */
+    public PlotWorldSpec withShape(Shape shape) {
+        Objects.requireNonNull(shape, "shape");
+        return new PlotWorldSpec(
+                world,
+                shape.grid(),
+                shape.layers(),
+                shape.walls(),
+                shape.roadMaterial(),
+                shape.biome(),
+                maxPlotsPerPlayer,
+                flagDefaults,
+                lockedFlags,
+                entities,
+                price,
+                starterTemplate);
+    }
+
     /** The settled part of a world, kept apart so a change to it can be refused by name. */
     @NullMarked
     public record Shape(PlotGrid grid, WorldLayers layers, PlotWalls walls, String roadMaterial, String biome) {}
