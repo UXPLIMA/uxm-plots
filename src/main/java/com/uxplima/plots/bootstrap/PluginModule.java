@@ -1135,7 +1135,8 @@ final class PluginModule {
                                                 player,
                                                 repository,
                                                 Objects.requireNonNull(
-                                                        levelling, "the level ladder is built with the stores"))),
+                                                        levelling, "the level ladder is built with the stores")),
+                                Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen),
                         layouts,
                         new com.uxplima.plots.adapter.inbound.PlotSurfaces(
                                 built,
@@ -1283,7 +1284,8 @@ final class PluginModule {
                 scheduler,
                 () -> settings.current().viewing(),
                 Clock.systemUTC(),
-                plugin.getSLF4JLogger());
+                plugin.getSLF4JLogger(),
+                entered(Objects.requireNonNull(entries, "the entries are built with the stores")));
         this.viewingPlots = showing;
         this.viewingSweep = scheduler.asyncTimer(VIEWING_SWEEP, VIEWING_SWEEP, handle -> showing.sweep());
         this.hall = new HallOfFameMenu(
@@ -1594,6 +1596,12 @@ final class PluginModule {
         if (open != null) {
             open.open(player);
         }
+    }
+
+    /** Whether a contest has an entry on a plot, whatever the plot's claim says. */
+    private static java.util.function.Predicate<PlotId> entered(
+            com.uxplima.plots.application.port.ContestEntryRepository entries) {
+        return plot -> entries.entryOn(plot).isPresent();
     }
 
     /** The condition a window file gates a button on a permission node with. */

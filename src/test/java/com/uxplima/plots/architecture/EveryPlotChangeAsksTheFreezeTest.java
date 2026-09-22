@@ -72,6 +72,94 @@ final class EveryPlotChangeAsksTheFreezeTest {
                 .isLessThan(gate.indexOf("owner.run("));
     }
 
+    /** What writes a plot's blocks, as the work queue's own verbs. Taking a picture reads and is not here. */
+    private static final List<String> WRITES = List.of(
+            "operations.restore(",
+            "operations.show(",
+            "operations.openTheSeam(",
+            "operations.closeTheSeam(",
+            "operations.reset(",
+            "operations.clear(",
+            "operations.setSurface(",
+            "operations.setBiome(",
+            "operations.markClaimed(");
+
+    /** What a writer that asks for itself says. */
+    private static final List<String> ASKS = List.of("freeze.isFrozen(", "freeze.frozenBy(", "judged.test(");
+
+    /**
+     * The writers that do not ask, each with why it does not need to.
+     *
+     * <p>A reason, not a pass. A file named here writes blocks without asking the freeze, so the sentence
+     * beside it is the whole of the argument that no entry is touched, and it is read by whoever adds the
+     * next writer: a writer this list does not name fails the case below until somebody writes its reason.
+     */
+    private static final java.util.Map<String, String> REACHED_ANOTHER_WAY = java.util.Map.of(
+            "PlotSnapshots.java", "its restore, reset and clear run only as verbs handed to OwnerGate",
+            "PlotTemplates.java",
+                    "apply runs through OwnerGate, and a starter layout goes on a plot claimed a"
+                            + " moment ago, which has no entry on it",
+            "PlotSurfaces.java", "every face is laid through OwnerGate by the command and the panel",
+            "PlotBiomes.java", "a biome is set through OwnerGate by the command",
+            "ClaimedWalls.java",
+                    "repaints the wall that says whose a plot is, on a claim or a release, and never"
+                            + " the build inside it",
+            "ContestGroundReturn.java", "runs when a contest is settled, after judging has closed",
+            "ViewingPlots.java", "writes only set aside ground that nobody claims and no contest has entered");
+
+    /**
+     * Every way onto a plot's blocks either asks the freeze or is named with its reason.
+     *
+     * <p>The two gates above were the whole of this guard, and its own words said a third way onto the blocks
+     * would have to be a third gate, big enough that whoever made it would read this. Merging was a third way
+     * and nobody did: joining the plot next door opens the seam into the entry and parting them writes it
+     * back, and neither asked. So the ways are found now rather than trusted.
+     */
+    @Test
+    @DisplayName("every writer of a plot's blocks asks the freeze or says why it need not")
+    void everyWriterIsAccountedFor() throws IOException {
+        java.util.Set<String> writers = new java.util.TreeSet<>();
+        java.util.Set<String> asking = new java.util.TreeSet<>();
+        try (java.util.stream.Stream<Path> files = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                // Packed, because the formatter breaks a chain before the dot and a call is still a call.
+                String source = Files.readString(file, StandardCharsets.UTF_8).replaceAll("\\s+", "");
+                if (WRITES.stream().noneMatch(source::contains)) {
+                    continue;
+                }
+                String name = file.getFileName().toString();
+                writers.add(name);
+                if (ASKS.stream().anyMatch(source::contains)) {
+                    asking.add(name);
+                }
+            }
+        }
+        java.util.Set<String> unaccounted = new java.util.TreeSet<>(writers);
+        unaccounted.removeAll(asking);
+        unaccounted.removeAll(REACHED_ANOTHER_WAY.keySet());
+        java.util.Set<String> stale = new java.util.TreeSet<>(REACHED_ANOTHER_WAY.keySet());
+        stale.removeAll(writers);
+
+        assertThat(writers)
+                .describedAs("no writer was found, which is a scan that stopped matching")
+                .isNotEmpty();
+        assertThat(unaccounted)
+                .describedAs("this writes a plot's blocks and neither asks the contest freeze nor says why it"
+                        + " need not. An entry being judged can be changed through it")
+                .isEmpty();
+        assertThat(stale)
+                .describedAs("named as a writer with a reason, and it writes nothing any more")
+                .isEmpty();
+
+        // The one reason a line can prove: viewing ground is asked about entries, which on handed out ground
+        // are claimed by nobody.
+        String viewing = Files.readString(INBOUND.resolve("ViewingPlots.java"), StandardCharsets.UTF_8);
+        assertThat(viewing)
+                .describedAs("a viewing copy pasted over a contest entry is the same edit a freeze refuses")
+                .contains("!entered.test(plot)");
+    }
+
     @Test
     @DisplayName("the gates were really read, so a clean pass is not two missing files")
     void thegatesWereRead() throws IOException {

@@ -54,6 +54,16 @@ public final class ViewingPlots {
 
     private final ArchiveFiles files;
     private final PlotOperations operations;
+
+    /**
+     * Whether a contest has an entry on this plot.
+     *
+     * <p>A build on ground a contest handed out is claimed by nobody, so asking only for a claim let a viewing
+     * copy be pasted over a contest entry on a pool the operator's set aside plots happened to overlap:
+     * during building, or frozen while people voted on it.
+     */
+    private final java.util.function.Predicate<PlotId> entered;
+
     private final PlotRepository plots;
     private final PlotWorlds worlds;
     private final PlotTravel travel;
@@ -76,7 +86,9 @@ public final class ViewingPlots {
             Scheduler scheduler,
             Supplier<PluginSettings.Viewing> viewing,
             Clock clock,
-            Logger logger) {
+            Logger logger,
+            java.util.function.Predicate<PlotId> entered) {
+        this.entered = Objects.requireNonNull(entered, "entered");
         this.files = Objects.requireNonNull(files, "files");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -181,10 +193,13 @@ public final class ViewingPlots {
      *
      * <p>**A claimed plot is never one.** Somebody owns it, they have built on it, and the operator naming
      * it here is a mistake rather than permission. The refusal is silent to the player and loud in the
-     * doctor, because the player did nothing wrong and the operator did.
+     * doctor, because the player did nothing wrong and the operator did. <b>Nor is a contest entry</b>,
+     * which on handed out ground is claimed by nobody and is somebody's build all the same.
      */
     private boolean isSetAside(PlotId plot) {
-        return plots.find(plot).isEmpty() && worlds.find(plot.world()).isPresent();
+        return plots.find(plot).isEmpty()
+                && !entered.test(plot)
+                && worlds.find(plot.world()).isPresent();
     }
 
     /** The next viewing plot nobody is using, leased to this viewer. */

@@ -11,6 +11,7 @@ import com.uxplima.plots.application.MergePlots;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.merge.Merged;
 import com.uxplima.plots.domain.merge.Side;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.text.Text;
@@ -36,12 +37,24 @@ public final class PlotMerges {
     private final Messages messages;
     private final java.util.function.ToIntFunction<java.util.UUID> most;
 
+    /**
+     * Whether a plot is an entry being judged.
+     *
+     * <p>A merge opens the seam between two plots and an unmerge writes it back, and both are blocks at the
+     * edge of the build. Requirement fifty three freezes an entry against every edit, and every other verb
+     * that changes a plot asked; this one did not, so an entrant could join the plot next door to their
+     * entry while people voted on it.
+     */
+    private final java.util.function.Predicate<PlotId> judged;
+
     public PlotMerges(
             MergePlots merging,
             PlotOperations operations,
             PlotWorlds worlds,
             Messages messages,
-            java.util.function.ToIntFunction<java.util.UUID> most) {
+            java.util.function.ToIntFunction<java.util.UUID> most,
+            java.util.function.Predicate<PlotId> judged) {
+        this.judged = Objects.requireNonNull(judged, "judged");
         this.merging = Objects.requireNonNull(merging, "merging");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
@@ -54,6 +67,12 @@ public final class PlotMerges {
         Optional<Side> side = Side.parse(written);
         if (side.isEmpty()) {
             messages.send(owner, Keys.PLOT_MERGE_UNKNOWN_SIDE);
+            return;
+        }
+        // Both sides of the seam, before any row is written: joining a plot onto an entry is an edit to the
+        // entry, and so is joining an entry onto a plot.
+        if (judged.test(here) || judged.test(new PlotId(here.world(), side.get().from(here.coordinates())))) {
+            messages.send(owner, Keys.REFUSED_BEING_JUDGED);
             return;
         }
         // How many this owner may hold as one: the world's floor and whatever their best build has
@@ -71,6 +90,12 @@ public final class PlotMerges {
 
     /** Break the group up and put the roads back. */
     public void unmerge(Player owner, PlotId here) {
+        // Every plot in the group, because every seam in it is written back.
+        if (merging.groupOf(here).map(Merged::members).orElse(Set.of(here)).stream()
+                .anyMatch(judged)) {
+            messages.send(owner, Keys.REFUSED_BEING_JUDGED);
+            return;
+        }
         MergePlots.Outcome outcome = merging.unmerge(owner.getUniqueId(), here);
         said(owner, outcome);
         if (outcome instanceof MergePlots.Outcome.Parted parted) {
