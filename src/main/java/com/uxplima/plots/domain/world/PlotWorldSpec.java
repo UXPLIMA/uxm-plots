@@ -37,6 +37,7 @@ import org.jspecify.annotations.NullMarked;
  * @param starterTemplate the layout a plot in this world starts with, or blank for bare ground
  * @param gameMode what this world does to the game mode of whoever walks into it
  * @param pregen whether this world generates ahead of its players, and how carefully
+ * @param guardEdits whether a world editor's edits are held inside the plot somebody may build on
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -53,7 +54,8 @@ public record PlotWorldSpec(
         PlotPrice price,
         String starterTemplate,
         ForcedGameMode gameMode,
-        PregenPlan pregen) {
+        PregenPlan pregen,
+        boolean guardEdits) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -151,7 +153,8 @@ public record PlotWorldSpec(
                 price,
                 starterTemplate,
                 gameMode,
-                pregen);
+                pregen,
+                guardEdits);
     }
 
     /** The settled part of a world, kept apart so a change to it can be refused by name. */

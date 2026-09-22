@@ -169,7 +169,11 @@ public final class PlotWorldFiles implements PlotWorlds {
                     price(root),
                     root.node("starter-template").getString(""),
                     gameMode(root, fileName),
-                    pregen(root, fileName)));
+                    pregen(root, fileName),
+                    // On unless the operator says otherwise. A world that generates its own plots and
+                    // then lets one command write over all of them is a world whose protection is
+                    // decoration, and an operator who wants that has to say so.
+                    root.node("guard-edits").getBoolean(true)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {

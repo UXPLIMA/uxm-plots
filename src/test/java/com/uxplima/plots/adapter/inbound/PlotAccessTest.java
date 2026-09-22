@@ -232,6 +232,7 @@ final class PlotAccessTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
                 new PluginSettings.CrossBoundary(true, true, true, true, true, true, true, true),
                 new PluginSettings.Redstone(true, 200, Duration.ofSeconds(30L)),
                 List.of());

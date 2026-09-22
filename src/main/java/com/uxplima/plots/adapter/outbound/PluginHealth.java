@@ -119,6 +119,17 @@ public final class PluginHealth {
     }
 
     /**
+     * Whether a world editor is here, and whether its edits are being held.
+     *
+     * <p>Never a failure. A server with no editor needs no boundary, and the answer an operator wants is
+     * which of the two they are: an edit that walks over a plot is the loudest complaint this plugin can
+     * produce, and the first thing to ask is whether anything was ever guarding it.
+     */
+    public static HealthCheck worldEdits(Supplier<String> said) {
+        return check("world edits", () -> HealthResult.ok(said.get()));
+    }
+
+    /**
      * Whether the database answers at all.
      *
      * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and

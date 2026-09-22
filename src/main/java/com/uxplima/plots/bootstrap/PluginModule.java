@@ -24,6 +24,7 @@ import com.uxplima.plots.adapter.inbound.ContestGroundReturn;
 import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.CrossServerVisits;
+import com.uxplima.plots.adapter.inbound.EditBoundaries;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.GameModes;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
@@ -200,6 +201,8 @@ import com.uxplima.uxmlib.gui.input.TextInputInstaller;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
+import com.uxplima.uxmlib.hook.edit.EditBoundary;
+import com.uxplima.uxmlib.hook.edit.EditGuard;
 import com.uxplima.uxmlib.hook.placeholder.PlaceholderExpansions;
 import com.uxplima.uxmlib.hook.placeholder.PlaceholderRegistry;
 import com.uxplima.uxmlib.menu.MenuBasics;
@@ -520,6 +523,9 @@ final class PluginModule {
 
     /** What a world does to somebody's game mode, held so the doctor can say which worlds have an opinion. */
     private @Nullable GameModes gameModes;
+
+    /** The boundary over whatever world editor is installed, held so the shutdown can take it off again. */
+    private @Nullable EditGuard editGuard;
 
     /** Generating the worlds ahead of their players, held so the shutdown can write down where it got to. */
     private @Nullable GenerateAhead ahead;
@@ -1156,6 +1162,23 @@ final class PluginModule {
         } else {
             showing.unpin(staff);
         }
+    }
+
+    /**
+     * Tell somebody their edit stopped at the edge of what they may build on.
+     *
+     * <p>The boundary is asked on the editor's own thread, where nothing may touch the server, so this is
+     * the hop back: the roster belongs to the global region and the line belongs to the player's own.
+     * Somebody who left between the edit and this is simply not told.
+     */
+    private void tellThemTheEditStopped(
+            Scheduler scheduler, com.uxplima.plots.adapter.inbound.Refusals refusals, EditBoundary.Edit edit) {
+        scheduler.global(() -> {
+            org.bukkit.entity.Player who = plugin.getServer().getPlayer(edit.player());
+            if (who != null) {
+                scheduler.entity(who, () -> refusals.sayEditWasHeld(who));
+            }
+        });
     }
 
     /** Open the world editor, once the windows exist. The same seam as the contest editor. */
@@ -1856,6 +1879,15 @@ final class PluginModule {
                 new Effects(plugin.getSLF4JLogger()),
                 directory::of,
                 () -> settings.current().protection());
+        // The world editors. An edit goes through no event a listener can see, so this is the only thing
+        // in the plugin that closes that hole, and a server with no editor installed gets a guard that
+        // does nothing rather than a branch here.
+        EditGuard editing = EditGuard.forServer();
+        editing.install(new EditBoundaries(
+                worlds,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                edit -> tellThemTheEditStopped(scheduler, refusals, edit)));
+        this.editGuard = editing;
         PlotFlagLookup flagLookup = new PlotFlagLookup(
                 locations, Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"));
         plugin.getServer()
@@ -1947,6 +1979,17 @@ final class PluginModule {
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
                 PluginHealth.galleryRows(() -> featuring == null ? "the rows are not built yet" : featuring.said()),
+                PluginHealth.worldEdits(() -> {
+                    EditGuard guard = editGuard;
+                    if (guard == null || !guard.isAvailable()) {
+                        return "no world editor is installed, so there is nothing to hold";
+                    }
+                    long guarded = worlds.all().stream()
+                            .filter(com.uxplima.plots.domain.world.PlotWorldSpec::guardEdits)
+                            .count();
+                    return guard.pluginName() + " is here, and " + guarded + " of " + worlds.count()
+                            + " worlds hold its edits inside a plot";
+                }),
                 PluginHealth.tags(tags::count),
                 PluginHealth.storage(() -> {
                     Database opened = database;
@@ -2119,6 +2162,12 @@ final class PluginModule {
         if (menus != null) {
             menus.shutdown();
             menus = null;
+        }
+        if (editGuard != null) {
+            // Taken off the editor's event bus before the plugin goes. A rule left on it would be a rule
+            // reading a plot store that has been closed, on the next edit anybody made.
+            editGuard.uninstall();
+            editGuard = null;
         }
         if (aheadTick != null) {
             aheadTick.cancel();

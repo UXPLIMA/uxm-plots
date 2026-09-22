@@ -98,6 +98,21 @@ public final class Refusals {
     }
 
     /**
+     * Say that an edit was held inside the plot they may build on.
+     *
+     * <p>Once for the whole edit, because an edit that crossed the boundary crossed it for every block on
+     * the far side. The cooldown the other refusals use is not applied: the editor already tells them how
+     * many blocks it changed, and a line that does not arrive beside that number is a line that reads as
+     * the plugin having done nothing.
+     */
+    public void sayEditWasHeld(Player player) {
+        Objects.requireNonNull(player, "player");
+        if (!effects.run(player, settings.get().onEdit())) {
+            messages.send(player, Keys.REFUSED_EDIT);
+        }
+    }
+
+    /**
      * Say that a flag stops this, which is a different sentence from "you may not".
      *
      * <p>A flag refuses the owner as well, so the line names the flag rather than the plot: an owner who

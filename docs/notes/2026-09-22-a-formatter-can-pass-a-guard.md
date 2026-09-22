@@ -238,3 +238,33 @@ across the two breaks, one each; one break failed the test predicted and the oth
 **A prediction that misses is the loudest signal a guard gives**, and it is louder than a break that
 fails as expected: a guard that fails where you thought it would has told you nothing you did not
 already believe.
+
+
+## Tenth: the seventh hole again, while writing a guard against the ninth
+
+2026-09-22, proving `NoEditWalksThroughTheProtectionTest`.
+
+The guard says a world editor's edit is held inside the plot somebody may build on. Its third test
+listed the things the rule has to ask about: which plot a block is in, whether that plot is claimed,
+whether the player is trusted, whether they hold the bypass. Every one of them a `contains`.
+
+The break made the unclaimed answer `return true` instead of `return false`, with the comment "empty
+ground harms nobody", which is exactly how somebody would write it. **Every word was still there, so
+the guard passed.** The behaviour test caught it.
+
+This is hole seven: a guard that checks a call is present is checking that somebody typed a word. It
+happened while writing a guard, in a file whose own comment already cites hole nine, on the same day
+both were written up. The pattern is now unmistakable, and it is not about memory:
+
+**A question and its answer are two different assertions, and only the second one is worth making.**
+`contains("plots.find(")` says somebody looked the plot up. What the guard wanted to say is that a
+plot that is not there refuses. The test now cuts out the method body, finds the position of each
+question, and requires a `return false;` in the span between one question and the next.
+
+Three of the ten holes in this document are the same shape: the guard read the right text and asked
+too little of it. The other seven were about reading the wrong text. Both have a mechanical answer,
+and neither answer requires anybody to remember anything:
+
+- **Read one method body, never a file.** An ordering across two methods is not an ordering.
+- **Assert the branch, never the call.** If the rule is "X refuses", the assertion is about what sits
+  between X and whatever comes after it, not about X appearing.

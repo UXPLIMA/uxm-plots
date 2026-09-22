@@ -211,6 +211,7 @@ public final class PluginSettings {
             List<String> onUnclaimed,
             List<String> onNotTrusted,
             List<String> onBanned,
+            List<String> onEdit,
             CrossBoundary crossBoundary,
             Redstone redstone,
             List<String> forbiddenBlocks) {
@@ -476,6 +477,7 @@ public final class PluginSettings {
                 config.getList("protection.refusals.unclaimed", String.class),
                 config.getList("protection.refusals.not-trusted", String.class),
                 config.getList("protection.refusals.banned", String.class),
+                config.getList("protection.refusals.edit", String.class),
                 crossBoundary(config),
                 redstone(config),
                 config.getList("protection.forbidden-blocks", String.class));

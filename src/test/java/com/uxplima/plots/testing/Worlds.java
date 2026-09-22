@@ -68,7 +68,8 @@ public final class Worlds {
                 price,
                 "",
                 ForcedGameMode.NONE,
-                PregenPlan.OFF);
+                PregenPlan.OFF,
+                true);
     }
 
     /** A world that puts everybody who walks in into a game mode. */
@@ -88,7 +89,8 @@ public final class Worlds {
                 plain.price(),
                 plain.starterTemplate(),
                 new ForcedGameMode(mode, List.of(), List.of()),
-                PregenPlan.OFF);
+                PregenPlan.OFF,
+                true);
     }
 
     /** A world that generates ahead of its players. */
@@ -108,7 +110,8 @@ public final class Worlds {
                 plain.price(),
                 plain.starterTemplate(),
                 plain.gameMode(),
-                plan);
+                plan,
+                plain.guardEdits());
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -137,6 +140,7 @@ public final class Worlds {
                 PlotPrice.FREE,
                 "",
                 ForcedGameMode.NONE,
-                PregenPlan.OFF);
+                PregenPlan.OFF,
+                true);
     }
 }

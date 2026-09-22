@@ -34,7 +34,8 @@ final class PlotTerrainTest {
             PlotPrice.FREE,
             "",
             ForcedGameMode.NONE,
-            PregenPlan.OFF);
+            PregenPlan.OFF,
+            true);
 
     private final PlotTerrain terrain = new PlotTerrain(spec);
 

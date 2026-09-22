@@ -532,6 +532,10 @@ public enum Keys implements MessageKey {
     REFUSED_ON_ROAD("refused.road", "<etag:'ERROR'> <body>This is a road. Nobody builds here."),
     REFUSED_UNCLAIMED("refused.unclaimed", "<etag:'ERROR'> <body>Nobody owns this plot. Claim it first."),
     REFUSED_NOT_TRUSTED("refused.not-trusted", "<etag:'ERROR'> <body>This plot belongs to <value><owner><body>."),
+    REFUSED_EDIT(
+            "refused.edit",
+            "<etag:'ERROR'> <body>Your edit stopped at the edge of what you may build on. Everything inside"
+                    + " it was written."),
     REFUSED_BANNED("refused.banned", "<etag:'ERROR'> <body>You are not welcome on this plot."),
     REFUSED_FLAG_OFF("refused.flag-off", "<etag:'ERROR'> <body><value><flag><body> is off on this plot."),
     REFUSED_PLOT_FULL("refused.plot-full", "<etag:'ERROR'> <body>This plot is holding as many things as it may."),
