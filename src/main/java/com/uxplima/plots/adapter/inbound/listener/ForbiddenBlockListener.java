@@ -59,6 +59,43 @@ public final class ForbiddenBlockListener implements Listener {
         refusals.sayBlockIsForbidden(player, placed.name());
     }
 
+    /**
+     * Something put down that is an entity rather than a block, by a player.
+     *
+     * <p>The shipped list names the command block minecart, which runs whatever is written in it the moment it
+     * crosses an activator rail, and a minecart is not a block: putting one down is not the event above, so
+     * the one line in the list most worth having did nothing. Read against the same list by its entity name,
+     * which is the name the item has.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityPlace(org.bukkit.event.entity.EntityPlaceEvent event) {
+        @org.jspecify.annotations.Nullable Player player = event.getPlayer();
+        if (player != null && player.hasPermission(PlotAccess.BYPASS)) {
+            return;
+        }
+        if (!forbiddenHere(event.getEntity())) {
+            return;
+        }
+        event.setCancelled(true);
+        if (player != null) {
+            refusals.sayBlockIsForbidden(player, event.getEntity().getType().name());
+        }
+    }
+
+    /** The same thing laid by a dispenser, which is not a player and so not the event above either. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVehicle(org.bukkit.event.vehicle.VehicleCreateEvent event) {
+        if (forbiddenHere(event.getVehicle())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Whether this entity is on the list and in a plot world. */
+    private boolean forbiddenHere(org.bukkit.entity.Entity entity) {
+        return lookup.worldAt(entity.getLocation()).isPresent()
+                && names().contains(entity.getType().name());
+    }
+
     /** The list as names, folded so an operator may write it in any case. */
     private Set<String> names() {
         Set<String> folded = new java.util.LinkedHashSet<>();
