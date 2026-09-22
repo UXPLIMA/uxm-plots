@@ -64,7 +64,7 @@ final class EveryRequirementCanBePointedAtTest {
      * <p>Raise it when a slice claims one. Never lower it: a citation that goes away is either a guard
      * that was deleted or a claim somebody quietly took back, and both are worth a red build.
      */
-    private static final int CLAIMED_SO_FAR = 49;
+    private static final int CLAIMED_SO_FAR = 47;
 
     private static final Map<String, Integer> WORDS = words();
 
@@ -94,23 +94,41 @@ final class EveryRequirementCanBePointedAtTest {
         for (int at = 0; at < ones.length; at++) {
             said.put(ones[at], at + 1);
         }
-        String[] tens = {"twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty"};
+        // Ninety is here and the brief stops at eighty seven, which is the point: without it a claim
+        // about requirement ninety reads as no claim at all, and the test that reports claims the brief
+        // does not have could never fire for one.
+        String[] tens = {"twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"};
         for (int at = 0; at < tens.length; at++) {
             said.put(tens[at], (at + 2) * 10);
         }
         return Map.copyOf(said);
     }
 
-    /** The number a phrase like "sixty seven" says, or nothing when it says no number. */
+    /**
+     * The number a phrase like "sixty seven" says, or nothing when it says no number.
+     *
+     * <p><b>It stops at the first word that is not a number.</b> Summing every number word in the phrase
+     * was the first version and it read citations as requirements nobody had claimed: "requirement twenty
+     * six wants three ways" became twenty nine, and "requirement seventy one names seven" became seventy
+     * eight. Both of those were then audited as false citations and nearly withdrawn, when what was wrong
+     * was the reader.
+     *
+     * <p>That is the worst shape an error in a counter can take. It did not only miscount: it invented
+     * claims that were never made and hid the two that were.
+     */
     private static int numberIn(String phrase) {
         int total = 0;
         boolean any = false;
         for (String word : phrase.toLowerCase(java.util.Locale.ROOT).split("[\\s-]+", -1)) {
-            Integer part = WORDS.get(word);
-            if (part != null) {
-                total += part;
-                any = true;
+            // Punctuation stripped, so "eighty-five," and "eighty five:" read the same as the words. The
+            // pattern above stops at a colon anyway, but a reader that depends on that is a reader one
+            // comma away from being wrong.
+            Integer part = WORDS.get(word.replaceAll("[^a-z]", ""));
+            if (part == null) {
+                break;
             }
+            total += part;
+            any = true;
         }
         return any ? total : 0;
     }
@@ -190,6 +208,22 @@ final class EveryRequirementCanBePointedAtTest {
                         + " file somebody edits, and a claim about requirement ninety is a claim about"
                         + " nothing")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("a citation is read as the number it says and not as the sentence around it")
+    void anumberStopsWhereTheSentenceStarts() {
+        // The reader that summed every number word in the phrase turned "requirement twenty six wants
+        // three ways" into twenty nine and "requirement seventy one names seven" into seventy eight. Both
+        // were then audited as false citations and nearly withdrawn, when what was wrong was the reader.
+        assertThat(numberIn("twenty six wants three ways"))
+                .describedAs("a counter that invents claims nobody made is worse than one that misses"
+                        + " some: it hides the two that were made and puts two that were not in their"
+                        + " place")
+                .isEqualTo(26);
+        assertThat(numberIn("seventy one names seven")).isEqualTo(71);
+        assertThat(numberIn("eighty five: every window draws a form")).isEqualTo(85);
+        assertThat(numberIn("nothing at all")).isZero();
     }
 
     @Test
