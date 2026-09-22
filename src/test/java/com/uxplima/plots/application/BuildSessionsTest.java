@@ -163,6 +163,23 @@ final class BuildSessionsTest {
         }
 
         @Test
+        @DisplayName("ends when the plot is no longer the opener's")
+        void endsWithTheOwnership() {
+            // An owner opens their plot for two hours and sells it ten minutes later. The session was theirs
+            // to give, and on somebody else's plot it is a stranger building on a build nobody opened.
+            plots.given(Plot.claimedBy(id, owner, NOON));
+            sessions.open(owner, id, Duration.ofHours(2));
+            sessions.join(guest, id);
+
+            plots.given(Plot.claimedBy(id, other, NOON.plus(Duration.ofMinutes(10))));
+
+            assertThat(sessions.admits(guest, id))
+                    .describedAs("the new owner opened nothing")
+                    .isFalse();
+            assertThat(sessions.running(id)).isEmpty();
+        }
+
+        @Test
         @DisplayName("lets somebody stop, and they cannot build afterwards")
         void letsThemStop() {
             plots.given(Plot.claimedBy(id, owner, NOON));
@@ -230,6 +247,26 @@ final class BuildSessionsTest {
                     .singleElement()
                     .satisfies(over -> assertThat(over.guests()).containsExactly(guest));
             assertThat(sessions.count()).isZero();
+        }
+
+        @Test
+        @DisplayName("still hands back a session a build check read as over first")
+        void aBuildCheckDoesNotSwallowTheEnd() {
+            // A guest building when the time runs out asks whether they may, and that read used to drop the
+            // session from the map. The sweep then found nothing, so the people building were never told the
+            // session had ended: the one sentence the sweep exists to say went unsaid exactly when somebody
+            // was there to read it.
+            plots.given(Plot.claimedBy(id, owner, NOON));
+            sessions.open(owner, id, Duration.ofMinutes(30));
+            sessions.join(guest, id);
+
+            now = NOON.plus(Duration.ofMinutes(31));
+            assertThat(sessions.admits(guest, id)).isFalse();
+
+            assertThat(sessions.sweep())
+                    .describedAs("the guest is told, whoever read the clock first")
+                    .singleElement()
+                    .satisfies(over -> assertThat(over.guests()).containsExactly(guest));
         }
     }
 

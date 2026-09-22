@@ -202,16 +202,29 @@ public final class BuildSessions {
     public Optional<BuildSession> running(PlotId id) {
         Objects.requireNonNull(id, "id");
         BuildSession session = open.get(id);
-        if (session == null) {
-            return Optional.empty();
-        }
-        if (!session.isOpen(clock.instant())) {
+        if (session == null || !live(session, clock.instant())) {
             // Read as over the moment anybody asks, whether or not the sweep has been round. A rule that
             // depended on a timer would be a rule with a window where the rights outlive the session.
-            open.remove(id, session);
+            //
+            // Read, and not removed. This used to drop the session here, and a guest building when the time
+            // ran out asks this on their next block: the sweep then found nothing and the people building
+            // were never told it had ended. Removing and telling are the sweep's.
             return Optional.empty();
         }
         return Optional.of(session);
+    }
+
+    /**
+     * Whether a session still stands: its time has not run out, and the plot is still the opener's.
+     *
+     * <p>A session is the owner's to give. An owner who opened their plot for two hours and sold it ten
+     * minutes later left a stranger building on somebody else's plot, which the new owner never opened.
+     */
+    private boolean live(BuildSession session, Instant now) {
+        return session.isOpen(now)
+                && plots.find(session.plot())
+                        .map(plot -> plot.isOwner(session.owner()))
+                        .orElse(false);
     }
 
     /**
@@ -227,7 +240,7 @@ public final class BuildSessions {
     public List<BuildSession> allOpen() {
         Instant now = clock.instant();
         return open.values().stream()
-                .filter(session -> session.isOpen(now))
+                .filter(session -> live(session, now))
                 .sorted(java.util.Comparator.comparing(
                                 (BuildSession session) -> session.opened().plus(session.length()))
                         .reversed())
@@ -244,7 +257,7 @@ public final class BuildSessions {
         Instant now = clock.instant();
         List<BuildSession> over = new ArrayList<>();
         for (BuildSession session : List.copyOf(open.values())) {
-            if (!session.isOpen(now)) {
+            if (!live(session, now)) {
                 open.remove(session.plot(), session);
                 over.add(session);
             }
