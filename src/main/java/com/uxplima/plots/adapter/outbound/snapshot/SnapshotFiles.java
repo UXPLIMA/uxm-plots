@@ -137,8 +137,12 @@ public final class SnapshotFiles {
     /**
      * Drop the oldest of one kind, and never look at the other.
      *
-     * <p>Only the kind that has just grown. A write is one new file of one kind, and walking the other
-     * kind here would be a cap that enforced itself at a moment nothing about it had changed.
+     * <p>Only the side that has just grown. A write is one new file, and walking the other side here
+     * would be a cap enforcing itself at a moment nothing about it had changed.
+     *
+     * <p>The side and not the kind. A scheduled picture and a forced one are both the plugin taking one on
+     * its own, and they share their room: two buckets would double the disk an operator pays for and
+     * neither would protect anything the other did not.
      */
     private void dropOldest(PlotId plot, SnapshotKind kind, int keep) throws IOException {
         if (keep < 1) {
@@ -146,7 +150,7 @@ public final class SnapshotFiles {
         }
         List<Stored> held = new ArrayList<>();
         for (Stored stored : list(plot)) {
-            if (stored.kind() == kind) {
+            if (stored.kind().automatic() == kind.automatic()) {
                 held.add(stored);
             }
         }
@@ -163,12 +167,12 @@ public final class SnapshotFiles {
      * and one of the build.
      *
      * @param taken how many pictures somebody asked for
-     * @param forced how many the plugin keeps of its own
+     * @param automatic how many the plugin keeps of its own, scheduled and forced together
      */
-    public record Caps(int taken, int forced) {
+    public record Caps(int taken, int automatic) {
 
         int forKind(SnapshotKind kind) {
-            return kind == SnapshotKind.FORCED ? forced : taken;
+            return kind.automatic() ? automatic : taken;
         }
     }
 

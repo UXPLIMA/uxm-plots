@@ -82,7 +82,7 @@ final class AResetCannotDropTheOnlyGoodPictureTest {
                 .describedAs("without this, every picture the plugin takes before writing over a plot"
                         + " costs a picture somebody chose to keep, and a week of tidying leaves a folder"
                         + " of pictures of an empty plot")
-                .contains("stored.kind()==kind");
+                .contains("stored.kind().automatic()==kind.automatic()");
     }
 
     @Test
@@ -109,8 +109,12 @@ final class AResetCannotDropTheOnlyGoodPictureTest {
 
         assertThat(body)
                 .describedAs("a picture kept by mistake costs an operator some disk. One dropped by"
-                        + " mistake costs somebody their build, so the default has to be the kept one")
-                .contains("?FORCED:TAKEN;");
+                        + " mistake costs somebody their build, so the kind that falls out of the bottom"
+                        + " has to be the kept one")
+                .endsWith("returnTAKEN;}")
+                .describedAs("and the kept one is never matched by a suffix, or a file called"
+                        + " something-taken would be read by a rule nobody wrote it for")
+                .contains("kind!=TAKEN");
     }
 
     @Test
@@ -120,6 +124,6 @@ final class AResetCannotDropTheOnlyGoodPictureTest {
                 .describedAs("one number covering both kinds is the defect this guard exists for, and an"
                         + " operator who cannot see the second number does not know there are two")
                 .containsPattern("(?m)^\\s*keep\\s*=")
-                .containsPattern("(?m)^\\s*keep-forced\\s*=");
+                .containsPattern("(?m)^\\s*keep-automatic\\s*=");
     }
 }

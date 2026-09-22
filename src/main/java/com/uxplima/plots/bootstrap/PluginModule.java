@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.uxplima.plots.adapter.inbound.BoardSigns;
+import com.uxplima.plots.adapter.inbound.ChangedPlots;
 import com.uxplima.plots.adapter.inbound.ClaimedWalls;
 import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.ContestArchive;
@@ -46,6 +47,7 @@ import com.uxplima.plots.adapter.inbound.PlotTeleports;
 import com.uxplima.plots.adapter.inbound.PlotTemplates;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
 import com.uxplima.plots.adapter.inbound.Refusals;
+import com.uxplima.plots.adapter.inbound.ScheduledSnapshots;
 import com.uxplima.plots.adapter.inbound.Shop;
 import com.uxplima.plots.adapter.inbound.Standing;
 import com.uxplima.plots.adapter.inbound.ViewingPlots;
@@ -84,6 +86,7 @@ import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.GameModeListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
+import com.uxplima.plots.adapter.inbound.listener.PlotChangeListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotPresence;
 import com.uxplima.plots.adapter.inbound.listener.PlotProtectionListener;
@@ -363,6 +366,12 @@ final class PluginModule {
     private @Nullable CurrencyFiles money;
 
     private @Nullable TaskHandle visitSweep;
+
+    /** The timer that photographs plots somebody has built on. */
+    private @Nullable TaskHandle snapshotSweep;
+
+    /** What the block listener writes into and the sweep above drains. */
+    private @Nullable ChangedPlots changedPlots;
 
     /** Held so the doctor can say how many plots are being counted, and so the sweep can be stopped. */
     private @Nullable RedstoneLimiter redstone;
@@ -1813,6 +1822,22 @@ final class PluginModule {
                 standing, repository, seen, () -> settings.current().visits(), Clock.systemUTC());
         Duration sweep = settings.current().visits().sweepEvery();
         this.visitSweep = scheduler.asyncTimer(sweep, sweep, handle -> counting.sweep());
+        ChangedPlots built = new ChangedPlots(
+                () -> settings.current().snapshots().scheduled().on());
+        this.changedPlots = built;
+        plugin.getServer().getPluginManager().registerEvents(new PlotChangeListener(locations, built), plugin);
+        ScheduledSnapshots photographing = new ScheduledSnapshots(
+                built,
+                repository,
+                worlds,
+                Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands")::takeOnTheTimer,
+                () -> settings.current().snapshots().scheduled());
+        // A minute when it is off, so an operator who turns it on with a reload does not have to restart.
+        // The sweep reads one boolean and stops, which is what a switched off feature should cost.
+        Duration photographs = settings.current().snapshots().scheduled().on()
+                ? settings.current().snapshots().scheduled().every()
+                : Duration.ofMinutes(1L);
+        this.snapshotSweep = scheduler.asyncTimer(photographs, photographs, handle -> photographing.sweep());
         // The rights are already gone by the time this runs, because a session reads as over off the clock
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
@@ -2477,6 +2502,14 @@ final class PluginModule {
         if (sessionSweep != null) {
             sessionSweep.cancel();
             sessionSweep = null;
+        }
+        if (snapshotSweep != null) {
+            snapshotSweep.cancel();
+            snapshotSweep = null;
+        }
+        if (changedPlots != null) {
+            changedPlots.forgetAll();
+            changedPlots = null;
         }
         if (visitSweep != null) {
             visitSweep.cancel();

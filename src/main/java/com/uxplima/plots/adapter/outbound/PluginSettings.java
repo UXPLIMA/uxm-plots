@@ -343,19 +343,55 @@ public final class PluginSettings {
      * pictures of an empty plot. The one worth having is the one the cap throws away.
      *
      * @param keep how many pictures somebody asked for one plot keeps, oldest dropped first
-     * @param keepForced how many the plugin keeps of its own, counted apart from the above
+     * @param keepAutomatic how many the plugin keeps of its own, counted apart from the above
      * @param beforeReset whether to take one automatically before a reset or a clear, which are the
      *     two verbs an owner can type that take a build down
+     * @param scheduled the timer that photographs what has been built on
      */
-    public record SnapshotRules(int keep, int keepForced, boolean beforeReset) {
+    public record SnapshotRules(int keep, int keepAutomatic, boolean beforeReset, Scheduled scheduled) {
 
         public SnapshotRules {
+            Objects.requireNonNull(scheduled, "scheduled");
             if (keep < 1) {
                 throw new IllegalArgumentException("snapshots.keep must be at least 1, got: " + keep);
             }
-            if (keepForced < 1) {
-                throw new IllegalArgumentException("snapshots.keep-forced must be at least 1, got: " + keepForced);
+            if (keepAutomatic < 1) {
+                throw new IllegalArgumentException(
+                        "snapshots.keep-automatic must be at least 1, got: " + keepAutomatic);
             }
+        }
+    }
+
+    /**
+     * The timer that photographs plots by itself.
+     *
+     * <p><b>Only what has been built on since the last picture.</b> A sweep that photographed every plot
+     * would read every block of every plot on the server on a timer, and most of those reads would write a
+     * file byte for byte the same as the one before it. What it costs is the whole server's disk and the
+     * whole server's ticks, and what it buys is nothing at all.
+     *
+     * <p>The number per sweep is the brake. A server where two hundred plots were built on in ten minutes
+     * would otherwise queue two hundred full plot reads at once, and the rest wait for the next sweep
+     * rather than all arriving together.
+     *
+     * @param every how long between sweeps, or zero for a server that wants none of this
+     * @param perSweep how many plots one sweep photographs at most
+     */
+    public record Scheduled(Duration every, int perSweep) {
+
+        /** A server that has written nothing, which is every server until an operator writes a period. */
+        public static final Scheduled OFF = new Scheduled(Duration.ZERO, 0);
+
+        public Scheduled {
+            Objects.requireNonNull(every, "every");
+            if (every.isNegative()) {
+                throw new IllegalArgumentException("snapshots.scheduled.every-minutes cannot be negative");
+            }
+        }
+
+        /** Whether the operator asked for this at all. */
+        public boolean on() {
+            return !every.isZero() && perSweep > 0;
         }
     }
 
@@ -1000,8 +1036,11 @@ public final class PluginSettings {
     private static SnapshotRules snapshots(HoconConfig config) {
         return new SnapshotRules(
                 config.getInt("snapshots.keep", 5),
-                config.getInt("snapshots.keep-forced", 5),
-                config.getBoolean("snapshots.before-reset", true));
+                config.getInt("snapshots.keep-automatic", 5),
+                config.getBoolean("snapshots.before-reset", true),
+                new Scheduled(
+                        Duration.ofMinutes(config.getLong("snapshots.scheduled.every-minutes", 0L)),
+                        config.getInt("snapshots.scheduled.per-sweep", 10)));
     }
 
     private static Work work(HoconConfig config) {

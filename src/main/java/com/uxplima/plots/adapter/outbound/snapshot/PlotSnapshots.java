@@ -233,16 +233,38 @@ public final class PlotSnapshots {
         });
     }
 
+    /**
+     * Take a picture because a timer asked, with nobody to tell.
+     *
+     * <p>Marked as the timer's rather than as a forced one, because it is not one: forced means the plugin
+     * was about to write over the plot. They share their room on the disk, which is a different question
+     * and one the cap answers.
+     */
+    public void takeOnTheTimer(PlotId plot, PlotWorldSpec world) {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(world, "world");
+        operations.snapshot(plot, world, snapshot -> writeQuietly(plot, snapshot, SnapshotKind.SCHEDULED), outcome -> {
+            if (!outcome.finished()) {
+                logger.warn("event=snapshot_unfinished plot={} reason=scheduled", plot);
+            }
+        });
+    }
+
     /** How many of each kind this plot keeps, read fresh so a reload takes effect on the next picture. */
     private SnapshotFiles.Caps caps() {
-        return new SnapshotFiles.Caps(rules.get().keep(), rules.get().keepForced());
+        return new SnapshotFiles.Caps(rules.get().keep(), rules.get().keepAutomatic());
     }
 
     /** The same write with nobody to tell, which the automatic one before a reset uses. */
     private void write(PlotId plot, BlockSnapshot snapshot) {
+        writeQuietly(plot, snapshot, SnapshotKind.FORCED);
+    }
+
+    /** The write with nobody to tell, which the two the plugin takes on its own share. */
+    private void writeQuietly(PlotId plot, BlockSnapshot snapshot, SnapshotKind kind) {
         scheduler.async(() -> {
             try {
-                files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());
+                files.write(plot, snapshot, clock.instant(), kind, caps());
             } catch (IOException unwritable) {
                 logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
             }
