@@ -55,6 +55,42 @@ final class ItemCheckTest {
         }
     }
 
+    /**
+     * What an item carries is judged with it.
+     *
+     * <p>A shulker box or a bundle full of crash books measured as an ordinary item, and a bundle draws its
+     * contents in the tooltip of whoever hovers over it. The carrier is judged by the worst thing inside.
+     */
+    @Nested
+    @DisplayName("a carrier")
+    final class Carrier {
+
+        @Test
+        @DisplayName("holding a crash book is a crash book")
+        void carriesTheBook() {
+            ItemFacts bundle = ItemFacts.PLAIN.stacked(1, 1).worst(ItemFacts.PLAIN.book(200_000, 3));
+
+            assertThat(ItemCheck.against(bundle, on(ItemRule.CRASH_BOOK))).contains(ItemRule.CRASH_BOOK);
+        }
+
+        @Test
+        @DisplayName("holding an illegal stack is an illegal stack, though the box itself is one of one")
+        void carriesTheStack() {
+            ItemFacts box = ItemFacts.PLAIN.stacked(1, 1).worst(ItemFacts.PLAIN.stacked(127, 64));
+
+            assertThat(box.stackSize()).isEqualTo(127);
+            assertThat(box.stackLimit()).isEqualTo(64);
+        }
+
+        @Test
+        @DisplayName("holding ordinary things is ordinary")
+        void carriesNothingWrong() {
+            ItemFacts box = ItemFacts.PLAIN.stacked(1, 1).worst(ItemFacts.PLAIN.stacked(12, 64));
+
+            assertThat(ItemCheck.against(box, on(ItemRule.values()))).isEmpty();
+        }
+    }
+
     @Nested
     @DisplayName("the rest of them")
     final class TheRest {

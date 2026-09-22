@@ -45,6 +45,52 @@ public final class ItemMeasure {
     public static ItemFacts of(ItemStack stack, ItemLimits limits) {
         Objects.requireNonNull(stack, "stack");
         Objects.requireNonNull(limits, "limits");
+        return measured(stack, limits, 0);
+    }
+
+    /**
+     * How deep a carrier is opened: a bundle in a shulker box, and no further.
+     *
+     * <p>The game allows that much nesting, and a limit is what keeps a box of boxes from being a way to
+     * make this walk the whole of an inventory's worth of NBT on every click.
+     */
+    private static final int DEEPEST = 2;
+
+    /**
+     * One stack and, when it carries others, what it carries.
+     *
+     * <p>A shulker box or a bundle full of crash books was an ordinary item here: the measure never looked
+     * inside. A bundle draws its contents in the tooltip, so a player hovering over one crashed on a book
+     * they never touched.
+     */
+    private static ItemFacts measured(ItemStack stack, ItemLimits limits, int depth) {
+        ItemFacts facts = alone(stack, limits);
+        if (depth >= DEEPEST || !stack.hasItemMeta()) {
+            return facts;
+        }
+        for (ItemStack inner : carriedBy(stack.getItemMeta())) {
+            if (inner != null && !inner.getType().isAir()) {
+                facts = facts.worst(measured(inner, limits, depth + 1));
+            }
+        }
+        return facts;
+    }
+
+    /** What an item carries: a container's inventory, or a bundle's items. Nothing for anything else. */
+    private static java.util.List<ItemStack> carriedBy(@org.jspecify.annotations.Nullable ItemMeta meta) {
+        if (meta instanceof org.bukkit.inventory.meta.BundleMeta bundle) {
+            return bundle.getItems();
+        }
+        if (meta instanceof org.bukkit.inventory.meta.BlockStateMeta held
+                && held.hasBlockState()
+                && held.getBlockState() instanceof org.bukkit.block.Container container) {
+            return java.util.Arrays.asList(container.getSnapshotInventory().getContents());
+        }
+        return java.util.List.of();
+    }
+
+    /** The stack on its own, which is everything this measured before it looked inside carriers. */
+    private static ItemFacts alone(ItemStack stack, ItemLimits limits) {
 
         ItemFacts facts = ItemFacts.PLAIN.stacked(stack.getAmount(), Math.max(1, stack.getMaxStackSize()));
         if (!stack.hasItemMeta()) {

@@ -104,6 +104,32 @@ public record ItemFacts(
                 skull);
     }
 
+    /**
+     * These facts and another item's together, keeping the worst of each.
+     *
+     * <p>For an item that carries others: a shulker box, a bundle. What is inside travels with it, and a
+     * bundle's contents are drawn in the tooltip of whoever looks at it, so a crash book in a bundle crashes
+     * a client that never clicked the book. The carrier is judged by the worst thing it carries.
+     *
+     * <p>A stack is the one kept whole rather than mixed: whichever is further past its own limit, so a
+     * shulker of a legal size holding an illegal stack reads as the illegal stack.
+     */
+    public ItemFacts worst(ItemFacts inner) {
+        Objects.requireNonNull(inner, "inner");
+        boolean innerStackWorse = inner.stackSize - inner.stackLimit > stackSize - stackLimit;
+        return new ItemFacts(
+                Math.max(bookCharacters, inner.bookCharacters),
+                Math.max(bookPages, inner.bookPages),
+                Math.max(fireworkExplosions, inner.fireworkExplosions),
+                innerStackWorse ? inner.stackSize : stackSize,
+                innerStackWorse ? inner.stackLimit : stackLimit,
+                unbreakable || inner.unbreakable,
+                Math.max(potionEffects, inner.potionEffects),
+                Math.max(strongestPotionLevel, inner.strongestPotionLevel),
+                Math.max(strongestAttribute, inner.strongestAttribute),
+                customSkullTexture || inner.customSkullTexture);
+    }
+
     @Override
     public String toString() {
         return Objects.toString(
