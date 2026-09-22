@@ -99,6 +99,50 @@ public final class PluginHealth {
     }
 
     /**
+     * What the plugin is holding in memory that nobody would otherwise see.
+     *
+     * <p>Four numbers, each of them a thing this plugin keeps between ticks and none of them visible from
+     * inside the game. A set that grows and is never drained, a lock somebody lifted and forgot, a roster
+     * that outlived the players in it: each reads as the plugin behaving oddly and none of them reads as
+     * itself.
+     *
+     * <p>One line rather than four checks, because an operator reading a doctor wants a shape and not a
+     * spreadsheet. Any of them being surprising is what sends them looking.
+     *
+     * @param waitingToBePhotographed plots built on since the last scheduled sweep
+     * @param heldOpenByStaff contest entries a member of staff has unlocked by hand
+     * @param beingFollowed players whose position is being tracked for the plots they stand in
+     */
+    public static HealthCheck whatIsHeld(
+            Supplier<Integer> waitingToBePhotographed,
+            Supplier<Integer> heldOpenByStaff,
+            Supplier<Integer> beingFollowed) {
+        return check(
+                "what is held",
+                () -> HealthResult.ok(waitingToBePhotographed.get() + " plots waiting for a picture, "
+                        + heldOpenByStaff.get() + " unlocked by hand, " + beingFollowed.get() + " players followed"));
+    }
+
+    /**
+     * Whether this server is still hearing from the rest of the estate.
+     *
+     * <p>A network that has stopped talking looks exactly like a network with nothing to say. Every plot
+     * still works, every command still answers, and the only symptom is that a plot claimed on one server
+     * is claimable again on another an hour later. <b>The mark is the sign of life</b>: an operator who can
+     * see it has not moved knows where to look, and one who cannot spends the afternoon on the wrong
+     * plugin.
+     *
+     * @param lastSeen the newest change this server has dealt with, or nothing on a server on its own
+     */
+    public static HealthCheck estate(Supplier<java.util.Optional<Long>> lastSeen) {
+        return check(
+                "estate",
+                () -> lastSeen.get()
+                        .map(mark -> HealthResult.ok("the last change this server dealt with is number " + mark))
+                        .orElseGet(() -> HealthResult.ok("this server is on its own, so there is nothing to hear")));
+    }
+
+    /**
      * Whether anything on this server reads a guestbook note before it is written.
      *
      * <p>Worth a line because a hook is invisible from inside the game. An operator who installed a

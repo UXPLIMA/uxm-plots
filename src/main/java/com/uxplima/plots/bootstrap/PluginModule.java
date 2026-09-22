@@ -505,6 +505,9 @@ final class PluginModule {
     /** Where the estate's worlds are, held so a visit can cross and the doctor can count them. */
     private @Nullable SqlAcrossServers whereEverythingIs;
 
+    /** The estate over a table, when that is how this server talks, for the doctor to read. */
+    private @Nullable TableEstate estateTable;
+
     /** How somebody reaches a plot that is not on this server. */
     private @Nullable CrossServerVisits across;
 
@@ -2073,6 +2076,9 @@ final class PluginModule {
                     opened, nameOnTheWire(network), Clock.systemUTC(), network.keepFor(), plugin.getSLF4JLogger());
             table.start();
             this.estatePoll = scheduler.asyncTimer(network.every(), network.every(), handle -> table.poll());
+            // Held so the doctor can read the mark. A network that has stopped talking looks exactly like
+            // a network with nothing to say, and the mark is the only sign of life there is.
+            this.estateTable = table;
             others = table;
         }
         this.estate = others;
@@ -2340,6 +2346,13 @@ final class PluginModule {
                 PluginHealth.worldShapes(worlds::refusedShapes),
                 PluginHealth.noteFilter(noteFilters()::filteredBy),
                 PluginHealth.shopOffers(this::offersNoWorldWears),
+                PluginHealth.whatIsHeld(
+                        () -> changedPlots == null ? 0 : changedPlots.waiting(),
+                        () -> freeze == null ? 0 : freeze.letGo(),
+                        () -> presence == null ? 0 : presence.following()),
+                PluginHealth.estate(() -> estateTable == null
+                        ? java.util.Optional.<Long>empty()
+                        : java.util.Optional.of(estateTable.lastSeen())),
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
@@ -2564,6 +2577,7 @@ final class PluginModule {
         }
         across = null;
         whereEverythingIs = null;
+        estateTable = null;
         if (estatePoll != null) {
             estatePoll.cancel();
             estatePoll = null;
