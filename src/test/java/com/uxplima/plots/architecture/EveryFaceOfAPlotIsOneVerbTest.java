@@ -112,8 +112,10 @@ final class EveryFaceOfAPlotIsOneVerbTest {
         List<String> missing = new ArrayList<>();
 
         for (String face : everyFace()) {
-            if (!command.contains("@Subcommand(\"" + typed(face) + "\")")
-                    || !command.contains("@Subcommand(\"" + typed(face) + "list\")")
+            // The word a player types is the fallback name: a branch an operator can rename carries
+            // @FromConfig, and the @Subcommand this used to look for is produced at registration.
+            if (!command.contains("fallbackName=\"" + typed(face) + "\"")
+                    || !command.contains("fallbackName=\"" + typed(face) + "list\"")
                     || !command.contains("Surface." + face)) {
                 missing.add(face);
             }

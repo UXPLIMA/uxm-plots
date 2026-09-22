@@ -305,7 +305,7 @@ public final class PlotCommand {
      * counter, so a new player lands beside the roads they can already see. A world whose plots near them
      * are all taken says so rather than sending them to the far edge of the map.
      */
-    @Subcommand("auto")
+    @FromConfig(value = "auto", fallbackName = "auto", description = "Take the next free plot and go to it")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void auto(Sender sender) {
@@ -327,7 +327,7 @@ public final class PlotCommand {
     }
 
     /** Take the plot you are standing on. */
-    @Subcommand("claim")
+    @FromConfig(value = "claim", fallbackName = "claim", description = "Take the plot you are standing on")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void claim(Sender sender) {
@@ -338,7 +338,7 @@ public final class PlotCommand {
     }
 
     /** Ask what the next plot here would cost, without taking one. */
-    @Subcommand("price")
+    @FromConfig(value = "price", fallbackName = "price", description = "Read what your next plot costs")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void price(Sender sender) {
@@ -349,7 +349,7 @@ public final class PlotCommand {
     }
 
     /** Give the plot you are standing on back. */
-    @Subcommand("abandon")
+    @FromConfig(value = "abandon", fallbackName = "abandon", description = "Give a plot of yours back")
     @Permission("uxmplots.abandon")
     @PlayerOnly
     public void abandon(Sender sender) {
@@ -366,7 +366,7 @@ public final class PlotCommand {
     }
 
     /** Read who owns the plot you are standing on, and who may do what on it. */
-    @Subcommand("info")
+    @FromConfig(value = "info", fallbackName = "info", description = "Read who owns the plot you are standing on")
     @Permission("uxmplots.info")
     @PlayerOnly
     public void info(Sender sender) {
@@ -387,7 +387,7 @@ public final class PlotCommand {
      * <p>Five refusals stand between a player and a rating, and every one of them is a way the market's
      * version is gamed. The most important is the one that asks whether they have actually looked at it.
      */
-    @Subcommand("rate")
+    @FromConfig(value = "rate", fallbackName = "rate", description = "Say what you think of somebody else's plot")
     @Permission("uxmplots.rate")
     @PlayerOnly
     public void rate(Sender sender, @Arg(value = "stars", min = 1, max = 5) int stars) {
@@ -403,7 +403,7 @@ public final class PlotCommand {
      * <p>Naming no part on a server that asks for them says the same number about every part, which is
      * what somebody who just wants to say five means.
      */
-    @Subcommand("rate part")
+    @FromConfig(value = "rate-part", fallbackName = "rate part", description = "Rate one part of a build")
     @Permission("uxmplots.rate")
     @PlayerOnly
     public void rate(Sender sender, @Arg("part") String part, @Arg(value = "stars", min = 1, max = 5) int stars) {
@@ -445,7 +445,10 @@ public final class PlotCommand {
      * <p>With nothing typed after the kind, the choice comes off and the plot follows the world again.
      * With the word {@code list}, it says what is on offer.
      */
-    @Subcommand("feel")
+    @FromConfig(
+            value = "feel",
+            fallbackName = "feel",
+            description = "Choose what a plot of yours sounds and looks like")
     @Permission("uxmplots.feel")
     @PlayerOnly
     public void feel(
@@ -484,7 +487,7 @@ public final class PlotCommand {
      * used on every plot the buyer will ever hold. Asking them to stand somewhere to read a shop would be
      * asking them to stand somewhere for no reason.
      */
-    @Subcommand("shop")
+    @FromConfig(value = "shop", fallbackName = "shop", description = "Read what a plot may wear")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void shop(Sender sender, @Arg(value = "kind", optional = true, def = "") String written) {
@@ -515,7 +518,7 @@ public final class PlotCommand {
      * kind and an entry: that thing out of the shop, which is yours for good on every plot you will ever
      * hold.
      */
-    @Subcommand("buy")
+    @FromConfig(value = "buy", fallbackName = "buy", description = "Buy something a plot may wear")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void buy(
@@ -542,7 +545,7 @@ public final class PlotCommand {
      * said about it. Nothing is forgotten and nothing is reset, which is the difference between selling a
      * plot and abandoning one.
      */
-    @Subcommand("sell")
+    @FromConfig(value = "sell", fallbackName = "sell", description = "Put a plot of yours up for sale")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void sell(
@@ -566,7 +569,7 @@ public final class PlotCommand {
      * <p>Whatever happens, the build stays. A rent that runs out takes away a right to build and nothing
      * else: nothing in this plugin resets, deletes or tidies a plot because somebody's time was up.
      */
-    @Subcommand("rent")
+    @FromConfig(value = "rent", fallbackName = "rent", description = "Put a plot of yours up to rent, or take one")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void rent(
@@ -591,7 +594,7 @@ public final class PlotCommand {
      * <p>Both have to be yours. A merge hands one plot's flags, trust list and settings to the other half,
      * and letting a trusted member do it would be handing over the keys by standing in a garden.
      */
-    @Subcommand("merge")
+    @FromConfig(value = "merge", fallbackName = "merge", description = "Hold plots of yours as one")
     @Permission("uxmplots.merge")
     @PlayerOnly
     public void merge(Sender sender, @Arg("side") String side) {
@@ -606,7 +609,10 @@ public final class PlotCommand {
      * written. {@code /plot template save <name>} keeps this plot as a layout, and that one is behind its
      * own node because a template is a thing the server hands out.
      */
-    @Subcommand("template")
+    @FromConfig(
+            value = "template",
+            fallbackName = "template",
+            description = "Put a layout the operator keeps down on a plot of yours")
     @Permission("uxmplots.template")
     @PlayerOnly
     public void template(
@@ -630,7 +636,7 @@ public final class PlotCommand {
     }
 
     /** Break the group up. The builds stay: a house across the seam gets a road through it. */
-    @Subcommand("unmerge")
+    @FromConfig(value = "unmerge", fallbackName = "unmerge", description = "Split a plot of yours back up")
     @Permission("uxmplots.merge")
     @PlayerOnly
     public void unmerge(Sender sender) {
@@ -638,7 +644,10 @@ public final class PlotCommand {
     }
 
     /** Read which plots are up to rent. */
-    @Subcommand("renting")
+    @FromConfig(
+            value = "renting",
+            fallbackName = "renting",
+            description = "Read what you are renting and what you rent out")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void renting(Sender sender, @Arg(value = "what", optional = true, def = "") String what) {
@@ -656,7 +665,7 @@ public final class PlotCommand {
      * <p>What is bought adds to whatever a permission node already gives, never instead of it, so a rank
      * and a purchase are two things somebody can have at once.
      */
-    @Subcommand("slots")
+    @FromConfig(value = "slots", fallbackName = "slots", description = "Read how much room you have, and buy more")
     @Permission("uxmplots.slots")
     @PlayerOnly
     public void slots(Sender sender, @Arg(value = "buy", optional = true, def = "") String buy) {
@@ -669,7 +678,7 @@ public final class PlotCommand {
     }
 
     /** Read which plots are on the market. */
-    @Subcommand("market")
+    @FromConfig(value = "market", fallbackName = "market", description = "Read what is for sale")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void market(Sender sender) {
@@ -678,7 +687,7 @@ public final class PlotCommand {
     }
 
     /** Read what you own, which is everything you have bought, on every plot you hold. */
-    @Subcommand("owned")
+    @FromConfig(value = "owned", fallbackName = "owned", description = "Read what you already own")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void owned(Sender sender) {
@@ -693,7 +702,10 @@ public final class PlotCommand {
      * made of blocks that an owner chooses and this is a line in the air that goes away. Two verbs under
      * one word is how somebody types the wrong one.
      */
-    @Subcommand("outline")
+    @FromConfig(
+            value = "outline",
+            fallbackName = "outline",
+            description = "Draw the edge of a plot in the air for a few seconds")
     @Permission("uxmplots.outline")
     @PlayerOnly
     public void outline(Sender sender) {
@@ -711,7 +723,10 @@ public final class PlotCommand {
      *
      * <p>A separate verb from buying one, because somebody asking the price has not decided to pay it.
      */
-    @Subcommand("sponsor")
+    @FromConfig(
+            value = "sponsor",
+            fallbackName = "sponsor",
+            description = "Read what a sponsored place in the gallery costs")
     @Permission("uxmplots.sponsor")
     @PlayerOnly
     public void sponsorOffer(Sender sender) {
@@ -724,7 +739,10 @@ public final class PlotCommand {
      * <p>The sponsored row is labelled and it is not the ranking. Nothing bought here moves a build up
      * the list: a gallery that sells rank is a gallery nobody trusts.
      */
-    @Subcommand("sponsor buy")
+    @FromConfig(
+            value = "sponsor-buy",
+            fallbackName = "sponsor buy",
+            description = "Buy a sponsored place in the gallery")
     @Permission("uxmplots.sponsor")
     @PlayerOnly
     public void sponsorBuy(Sender sender) {
@@ -732,7 +750,7 @@ public final class PlotCommand {
     }
 
     /** Hear about what a builder does. They are not asked, the same way a gallery is not asked. */
-    @Subcommand("follow")
+    @FromConfig(value = "follow", fallbackName = "follow", description = "Follow a builder and hear what they build")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void follow(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -751,7 +769,7 @@ public final class PlotCommand {
     }
 
     /** Stop hearing about them. */
-    @Subcommand("unfollow")
+    @FromConfig(value = "unfollow", fallbackName = "unfollow", description = "Stop following a builder")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void unfollow(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -763,7 +781,7 @@ public final class PlotCommand {
     }
 
     /** Keep following somebody and hear nothing from them, or hear from them again. */
-    @Subcommand("mute")
+    @FromConfig(value = "mute", fallbackName = "mute", description = "Keep following somebody without hearing about it")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void mute(
@@ -779,7 +797,7 @@ public final class PlotCommand {
     }
 
     /** Read who you follow, with the quiet ones marked. */
-    @Subcommand("following")
+    @FromConfig(value = "following", fallbackName = "following", description = "Read who you follow")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void following(Sender sender) {
@@ -788,7 +806,7 @@ public final class PlotCommand {
     }
 
     /** Let somebody build here. Without a grade, they may build and interact and nothing else. */
-    @Subcommand("trust")
+    @FromConfig(value = "trust", fallbackName = "trust", description = "Let somebody build on a plot of yours")
     @Permission("uxmplots.trust")
     @PlayerOnly
     public void trust(
@@ -807,7 +825,7 @@ public final class PlotCommand {
     }
 
     /** Take somebody off the member list. */
-    @Subcommand("untrust")
+    @FromConfig(value = "untrust", fallbackName = "untrust", description = "Take that away again")
     @Permission("uxmplots.trust")
     @PlayerOnly
     public void untrust(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -819,7 +837,7 @@ public final class PlotCommand {
     }
 
     /** Keep somebody off your plot, whatever else they hold. */
-    @Subcommand("ban")
+    @FromConfig(value = "ban", fallbackName = "ban", description = "Keep somebody off a plot of yours")
     @Permission("uxmplots.ban")
     @PlayerOnly
     public void ban(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -831,7 +849,7 @@ public final class PlotCommand {
     }
 
     /** Let somebody back in. It gives them no grade back. */
-    @Subcommand("unban")
+    @FromConfig(value = "unban", fallbackName = "unban", description = "Let somebody back in")
     @Permission("uxmplots.ban")
     @PlayerOnly
     public void unban(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -843,7 +861,7 @@ public final class PlotCommand {
     }
 
     /** Write a name on the plot you are standing on, or take its name off with no name at all. */
-    @Subcommand("name")
+    @FromConfig(value = "name", fallbackName = "name", description = "Write a name on a plot of yours")
     @Permission("uxmplots.name")
     @PlayerOnly
     public void name(Sender sender, @Arg(value = "name", optional = true, greedy = true) String written) {
@@ -869,7 +887,7 @@ public final class PlotCommand {
      * <p>It asks first, the same as a reset does and for the same reason. The difference between the two
      * is the ground: a clear leaves the floor the owner laid, which matters as soon as they paid for it.
      */
-    @Subcommand("clear")
+    @FromConfig(value = "clear", fallbackName = "clear", description = "Take down what you built, keeping the ground")
     @Permission("uxmplots.clear")
     @PlayerOnly
     public void clear(Sender sender) {
@@ -890,7 +908,10 @@ public final class PlotCommand {
      * standing, so the worst a mistyped name does is a look somebody did not want, undone by laying the
      * old one again.
      */
-    @Subcommand("floor")
+    @FromConfig(
+            value = "floor",
+            fallbackName = "floor",
+            description = "Lay one of the world's floors on a plot of yours")
     @Permission("uxmplots.floor")
     @PlayerOnly
     public void floor(Sender sender, @Arg("pattern") String named) {
@@ -898,7 +919,7 @@ public final class PlotCommand {
     }
 
     /** Read what floors this world offers and which of them are yours. */
-    @Subcommand("floor list")
+    @FromConfig(value = "floor-list", fallbackName = "floor list", description = "Read the floors this world offers")
     @Permission("uxmplots.floor")
     @PlayerOnly
     public void floorList(Sender sender) {
@@ -906,7 +927,7 @@ public final class PlotCommand {
     }
 
     /** Build the ring around your plot out of one of the world's walls. */
-    @Subcommand("wall")
+    @FromConfig(value = "wall", fallbackName = "wall", description = "Build the ring around a plot of yours")
     @Permission("uxmplots.wall")
     @PlayerOnly
     public void wall(Sender sender, @Arg("pattern") String named) {
@@ -914,7 +935,7 @@ public final class PlotCommand {
     }
 
     /** Read what walls this world offers and which of them are yours. */
-    @Subcommand("wall list")
+    @FromConfig(value = "wall-list", fallbackName = "wall list", description = "Read the walls this world offers")
     @Permission("uxmplots.wall")
     @PlayerOnly
     public void wallList(Sender sender) {
@@ -928,7 +949,7 @@ public final class PlotCommand {
      * that mark while they hold the plot. That is the right way round: the mark is for people looking for
      * a free plot, and a plot with an owner is not one. Giving the plot up puts the mark back.
      */
-    @Subcommand("border")
+    @FromConfig(value = "border", fallbackName = "border", description = "Lay a border on the wall of a plot of yours")
     @Permission("uxmplots.border")
     @PlayerOnly
     public void border(Sender sender, @Arg("pattern") String named) {
@@ -941,7 +962,10 @@ public final class PlotCommand {
      * <p>The one face of the four that photographs first, because it is the one that can bury a build: a
      * basement and a mine are inside the ground rather than standing on it.
      */
-    @Subcommand("ground")
+    @FromConfig(
+            value = "ground",
+            fallbackName = "ground",
+            description = "Fill what a plot of yours is made of under its floor")
     @Permission("uxmplots.ground")
     @PlayerOnly
     public void ground(Sender sender, @Arg("pattern") String named) {
@@ -954,7 +978,10 @@ public final class PlotCommand {
      * <p>Its own verb and not a fifth face, because a biome is not a pattern: a plot has exactly one, and
      * it writes no block at all. Nothing is photographed, because there is nothing to lose.
      */
-    @Subcommand("biome")
+    @FromConfig(
+            value = "biome",
+            fallbackName = "biome",
+            description = "Put one of the world's biomes on a plot of yours")
     @Permission("uxmplots.biome")
     @PlayerOnly
     public void biome(Sender sender, @Arg("biome") String named) {
@@ -962,7 +989,7 @@ public final class PlotCommand {
     }
 
     /** Read what biomes this world offers and which of them are yours. */
-    @Subcommand("biome list")
+    @FromConfig(value = "biome-list", fallbackName = "biome list", description = "Read the biomes this world offers")
     @Permission("uxmplots.biome")
     @PlayerOnly
     public void biomeList(Sender sender) {
@@ -970,7 +997,7 @@ public final class PlotCommand {
     }
 
     /** Read what grounds this world offers and which of them are yours. */
-    @Subcommand("ground list")
+    @FromConfig(value = "ground-list", fallbackName = "ground list", description = "Read the grounds this world offers")
     @Permission("uxmplots.ground")
     @PlayerOnly
     public void groundList(Sender sender) {
@@ -978,7 +1005,7 @@ public final class PlotCommand {
     }
 
     /** Read what borders this world offers and which of them are yours. */
-    @Subcommand("border list")
+    @FromConfig(value = "border-list", fallbackName = "border list", description = "Read the borders this world offers")
     @Permission("uxmplots.border")
     @PlayerOnly
     public void borderList(Sender sender) {
@@ -992,7 +1019,7 @@ public final class PlotCommand {
      * accident has lost a month of building. Typing it again inside the window goes ahead, which is one
      * keystroke for somebody who meant it and a stop for somebody who did not.
      */
-    @Subcommand("reset")
+    @FromConfig(value = "reset", fallbackName = "reset", description = "Put a plot of yours back as it was generated")
     @Permission("uxmplots.reset")
     @PlayerOnly
     public void reset(Sender sender) {
@@ -1011,7 +1038,7 @@ public final class PlotCommand {
      *
      * <p>It is the same walk as a reset and it writes nothing, so it costs one pass over the plot.
      */
-    @Subcommand("snapshot")
+    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Take a picture of a plot of yours")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshot(Sender sender) {
@@ -1022,7 +1049,10 @@ public final class PlotCommand {
     }
 
     /** Read what pictures this plot has kept, newest first. */
-    @Subcommand("snapshot list")
+    @FromConfig(
+            value = "snapshot-list",
+            fallbackName = "snapshot list",
+            description = "Read the pictures you have taken")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotList(Sender sender) {
@@ -1030,7 +1060,10 @@ public final class PlotCommand {
     }
 
     /** Put one back. It asks twice, because it takes down whatever is standing now. */
-    @Subcommand("snapshot restore")
+    @FromConfig(
+            value = "snapshot-restore",
+            fallbackName = "snapshot restore",
+            description = "Put one of your pictures back")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotRestore(Sender sender, @Arg("name") String name) {
@@ -1050,7 +1083,7 @@ public final class PlotCommand {
      * <p>Without a value it says what the flag is; with {@code default} it goes back to following the
      * world, which is a first class answer rather than a second command.
      */
-    @Subcommand("flag")
+    @FromConfig(value = "flag", fallbackName = "flag", description = "Read and change the flags on a plot of yours")
     @Permission("uxmplots.flag")
     @PlayerOnly
     public void flag(
@@ -1074,7 +1107,7 @@ public final class PlotCommand {
      * <p>One verb for both. A player typing a tag they already wear has changed their mind about it, and
      * making them remember whether the word is add or remove is a second thing to get wrong for no gain.
      */
-    @Subcommand("tag")
+    @FromConfig(value = "tag", fallbackName = "tag", description = "Put a word on a plot of yours")
     @Permission("uxmplots.tag")
     @PlayerOnly
     public void tag(Sender sender, @Arg("tag") String written) {
@@ -1105,7 +1138,7 @@ public final class PlotCommand {
     }
 
     /** Read what this plot wears, and what else it could. */
-    @Subcommand("tags")
+    @FromConfig(value = "tags", fallbackName = "tags", description = "Read the words a plot wears")
     @Permission("uxmplots.tag")
     @PlayerOnly
     public void tags(Sender sender) {
@@ -1115,7 +1148,7 @@ public final class PlotCommand {
     }
 
     /** Say who may come: open, trusted or closed. */
-    @Subcommand("visiting")
+    @FromConfig(value = "visiting", fallbackName = "visiting", description = "Say who may come to a plot of yours")
     @Permission("uxmplots.visiting")
     @PlayerOnly
     public void visiting(Sender sender, @Arg("policy") String written) {
@@ -1133,7 +1166,7 @@ public final class PlotCommand {
     }
 
     /** Keep this plot out of the gallery, or put it back. */
-    @Subcommand("hide")
+    @FromConfig(value = "hide", fallbackName = "hide", description = "Keep a plot of yours out of the gallery")
     @Permission("uxmplots.hide")
     @PlayerOnly
     public void hide(Sender sender, @Arg(value = "value", optional = true, def = "") String value) {
@@ -1164,7 +1197,7 @@ public final class PlotCommand {
     }
 
     /** Read every flag here, and where each value came from. */
-    @Subcommand("flags")
+    @FromConfig(value = "flags", fallbackName = "flags", description = "Read every flag and what it does")
     @Permission("uxmplots.flag")
     @PlayerOnly
     public void flags(Sender sender) {
@@ -1175,7 +1208,7 @@ public final class PlotCommand {
     }
 
     /** Go to one of your own wiring.plots(). Without a number, the first one you claimed. */
-    @Subcommand("home")
+    @FromConfig(value = "home", fallbackName = "home", description = "Go to a plot of your own")
     @Permission("uxmplots.home")
     @PlayerOnly
     public void home(Sender sender, @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
@@ -1186,7 +1219,7 @@ public final class PlotCommand {
     }
 
     /** Go to a plot by its id, such as creative:-3;5, or by the name its owner gave it. */
-    @Subcommand("tp")
+    @FromConfig(value = "tp", fallbackName = "tp", description = "Go to a plot by its coordinates")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void tp(Sender sender, @Arg("plot") String written) {
@@ -1203,7 +1236,10 @@ public final class PlotCommand {
      * <p>Nothing is written down and nobody is trusted. The rights end with the session and there is no
      * list to tidy, which is the whole reason to open one instead of adding a member.
      */
-    @Subcommand("session open")
+    @FromConfig(
+            value = "session-open",
+            fallbackName = "session open",
+            description = "Open a plot of yours for others to build on")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionOpen(Sender sender, @Arg(value = "minutes", min = 1, max = 1440) int minutes) {
@@ -1217,7 +1253,7 @@ public final class PlotCommand {
     }
 
     /** Close it early. */
-    @Subcommand("session close")
+    @FromConfig(value = "session-close", fallbackName = "session close", description = "Close a building session")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionClose(Sender sender) {
@@ -1228,7 +1264,7 @@ public final class PlotCommand {
     }
 
     /** Start building on somebody's open plot. */
-    @Subcommand("session join")
+    @FromConfig(value = "session-join", fallbackName = "session join", description = "Join somebody's building session")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionJoin(Sender sender) {
@@ -1239,7 +1275,7 @@ public final class PlotCommand {
     }
 
     /** Stop building on it. */
-    @Subcommand("session leave")
+    @FromConfig(value = "session-leave", fallbackName = "session leave", description = "Leave a building session")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionLeave(Sender sender) {
@@ -1250,7 +1286,7 @@ public final class PlotCommand {
     }
 
     /** Ask whether this plot is open, and for how much longer. */
-    @Subcommand("session")
+    @FromConfig(value = "session", fallbackName = "session", description = "Read the sessions that are open")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void session(Sender sender) {
@@ -1267,7 +1303,7 @@ public final class PlotCommand {
      * neither does anybody who builds on it: a report is a stranger saying something is wrong, and an
      * owner who does not like their own build resets it.
      */
-    @Subcommand("report")
+    @FromConfig(value = "report", fallbackName = "report", description = "Say there is something wrong with a build")
     @Permission("uxmplots.report")
     @PlayerOnly
     public void report(Sender sender, @Arg(value = "reason", greedy = true) String reason) {
@@ -1327,7 +1363,7 @@ public final class PlotCommand {
      * it once. Walking off a plot altogether puts you back in the server's chat with no warning, because a
      * warning on every line would be worse than the surprise.
      */
-    @Subcommand("chat")
+    @FromConfig(value = "chat", fallbackName = "chat", description = "Talk to the people standing in this plot")
     @Permission("uxmplots.chat")
     @PlayerOnly
     public void chat(Sender sender) {
@@ -1342,7 +1378,7 @@ public final class PlotCommand {
      * <p>Read from the snapshot a timer built rather than worked out here, which is what stops a player
      * spamming the command from sorting every plot on the server once per press.
      */
-    @Subcommand("leaderboard")
+    @FromConfig(value = "leaderboard", fallbackName = "leaderboard", description = "Read one of the boards")
     @Permission("uxmplots.leaderboard")
     @PlayerOnly
     public void leaderboard(Sender sender) {
@@ -1355,7 +1391,7 @@ public final class PlotCommand {
      * <p>Kept beside the window rather than replaced by it. A chat list can be read from the console and
      * copied into a message, and the window cannot.
      */
-    @Subcommand("leaderboard show")
+    @FromConfig(value = "leaderboard-show", fallbackName = "leaderboard show", description = "Read one board in full")
     @Permission("uxmplots.leaderboard")
     public void leaderboard(Sender sender, @Arg("board") String named) {
         Optional<com.uxplima.plots.domain.board.BoardKind> kind = com.uxplima.plots.domain.board.BoardKind.parse(named);
@@ -1388,7 +1424,7 @@ public final class PlotCommand {
      * <p>Everything that raises a level is something somebody else did: a vote, a visit, a tip, a place in
      * a contest. Nothing the owner does earns a point, which is why a level says something about the build.
      */
-    @Subcommand("level")
+    @FromConfig(value = "level", fallbackName = "level", description = "Read how far a plot has climbed")
     @Permission("uxmplots.level")
     @PlayerOnly
     public void level(Sender sender) {
@@ -1427,7 +1463,7 @@ public final class PlotCommand {
      * <p>Whether the builder is reachable is read here, on the command thread, and handed down. The use
      * case cannot ask the server and must not: it is what makes every rule below it provable without one.
      */
-    @Subcommand("tip")
+    @FromConfig(value = "tip", fallbackName = "tip", description = "Tip the builder of a plot you are standing in")
     @Permission("uxmplots.tip")
     @PlayerOnly
     public void tip(
@@ -1456,7 +1492,7 @@ public final class PlotCommand {
     }
 
     /** Read what this plot has been tipped, one line per currency. */
-    @Subcommand("tips")
+    @FromConfig(value = "tips", fallbackName = "tips", description = "Read what a plot has been tipped")
     @Permission("uxmplots.tip")
     @PlayerOnly
     public void tips(Sender sender) {
@@ -1500,7 +1536,7 @@ public final class PlotCommand {
      * <p>Everything after the word is the note, spaces and all, so nobody has to quote it. A visitor who
      * writes four words should not have to think about a shell they are not using.
      */
-    @Subcommand("sign")
+    @FromConfig(value = "sign", fallbackName = "sign", description = "Leave a line in somebody's guestbook")
     @Permission("uxmplots.guestbook")
     @PlayerOnly
     public void sign(Sender sender, @Arg(value = "note", greedy = true) String written) {
@@ -1511,7 +1547,7 @@ public final class PlotCommand {
     }
 
     /** Read what visitors wrote here, and tidy it if it is yours. */
-    @Subcommand("guestbook")
+    @FromConfig(value = "guestbook", fallbackName = "guestbook", description = "Read a plot's guestbook")
     @Permission("uxmplots.guestbook")
     @PlayerOnly
     public void guestbook(Sender sender) {
@@ -1526,7 +1562,7 @@ public final class PlotCommand {
      * search box. So this command takes no arguments. A player who wants only redstone builds presses the
      * button the operator put there, and an operator who wants a different set of buttons edits one file.
      */
-    @Subcommand("browse")
+    @FromConfig(value = "browse", fallbackName = "browse", description = "Open the gallery")
     @Permission("uxmplots.browse")
     @PlayerOnly
     public void browse(Sender sender) {
@@ -1541,7 +1577,7 @@ public final class PlotCommand {
      * nobody has seen stays unseen. Plots this player has already been to, and plots whose gate would turn
      * them away, are left out of the draw rather than picked and then refused.
      */
-    @Subcommand("random")
+    @FromConfig(value = "random", fallbackName = "random", description = "Go to a plot nobody sent you to")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void random(Sender sender) {
@@ -1580,7 +1616,7 @@ public final class PlotCommand {
     }
 
     /** Go to somebody else's plot. Without a number, the first one they claimed. */
-    @Subcommand("visit")
+    @FromConfig(value = "visit", fallbackName = "visit", description = "Go to somebody else's plot")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void visit(
@@ -1764,7 +1800,7 @@ public final class PlotCommand {
      * plugins that each registered {@code /lang} would collide and the last one enabled would win. A server
      * that runs uxmLang gets one command for the whole network as well, and this branch still answers.
      */
-    @Subcommand("lang")
+    @FromConfig(value = "lang", fallbackName = "lang", description = "Choose the language you read this plugin in")
     @Permission("uxmplots.language")
     @PlayerOnly
     public void language(Sender sender) {
@@ -1777,7 +1813,7 @@ public final class PlotCommand {
     }
 
     /** Read this plugin in one language, whatever the client is set to. */
-    @Subcommand("lang set")
+    @FromConfig(value = "lang-set", fallbackName = "lang set", description = "Set your language")
     @Permission("uxmplots.language")
     @PlayerOnly
     public void setLanguage(Sender sender, @Arg("language") @SuggestUsing(LanguageSuggestions.KEY) String language) {
@@ -1805,7 +1841,7 @@ public final class PlotCommand {
     }
 
     /** Follow the client again, as a player who never chose anything does. */
-    @Subcommand("lang reset")
+    @FromConfig(value = "lang-reset", fallbackName = "lang reset", description = "Go back to the server's language")
     @Permission("uxmplots.language")
     @PlayerOnly
     public void resetLanguage(Sender sender) {

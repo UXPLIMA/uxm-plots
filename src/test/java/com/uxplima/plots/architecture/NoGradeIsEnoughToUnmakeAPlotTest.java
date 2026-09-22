@@ -44,8 +44,15 @@ final class NoGradeIsEnoughToUnmakeAPlotTest {
 
     private static final Path USE_CASES = MAIN.resolve("application");
 
-    /** A verb of the command tree: the annotation that names it, and the method under it. */
-    private static final Pattern A_VERB = Pattern.compile("@Subcommand\\(\"([\\w-]*)\"\\)");
+    /**
+     * A verb of the command tree, in either spelling.
+     *
+     * <p>A branch an operator can rename carries {@code @FromConfig} and the library produces the
+     * {@code @Subcommand} at registration, so the bare form is not in the file. The word this wants is
+     * the one a player types, which is the fallback name.
+     */
+    private static final Pattern A_VERB =
+            Pattern.compile("@(?:Subcommand\\(|FromConfig\\([^)]*fallbackName\\s*=\\s*)\"([\\w -]*)\"");
 
     /**
      * What reaching any of these means: this verb can change ground somebody built on.

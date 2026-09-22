@@ -96,10 +96,13 @@ final class ABoundaryIsDrawnAndNeverBuiltTest {
     @Test
     @DisplayName("one command draws it, and the operator writes what it looks like")
     void onecommandDrawsIt() throws IOException {
-        assertThat(codeOf(COMMAND))
+        // Whitespace out, because the formatter wraps a long annotation at the comma and a literal
+        // written the way a human types it then matches nothing. The sentence above was written before
+        // the verb could really be renamed, and it is true now: @FromConfig is what makes it so.
+        assertThat(codeOf(COMMAND).replaceAll("\\s+", ""))
                 .describedAs("requirement thirty four asks for one command, and a verb that can be renamed"
                         + " and disabled like every other one")
-                .contains("@Subcommand(\"outline\")")
+                .contains("@FromConfig(value=\"outline\"")
                 .contains("@Permission(\"uxmplots.outline\")");
 
         // Which particle, how long, and how often. Nothing about how this looks is decided in Java: an
