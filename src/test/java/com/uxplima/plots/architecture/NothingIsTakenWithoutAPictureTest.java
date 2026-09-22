@@ -27,8 +27,6 @@ import org.junit.jupiter.api.Test;
  * <p>And the take has to be inside what runs when the picture was written. A release that photographed the
  * plot and carried on regardless is a release that deletes a build it failed to photograph, which is worse
  * than not photographing at all: the operator believes there is a copy.
- *
- * <p>Requirement twenty six: the plugin takes a snapshot before any reset, clear, template or delete.
  */
 final class NothingIsTakenWithoutAPictureTest {
 

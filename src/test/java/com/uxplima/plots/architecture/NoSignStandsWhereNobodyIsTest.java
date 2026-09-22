@@ -28,8 +28,6 @@ import org.junit.jupiter.api.Test;
  * <p>The other half is taking them down. An entity let go of without being removed is an entity nothing
  * owns, ticking in a chunk nobody is in, until somebody finds it a month later and has no idea what put it
  * there. There is no garbage collector for that.
- *
- * <p>Requirement thirty two: the hologram at the entrance, which exists only where somebody can read it.
  */
 final class NoSignStandsWhereNobodyIsTest {
 

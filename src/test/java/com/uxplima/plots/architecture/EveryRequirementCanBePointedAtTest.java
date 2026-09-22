@@ -37,6 +37,11 @@ import org.junit.jupiter.api.Test;
  * ratchet, so the answer to the owner's question is a number the build prints rather than a guess, and it
  * cannot quietly get worse. A slice that claims a requirement raises it by one and says so.
  *
+ * <p><b>A number written in prose is read as a claim, so never write one you are not claiming.</b> A guard
+ * that said "requirement eighty seven is not claimed here" put eighty seven into this count, which is the
+ * one kind of error that makes the number read better than the truth. Say it without the number: the
+ * clause, the sentence, the thing it asks for. The reader loses nothing and the count stays honest.
+ *
  * <p>A citation is a sentence, not a tag. The guards that carry one say which requirement and why that
  * guard is the thing that proves it, because a number on its own rots the first time the brief is
  * renumbered and a reader cannot tell a real claim from a stale one.
@@ -59,7 +64,7 @@ final class EveryRequirementCanBePointedAtTest {
      * <p>Raise it when a slice claims one. Never lower it: a citation that goes away is either a guard
      * that was deleted or a claim somebody quietly took back, and both are worth a red build.
      */
-    private static final int CLAIMED_SO_FAR = 51;
+    private static final int CLAIMED_SO_FAR = 49;
 
     private static final Map<String, Integer> WORDS = words();
 

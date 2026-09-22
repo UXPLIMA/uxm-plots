@@ -29,8 +29,13 @@ import org.junit.jupiter.api.Test;
  * <p>So the list is read off {@code BoardKind} rather than written here. A board added to the enum is a
  * board this test starts demanding, on the afternoon it is added, with nothing to remember.
  *
- * <p>Requirement eighty six: five boards at least. Requirement eighty seven: each reaches three places,
- * a menu, a hologram an operator plants anywhere, and placeholders.
+ * <p>Requirement eighty six: five boards at least, every one of them built.
+ *
+ * <p>The clause after it, the one asking that each board reach three places, is deliberately not claimed
+ * here. It wants a menu, a hologram an operator plants anywhere and a player clicks, and placeholders.
+ * What this file proves is the menu, and that every board has a word in both languages. The other two
+ * places are not read by anything here, so claiming them would be pointing somebody at a file that does
+ * not hold them.
  */
 final class EveryBoardReachesEveryPlaceTest {
 

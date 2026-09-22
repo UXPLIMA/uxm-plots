@@ -36,8 +36,6 @@ import org.junit.jupiter.api.Test;
  * <p>The shipped files have both empty, and the plugin's own git ignores an operator's copy: "no secret in
  * version control" is a rule about this repository, and these are the only two places in this plugin that
  * could break it.
- *
- * <p>Requirement eighty two: a webhook carries its address, and an address is a credential.
  */
 final class NoCredentialIsEverWrittenDownTest {
 
