@@ -42,6 +42,9 @@ final class AContestIsSettledOnceTest {
 
     private static final Path MIGRATIONS = Path.of("src", "main", "resources", "db", "migration");
 
+    private static final Path SWEEP =
+            Path.of("src", "main", "java", "com", "uxplima", "plots", "adapter", "inbound", "ContestSettlement.java");
+
     /**
      * A column that stores what is worked out: a paid flag, a settled flag, a phase or a score.
      *
@@ -75,6 +78,45 @@ final class AContestIsSettledOnceTest {
                 .describedAs("A field remembering what has been paid is a second record of the same fact, and"
                         + " it is the one that is empty after a restart. Ask the result store.")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("once per run, which is asked about the run the clock is in")
+    void oncePerRunAndNotPerContest() throws IOException {
+        String code = Files.readString(SETTLING, StandardCharsets.UTF_8)
+                .replaceAll("(?s)/\\*.*?\\*/", "")
+                .replaceAll("//[^\\n]*", "")
+                .replaceAll("\\s+", "");
+
+        // Requirement fifty seven: a contest may repeat, and a repeating contest is one file read again
+        // and again. Asked about the contest rather than about the run, a weekly contest is announced,
+        // built, judged and paid once and then runs every week afterwards with nothing happening at all.
+        assertThat(code)
+                .describedAs("a question about the contest cannot tell this week from the first week, and"
+                        + " every part of a run that is never settled works: people enter, people vote,"
+                        + " judging closes, and the sweep says it has been dealt with")
+                .contains("results.settled(contest.id(),contest.runStartedAt(now))");
+    }
+
+    @Test
+    @DisplayName("a run is forgotten once it has been paid, archived and handed back")
+    void therunIsForgottenLast() throws IOException {
+        String sweeping = Files.readString(SWEEP, StandardCharsets.UTF_8)
+                .replaceAll("(?s)/\\*.*?\\*/", "")
+                .replaceAll("//[^\\n]*", "")
+                .replaceAll("\\s+", "");
+
+        // Everything above the forgetting reads the entries: the archive photographs them, the ladder
+        // pays them, and the ground hands their plots back. Forgetting first would settle a run by
+        // throwing it away.
+        int ground = sweeping.indexOf("ground.accept(contest);");
+        int forgetting = sweeping.indexOf("forgetting.accept(contest);");
+
+        assertThat(forgetting)
+                .describedAs("a run that leaves its entries behind is next week's standing, next week's"
+                        + " capacity, and a pool handing back plots it handed back last time")
+                .isNotNegative()
+                .isGreaterThan(ground);
     }
 
     @Test

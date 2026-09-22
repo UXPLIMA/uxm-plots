@@ -115,9 +115,10 @@ public final class SqlContestResultRepository implements ContestResultRepository
     }
 
     @Override
-    public boolean settled(String contest) {
+    public boolean settled(String contest, java.time.Instant since) {
         Objects.requireNonNull(contest, "contest");
-        return !of(contest).isEmpty();
+        Objects.requireNonNull(since, "since");
+        return of(contest).stream().anyMatch(result -> !result.closedAt().isBefore(since));
     }
 
     /**

@@ -133,6 +133,17 @@ public record ContestSpec(
         return !hideBuilderUntilResult || schedule.phaseAt(now) == ContestPhase.CLOSED;
     }
 
+    /**
+     * When the run holding {@code now} was announced, which is what tells one run of this from another.
+     *
+     * <p>A contest that repeats is one file read again and again, so its id says which contest and says
+     * nothing about which time round. Everything stored about a run is stored with a moment on it, and
+     * this is the moment to compare against.
+     */
+    public Instant runStartedAt(Instant now) {
+        return schedule.runStartedAt(now);
+    }
+
     /** Which phase it is in. */
     public ContestPhase phaseAt(Instant now) {
         return schedule.phaseAt(now);

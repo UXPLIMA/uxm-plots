@@ -20,8 +20,19 @@ public interface ContestResultRepository {
     /** How one contest ended, best place first, or empty when it has not been settled. */
     List<ContestResult> of(String contest);
 
-    /** Whether this contest has been settled at all. */
-    boolean settled(String contest);
+    /**
+     * Whether the run that began at {@code since} has been settled.
+     *
+     * <p>Per run and not per contest, which is requirement fifty seven meeting requirement fifty eight. A
+     * contest may repeat, so asking whether the contest had ever been settled meant a weekly contest was
+     * announced, built, judged and settled once, and then ran every week after that with nobody paid,
+     * nothing announced, nothing archived and no honour worn. Every part of it worked: people entered,
+     * people voted, judging closed, and the sweep looked at it and said it had already been dealt with.
+     *
+     * <p>Answered off what is already stored rather than off a new column: a result carries the moment
+     * judging closed, and a result closed before this run began belongs to a run before this one.
+     */
+    boolean settled(String contest, java.time.Instant since);
 
     /** The honour a plot wears, which is the best place it ever took. */
     Optional<ContestResult> honourOf(PlotId plot);
@@ -35,6 +46,6 @@ public interface ContestResultRepository {
      */
     List<ContestResult> placesOf(PlotId plot);
 
-    /** Write a whole result, which happens once per contest. */
+    /** Write a whole result, which happens once per run of a contest. */
     void save(List<ContestResult> places);
 }

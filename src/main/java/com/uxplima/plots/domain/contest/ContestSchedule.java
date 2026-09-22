@@ -203,6 +203,26 @@ public record ContestSchedule(
         };
     }
 
+    /**
+     * When the run holding {@code now} was announced.
+     *
+     * <p>Which run it is, said as a moment rather than as a number, because a number means nothing to
+     * anything that stores a time. Everything that asks "has this already happened" has to ask it about
+     * the run the clock is in: a weekly contest that asked about the contest would be a weekly contest
+     * that happened once.
+     *
+     * <p>Before the first announcement, and for a contest that happens once, it is the announcement
+     * itself. There is only ever one run to be in.
+     */
+    public Instant runStartedAt(Instant now) {
+        Objects.requireNonNull(now, "now");
+        Optional<Duration> every = repeat.every();
+        if (every.isEmpty()) {
+            return announcedAt;
+        }
+        return announcedAt.plus(every.get().multipliedBy(runsBefore(now, every.get())));
+    }
+
     /** The run after the one holding {@code now}, when this contest comes round again. */
     public Optional<ContestSchedule> nextRunFrom(Instant now) {
         Objects.requireNonNull(now, "now");

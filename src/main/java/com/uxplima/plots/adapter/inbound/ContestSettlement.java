@@ -58,6 +58,10 @@ public final class ContestSettlement {
     private final BiConsumer<UUID, String> placed;
     private final BiConsumer<ContestSpec, List<ContestResult>> archiving;
     private final java.util.function.Consumer<ContestSpec> ground;
+
+    /** Forgets the entries and the votes of a run that is over, so the next run starts empty. */
+    private final java.util.function.Consumer<ContestSpec> forgetting;
+
     private final BiConsumer<ContestSpec, ContestResult> announcing;
     private final Logger logger;
 
@@ -90,6 +94,7 @@ public final class ContestSettlement {
             BiConsumer<UUID, String> placed,
             BiConsumer<ContestSpec, List<ContestResult>> archiving,
             java.util.function.Consumer<ContestSpec> ground,
+            java.util.function.Consumer<ContestSpec> forgetting,
             BiConsumer<ContestSpec, ContestResult> announcing,
             Logger logger) {
         this.settling = Objects.requireNonNull(settling, "settling");
@@ -105,6 +110,7 @@ public final class ContestSettlement {
         this.placed = Objects.requireNonNull(placed, "placed");
         this.archiving = Objects.requireNonNull(archiving, "archiving");
         this.ground = Objects.requireNonNull(ground, "ground");
+        this.forgetting = Objects.requireNonNull(forgetting, "forgetting");
         this.announcing = Objects.requireNonNull(announcing, "announcing");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -115,6 +121,10 @@ public final class ContestSettlement {
      * <p>Runs on the async lane, because it reads the entries, the votes and the results. Cheap: a server
      * with a dozen contests reads a dozen clocks and one map, and only the contest that has just ended
      * does any work at all.
+     *
+     * <p>Requirement fifty seven says a contest may repeat, and that is what the order at the end is
+     * about. Settling asks whether <b>this run</b> has been settled rather than whether the contest ever
+     * was, and the run is forgotten once it has been paid, archived and handed back.
      */
     public void sweep() {
         for (ContestSpec contest : contests.all()) {
@@ -125,9 +135,15 @@ public final class ContestSettlement {
                 archiving.accept(contest, settled.places());
                 announce(contest, settled.places());
                 pay(contest, settled.places());
-                // Last. Everything above has read the entries and the plots as they were during the
-                // contest, and this is what changes them.
+                // Last but one. Everything above has read the entries and the plots as they were during
+                // the contest, and this is what changes them.
                 ground.accept(contest);
+                // And then the run is over. A contest that repeats is one file read again and again, so
+                // anything left behind is next week's problem: last week's standing, a capacity that is
+                // already full, everybody who entered once told they have entered again, and a pool that
+                // hands its ground back handing back plots it handed back last time. The result is what
+                // survives, which is the only stored half of a contest anyway.
+                forgetting.accept(contest);
             }
         }
     }

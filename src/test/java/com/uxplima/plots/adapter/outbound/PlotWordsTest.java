@@ -297,7 +297,7 @@ final class PlotWordsTest {
         }
 
         @Override
-        public boolean settled(String contest) {
+        public boolean settled(String contest, java.time.Instant since) {
             return false;
         }
 

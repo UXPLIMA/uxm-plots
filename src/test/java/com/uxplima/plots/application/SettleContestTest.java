@@ -33,6 +33,17 @@ import org.junit.jupiter.api.Test;
  * so there is no moment when judging closes, only a moment after which it is closed: the question is not
  * "did it just close" but "is it closed and has it been paid", and the answer is a row in the result store.
  * The cases below are the three ways a server finds out, and all three have to give the same answer.
+ *
+ * <p><b>Once per run, and requirement fifty seven is why.</b> A contest may repeat, weekly or monthly, and
+ * a repeating contest is one file read again and again rather than a new file each time. So the row that
+ * says it has been paid was a row about the contest, and a weekly contest was announced, built, judged and
+ * paid once and then ran every week after that with nothing happening at all. Every part of it worked:
+ * people entered, people voted, judging closed, and the sweep looked at it and said it had already been
+ * dealt with.
+ *
+ * <p>The row is read against the run the clock is in now, off the moment judging closed, so a result from
+ * a run before this one is not this run's result. No column was added for it: a run is a stretch of time
+ * and a result already carries a time.
  */
 final class SettleContestTest {
 
@@ -134,6 +145,45 @@ final class SettleContestTest {
         }
 
         @Test
+        @DisplayName("settles every run of a contest that repeats, not the first one only")
+        void settlesEveryRun() {
+            ContestSpec weekly = weekly();
+            entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
+            now = OPENS.plus(Duration.ofDays(4));
+
+            assertThat(settling.run(weekly)).isInstanceOf(SettleContest.Outcome.Settled.class);
+            assertThat(settling.run(weekly)).isInstanceOf(SettleContest.Outcome.AlreadySettled.class);
+
+            // A week later it is the same file, the same id and a different run. The entries of the run
+            // that ended are gone by now, so this one is whoever entered this week.
+            entries.forget("build-off");
+            now = OPENS.plus(Duration.ofDays(7));
+            entries.save(ContestEntry.alone("build-off", other, mate, now));
+            now = OPENS.plus(Duration.ofDays(11));
+
+            assertThat(settling.run(weekly))
+                    .describedAs("a weekly contest that settled once and never again is a weekly contest"
+                            + " that happened once, with nothing anywhere saying so")
+                    .isInstanceOf(SettleContest.Outcome.Settled.class);
+            assertThat(results.writes).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("does not settle a run twice because an older run was settled")
+        void doesNotConfuseTheRuns() {
+            ContestSpec weekly = weekly();
+            entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
+            now = OPENS.plus(Duration.ofDays(4));
+            settling.run(weekly);
+
+            // Still the first run, however many times the sweep looks at it.
+            now = OPENS.plus(Duration.ofDays(6));
+
+            assertThat(settling.run(weekly)).isInstanceOf(SettleContest.Outcome.AlreadySettled.class);
+            assertThat(results.writes).isEqualTo(1);
+        }
+
+        @Test
         @DisplayName("settles a contest that closed while the server was down, on the first look afterwards")
         void catchesUpAfterARestart() {
             entries.save(ContestEntry.alone("build-off", plot, builder, OPENS));
@@ -174,6 +224,25 @@ final class SettleContestTest {
             assertThat(settling.run(contest())).isInstanceOf(SettleContest.Outcome.NoEntries.class);
             assertThat(results.writes).isZero();
         }
+    }
+
+    /** The same contest, asked to come round every week. */
+    private static ContestSpec weekly() {
+        ContestSpec once = contest();
+        return new ContestSpec(
+                once.id(),
+                once.name(),
+                once.theme(),
+                once.description(),
+                once.hideThemeUntilBuilding(),
+                once.hideBuilderUntilResult(),
+                once.mode(),
+                once.fresh(),
+                once.entryFee(),
+                once.capacity(),
+                new ContestSchedule(
+                        OPENS, Duration.ofHours(24), Duration.ofHours(1), Duration.ofHours(48), Repeat.WEEKLY),
+                once.judging());
     }
 
     private static ContestSpec contest() {

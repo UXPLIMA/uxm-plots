@@ -1948,6 +1948,26 @@ final class PluginModule {
         }
     }
 
+    /**
+     * Forget the run of a contest that has just been settled.
+     *
+     * <p>The votes first and the entries after, so nothing is ever a vote about an entry that is no
+     * longer there. A crash between the two leaves entries with no votes, which the next run reads as
+     * builds nobody judged; the other order would leave votes keyed to entries that do not exist, and the
+     * next run would read them as opinions about this week's build on the same square.
+     */
+    private void forgetTheRun(com.uxplima.plots.domain.contest.ContestSpec contest) {
+        SqlContestEntryRepository entered = this.entries;
+        SqlContestVoteRepository said = this.votes;
+        if (entered == null || said == null) {
+            return;
+        }
+        for (com.uxplima.plots.domain.contest.ContestEntry entry : entered.of(contest.id())) {
+            said.forget(contest.id(), entry.plot());
+        }
+        entered.forget(contest.id());
+    }
+
     /** The plot worlds this server runs, read from the folder beside the configuration. */
     PlotWorlds worlds() {
         return worlds;
@@ -2339,6 +2359,7 @@ final class PluginModule {
                         operations(scheduler),
                         Clock.systemUTC(),
                         plugin.getSLF4JLogger())::settle,
+                this::forgetTheRun,
                 (contest, result) -> {
                     tellTheEstate(Change.CONTEST, contest.id());
                     Announcements said = announcements;

@@ -46,4 +46,9 @@ final class FakeContestEntryRepository implements ContestEntryRepository {
     public void remove(String contest, PlotId plot) {
         rows.removeIf(entry -> entry.contest().equals(contest) && entry.plot().equals(plot));
     }
+
+    @Override
+    public void forget(String contest) {
+        rows.removeIf(entry -> entry.contest().equals(contest));
+    }
 }

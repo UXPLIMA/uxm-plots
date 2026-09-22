@@ -32,4 +32,18 @@ public interface ContestEntryRepository {
 
     /** Take one entry out. */
     void remove(String contest, PlotId plot);
+
+    /**
+     * Take every entry of a contest out, which the end of a run does.
+     *
+     * <p>A contest that repeats is one file read again and again, so a run that is over has to leave
+     * nothing behind for the next one to find. Otherwise the same id carries last week's entries into
+     * this week: the standing is last week's builds, the capacity is already full, everybody who entered
+     * once is told they have entered again, and the plots of a pool that hands its ground back are handed
+     * back a second time.
+     *
+     * <p>The result is what survives, which is the only stored half of a contest anyway. An entry is the
+     * working state of one run and the run is over.
+     */
+    void forget(String contest);
 }

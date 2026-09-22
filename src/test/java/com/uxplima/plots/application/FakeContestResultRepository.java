@@ -25,8 +25,8 @@ final class FakeContestResultRepository implements ContestResultRepository {
     }
 
     @Override
-    public boolean settled(String contest) {
-        return !of(contest).isEmpty();
+    public boolean settled(String contest, java.time.Instant since) {
+        return of(contest).stream().anyMatch(result -> !result.closedAt().isBefore(since));
     }
 
     @Override

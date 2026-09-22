@@ -337,5 +337,10 @@ final class PlotAccessTest {
         public void remove(String contest, PlotId plot) {
             throw new UnsupportedOperationException("nothing here leaves a contest");
         }
+
+        @Override
+        public void forget(String contest) {
+            throw new UnsupportedOperationException("nothing here ends a contest run");
+        }
     }
 }

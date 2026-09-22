@@ -74,7 +74,7 @@ public final class SettleContest {
         if (phase != ContestPhase.CLOSED) {
             return new Outcome.NotClosed(phase);
         }
-        if (results.settled(contest.id())) {
+        if (results.settled(contest.id(), contest.runStartedAt(now))) {
             return new Outcome.AlreadySettled();
         }
         List<JudgeEntry.Scored> standing = judging.standing(contest);

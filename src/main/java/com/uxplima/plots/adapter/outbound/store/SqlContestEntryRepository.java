@@ -46,6 +46,8 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
             "DELETE FROM " + ENTRY + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
     private static final String DELETE_BUILDERS =
             "DELETE FROM " + BUILDER + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
+    private static final String DELETE_CONTEST_ENTRIES = "DELETE FROM " + ENTRY + " WHERE contest = ?";
+    private static final String DELETE_CONTEST_BUILDERS = "DELETE FROM " + BUILDER + " WHERE contest = ?";
     private static final String INSERT_ENTRY =
             "INSERT INTO " + ENTRY + " (contest, world, x, z, team_name, entered_at) VALUES (?, ?, ?, ?, ?, ?)";
     private static final String INSERT_BUILDER =
@@ -171,6 +173,16 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
         });
         loaded.computeIfAbsent(entry.contest(), key -> new ConcurrentHashMap<>())
                 .put(entry.plot(), entry);
+    }
+
+    @Override
+    public void forget(String contest) {
+        Objects.requireNonNull(contest, "contest");
+        database.inTransaction(sql -> {
+            sql.update(DELETE_CONTEST_BUILDERS, statement -> statement.setString(1, contest));
+            sql.update(DELETE_CONTEST_ENTRIES, statement -> statement.setString(1, contest));
+        });
+        loaded.remove(contest);
     }
 
     @Override
