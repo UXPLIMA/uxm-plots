@@ -2,7 +2,6 @@ package com.uxplima.plots.adapter.inbound.gui;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import org.bukkit.entity.Player;
@@ -11,7 +10,6 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.StaffBench;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
-import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
@@ -56,30 +54,49 @@ public final class BenchMenu {
         this.messages = Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(bindings, "bindings");
 
-        bindings.action(ACTION_RESET, context -> askedTwice(context, "reset", StaffBench.Verbs::reset));
-        bindings.action(ACTION_SNAPSHOT, context -> run(context, StaffBench.Verbs::snapshot));
-        bindings.action(ACTION_DELETE, context -> askedTwice(context, "delete", StaffBench.Verbs::delete));
-        bindings.action(ACTION_UNLOCK, context -> run(context, StaffBench.Verbs::unlock));
+        bindings.action(ACTION_RESET, context -> press(context.viewer(), Verb.RESET));
+        bindings.action(ACTION_SNAPSHOT, context -> press(context.viewer(), Verb.SNAPSHOT));
+        bindings.action(ACTION_DELETE, context -> press(context.viewer(), Verb.DELETE));
+        bindings.action(ACTION_UNLOCK, context -> press(context.viewer(), Verb.UNLOCK));
     }
 
-    /** Run a verb on the plot the viewer stands on, when the bench exists. */
-    private void run(MenuActionContext context, BiConsumer<StaffBench.Verbs, Player> verb) {
-        Player viewer = context.viewer();
-        bench.get().ifPresent(verbs -> verb.accept(verbs, viewer));
+    /** One button of the bench: the verb it runs, and whether it is asked twice first. */
+    enum Verb {
+        RESET("reset", true),
+        SNAPSHOT("snapshot", false),
+        DELETE("delete", true),
+        UNLOCK("unlock", false);
+
+        private final String word;
+        private final boolean askedTwice;
+
+        Verb(String word, boolean askedTwice) {
+            this.word = word;
+            this.askedTwice = askedTwice;
+        }
     }
 
     /**
-     * Run a verb that takes something away, on the second click within the confirmation window.
+     * Press one button: run its verb, or for one that takes something away, run it on the second press.
      *
-     * <p>The first click says what the second will do. The key the confirmation is held under names the verb,
-     * so a reset click followed by a delete click is two first clicks and not one of each.
+     * <p>The first press of reset or delete says what the second will do. The key the confirmation is held
+     * under names the verb, so a reset press followed by a delete press is two first presses and not one of
+     * each: nobody resets a plot because they pressed delete a moment ago.
      */
-    private void askedTwice(MenuActionContext context, String verbName, BiConsumer<StaffBench.Verbs, Player> verb) {
-        Player viewer = context.viewer();
-        if (!confirmations.confirmed(viewer.getUniqueId(), "bench:" + verbName)) {
-            messages.send(viewer, Keys.ADMIN_BENCH_ASK, Text.placeholder("verb", verbName));
+    void press(Player viewer, Verb verb) {
+        Objects.requireNonNull(viewer, "viewer");
+        Objects.requireNonNull(verb, "verb");
+        if (verb.askedTwice && !confirmations.confirmed(viewer.getUniqueId(), "bench:" + verb.word)) {
+            messages.send(viewer, Keys.ADMIN_BENCH_ASK, Text.placeholder("verb", verb.word));
             return;
         }
-        run(context, verb);
+        bench.get().ifPresent(verbs -> {
+            switch (verb) {
+                case RESET -> verbs.reset(viewer);
+                case SNAPSHOT -> verbs.snapshot(viewer);
+                case DELETE -> verbs.delete(viewer);
+                case UNLOCK -> verbs.unlock(viewer);
+            }
+        });
     }
 }
