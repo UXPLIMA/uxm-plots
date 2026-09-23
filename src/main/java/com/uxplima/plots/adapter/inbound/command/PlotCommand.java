@@ -1563,7 +1563,7 @@ public final class PlotCommand {
             messages.send(
                     player,
                     Keys.PLOT_LEVEL_AT,
-                    Text.placeholder("level", String.valueOf(level.level())),
+                    Text.placeholder("reached", String.valueOf(level.level())),
                     Text.placeholder("points", String.valueOf(level.points())));
             // What the ladder has actually given them, which is the half of a level that is not a number.
             // Counted off their best build, so somebody reading this on a low plot still sees what they

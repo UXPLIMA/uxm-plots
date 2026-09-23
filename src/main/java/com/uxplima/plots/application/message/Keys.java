@@ -713,7 +713,7 @@ public enum Keys implements MessageKey {
                     + " <value>trending<body>, <value>visits<body>, <value>tips<body> or <value>level<body>."),
     PLOT_LEVEL_AT(
             "plot.level.at",
-            "<tag:'PLOTS'> <body>This plot is at level <value><level><body>, on <value><points><body> points."),
+            "<tag:'PLOTS'> <body>This plot is at level <value><reached><body>, on <value><points><body> points."),
     PLOT_LEVEL_NEXT("plot.level.next", "<muted>next<body>  <value><left><body> more points for level <value><next>"),
     PLOT_LEVEL_HIGHEST("plot.level.highest", "<muted>next<body>  <dim>this plot is as high as it goes"),
     PLOT_LEVEL_EARNED(
@@ -837,16 +837,16 @@ public enum Keys implements MessageKey {
     PLOT_SNAPSHOT_RESTORING(
             "plot.snapshot.restoring", "<tag:'PLOTS'> <body>Putting <value><name><body> back. This takes a moment."),
 
-    PLOT_FLAG_SET("plot.flag.set", "<tag:'PLOTS'> <body><value><flag><body> is now <value><value><body> here."),
+    PLOT_FLAG_SET("plot.flag.set", "<tag:'PLOTS'> <body><value><flag><body> is now <value><state><body> here."),
     PLOT_FLAG_CLEARED(
             "plot.flag.cleared",
-            "<tag:'PLOTS'> <body><value><flag><body> follows this world again, which is <value><value><body>."),
+            "<tag:'PLOTS'> <body><value><flag><body> follows this world again, which is <value><state><body>."),
     PLOT_FLAG_LOCKED(
             "plot.flag.locked", "<etag:'ERROR'> <body>This world does not let a plot change <value><flag><body>."),
     PLOT_FLAG_UNKNOWN("plot.flag.unknown", "<etag:'ERROR'> <body><value><input><body> is not a flag."),
     PLOT_FLAG_HEADER("plot.flag.header", "<h:'The flags here'>"),
-    PLOT_FLAG_ON("plot.flag.on", "<good>on <body> <value><flag><dim> <source>"),
-    PLOT_FLAG_OFF("plot.flag.off", "<bad>off<body> <value><flag><dim> <source>"),
+    PLOT_FLAG_ON("plot.flag.on", "<good>on <body> <value><flag><dim> <key>, <source>"),
+    PLOT_FLAG_OFF("plot.flag.off", "<bad>off<body> <value><flag><dim> <key>, <source>"),
     PLOT_FLAG_ON_WORD("plot.flag.on-word", "on"),
     PLOT_FLAG_OFF_WORD("plot.flag.off-word", "off"),
     PLOT_FLAG_FROM_PLOT("plot.flag.from-plot", "set here"),

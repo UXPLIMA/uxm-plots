@@ -218,20 +218,19 @@ final class EveryWordAMessageWritesIsAnsweredTest {
 
         assertThat(theme.hasColour("level"))
                 .describedAs("the theme paints with a role called level, which is why the first version of"
-                        + " this sweep stopped reading the line below")
+                        + " this sweep stopped reading a line that wrote <level>")
                 .isTrue();
+        // That line no longer writes <level>. An answered role never reached a player: the style pass paints
+        // it when the plugin loads, so "This plot is at level , on 40 points" left the number out, and
+        // NoValueIsNamedLikeAColourTest now keeps every value off a role's name. The line writes <reached>.
         assertThat(wordsIn(Keys.PLOT_LEVEL_AT.defaultTemplate(), WORD))
-                .describedAs("and the line writes the number of the level into a hole of that name")
-                .contains("level");
+                .contains("reached")
+                .doesNotContain("level");
+        assertThat(everythingAnswered(everySite())).contains("reached").doesNotContain("level", "value");
 
-        Set<String> answered = everythingAnswered(everySite());
-        assertThat(answered)
-                .describedAs("so a sender answers it, and the rule that lets a colour past has to let this"
-                        + " one through to the check rather than around it")
-                .contains("level");
-
-        // The rule itself, asked directly. Read through the sweep this costs nothing today, because no
-        // caller is getting <level> wrong, so a rule that dropped it would leave every test green.
+        // The rule itself, asked directly with a sender that answers level. The sweep must still treat such
+        // a name as a hole, so a line that writes it is checked rather than waved through as a colour.
+        Set<String> answered = Set.of("level");
         assertThat(isAWord(theme, "level", answered))
                 .describedAs("a name the theme knows is a colour only while nobody answers it. Answered,"
                         + " it is a hole again, and a rule that forgets that stops reading a line nobody"

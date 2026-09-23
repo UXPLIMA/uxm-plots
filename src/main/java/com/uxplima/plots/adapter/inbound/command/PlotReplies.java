@@ -240,16 +240,13 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         set.value() == null ? Keys.PLOT_FLAG_CLEARED : Keys.PLOT_FLAG_SET,
-                        Text.placeholder("flag", set.flag().key()),
-                        Text.placeholder("value", onOrOff(player, now)));
+                        Text.placeholder("flag", flagName(player, set.flag())),
+                        Text.placeholder("state", onOrOff(player, now)));
             }
             case SetFlag.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case SetFlag.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
             case SetFlag.Outcome.Locked locked ->
-                messages.send(
-                        player,
-                        Keys.PLOT_FLAG_LOCKED,
-                        Text.placeholder("flag", locked.flag().key()));
+                messages.send(player, Keys.PLOT_FLAG_LOCKED, Text.placeholder("flag", flagName(player, locked.flag())));
         }
     }
 
@@ -259,6 +256,9 @@ public final class PlotReplies {
      * <p>Where it came from matters as much as the value. An owner who turned a flag off and sees it on
      * needs to know whether they are looking at the world's default or at a lock, because one of those they
      * can change and the other they cannot.
+     *
+     * <p>Named in the reader's language, with the key beside it, because the key is what the flag command
+     * takes. A list of keys alone read as English to every player on a server in any other language.
      */
     public void flags(Player player, java.util.Optional<Plot> plot, PlotWorldSpec world) {
         messages.send(player, Keys.PLOT_FLAG_HEADER);
@@ -267,7 +267,8 @@ public final class PlotReplies {
             messages.send(
                     player,
                     value ? Keys.PLOT_FLAG_ON : Keys.PLOT_FLAG_OFF,
-                    Text.placeholder("flag", flag.key()),
+                    Text.placeholder("flag", flagName(player, flag)),
+                    Text.placeholder("key", flag.key()),
                     Text.component("source", sourceOf(player, flag, plot, world)));
         }
     }
