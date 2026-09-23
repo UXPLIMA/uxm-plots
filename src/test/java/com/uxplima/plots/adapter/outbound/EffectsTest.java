@@ -86,6 +86,29 @@ final class EffectsTest {
     }
 
     @Test
+    @DisplayName("a line named by key carries the words its list was run with, in the player's language")
+    void aKeyedLineCarriesItsWords() throws org.spongepowered.configurate.serialize.SerializationException {
+        org.spongepowered.configurate.ConfigurationNode turkish =
+                org.spongepowered.configurate.BasicConfigurationNode.root();
+        turkish.node("effect", "follow", "published").set("<builder>, <what> yapısını yayınladı.");
+        java.util.Locale tr = java.util.Locale.forLanguageTag("tr");
+        com.uxplima.uxmlib.text.message.Messages catalogue = new com.uxplima.uxmlib.text.message.Messages(
+                com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(java.util.Map.of(tr, turkish), tr),
+                com.uxplima.uxmlib.text.message.LocaleSource.ofDefault(tr));
+        Effects reading =
+                new Effects(logger, server, lanes, EffectsTest::noMonies, () -> java.util.Optional.of(catalogue));
+
+        reading.run(
+                player,
+                List.of("[message] @effect.follow.published"),
+                java.util.Map.of("builder", "Steve", "what", "Sky Garden"));
+
+        // The shipped follow notice was an English sentence in config.conf. As a key it reads in the player's
+        // language, and it still has to say who built what.
+        assertThat(player.nextMessage()).contains("Steve, Sky Garden yapısını yayınladı.");
+    }
+
+    @Test
     @DisplayName("a line written in the theme's roles reaches the player styled, its label in the reader's writing")
     void aLineInTheThemesRolesIsStyled() throws org.spongepowered.configurate.ConfigurateException {
         // The theme this plugin ships, which writes English in small capitals. The first version of this pass

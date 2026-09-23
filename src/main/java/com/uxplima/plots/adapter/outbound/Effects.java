@@ -100,6 +100,11 @@ public final class Effects {
      * @return whether anything ran, so a caller can fall back to its own line when nothing did
      */
     public boolean run(Player player, List<String> lines) {
+        return runWith(player, lines, Map.of());
+    }
+
+    /** Run every line with the words a keyed line may name, which a written line has already had put in. */
+    private boolean runWith(Player player, List<String> lines, Map<String, String> words) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(lines, "lines");
         if (lines.isEmpty()) {
@@ -115,21 +120,21 @@ public final class Effects {
             return false;
         }
         if (server.isOwnedByCurrentRegion(player)) {
-            return runParsed(player, parsed);
+            return runParsed(player, parsed, words);
         }
         // Run where the player is. A list is asked for from the async lane as often as not: a contest
         // vote is judged there, and a report is decided there. The lines themselves are not all safe off
         // the player's thread: a [give-money] paid in an item currency puts items into an inventory, and
         // an inventory belongs to the region that owns its player. The config tells an operator to write
         // exactly that line to pay a reporter.
-        scheduler.entity(player, () -> runParsed(player, parsed));
+        scheduler.entity(player, () -> runParsed(player, parsed, words));
         return true;
     }
 
     /** Run a list that has been read, on the player's own thread. */
-    private boolean runParsed(Player player, ActionList parsed) {
+    private boolean runParsed(Player player, ActionList parsed, Map<String, String> words) {
         try {
-            parsed.run(context(player));
+            parsed.run(context(player, words));
             return true;
         } catch (ActionCostException refused) {
             // A price nobody can pay is the operator's gate doing its job, not a fault. It is said once
@@ -166,7 +171,10 @@ public final class Effects {
             return run(player, lines);
         }
         List<String> filled = lines.stream().map(line -> fill(line, words)).toList();
-        return run(player, filled);
+        // A written line has its words now. A line that names a key reads its words when the key is read, so they
+        // go along: the lines this plugin ships are keys, so each reads in the player's language, and they name the
+        // builder and the contest like any other.
+        return runWith(player, filled, words);
     }
 
     private static String fill(String line, Map<String, String> words) {
@@ -189,7 +197,7 @@ public final class Effects {
      * class was written. An operator who writes {@code [console]} in a contest's fanfare is writing a verb
      * the grammar documents, and the grammar is the library's rather than ours.
      */
-    private ActionContext context(Player player) {
+    private ActionContext context(Player player, Map<String, String> words) {
         return ActionContext.builder(Operands.standard())
                 .player(player)
                 .target(player)
@@ -203,20 +211,24 @@ public final class Effects {
                 .wallet(wallet())
                 // A text part may name its words by key, [title] @plot.welcome, and they are read in this
                 // player's own language. Each part names its own, so a subtitle and a bar can each have one.
-                .words(path -> wordsFor(player, path))
+                .words(path -> wordsFor(player, path, words))
                 // Painted after the line is read, so the pass sees words and nothing the engine reads. Before it,
                 // the pass ran over the whole line and had to leave the label out of small capitals, because
                 // small capitals turned [message] into an action the engine did not know.
-                .style(words -> style.apply(player, words))
+                .style(text -> style.apply(player, text))
                 .build();
     }
 
     /** A key's words for one reader, as MiniMessage, or its path when there is no catalogue yet. */
-    private @org.jspecify.annotations.Nullable String wordsFor(Player reader, String path) {
+    private @org.jspecify.annotations.Nullable String wordsFor(Player reader, String path, Map<String, String> words) {
+        net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[] filled = words.entrySet().stream()
+                .map(word -> com.uxplima.uxmlib.text.Text.placeholder(word.getKey(), word.getValue()))
+                .toArray(net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[]::new);
         return catalogue
                 .get()
                 .map(messages -> net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                        .serialize(messages.render(reader, com.uxplima.uxmlib.text.message.MessageKey.of(path, path))))
+                        .serialize(messages.render(
+                                reader, com.uxplima.uxmlib.text.message.MessageKey.of(path, path), filled)))
                 .orElse(path);
     }
 

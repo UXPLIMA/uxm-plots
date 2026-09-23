@@ -48,6 +48,10 @@ final class EveryEffectLineIsReadableTest {
     /** The directories whose lists are written in another grammar, or in none. */
     private static final List<String> NOT_ACTION_FILES = List.of("menus", "editors", "messages");
 
+    /** An action that shows a player words, and the rest of the line after it. */
+    private static final java.util.regex.Pattern TEXT_ACTION =
+            java.util.regex.Pattern.compile("\\[(message|title|subtitle|actionbar|bossbar|broadcast)\\]\\s*(.*)");
+
     /** A quoted action line inside a comment, such as {@code #     "[sound] NAME 0.6 0.8"}. */
     private static final java.util.regex.Pattern COMMENTED_EXAMPLE =
             java.util.regex.Pattern.compile("^\\s*#\\s*\"(\\[[a-z-]+\\][^\"]*)\"\\s*,?\\s*$");
@@ -70,6 +74,54 @@ final class EveryEffectLineIsReadableTest {
         assertThat(unreadable)
                 .describedAs("a line the engine cannot read takes its whole list down, and quietly")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("every text a shipped line shows is a key, and every language has its line")
+    void everyShippedTextIsAKey() throws IOException, ConfigurateException {
+        List<String> written = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
+        for (Line line : shippedListLines()) {
+            java.util.regex.Matcher text = TEXT_ACTION.matcher(line.text().strip());
+            if (!text.matches()) {
+                continue;
+            }
+            String shown = text.group(2).contains("|")
+                    ? text.group(2)
+                            .substring(text.group(2).lastIndexOf('|') + 1)
+                            .strip()
+                    : text.group(2).strip();
+            if (shown.startsWith("@")) {
+                keys.add(shown.substring(1));
+            } else {
+                written.add(line.toString());
+            }
+        }
+        // The report thanks, the follow notices, the vote lines and the example contest's fanfare were English
+        // sentences in the files, so a Turkish player read English at every one of them.
+        assertThat(written)
+                .describedAs("name the words as @effect.<name> and write them in every language")
+                .isEmpty();
+        assertThat(keys)
+                .describedAs("this plugin ships text lines; none found is a broken scan")
+                .hasSizeGreaterThan(5);
+
+        List<String> missing = new ArrayList<>();
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("messages"))) {
+            for (Path language :
+                    files.filter(path -> path.toString().endsWith(".conf")).toList()) {
+                ConfigurationNode root = HoconConfigurationLoader.builder()
+                        .path(language)
+                        .build()
+                        .load();
+                for (String key : keys) {
+                    if (root.node((Object[]) key.split("\\.")).virtual()) {
+                        missing.add(language.getFileName() + " " + key);
+                    }
+                }
+            }
+        }
+        assertThat(missing).isEmpty();
     }
 
     @Test
