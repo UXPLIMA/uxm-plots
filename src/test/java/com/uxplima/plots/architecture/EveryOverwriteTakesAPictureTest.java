@@ -58,8 +58,9 @@ final class EveryOverwriteTakesAPictureTest {
                     new String[] {"snapshots.takeQuietly(", "putDownQuietly("},
             "adapter/inbound/PlotRelease.java#private void release(",
                     new String[] {"snapshots.takeQuietly(", "abandon.run("},
-            "adapter/outbound/snapshot/PlotSnapshots.java#public void resetKeepingAPicture(",
-                    new String[] {"operations.snapshot(", "reset(player"},
+            // Every square of a merged build is photographed and reset in turn, one at a time, here.
+            "adapter/outbound/snapshot/PlotSnapshots.java#private void resetEachKeepingAPicture(",
+                    new String[] {"operations.snapshot(", "reset(run"},
             "adapter/outbound/snapshot/PlotSnapshots.java#public void clearKeepingAPicture(",
                     new String[] {"operations.snapshot(", "clear(player"},
             "adapter/inbound/PlotSurfaces.java#public void lay(", new String[] {"photograph.thenRun(", "write(owner"});

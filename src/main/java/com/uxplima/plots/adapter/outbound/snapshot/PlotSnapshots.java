@@ -44,6 +44,9 @@ public final class PlotSnapshots {
     private final Clock clock;
     private final Logger logger;
 
+    /** Every square of the build a square belongs to, the square alone when it is not merged. */
+    private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
+
     public PlotSnapshots(
             PlotOperations operations,
             SnapshotFiles files,
@@ -51,7 +54,9 @@ public final class PlotSnapshots {
             Messages messages,
             Supplier<PluginSettings.SnapshotRules> rules,
             Clock clock,
-            Logger logger) {
+            Logger logger,
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.files = Objects.requireNonNull(files, "files");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -75,19 +80,69 @@ public final class PlotSnapshots {
      *
      * <p>The picture is taken before the reset rather than after, and the reset waits for it. That order is
      * the whole value of the setting: a picture taken afterwards is a picture of an empty plot.
+     *
+     * <p>A merged build is reset whole. Reset by the square underfoot, the rest of the build stood where it
+     * was with a generated square in the middle of it and the walls of that square standing in the opened
+     * roads. Every square is photographed and reset in turn, and the roads between them are opened again
+     * once the last one is done, because a reset paints each square's walls back.
      */
     public void resetKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
-        if (!rules.get().beforeReset()) {
-            reset(player, plot, world);
+        List<PlotId> squares = squaresOf.apply(plot).stream()
+                .sorted(java.util.Comparator.comparingInt(
+                                (PlotId square) -> square.coordinates().x())
+                        .thenComparingInt(square -> square.coordinates().z()))
+                .toList();
+        resetEachKeepingAPicture(new Resetting(player, plot, squares, world), 0, 0L);
+    }
+
+    /** One reset of a whole build: who asked, about which square, and every square it covers. */
+    private record Resetting(Player player, PlotId asked, List<PlotId> squares, PlotWorldSpec world) {}
+
+    /** Photograph and reset one square, then go on to the next, and open the seams after the last. */
+    private void resetEachKeepingAPicture(Resetting run, int index, long changed) {
+        if (index == run.squares().size()) {
+            openTheSeams(run, changed);
             return;
         }
-        operations.snapshot(plot, world, snapshot -> write(plot, snapshot), outcome -> {
+        PlotId square = run.squares().get(index);
+        if (!rules.get().beforeReset()) {
+            reset(run, index, changed);
+            return;
+        }
+        operations.snapshot(square, run.world(), snapshot -> write(square, snapshot), outcome -> {
             if (!outcome.finished()) {
-                messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
+                messages.send(run.player(), Keys.PLOT_SNAPSHOT_FAILED);
                 return;
             }
-            reset(player, plot, world);
+            reset(run, index, changed);
         });
+    }
+
+    /**
+     * Open the road between every two squares of the build that are next door, and say it is done.
+     *
+     * <p>Only the strip between them is written, so nothing a square's reset put down is touched.
+     */
+    private void openTheSeams(Resetting run, long changed) {
+        List<PlotId> squares = run.squares();
+        for (int one = 0; one < squares.size(); one++) {
+            for (int other = one + 1; other < squares.size(); other++) {
+                if (nextDoor(squares.get(one), squares.get(other))) {
+                    operations.openTheSeam(squares.get(one), squares.get(other), run.world(), done -> {});
+                }
+            }
+        }
+        messages.send(
+                run.player(),
+                Keys.PLOT_RESET_DONE,
+                Text.placeholder("plot", run.asked().toString()),
+                Text.placeholder("changed", String.valueOf(changed)));
+    }
+
+    private static boolean nextDoor(PlotId one, PlotId other) {
+        return Math.abs(one.coordinates().x() - other.coordinates().x())
+                        + Math.abs(one.coordinates().z() - other.coordinates().z())
+                == 1;
     }
 
     /**
@@ -166,8 +221,14 @@ public final class PlotSnapshots {
                 Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
     }
 
-    private void reset(Player player, PlotId plot, PlotWorldSpec world) {
-        operations.reset(plot, world, true, outcome -> tellHowItWent(player, outcome));
+    private void reset(Resetting run, int index, long changed) {
+        operations.reset(run.squares().get(index), run.world(), true, outcome -> {
+            if (!outcome.finished()) {
+                messages.send(run.player(), Keys.PLOT_RESET_FAILED);
+                return;
+            }
+            resetEachKeepingAPicture(run, index + 1, changed + outcome.blocksChanged());
+        });
     }
 
     private void tellHowItWent(Player player, PlotWorkQueue.Outcome outcome) {

@@ -103,7 +103,9 @@ final class EveryPlotChangeAsksTheFreezeTest {
      * next writer: a writer this list does not name fails the case below until somebody writes its reason.
      */
     private static final java.util.Map<String, String> REACHED_ANOTHER_WAY = java.util.Map.of(
-            "PlotSnapshots.java", "its restore, reset and clear run only as verbs handed to OwnerGate",
+            "PlotSnapshots.java",
+                    "its restore, reset and clear run only as verbs handed to OwnerGate, and the seams it"
+                            + " opens after a merged reset are the ones that build already had open",
             "PlotTemplates.java",
                     "apply runs through OwnerGate, and a starter layout goes on a plot claimed a"
                             + " moment ago, which has no entry on it",
