@@ -4,8 +4,6 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-import java.util.function.Function;
 
 import org.bukkit.entity.Player;
 
@@ -40,8 +38,6 @@ public final class MemberMenu {
     private static final String ACTION_BAN = "plots:member-ban";
     private static final String ACTION_BACK = "plots:members-back";
 
-    private static final String PLACEHOLDER_NAME = "member_name";
-
     /** Each grade's switch, on or off, named out so a file's reader can find every one of them. */
     private static final String PLACEHOLDER_BUILD = "grade_build";
 
@@ -62,14 +58,12 @@ public final class MemberMenu {
             Windows windows,
             PlotRepository plots,
             MembersMenu.Verbs verbs,
-            Scheduler scheduler,
-            Function<UUID, String> names) {
+            Scheduler scheduler) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         Objects.requireNonNull(bindings, "bindings");
-        Function<UUID, String> directory = Objects.requireNonNull(names, "names");
 
         bindings.action(ACTION_GRADE, this::grade);
         bindings.action(ACTION_REMOVE, this::remove);
@@ -78,11 +72,8 @@ public final class MemberMenu {
                 ACTION_BACK,
                 context -> subjectOf(context.context())
                         .ifPresent(row -> windows.open(context.viewer(), MembersMenu.MENU, row.plot())));
-        bindings.placeholder(
-                PLACEHOLDER_NAME,
-                context -> subjectOf(context)
-                        .map(row -> directory.apply(row.player()))
-                        .orElse(""));
+        // The name is registered once, by the members list, and answers for this window too: the engine refuses
+        // a name registered twice.
         bindings.placeholder(PLACEHOLDER_BUILD, context -> state(context, TrustGrade.BUILD));
         bindings.placeholder(PLACEHOLDER_INTERACT, context -> state(context, TrustGrade.INTERACT));
         bindings.placeholder(PLACEHOLDER_CONTAINER, context -> state(context, TrustGrade.CONTAINER));

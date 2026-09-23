@@ -157,8 +157,9 @@ public final class MembersMenu {
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_NAME,
-                context ->
-                        rowOf(context).map(row -> directory.apply(row.player())).orElse(""));
+                context -> aboutWhom(context)
+                        .map(row -> directory.apply(row.player()))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_KIND,
                 context -> rowOf(context)
@@ -252,6 +253,17 @@ public final class MembersMenu {
 
     private static Optional<Row> rowOf(MenuContext context) {
         return context.entry().filter(Row.class::isInstance).map(Row.class::cast);
+    }
+
+    /**
+     * The member a name is asked about: the row under the tile in the list, or the member the window is about.
+     *
+     * <p>One registration for both windows. The member window writes the same name, and registering it twice is
+     * refused by the engine, which on a real server stopped the plugin enabling at all.
+     */
+    private static Optional<Row> aboutWhom(MenuContext context) {
+        return rowOf(context)
+                .or(() -> context.subjectRaw().filter(Row.class::isInstance).map(Row.class::cast));
     }
 
     private static Optional<PlotId> idOf(MenuContext context) {

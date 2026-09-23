@@ -950,8 +950,16 @@ final class PluginModule {
         this.honours = honoured;
         // The one cache in this plugin, and the only thing that changes what it says is its own timer. A
         // board is read several times a second per player by a scoreboard, so it cannot be sorted there.
+        // The cards first: the boards read them, and they used to be built after the boards asked for them,
+        // which on a real server was a null and a plugin that did not enable.
+        PlotCardSource cardSource = holding(new PlotCardSource(
+                repository,
+                scores,
+                Objects.requireNonNull(visits, "visits"),
+                Objects.requireNonNull(tips, "tips"),
+                directory::of));
         Leaderboards walls = new Leaderboards(
-                Objects.requireNonNull(cards, "cards"),
+                cardSource,
                 Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                 () -> new Leaderboards.Rules(
                         settings.current().boards().size(),
@@ -974,12 +982,7 @@ final class PluginModule {
         // and what they are built from is refreshed by the plot and vote messages, so telling the estate
         // would be every server telling every other to do what it was already about to do.
         this.vocabulary = new PlotWords(
-                holding(new PlotCardSource(
-                        repository,
-                        scores,
-                        Objects.requireNonNull(visits, "visits"),
-                        Objects.requireNonNull(tips, "tips"),
-                        directory::of)),
+                cardSource,
                 repository,
                 Objects.requireNonNull(levelling, "the level ladder is built with the stores"),
                 honoured,
@@ -1420,7 +1423,7 @@ final class PluginModule {
                 scheduler,
                 directory::of,
                 Clock.systemUTC());
-        new MemberMenu(bindings, open, repository, trusting, scheduler, directory::of);
+        new MemberMenu(bindings, open, repository, trusting, scheduler);
         new BenchMenu(bindings, () -> Optional.ofNullable(benchVerbs), confirmations, messages);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
@@ -1659,6 +1662,19 @@ final class PluginModule {
 
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
+
+    /**
+     * Whether WorldEdit or FastAsyncWorldEdit is on this server, asked before the library's guard is touched.
+     *
+     * <p>Requirement twenty nine: this plugin never requires either. The library's own presence check sits
+     * inside the class that extends WorldEdit's types, so reaching it at all makes the JVM load WorldEdit, and on a
+     * server without it the plugin failed to enable. Asked here first, a server with no editor never loads that
+     * class. The library should ask first itself; until it does, this is where it is asked.
+     */
+    private static boolean anEditorIsInstalled() {
+        return com.uxplima.uxmlib.hook.Hooks.isPresent("WorldEdit")
+                || com.uxplima.uxmlib.hook.Hooks.isPresent("FastAsyncWorldEdit");
+    }
 
     /** What a player types for one branch of the plot command, as commands.conf names it. */
     private String plotLine(String branch) {
@@ -2554,7 +2570,11 @@ final class PluginModule {
                 built,
                 resolved,
                 worlds,
-                Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands")::takeOnTheTimer,
+                // Read when the timer fires and not now. A method reference checks its receiver the moment it
+                // is made, and the snapshot runner is built with the commands, further down this method: the
+                // eager form threw here and the plugin never enabled on a real server.
+                (plot, world) -> Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands")
+                        .takeOnTheTimer(plot, world),
                 () -> settings.current().snapshots().scheduled());
         // A minute when it is off, so an operator who turns it on with a reload does not have to restart.
         // The sweep reads one boolean and stops, which is what a switched off feature should cost.
@@ -2571,33 +2591,6 @@ final class PluginModule {
         HologramManager tracking = new HologramManager();
         tracking.installLifecycleListener(plugin);
         this.hologramManager = tracking;
-        PlotSigns wearing = new PlotSigns(
-                plugin.getServer(),
-                tracking,
-                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
-                worlds,
-                Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
-                signs(),
-                () -> settings.current().signRadius());
-        this.signs = wearing;
-        this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
-        // The boards standing in the world, which is the second of the three places a board reaches and
-        // the only one a player meets without asking for it.
-        // The listener that routes a click on a board line. Installed once; the plugin manager takes it
-        // down with everything else this plugin registered when it disables.
-        HologramInteractions clicks = new HologramInteractions(plugin);
-        clicks.install();
-        BoardPosts planted = new BoardPosts(plugin.getDataFolder().toPath().resolve(BoardPosts.FILE), this::sayOnce);
-        this.boardPosts = planted;
-        BoardSigns standingBoards = new BoardSigns(
-                plugin.getServer(),
-                clicks,
-                planted,
-                Objects.requireNonNull(boards, "the boards are built with the commands"),
-                (who, plot) -> scheduler.async(() -> Objects.requireNonNull(travel, "travel is built with the commands")
-                        .goToPlot(who, plot)));
-        this.boardSigns = standingBoards;
-        this.boardSignTick = scheduler.globalTimer(BOARD_SIGN_TICK, BOARD_SIGN_TICK, handle -> standingBoards.redraw());
         // Everything a plot's personality does is sent to a player, so it follows people rather than
         // plots: the tick asks where everybody is and brings what they are being sent into line.
         PlotFeeling felt = new PlotFeeling(
@@ -2806,26 +2799,6 @@ final class PluginModule {
         plugin.getServer().getPluginManager().registerEvents(warning, plugin);
         Duration warningEvery = settings.current().expiry().tellEvery();
         this.expiryTell = scheduler.asyncTimer(warningEvery, warningEvery, handle -> warning.sweep());
-        PlotRelease releasing = new PlotRelease(
-                away,
-                new AbandonPlot(
-                        repository,
-                        Objects.requireNonNull(ratings, "ratings"),
-                        Objects.requireNonNull(visits, "visits"),
-                        Objects.requireNonNull(notes, "notes"),
-                        Objects.requireNonNull(tips, "tips"),
-                        Objects.requireNonNull(reportsHeld, "reports"),
-                        Objects.requireNonNull(saleRows, "sales"),
-                        Objects.requireNonNull(rentRows, "rents"),
-                        this::breakUpTheGroup),
-                Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
-                worlds,
-                Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
-                () -> settings.current().expiry(),
-                messages,
-                plugin.getSLF4JLogger());
-        this.releasing = releasing;
-        this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
         PlotAccess access = new PlotAccess(
                 locations,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
@@ -2839,7 +2812,7 @@ final class PluginModule {
         // The world editors. An edit goes through no event a listener can see, so this is the only thing
         // in the plugin that closes that hole, and a server with no editor installed gets a guard that
         // does nothing rather than a branch here.
-        EditGuard editing = EditGuard.forServer();
+        EditGuard editing = anEditorIsInstalled() ? EditGuard.forServer() : EditGuard.none();
         editing.install(new EditBoundaries(
                 locations,
                 worlds,
@@ -2928,6 +2901,56 @@ final class PluginModule {
                         plugin);
 
         registerCommands(scheduler, messages, choices, repository, limits, directory, locations);
+        // Built after the commands, because each of these takes something the commands build: the words a
+        // sign says, the boards a planted board draws, and the picture taker and wall marker a release uses.
+        // Built before them, they read those as null, and the plugin failed to enable on a real server.
+        PlotSigns wearing = new PlotSigns(
+                plugin.getServer(),
+                tracking,
+                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                worlds,
+                Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
+                signs(),
+                () -> settings.current().signRadius());
+        this.signs = wearing;
+        this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
+        // The boards standing in the world, which is the second of the three places a board reaches and
+        // the only one a player meets without asking for it.
+        // The listener that routes a click on a board line. Installed once; the plugin manager takes it
+        // down with everything else this plugin registered when it disables.
+        HologramInteractions clicks = new HologramInteractions(plugin);
+        clicks.install();
+        BoardPosts planted = new BoardPosts(plugin.getDataFolder().toPath().resolve(BoardPosts.FILE), this::sayOnce);
+        this.boardPosts = planted;
+        BoardSigns standingBoards = new BoardSigns(
+                plugin.getServer(),
+                clicks,
+                planted,
+                Objects.requireNonNull(boards, "the boards are built with the commands"),
+                (who, plot) -> scheduler.async(() -> Objects.requireNonNull(travel, "travel is built with the commands")
+                        .goToPlot(who, plot)));
+        this.boardSigns = standingBoards;
+        this.boardSignTick = scheduler.globalTimer(BOARD_SIGN_TICK, BOARD_SIGN_TICK, handle -> standingBoards.redraw());
+        PlotRelease releasing = new PlotRelease(
+                away,
+                new AbandonPlot(
+                        repository,
+                        Objects.requireNonNull(ratings, "ratings"),
+                        Objects.requireNonNull(visits, "visits"),
+                        Objects.requireNonNull(notes, "notes"),
+                        Objects.requireNonNull(tips, "tips"),
+                        Objects.requireNonNull(reportsHeld, "reports"),
+                        Objects.requireNonNull(saleRows, "sales"),
+                        Objects.requireNonNull(rentRows, "rents"),
+                        this::breakUpTheGroup),
+                Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands"),
+                worlds,
+                Objects.requireNonNull(claimedWalls, "the wall marker is built with the commands"),
+                () -> settings.current().expiry(),
+                messages,
+                plugin.getSLF4JLogger());
+        this.releasing = releasing;
+        this.releaseSweep = scheduler.asyncTimer(RELEASE_SWEEP, RELEASE_SWEEP, handle -> releasing.sweep());
         installMenus(scheduler, messages, repository, directory);
         publishPlaceholders(repository, limits, standing);
     }

@@ -91,8 +91,7 @@ final class MemberMenuTest {
                                 plot -> false,
                                 NOPLogger.NOP_LOGGER,
                                 branch -> "/plot " + branch)),
-                new DirectScheduler(),
-                UUID::toString);
+                new DirectScheduler());
     }
 
     @AfterEach

@@ -1,0 +1,79 @@
+package com.uxplima.plots.bootstrap;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.nio.file.Path;
+
+import org.bukkit.plugin.java.JavaPlugin;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+
+/**
+ * The plugin enables on a server, which is the one thing every other test here takes for granted.
+ *
+ * <p>It did not. Nearly two thousand tests passed while the plugin failed to enable on a real server, because
+ * none of them ran the wiring whole: a timer read the snapshot runner before the commands built it, three
+ * blocks read the words, the boards and the wall marker the same way, the boards read cards built after them,
+ * the edit guard loaded WorldEdit on a server without it, and two windows registered one name twice. Each threw
+ * on the first boot, and each was found only by booting. This wires the whole graph on a mock server, which is
+ * the cheapest place that sees any of them.
+ */
+final class ThePluginEnablesTest {
+
+    @TempDir
+    Path worlds;
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    @Test
+    @DisplayName("the plugin enables")
+    void itEnables() throws ReflectiveOperationException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        PluginModule module = new PluginModule(plugin);
+
+        // Not shut down here: the mock cannot cancel a task, and unmocking the server takes every task with it.
+        assertThatCode(module::wire).doesNotThrowAnyException();
+    }
+
+    /**
+     * Put the plugin back where a server has it during {@code onEnable}, when commands may still be registered.
+     *
+     * <p>The mock hands back a plugin that has finished enabling, and a finished plugin may not register a
+     * command. A real server lets one register while it enables, which is when this plugin does. The flag is
+     * the server's own and private, so it is set by name; if Paper renames it this fails loudly rather than
+     * passing a test that no longer reaches the commands.
+     */
+    private static void stillEnabling(JavaPlugin plugin) throws ReflectiveOperationException {
+        Field allowed = JavaPlugin.class.getDeclaredField("allowsLifecycleRegistration");
+        allowed.setAccessible(true);
+        allowed.setBoolean(plugin, true);
+    }
+
+    /** A server that says where its worlds live, which the mock leaves unanswered. */
+    @SuppressWarnings("unchecked") // the mock's own ban list signature, which this class does not touch
+    private static final class WithWorlds extends ServerMock {
+
+        private final File container;
+
+        WithWorlds(File container) {
+            this.container = container;
+        }
+
+        @Override
+        public File getWorldContainer() {
+            return container;
+        }
+    }
+}
