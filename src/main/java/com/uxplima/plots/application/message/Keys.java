@@ -191,6 +191,9 @@ public enum Keys implements MessageKey {
     ADMIN_BENCH_ASK_RESET("admin.bench.ask-reset", "<warn>Click again to reset the plot you are standing on."),
     ADMIN_BENCH_ASK_DELETE(
             "admin.bench.ask-delete", "<warn>Click again to take the plot you are standing on back from its owner."),
+    ADMIN_BENCH_NOT_PHOTOGRAPHED(
+            "admin.bench.not-photographed",
+            "<etag:'ERROR'> <body>A picture of the plot could not be taken, so it was not taken back."),
     ADMIN_BENCH_NOT_TAKEN_BACK(
             "admin.bench.not-taken-back", "<etag:'ERROR'> <body>The plot could not be taken back from its owner."),
     ADMIN_BENCH_PHASE_NOT_ENDED("admin.bench.phase-not-ended", "<etag:'ERROR'> <body>That phase could not be ended."),

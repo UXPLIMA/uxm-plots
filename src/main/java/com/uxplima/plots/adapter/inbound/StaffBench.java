@@ -233,10 +233,14 @@ public final class StaffBench {
     }
 
     /**
-     * Take the plot back from its owner.
+     * Take the plot back from its owner, once a picture of the build is on disk.
      *
      * <p>The row goes and the blocks stay. Deleting a plot and taking the build down are two decisions, and
      * a bench that did both would be a bench nobody dares use.
+     *
+     * <p>Photographed first, which is requirement twenty six: a picture before any delete. The blocks stay,
+     * but whoever claims the square next holds them at once and can take the build down by hand before any
+     * reset photographs it. A picture that cannot be written leaves the plot with its owner.
      */
     private void take(Player staff, PlotId plot) {
         Optional<Plot> held = plots.find(plot);
@@ -244,7 +248,20 @@ public final class StaffBench {
             messages.send(staff, Keys.PLOT_NOT_CLAIMED);
             return;
         }
-        AbandonPlot.Outcome outcome = abandon.run(held.get().owner(), plot);
+        UUID owner = held.get().owner();
+        withTheWorld(
+                staff,
+                plot,
+                world -> snapshots.takeQuietly(
+                        plot,
+                        world,
+                        () -> takeBack(staff, plot, owner),
+                        () -> messages.send(staff, Keys.ADMIN_BENCH_NOT_PHOTOGRAPHED)));
+    }
+
+    /** The taking back itself, asked of the owner the bench saw, so an owner changed meanwhile is refused. */
+    private void takeBack(Player staff, PlotId plot, UUID owner) {
+        AbandonPlot.Outcome outcome = abandon.run(owner, plot);
         if (!(outcome instanceof AbandonPlot.Outcome.Abandoned)) {
             messages.send(staff, Keys.ADMIN_BENCH_NOT_TAKEN_BACK);
             return;
