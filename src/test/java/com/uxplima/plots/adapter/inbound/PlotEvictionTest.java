@@ -86,6 +86,33 @@ final class PlotEvictionTest {
     }
 
     @Test
+    @DisplayName("in a merged build, they are put on the road past its last square and not in the build")
+    void aMergeIsLeftWhole() {
+        Plot claimed = Plot.claimedBy(plot, UUID.randomUUID(), Instant.EPOCH);
+        PlotId east = PlotId.of("creative", 1, 0);
+        ServerMock server = MockBukkit.getMock();
+        PlotEviction merged = new PlotEviction(
+                server,
+                standing(),
+                plots(claimed, east),
+                worlds(),
+                new DirectScheduler(),
+                new Messages(
+                        MessageCatalogLoader.fromNodes(Map.of(), Locale.ENGLISH),
+                        LocaleSource.ofDefault(Locale.ENGLISH)),
+                (player, to) -> java.util.concurrent.CompletableFuture.completedFuture(player.teleport(to)));
+        where.put(banned.getUniqueId(), plot);
+
+        merged.putOut(banned.getUniqueId(), plot);
+
+        Location now = banned.getLocation();
+        assertThat(now.getBlockX())
+                .describedAs("the road between the two squares was opened by the merge and is the build's")
+                .isGreaterThan(SPEC.grid().bounds(east.coordinates()).maxX());
+        assertThat(SPEC.grid().plotAt(now.getBlockX(), now.getBlockZ())).isEmpty();
+    }
+
+    @Test
     @DisplayName("standing anywhere else, they are left where they are")
     void elsewhereIsLeftAlone() {
         eviction.putOut(banned.getUniqueId(), plot);
@@ -127,11 +154,12 @@ final class PlotEvictionTest {
         };
     }
 
-    private static PlotRepository plots(Plot only) {
+    /** One plot, and the squares merged into it, which answer with it as the merged view does. */
+    private static PlotRepository plots(Plot only, PlotId... members) {
         return new PlotRepository() {
             @Override
             public Optional<Plot> find(PlotId id) {
-                return only.id().equals(id) ? Optional.of(only) : Optional.empty();
+                return only.id().equals(id) || List.of(members).contains(id) ? Optional.of(only) : Optional.empty();
             }
 
             @Override

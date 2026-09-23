@@ -86,7 +86,7 @@ public final class PlotEviction {
         if (spec == null || world == null) {
             return;
         }
-        Location road = roadBeside(world, spec, in);
+        Location road = roadBeside(world, spec, eastEdgeOf(in, plot));
         // Told once they are out, and not before: a line saying they were put out, sent while the move is still
         // on its way, is the line that lies on the one run the move did not happen.
         scheduler.entity(
@@ -96,6 +96,31 @@ public final class PlotEviction {
                         messages.send(there, Keys.PLOT_BANNED_OUT);
                     }
                 }));
+    }
+
+    /**
+     * The easternmost square of the build, going east from the one they stand on.
+     *
+     * <p>A merge opens the road between its squares and that road is the build's ground, so the road beside
+     * the square underfoot was, in a merge, a spot inside the build they had just been banned from. Every
+     * square of a merge answers with the build's own plot, which is how the next one along is known to be
+     * part of it. A merge is a handful of squares, so the walk ends.
+     */
+    private PlotId eastEdgeOf(PlotId square, PlotId build) {
+        PlotId edge = square;
+        PlotId next = eastOf(edge);
+        while (plots.find(next).map(Plot::id).filter(build::equals).isPresent()) {
+            edge = next;
+            next = eastOf(next);
+        }
+        return edge;
+    }
+
+    private static PlotId eastOf(PlotId square) {
+        return new PlotId(
+                square.world(),
+                new com.uxplima.plots.domain.PlotCoordinates(
+                        square.coordinates().x() + 1, square.coordinates().z()));
     }
 
     /** The middle of the road on a plot's east side, level with its centre, on the generated ground. */
