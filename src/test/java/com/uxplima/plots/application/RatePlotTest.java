@@ -60,6 +60,25 @@ final class RatePlotTest {
     }
 
     @Test
+    @DisplayName("a merged build is rated once, on its root, whichever square the voter stands on")
+    void aMergeIsRatedOnce() {
+        PlotId member = PlotId.of("creative", 2, 1);
+        given(Plot.claimedBy(ID, owner, NOW));
+        plots.merge(member, ID);
+
+        rate.run(visitor, member, "", new Stars(5), RULES);
+        RatePlot.Outcome again = rate.run(visitor, ID, "", new Stars(1), RULES);
+
+        assertThat(ratings.find(ID, visitor)).describedAs("kept on the build").isPresent();
+        assertThat(ratings.find(member, visitor))
+                .describedAs("and not on the square")
+                .isEmpty();
+        assertThat(again)
+                .describedAs("the second is a change to the same vote, inside the wait, not a second vote")
+                .isInstanceOf(RatePlot.Outcome.WaitToChange.class);
+    }
+
+    @Test
     @DisplayName("a part nobody asked for is refused rather than written")
     void apartNobodyAskedForIsRefused() {
         given(Plot.claimedBy(ID, owner, NOW));

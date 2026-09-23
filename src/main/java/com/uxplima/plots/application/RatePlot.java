@@ -124,13 +124,17 @@ public final class RatePlot {
             return new Outcome.NotClaimed(id);
         }
         Plot plot = held.get();
+        // The build, from here on, and not the square they stand on. A merged build answers every square
+        // with its root, and a vote kept by square let one voter rate one build once per square, split its
+        // average across them, and read the time they had stood in it off a square nobody notes.
+        PlotId build = plot.id();
         if (plot.isOwner(voter)) {
             return new Outcome.YourOwn(plot);
         }
         if (plot.isMember(voter)) {
             return new Outcome.YouBuildHere(plot);
         }
-        Duration stood = Duration.ofSeconds(dwellSeconds.applyAsLong(voter, id));
+        Duration stood = Duration.ofSeconds(dwellSeconds.applyAsLong(voter, build));
         if (stood.compareTo(rules.mustHaveStoodFor()) < 0) {
             return new Outcome.StayLonger(plot, rules.mustHaveStoodFor(), stood);
         }
@@ -140,14 +144,14 @@ public final class RatePlot {
             // and mistype it again.
             return new Outcome.NoSuchCategory(plot, category, rules.categories());
         }
-        Optional<Rating> before = ratings.find(id, voter);
+        Optional<Rating> before = ratings.find(build, voter);
         if (before.isPresent() && wouldChangeWhatTheySaid(before.get(), category)) {
             Duration since = Duration.between(before.get().when(), clock.instant());
             if (since.compareTo(rules.waitBeforeChanging()) < 0) {
                 return new Outcome.WaitToChange(plot, rules.waitBeforeChanging().minus(since));
             }
         }
-        Rating rating = written(id, voter, category, stars, rules, before.orElse(null));
+        Rating rating = written(build, voter, category, stars, rules, before.orElse(null));
         ratings.save(rating);
         return new Outcome.Rated(plot, rating, before.isPresent());
     }

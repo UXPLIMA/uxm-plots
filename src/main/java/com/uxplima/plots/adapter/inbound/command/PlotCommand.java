@@ -378,7 +378,7 @@ public final class PlotCommand {
                         .find(id)
                         .ifPresentOrElse(
                                 plot -> wiring.replies()
-                                        .info(player, plot, wiring.scores().of(id)),
+                                        .info(player, plot, wiring.scores().of(plot.id())),
                                 () -> messages.send(
                                         player, Keys.PLOT_INFO_UNCLAIMED, Text.placeholder("plot", id.toString()))));
     }
@@ -1538,7 +1538,8 @@ public final class PlotCommand {
     @PlayerOnly
     public void level(Sender sender) {
         onThePlotUnder(sender, (player, id) -> {
-            com.uxplima.plots.domain.level.PlotLevel level = verbs.levels().of(id);
+            // The build's level: a merged build's votes, visits and tips are kept on its root.
+            com.uxplima.plots.domain.level.PlotLevel level = verbs.levels().of(buildOf(id));
             messages.send(
                     player,
                     Keys.PLOT_LEVEL_AT,
@@ -1608,7 +1609,7 @@ public final class PlotCommand {
     public void tips(Sender sender) {
         onThePlotUnder(
                 sender,
-                (player, id) -> wiring.replies().tips(player, wiring.tips().of(id)));
+                (player, id) -> wiring.replies().tips(player, wiring.tips().of(buildOf(id))));
     }
 
     /**
@@ -1728,6 +1729,14 @@ public final class PlotCommand {
     @FunctionalInterface
     private interface OnPlotAbout {
         void run(Player player, PlotId plot, UUID subject);
+    }
+
+    /** The build a square belongs to: its merge's root, or the square itself. */
+    private PlotId buildOf(PlotId square) {
+        return wiring.plots()
+                .find(square)
+                .map(com.uxplima.plots.domain.Plot::id)
+                .orElse(square);
     }
 
     /**
