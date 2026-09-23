@@ -1317,7 +1317,8 @@ final class PluginModule {
                 scheduler,
                 () -> settings.current().rating(),
                 Objects.requireNonNull(featuring, "the gallery rows are built with the stores"),
-                Objects.requireNonNull(randomVisit, "the random visit is built with the commands"));
+                Objects.requireNonNull(randomVisit, "the random visit is built with the commands"),
+                messages);
         ViewingPlots showing = new ViewingPlots(
                 new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
                 operations(scheduler),

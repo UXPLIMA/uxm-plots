@@ -15,6 +15,7 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.RandomVisit;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.SortWords;
 import com.uxplima.plots.application.BrowsePlots;
 import com.uxplima.plots.application.FeaturePlots;
 import com.uxplima.plots.domain.PlotTag;
@@ -28,6 +29,7 @@ import com.uxplima.uxmlib.menu.eval.PagedResult;
 import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.menu.runtime.MenuContext;
 import com.uxplima.uxmlib.scheduler.Scheduler;
+import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -79,6 +81,7 @@ public final class GalleryMenu {
 
     private static final String PLACEHOLDER_FOUND = "gallery_found";
     private static final String PLACEHOLDER_SORT = "gallery_sort";
+    private static final String PLACEHOLDER_SORT_WORD = "gallery_sort_word";
 
     /** The filters a file may set on the list, by the name it writes after the key. */
     private static final String FILTER_WORLD = "world";
@@ -110,7 +113,9 @@ public final class GalleryMenu {
             Scheduler scheduler,
             Supplier<PluginSettings.RatingRules> rating,
             FeaturePlots featuring,
-            RandomVisit randomVisit) {
+            RandomVisit randomVisit,
+            Messages messages) {
+        Messages words = Objects.requireNonNull(messages, "messages");
         RandomVisit drawing = Objects.requireNonNull(randomVisit, "randomVisit");
         this.windows = Objects.requireNonNull(windows, "windows");
         this.browse = Objects.requireNonNull(browse, "browse");
@@ -144,6 +149,11 @@ public final class GalleryMenu {
         bindings.placeholder(
                 PLACEHOLDER_SORT,
                 context -> browsing(context).map(state -> state.sort().id()).orElse(""));
+        bindings.placeholder(
+                PLACEHOLDER_SORT_WORD,
+                context -> browsing(context)
+                        .map(state -> SortWords.of(state.sort(), words, context.viewer()))
+                        .orElse(""));
     }
 
     /** Show the gallery to one player. */

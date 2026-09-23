@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.ViewingPlots;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.adapter.outbound.HallWords;
+import com.uxplima.plots.adapter.outbound.SortWords;
 import com.uxplima.plots.application.BrowseArchive;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.archive.HallQuery;
@@ -58,6 +59,7 @@ public final class HallOfFameMenu {
 
     private static final String PLACEHOLDER_FOUND = "hall_found";
     private static final String PLACEHOLDER_SORT = "hall_sort";
+    private static final String PLACEHOLDER_SORT_WORD = "hall_sort_word";
 
     /** The filters this window knows, by the name a file writes after the key. */
     private static final String FILTER_CONTEST = "contest";
@@ -119,6 +121,11 @@ public final class HallOfFameMenu {
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_SORT, context -> browsing(context).map(Hall::sortId).orElse(""));
+        bindings.placeholder(
+                PLACEHOLDER_SORT_WORD,
+                context -> browsing(context)
+                        .map(state -> SortWords.of(state.sort, messages, context.viewer()))
+                        .orElse(""));
     }
 
     /** Show the hall of fame to one player. */
