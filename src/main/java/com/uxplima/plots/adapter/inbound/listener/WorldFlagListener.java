@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.inbound.listener;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -24,7 +25,9 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.RedstoneLimiter;
+import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotFlag;
+import com.uxplima.plots.domain.PlotId;
 
 /**
  * The flags that are about the world rather than about a player.
@@ -65,7 +68,7 @@ public final class WorldFlagListener implements Listener {
             event.setNewCurrent(event.getOldCurrent());
             return;
         }
-        if (where.plotAt(at).map(plot -> !redstone.allow(plot)).orElse(false)) {
+        if (paused(at)) {
             event.setNewCurrent(event.getOldCurrent());
         }
     }
@@ -94,7 +97,18 @@ public final class WorldFlagListener implements Listener {
 
     /** Count one moving part against the plot it is in, and say whether that plot is switched off. */
     private boolean paused(Location at) {
-        return where.plotAt(at).map(plot -> !redstone.allow(plot)).orElse(false);
+        return countedAs(at).map(plot -> !redstone.allow(plot)).orElse(false);
+    }
+
+    /**
+     * The plot a moving part counts against, which is the whole build when its square is one of several.
+     *
+     * <p>Counted by square, a merged build had one allowance per square it covered: a clock spread over four
+     * squares ran four times the rate a single plot is allowed, and a pause on one square left the other
+     * three running. A square nobody owns is still counted on its own, as it always was.
+     */
+    private Optional<PlotId> countedAs(Location at) {
+        return flags.plotAt(at).map(Plot::id).or(() -> where.plotAt(at));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

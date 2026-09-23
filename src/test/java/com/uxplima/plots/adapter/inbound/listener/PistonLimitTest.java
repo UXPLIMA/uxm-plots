@@ -6,7 +6,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,6 +46,12 @@ final class PistonLimitTest {
 
     private static final PlotWorldSpec SPEC = Worlds.small("creative");
 
+    private final PlotId root = PlotId.of("creative", 0, 0);
+    private final Map<PlotId, Plot> rows = new LinkedHashMap<>();
+
+    /** Squares that belong to a merge, and the root each answers with, as the merged view answers. */
+    private final Map<PlotId, PlotId> merged = new LinkedHashMap<>();
+
     private World creative;
     private WorldFlagListener listener;
 
@@ -61,6 +69,25 @@ final class PistonLimitTest {
     @AfterEach
     void tearDown() {
         MockBukkit.unmock();
+    }
+
+    @Test
+    @DisplayName("a merged build has one allowance however many squares it covers, and is paused whole")
+    void aMergeSharesOneAllowance() {
+        rows.put(root, Plot.claimedBy(root, UUID.randomUUID(), Instant.EPOCH));
+        merged.put(PlotId.of("creative", 1, 0), root);
+        Block here = creative.getBlockAt(3, 64, 3);
+        Block there = creative.getBlockAt(13, 64, 3);
+
+        List<Boolean> stopped = new java.util.ArrayList<>();
+        for (Block piston : List.of(here, there, here, there, here)) {
+            stopped.add(pushed(piston));
+        }
+
+        assertThat(stopped)
+                .describedAs("two squares of one build share the rate one plot is allowed, and once it is"
+                        + " over, the square the clock was not on is switched off with the rest")
+                .containsExactly(false, false, false, true, true);
     }
 
     @Test
@@ -86,6 +113,15 @@ final class PistonLimitTest {
         Mockito.verify(back).setCancelled(true);
     }
 
+    /** One piston pushing out, and whether it was stopped. */
+    private boolean pushed(Block piston) {
+        BlockPistonExtendEvent out = Mockito.mock(BlockPistonExtendEvent.class);
+        Mockito.when(out.getBlock()).thenReturn(piston);
+        listener.onPistonOut(out);
+        return Mockito.mockingDetails(out).getInvocations().stream()
+                .anyMatch(call -> call.getMethod().getName().equals("setCancelled"));
+    }
+
     private static PlotWorlds worlds() {
         return new PlotWorlds() {
             @Override
@@ -100,11 +136,11 @@ final class PistonLimitTest {
         };
     }
 
-    private static PlotRepository plots() {
+    private PlotRepository plots() {
         return new PlotRepository() {
             @Override
             public Optional<Plot> find(PlotId id) {
-                return Optional.empty();
+                return Optional.ofNullable(rows.get(merged.getOrDefault(id, id)));
             }
 
             @Override
