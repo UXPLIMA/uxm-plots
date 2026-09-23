@@ -96,11 +96,32 @@ public final class FeaturePlots {
     }
 
     private final FeaturedRepository featured;
+
+    /** The build a square belongs to, which a row keeps a place under. */
+    private final java.util.function.UnaryOperator<PlotId> buildOf;
+
     private final PlotCards cards;
     private final Supplier<Rules> rules;
     private final Clock clock;
 
     public FeaturePlots(FeaturedRepository featured, PlotCards cards, Supplier<Rules> rules, Clock clock) {
+        this(featured, cards, rules, clock, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * The same, putting a merged build in a row under its root.
+     *
+     * <p>A card is a build, drawn under its root. A place bought from any other square of a merge was kept
+     * under that square, so the money was taken, the buyer was told it was showing, and no card ever matched
+     * it; and the same build could be paid for again from the root.
+     */
+    public FeaturePlots(
+            FeaturedRepository featured,
+            PlotCards cards,
+            Supplier<Rules> rules,
+            Clock clock,
+            java.util.function.UnaryOperator<PlotId> buildOf) {
+        this.buildOf = Objects.requireNonNull(buildOf, "buildOf");
         this.featured = Objects.requireNonNull(featured, "featured");
         this.cards = Objects.requireNonNull(cards, "cards");
         this.rules = Objects.requireNonNull(rules, "rules");
@@ -145,8 +166,9 @@ public final class FeaturePlots {
     }
 
     /** Put a build in a row. */
-    public Outcome put(PlotId plot, Showcase which, UUID by) {
-        Objects.requireNonNull(plot, "plot");
+    public Outcome put(PlotId square, Showcase which, UUID by) {
+        Objects.requireNonNull(square, "square");
+        PlotId plot = buildOf.apply(square);
         Objects.requireNonNull(which, "which");
         Objects.requireNonNull(by, "by");
         Rules how = rules.get();
@@ -176,7 +198,7 @@ public final class FeaturePlots {
     public void take(PlotId plot, Showcase which) {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(which, "which");
-        featured.take(plot, which);
+        featured.take(buildOf.apply(plot), which);
     }
 
     /** How many places a row has left, which is what a price and a refusal are worked out from. */

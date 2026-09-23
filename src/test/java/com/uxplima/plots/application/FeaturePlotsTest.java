@@ -52,6 +52,29 @@ final class FeaturePlotsTest {
     }
 
     @Test
+    @DisplayName("a place bought from any square of a merged build is the build's, drawn and not bought twice")
+    void aMergeIsSponsoredWhole() {
+        card("creative", 0, 0);
+        PlotId root = plot("creative", 0, 0);
+        PlotId member = plot("creative", 1, 0);
+        FeaturePlots featuring = new FeaturePlots(
+                store(),
+                () -> List.copyOf(cards),
+                () -> RULES,
+                Clock.fixed(now, ZoneOffset.UTC),
+                square -> square.equals(member) ? root : square);
+
+        featuring.put(member, Showcase.SPONSORED, STAFF);
+
+        assertThat(featuring.row(Showcase.SPONSORED, () -> 0.0d))
+                .describedAs("paid for from the other square, and drawn as the build it is")
+                .hasSize(1);
+        assertThat(featuring.put(root, Showcase.SPONSORED, STAFF))
+                .describedAs("the same build, not a second place for it")
+                .isInstanceOf(FeaturePlots.Outcome.AlreadyThere.class);
+    }
+
+    @Test
     @DisplayName("a build the staff pinned is drawn in the pinned row")
     void apinnedBuildIsDrawn() {
         card("creative", 0, 0);

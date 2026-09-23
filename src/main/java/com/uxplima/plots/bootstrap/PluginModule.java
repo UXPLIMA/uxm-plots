@@ -1711,7 +1711,8 @@ final class PluginModule {
                 Objects.requireNonNull(featuredStore, "the featured store is built with the stores"),
                 built,
                 () -> settings.current().featured(),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                this::buildOf);
         return built;
     }
 
