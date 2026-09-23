@@ -20,6 +20,7 @@ import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.domain.PlotBounds;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.world.EntityLimits;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import org.jspecify.annotations.Nullable;
@@ -43,7 +44,27 @@ public final class EntityLimitListener implements Listener {
     private final PlotFlagLookup lookup;
     private final Refusals refusals;
 
+    /**
+     * Every plot of the build a plot belongs to.
+     *
+     * <p>A merged build was counted by the square an entity stood on, against a cap for one plot: every square
+     * of it had the whole cap, and what stood on the roads the merge opened was counted against none. It is
+     * counted over the whole build now, against the cap once for every plot of land it holds, so merging
+     * neither buys room nor takes it away.
+     */
+    private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
+
+    /** Limits on a server with no merges, which is every test that is not about one. */
     public EntityLimitListener(PlotLocations where, PlotFlagLookup lookup, Refusals refusals) {
+        this(where, lookup, refusals, java.util.Set::of);
+    }
+
+    public EntityLimitListener(
+            PlotLocations where,
+            PlotFlagLookup lookup,
+            Refusals refusals,
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.where = Objects.requireNonNull(where, "where");
         this.lookup = Objects.requireNonNull(lookup, "lookup");
         this.refusals = Objects.requireNonNull(refusals, "refusals");
@@ -168,8 +189,8 @@ public final class EntityLimitListener implements Listener {
         if (!limits.limitsAnything()) {
             return false;
         }
-        Optional<PlotBounds> bounds = boundsOf(at, world.get());
-        if (bounds.isEmpty()) {
+        Optional<Build> build = buildAt(at, world.get());
+        if (build.isEmpty()) {
             return false;
         }
         @Nullable World in = at.getWorld();
@@ -177,19 +198,42 @@ public final class EntityLimitListener implements Listener {
             return false;
         }
         int perType = limits.forType(type.name());
-        if (perType > 0 && PlotEntities.countOfType(in, bounds.get(), type) >= perType) {
+        if (perType > 0
+                && build.get().count(piece -> PlotEntities.countOfType(in, piece, type))
+                        >= perType * build.get().plots()) {
             return true;
         }
-        return limits.total() > 0 && PlotEntities.countAll(in, bounds.get()) >= limits.total();
+        return limits.total() > 0
+                && build.get().count(piece -> PlotEntities.countAll(in, piece))
+                        >= limits.total() * build.get().plots();
+    }
+
+    /** Every piece of ground a build covers, and how many plots of land it holds. */
+    private record Build(java.util.List<PlotBounds> pieces, int plots) {
+
+        /** A count taken over every piece and added up. */
+        int count(java.util.function.ToIntFunction<PlotBounds> onePiece) {
+            int total = 0;
+            for (PlotBounds piece : pieces) {
+                total += onePiece.applyAsInt(piece);
+            }
+            return total;
+        }
     }
 
     /**
-     * The plot's own square, or empty when this is a road.
+     * The build this place is part of, or empty when it is a road.
      *
      * <p>A road is not limited. Nothing is meant to stand there anyway, and an entity that wandered onto one
      * belongs to whoever let it out rather than to the road.
      */
-    private Optional<PlotBounds> boundsOf(Location at, PlotWorldSpec world) {
-        return where.plotAt(at).map(plot -> world.grid().bounds(plot.coordinates()));
+    private Optional<Build> buildAt(Location at, PlotWorldSpec world) {
+        return where.plotAt(at).map(plot -> {
+            java.util.Set<PlotId> squares = squaresOf.apply(plot);
+            return new Build(
+                    world.grid()
+                            .piecesOf(squares.stream().map(PlotId::coordinates).toList()),
+                    squares.size());
+        });
     }
 }

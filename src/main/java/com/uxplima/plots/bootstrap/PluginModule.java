@@ -2838,7 +2838,7 @@ final class PluginModule {
                 .registerEvents(new WorldFlagListener(flagLookup, locations, redstone), plugin);
         plugin.getServer()
                 .getPluginManager()
-                .registerEvents(new EntityLimitListener(locations, flagLookup, refusals), plugin);
+                .registerEvents(new EntityLimitListener(locations, flagLookup, refusals, this::squaresOf), plugin);
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(

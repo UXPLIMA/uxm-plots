@@ -86,8 +86,11 @@ final class APlotFillsUpTwoWaysAndSaysSoOnceTest {
         assertThat(asking)
                 .describedAs("a per type cap alone is not a cap: twenty of each kind is thousands on one"
                         + " plot, and the total is the number that holds a world up")
-                .contains("if(perType>0&&PlotEntities.countOfType(in,bounds.get(),type)>=perType){returntrue;}")
-                .contains("returnlimits.total()>0&&PlotEntities.countAll(in,bounds.get())>=limits.total();");
+                // Counted over the whole build, with the cap once for every plot of land a merge holds.
+                .contains("if(perType>0&&build.get().count(piece->PlotEntities.countOfType(in,piece,type))"
+                        + ">=perType*build.get().plots()){returntrue;}")
+                .contains("returnlimits.total()>0&&build.get().count(piece->PlotEntities.countAll(in,piece))"
+                        + ">=limits.total()*build.get().plots();");
     }
 
     @Test
