@@ -213,6 +213,10 @@ public final class PlotProtectionListener implements Listener {
      * then watches it despawn in front of them has not been protected from anything, and the plugin that
      * did it reads as broken rather than strict. The server remembers who threw an item, so this costs one
      * comparison and no memory of our own.
+     *
+     * <p><b>And it is refused without a word.</b> Walking over an item is not asking for it: the server tries the
+     * pick up on every tick somebody stands there, so a visitor standing still on a plot being judged was told
+     * nothing on it may change every two seconds, for doing nothing.
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onPickUp(EntityPickupItemEvent event) {
@@ -223,7 +227,7 @@ public final class PlotProtectionListener implements Listener {
         if (player.getUniqueId().equals(item.getThrower())) {
             return;
         }
-        event.setCancelled(refuse(player, item.getLocation(), TrustGrade.BUILD));
+        event.setCancelled(refuse(player, item.getLocation(), TrustGrade.BUILD, false));
     }
 
     /**
@@ -251,17 +255,24 @@ public final class PlotProtectionListener implements Listener {
     }
 
     /**
-     * Ask, tell them if the answer is no, and say whether to cancel.
+     * Ask, tell them if the answer is no unless {@code say} is false, and say whether to cancel.
      *
-     * <p>One place, so the telling can never be forgotten by one handler and not another.
+     * <p>One place, so the telling can never be forgotten by one handler and not another. Silent only for what a
+     * player does without meaning to, which is walking over an item.
      */
-    private boolean refuse(Player player, Location where, TrustGrade grade) {
+    private boolean refuse(Player player, Location where, TrustGrade grade, boolean say) {
         PlotAccess.Decision decision = access.decide(player, where, grade);
         if (decision.allowed()) {
             return false;
         }
-        refusals.say(player, decision);
+        if (say) {
+            refusals.say(player, decision);
+        }
         return true;
+    }
+
+    private boolean refuse(Player player, Location where, TrustGrade grade) {
+        return refuse(player, where, grade, true);
     }
 
     /**

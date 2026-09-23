@@ -153,6 +153,12 @@ final class PlotProtectionListenerTest {
 
         Mockito.verify(theirs).setCancelled(true);
         Mockito.verify(own, Mockito.never()).setCancelled(Mockito.anyBoolean());
+        Mockito.verify(
+                        refusals,
+                        Mockito.never()
+                                .description("walking over an item is tried every tick, so a refusal said here is said"
+                                        + " every two seconds to somebody standing still"))
+                .say(Mockito.any(), Mockito.any());
     }
 
     @Test
