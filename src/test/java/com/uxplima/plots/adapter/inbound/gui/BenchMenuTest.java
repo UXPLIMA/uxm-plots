@@ -155,4 +155,27 @@ final class BenchMenuTest {
 
         assertThat(ran).isEmpty();
     }
+
+    @Test
+    @DisplayName("the question before a delete is a Turkish sentence on a Turkish bench, with no English verb in it")
+    void theQuestionIsOneSentenceInTheReadersLanguage() throws java.io.IOException {
+        Locale turkish = Locale.forLanguageTag("tr");
+        org.spongepowered.configurate.ConfigurationNode shipped =
+                org.spongepowered.configurate.hocon.HoconConfigurationLoader.builder()
+                        .path(java.nio.file.Path.of("src", "main", "resources", "messages", "messages_tr.conf"))
+                        .build()
+                        .load();
+        BenchMenu turkishBench = new BenchMenu(
+                new MenuBindings(),
+                () -> Optional.of(verbs),
+                new Confirmations(Clock.fixed(Instant.parse("2026-09-22T12:00:00Z"), ZoneOffset.UTC)),
+                new Messages(
+                        MessageCatalogLoader.fromNodes(Map.of(turkish, shipped), turkish),
+                        LocaleSource.ofDefault(turkish)));
+
+        turkishBench.press(staff, BenchMenu.Verb.DELETE);
+
+        String asked = staff.nextMessage();
+        assertThat(asked).contains("sahibinden geri almak").doesNotContain("delete");
+    }
 }

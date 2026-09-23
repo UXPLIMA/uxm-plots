@@ -246,12 +246,12 @@ public final class StaffBench {
         }
         AbandonPlot.Outcome outcome = abandon.run(held.get().owner(), plot);
         if (!(outcome instanceof AbandonPlot.Outcome.Abandoned)) {
-            messages.send(staff, Keys.ADMIN_BENCH_REFUSED, Text.placeholder("verb", "delete"));
+            messages.send(staff, Keys.ADMIN_BENCH_NOT_TAKEN_BACK);
             return;
         }
         walls.released(plot);
         said(staff, plot, "delete");
-        messages.send(staff, Keys.ADMIN_BENCH_DONE, Text.placeholder("verb", "delete"));
+        messages.send(staff, Keys.ADMIN_BENCH_TAKEN_BACK);
     }
 
     /**
@@ -301,14 +301,14 @@ public final class StaffBench {
         }
         Optional<ContestSchedule> ended = held.get().schedule().endingThePhaseNow(clock.instant());
         if (ended.isEmpty()) {
-            messages.send(staff, Keys.ADMIN_BENCH_REFUSED, Text.placeholder("verb", "phase"));
+            messages.send(staff, Keys.ADMIN_BENCH_PHASE_NOT_ENDED);
             return;
         }
         if (!sheet.write(
                 held.get().id(),
                 java.util.List.of("schedule", "announced-at"),
                 LocalDateTime.ofInstant(ended.get().announcedAt(), zone).toString())) {
-            messages.send(staff, Keys.ADMIN_BENCH_REFUSED, Text.placeholder("verb", "phase"));
+            messages.send(staff, Keys.ADMIN_BENCH_PHASE_NOT_ENDED);
             return;
         }
         contests.reload();

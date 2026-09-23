@@ -115,7 +115,8 @@ public enum Keys implements MessageKey {
     ADMIN_BENCH_PHASE_ENDED(
             "admin.bench.phase-ended",
             "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
-    ADMIN_BENCH_DONE("admin.bench.done", "<tag:'PLOTS'> <body>Done: <value><verb><body>."),
+    ADMIN_BENCH_TAKEN_BACK(
+            "admin.bench.taken-back", "<tag:'PLOTS'> <body>The plot is taken back from its owner. The blocks stay."),
     ADMIN_WORLD_LIST_HEADER("admin.world-list.header", "<h:'Plot worlds'>"),
     ADMIN_WORLD_LIST_LINE(
             "admin.world-list.line",
@@ -136,8 +137,14 @@ public enum Keys implements MessageKey {
     ADMIN_PREGEN_OFF(
             "admin.pregen.off",
             "<etag:'ERROR'> <body><value><world><body> generates nothing ahead. Set pre-generation in its world file."),
-    ADMIN_BENCH_ASK("admin.bench.ask", "<warn>Click again to <value><verb><warn> the plot you are standing on."),
-    ADMIN_BENCH_REFUSED("admin.bench.refused", "<etag:'ERROR'> <body><value><verb><body> was refused."),
+    // One sentence per verb rather than one sentence with the verb dropped in. The verb went in as the English
+    // word, so a Turkish bench read "sifirla" nowhere and "reset" in the middle of its own sentence.
+    ADMIN_BENCH_ASK_RESET("admin.bench.ask-reset", "<warn>Click again to reset the plot you are standing on."),
+    ADMIN_BENCH_ASK_DELETE(
+            "admin.bench.ask-delete", "<warn>Click again to take the plot you are standing on back from its owner."),
+    ADMIN_BENCH_NOT_TAKEN_BACK(
+            "admin.bench.not-taken-back", "<etag:'ERROR'> <body>The plot could not be taken back from its owner."),
+    ADMIN_BENCH_PHASE_NOT_ENDED("admin.bench.phase-not-ended", "<etag:'ERROR'> <body>That phase could not be ended."),
     ADMIN_BENCH_HANDED_OVER(
             "admin.bench.handed-over",
             "<tag:'PLOTS'> <body><value><plot><body> belongs to <value><who><body> now, with everything on it."),

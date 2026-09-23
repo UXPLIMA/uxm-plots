@@ -10,7 +10,6 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.StaffBench;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
-import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 
@@ -62,20 +61,25 @@ public final class BenchMenu {
         bindings.action(ACTION_REDSTONE, context -> press(context.viewer(), Verb.REDSTONE));
     }
 
-    /** One button of the bench: the verb it runs, and whether it is asked twice first. */
+    /**
+     * One button of the bench: the verb it runs, and the question asked first when it is asked twice.
+     *
+     * <p>The word is the key a confirmation is held under and never text a player reads. The question is a
+     * sentence of its own in every language, because a verb dropped into one sentence went in as English.
+     */
     enum Verb {
-        RESET("reset", true),
-        SNAPSHOT("snapshot", false),
-        DELETE("delete", true),
-        UNLOCK("unlock", false),
-        REDSTONE("redstone", false);
+        RESET("reset", Keys.ADMIN_BENCH_ASK_RESET),
+        SNAPSHOT("snapshot", null),
+        DELETE("delete", Keys.ADMIN_BENCH_ASK_DELETE),
+        UNLOCK("unlock", null),
+        REDSTONE("redstone", null);
 
         private final String word;
-        private final boolean askedTwice;
+        private final @org.jspecify.annotations.Nullable Keys asked;
 
-        Verb(String word, boolean askedTwice) {
+        Verb(String word, @org.jspecify.annotations.Nullable Keys asked) {
             this.word = word;
-            this.askedTwice = askedTwice;
+            this.asked = asked;
         }
     }
 
@@ -89,8 +93,9 @@ public final class BenchMenu {
     void press(Player viewer, Verb verb) {
         Objects.requireNonNull(viewer, "viewer");
         Objects.requireNonNull(verb, "verb");
-        if (verb.askedTwice && !confirmations.confirmed(viewer.getUniqueId(), "bench:" + verb.word)) {
-            messages.send(viewer, Keys.ADMIN_BENCH_ASK, Text.placeholder("verb", verb.word));
+        Keys question = verb.asked;
+        if (question != null && !confirmations.confirmed(viewer.getUniqueId(), "bench:" + verb.word)) {
+            messages.send(viewer, question);
             return;
         }
         bench.get().ifPresent(verbs -> {
