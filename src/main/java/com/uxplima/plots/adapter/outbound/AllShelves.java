@@ -1,8 +1,8 @@
 package com.uxplima.plots.adapter.outbound;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -42,21 +42,28 @@ public final class AllShelves implements Shelves {
     @Override
     public List<Offer> of(String kind) {
         Objects.requireNonNull(kind, "kind");
-        List<Offer> found = new ArrayList<>();
-        for (Shelves shelf : shelves) {
-            found.addAll(shelf.of(kind));
-        }
-        return List.copyOf(found);
+        return claiming(kind).map(shelf -> shelf.of(kind)).orElse(List.of());
     }
 
     @Override
     public Optional<Offer> find(String kind, String id) {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(id, "id");
+        return claiming(kind).flatMap(shelf -> shelf.find(kind, id));
+    }
+
+    /**
+     * The one shelf that answers for a kind: the first to claim it.
+     *
+     * <p>Both the list and the purchase ask this, and they used to ask differently. The list took every
+     * shelf's offers for a kind and the purchase took the first shelf's, so a kind two shelves both held
+     * showed the same thing twice at two prices, and a click on the cheaper row charged the other one.
+     */
+    private Optional<Shelves> claiming(String kind) {
+        String wanted = kind.toLowerCase(Locale.ROOT);
         for (Shelves shelf : shelves) {
-            Optional<Offer> found = shelf.find(kind, id);
-            if (found.isPresent()) {
-                return found;
+            if (shelf.kinds().contains(wanted)) {
+                return Optional.of(shelf);
             }
         }
         return Optional.empty();
