@@ -1337,11 +1337,17 @@ public final class PlotCommand {
                         player, wiring.plots().ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
     }
 
-    /** Go to a plot by its id, such as creative:-3;5, or by the name its owner gave it. */
+    /**
+     * Go to a plot by its id, such as creative:-3;5, or by the name its owner gave it.
+     *
+     * <p>The rest of the line rather than one word. A word stops at the colon and the semicolon, so the id this
+     * plugin writes on every page could not be typed back: the command refused it before reading it. A name
+     * may also hold a space, which a word would have cut.
+     */
     @FromConfig(value = "tp", fallbackName = "tp", description = "Go to a plot by its coordinates")
     @Permission("uxmplots.visit")
     @PlayerOnly
-    public void tp(Sender sender, @Arg("plot") String written) {
+    public void tp(Sender sender, @Arg(value = "plot", greedy = true) String written) {
         Player player = player(sender);
         // Read on the async lane, because a name is looked up in the plot store and an id is not.
         scheduler.async(() -> wiring.byName()

@@ -46,8 +46,12 @@ final class ANameReachesThePlotItSitsOnTest {
 
     private static final Path COMMANDS = MAIN.resolve(Path.of("adapter", "inbound", "command"));
 
-    /** A command taking a written plot, which is the shape this requirement is about. */
-    private static final Pattern TAKES_A_PLOT = Pattern.compile("@Arg\\(\"plot\"\\) String (\\w+)");
+    /**
+     * A command taking a written plot, which is the shape this requirement is about: one word, or the rest of the
+     * line, which is how an id with a colon and a semicolon fits.
+     */
+    private static final Pattern TAKES_A_PLOT =
+            Pattern.compile("@Arg\\((?:\"plot\"|value = \"plot\"[^)]*)\\) String (\\w+)");
 
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)

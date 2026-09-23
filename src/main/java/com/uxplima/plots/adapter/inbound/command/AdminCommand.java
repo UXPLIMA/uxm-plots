@@ -198,11 +198,15 @@ public final class AdminCommand {
      * <p>The oldest rather than one named by its moment, because a member of staff standing in a build
      * looking at what is wrong with it does not have a timestamp in front of them. Two people who reported
      * the same plot are two reports, and the queue shows the second the moment the first is decided.
+     *
+     * <p>The decision first and the plot last, so the plot can be the rest of the line: a plot's id holds a
+     * colon and a semicolon, which end a single word, and a name may hold a space.
      */
     @FromConfig(value = "report", fallbackName = "report", description = "Decide a report")
     @Permission("uxmplots.admin.report")
     @PlayerOnly
-    public void report(Sender sender, @Arg("plot") String written, @Arg("decision") String decision) {
+    public void report(
+            Sender sender, @Arg("decision") String decision, @Arg(value = "plot", greedy = true) String written) {
         org.bukkit.entity.Player staff = sender.player().orElseThrow();
         java.util.Optional<com.uxplima.plots.domain.report.ReportState> wanted =
                 com.uxplima.plots.domain.report.ReportState.parse(decision);
