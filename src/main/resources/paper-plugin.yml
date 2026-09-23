@@ -281,6 +281,9 @@ permissions:
   uxmplots.admin.unlock:
     description: Let go of a contest lock on a plot, or put it back
     default: op
+  uxmplots.admin.redstone:
+    description: Switch a plot's redstone back on before its pause runs out
+    default: op
   uxmplots.admin.pregen:
     description: Stop or start a world generating ahead of its players, until the server restarts
     default: op

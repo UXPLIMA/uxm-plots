@@ -56,8 +56,8 @@ final class EveryBenchVerbIsWrittenDownTest {
      * <p>The list is short because the bench is narrow, and anybody adding a verb to it reads this file
      * anyway: the guard above demands a command and a node for the verb, so they are already here.
      */
-    private static final List<String> WRITES =
-            List.of("plots.save(", "abandon.run(", "freeze.unlock(", "freeze.relock(", "sheet.write(");
+    private static final List<String> WRITES = List.of(
+            "plots.save(", "abandon.run(", "freeze.unlock(", "freeze.relock(", "sheet.write(", "switchOn.test(");
 
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)

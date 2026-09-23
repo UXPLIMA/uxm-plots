@@ -57,6 +57,9 @@ final class CommandRenameTest {
 
             @Override
             public void endPhase(org.bukkit.entity.Player staff, String contest) {}
+
+            @Override
+            public void redstone(org.bukkit.entity.Player staff) {}
         };
     }
 

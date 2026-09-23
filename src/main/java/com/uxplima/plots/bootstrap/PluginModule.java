@@ -2077,6 +2077,23 @@ final class PluginModule {
         return counting != null && counting.isPaused(plot);
     }
 
+    /**
+     * Switch the redstone of the build a square belongs to back on, answering whether it was off.
+     *
+     * <p>The bench names the square a member of staff stands on and the limiter counts a merged build
+     * under its root, so the square is read through the resolver first; without it, staff on any square
+     * but the root would be told the build was running while it stayed off.
+     */
+    private boolean switchRedstoneOn(com.uxplima.plots.domain.PlotId square) {
+        RedstoneLimiter counting = redstone;
+        PlotRepository resolver = resolvedPlots;
+        if (counting == null || resolver == null) {
+            return false;
+        }
+        return counting.release(
+                resolver.find(square).map(com.uxplima.plots.domain.Plot::id).orElse(square));
+    }
+
     /** The one effect runner, which exists from the moment the scheduler does. */
     private Effects effects() {
         return Objects.requireNonNull(effectsHeld, "the effect runner is built while the plugin starts");
@@ -3373,7 +3390,8 @@ final class PluginModule {
                                             messages,
                                             scheduler,
                                             plugin.getSLF4JLogger(),
-                                            this::breakUpTheGroup)
+                                            this::breakUpTheGroup,
+                                            this::switchRedstoneOn)
                                     .verbs()),
                             new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
                     resolvers,

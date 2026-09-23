@@ -38,7 +38,8 @@ final class EveryDoorToAStaffWindowAsksItsNodeTest {
             "plots:bench-reset", "uxmplots.admin.reset",
             "plots:bench-snapshot", "uxmplots.admin.snapshot",
             "plots:bench-delete", "uxmplots.admin.delete",
-            "plots:bench-unlock", "uxmplots.admin.unlock");
+            "plots:bench-unlock", "uxmplots.admin.unlock",
+            "plots:bench-redstone", "uxmplots.admin.redstone");
 
     @Test
     @DisplayName("every button that opens a staff window asks for its node, drawn and clicked")

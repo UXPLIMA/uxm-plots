@@ -78,6 +78,9 @@ public final class StaffBench {
 
         /** End the phase a contest is in, so the next one starts now. */
         void endPhase(Player staff, String contest);
+
+        /** Switch its redstone back on before the pause runs out, once what was running is fixed. */
+        void redstone(Player staff);
     }
 
     private final PlotLocations where;
@@ -95,6 +98,14 @@ public final class StaffBench {
      * the old owner's root, and the group now held two people's land.
      */
     private final java.util.function.BiConsumer<UUID, PlotId> unmerge;
+
+    /**
+     * Switches a plot's redstone back on, answering whether it was off.
+     *
+     * <p>A pause runs out by itself, and the member of staff who has just taken a lag machine apart should
+     * not have to wait for it to find out whether the plot's honest machines work.
+     */
+    private final java.util.function.Predicate<PlotId> switchOn;
 
     private final ClaimedWalls walls;
     private final ContestFreeze freeze;
@@ -122,8 +133,10 @@ public final class StaffBench {
             Messages messages,
             Scheduler scheduler,
             Logger logger,
-            java.util.function.BiConsumer<UUID, PlotId> unmerge) {
+            java.util.function.BiConsumer<UUID, PlotId> unmerge,
+            java.util.function.Predicate<PlotId> switchOn) {
         this.unmerge = Objects.requireNonNull(unmerge, "unmerge");
+        this.switchOn = Objects.requireNonNull(switchOn, "switchOn");
         this.where = Objects.requireNonNull(where, "where");
         this.directory = Objects.requireNonNull(directory, "directory");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -186,6 +199,11 @@ public final class StaffBench {
             @Override
             public void endPhase(Player staff, String contest) {
                 scheduler.async(() -> endThePhase(staff, contest));
+            }
+
+            @Override
+            public void redstone(Player staff) {
+                standingOn(staff, plot -> scheduler.async(() -> switchOn(staff, plot)));
             }
         };
     }
@@ -251,6 +269,16 @@ public final class StaffBench {
         freeze.relock(plot);
         said(staff, plot, "relock");
         messages.send(staff, Keys.ADMIN_BENCH_RELOCKED, Text.placeholder("plot", plot.toString()));
+    }
+
+    /** Switch a plot's redstone back on, or say it was never off. */
+    private void switchOn(Player staff, PlotId plot) {
+        if (switchOn.test(plot)) {
+            said(staff, plot, "redstone");
+            messages.send(staff, Keys.ADMIN_BENCH_REDSTONE_ON, Text.placeholder("plot", plot.toString()));
+            return;
+        }
+        messages.send(staff, Keys.ADMIN_BENCH_REDSTONE_RUNNING, Text.placeholder("plot", plot.toString()));
     }
 
     /**

@@ -129,9 +129,14 @@ public final class RedstoneLimiter {
         return window != null && window.pausedUntil.isAfter(clock.instant());
     }
 
-    /** Let a plot go again, which an operator does after they have fixed what was running. */
-    public void release(PlotId plot) {
-        windows.remove(Objects.requireNonNull(plot, "plot"));
+    /**
+     * Let a plot go again, which an operator does after they have fixed what was running.
+     *
+     * @return whether it was switched off, so the member of staff who asked is told which it was
+     */
+    public boolean release(PlotId plot) {
+        Window was = windows.remove(Objects.requireNonNull(plot, "plot"));
+        return was != null && was.pausedUntil.isAfter(clock.instant());
     }
 
     /** How many plots are being counted, which the doctor reports. */

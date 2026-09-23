@@ -449,6 +449,22 @@ public final class AdminCommand {
     }
 
     /**
+     * Switch the redstone on the plot you are standing on back on, before its pause runs out.
+     *
+     * <p>A node of its own rather than the one that hears about a pause: being told a plot was switched off
+     * and deciding it may run again are two jobs, and a server may give the first to every helper.
+     */
+    @FromConfig(
+            value = "redstone",
+            fallbackName = "redstone",
+            description = "Switch a plot's redstone back on before its pause runs out")
+    @Permission("uxmplots.admin.redstone")
+    @PlayerOnly
+    public void redstone(Sender sender) {
+        bench.redstone(sender.player().orElseThrow());
+    }
+
+    /**
      * End the phase a contest is in, so the next one starts now.
      *
      * <p>A contest by name rather than the plot they are standing on, because a contest is not anywhere. It

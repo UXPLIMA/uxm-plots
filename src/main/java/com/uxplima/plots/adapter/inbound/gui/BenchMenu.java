@@ -39,6 +39,7 @@ public final class BenchMenu {
     private static final String ACTION_SNAPSHOT = "plots:bench-snapshot";
     private static final String ACTION_DELETE = "plots:bench-delete";
     private static final String ACTION_UNLOCK = "plots:bench-unlock";
+    private static final String ACTION_REDSTONE = "plots:bench-redstone";
 
     private final Supplier<Optional<StaffBench.Verbs>> bench;
     private final Confirmations confirmations;
@@ -58,6 +59,7 @@ public final class BenchMenu {
         bindings.action(ACTION_SNAPSHOT, context -> press(context.viewer(), Verb.SNAPSHOT));
         bindings.action(ACTION_DELETE, context -> press(context.viewer(), Verb.DELETE));
         bindings.action(ACTION_UNLOCK, context -> press(context.viewer(), Verb.UNLOCK));
+        bindings.action(ACTION_REDSTONE, context -> press(context.viewer(), Verb.REDSTONE));
     }
 
     /** One button of the bench: the verb it runs, and whether it is asked twice first. */
@@ -65,7 +67,8 @@ public final class BenchMenu {
         RESET("reset", true),
         SNAPSHOT("snapshot", false),
         DELETE("delete", true),
-        UNLOCK("unlock", false);
+        UNLOCK("unlock", false),
+        REDSTONE("redstone", false);
 
         private final String word;
         private final boolean askedTwice;
@@ -96,6 +99,7 @@ public final class BenchMenu {
                 case SNAPSHOT -> verbs.snapshot(viewer);
                 case DELETE -> verbs.delete(viewer);
                 case UNLOCK -> verbs.unlock(viewer);
+                case REDSTONE -> verbs.redstone(viewer);
             }
         });
     }

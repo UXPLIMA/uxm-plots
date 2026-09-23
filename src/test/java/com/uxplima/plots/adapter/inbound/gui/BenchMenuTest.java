@@ -66,6 +66,11 @@ final class BenchMenuTest {
         public void endPhase(Player staff, String contest) {
             ran.add("end phase");
         }
+
+        @Override
+        public void redstone(Player staff) {
+            ran.add("redstone");
+        }
     };
 
     private PlayerMock staff;
@@ -125,6 +130,14 @@ final class BenchMenuTest {
         bench.press(staff, BenchMenu.Verb.UNLOCK);
 
         assertThat(ran).containsExactly("snapshot", "unlock");
+    }
+
+    @Test
+    @DisplayName("switching redstone back on takes nothing away, so it runs on the first press")
+    void redstoneRunsAtOnce() {
+        bench.press(staff, BenchMenu.Verb.REDSTONE);
+
+        assertThat(ran).containsExactly("redstone");
     }
 
     @Test

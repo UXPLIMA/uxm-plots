@@ -138,6 +138,11 @@ public enum Keys implements MessageKey {
             "admin.bench.unlocked",
             "<tag:'PLOTS'> <body><value><plot><body> is open again. Put the lock back when you have finished."),
     ADMIN_BENCH_RELOCKED("admin.bench.relocked", "<tag:'PLOTS'> <body><value><plot><body> is locked again."),
+    ADMIN_BENCH_REDSTONE_ON(
+            "admin.bench.redstone-on", "<tag:'PLOTS'> <body>The redstone on <value><plot><body> runs again."),
+    ADMIN_BENCH_REDSTONE_RUNNING(
+            "admin.bench.redstone-running",
+            "<etag:'ERROR'> <body>The redstone on <value><plot><body> was not switched off."),
 
     SHOP_USED_ELSEWHERE(
             "shop.used-elsewhere",

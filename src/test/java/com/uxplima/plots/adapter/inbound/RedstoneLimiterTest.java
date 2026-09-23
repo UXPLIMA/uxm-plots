@@ -155,6 +155,25 @@ final class RedstoneLimiterTest {
     }
 
     @Test
+    @DisplayName("letting a plot go says whether it was switched off, so staff are told the truth")
+    void areleaseSaysWhetherItWasOff() {
+        limiter.allow(OTHER);
+        for (int change = 0; change < 5; change++) {
+            limiter.allow(PLOT);
+        }
+
+        assertThat(limiter.release(PLOT))
+                .describedAs("paused, and switched back on")
+                .isTrue();
+        assertThat(limiter.release(PLOT))
+                .describedAs("already running, and nothing to switch on")
+                .isFalse();
+        assertThat(limiter.release(OTHER))
+                .describedAs("counted but never over, which is running and not switched off")
+                .isFalse();
+    }
+
+    @Test
     @DisplayName("turning it off allows everything and counts nothing")
     void turningItOffAllowsEverything() {
         rules = new PluginSettings.Redstone(false, 1, Duration.ofSeconds(30L), List.of());
