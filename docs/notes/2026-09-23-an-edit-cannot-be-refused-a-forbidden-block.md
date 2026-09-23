@@ -34,5 +34,5 @@ with the entity, both namespaced and both falling back to `mayChange`. `EditBoun
 from the same forbidden list `ForbiddenBlockListener` reads, and lets staff and a world that runs its
 own arrangement past it the same way. `EditBoundariesTest` holds a block and an entity.
 
-This holds under WorldEdit. Under FastAsyncWorldEdit nothing here holds an edit at all yet: see
+This holds under WorldEdit, and from uxmLib 0.114.0 under FastAsyncWorldEdit as well: see
 `2026-09-23-fastasyncworldedit-sets-the-boundary-aside.md`.

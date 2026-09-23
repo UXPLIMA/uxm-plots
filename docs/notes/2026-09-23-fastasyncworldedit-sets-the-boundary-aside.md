@@ -24,3 +24,15 @@ this plugin. That is the next library slice, and this plugin wires it the day it
 The doctor's world edits line says so under FAWE, rather than counting the worlds that would hold an
 edit if the editor let them. An operator running FAWE who gives players the editor should give it only
 where a plot's own rules are not needed, or keep FAWE's own masks in step with them.
+
+## Resolved
+
+The same day. uxmLib 0.114.0 finds FastAsyncWorldEdit before WorldEdit, which it also answers to, and
+holds its edits from inside the edit's own queue: every cell is asked `mayWrite` with its block, a created
+entity `mayCreate`, and a tile, a biome cell or a removed entity `mayChange`. A refused cell is left as it
+was. An edit whose queue takes no processor, which is what FAWE's `fast-placement: false` makes, is
+cancelled whole and the player is told once. The boundary itself did not change: the same
+`EditBoundaries` answers under both editors.
+
+The plugin pins 0.114.0. The doctor's world edits line counts FAWE's worlds as it counts WorldEdit's,
+and `WorldEditSayingTest` fails the build if the library under it no longer carries the FAWE guard.
