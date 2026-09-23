@@ -3656,6 +3656,7 @@ final class PluginModule {
      * leave the menus on the old colours.
      */
     private void reload() {
+        readFilesAgain();
         if (messages == null) {
             return;
         }
@@ -3663,6 +3664,33 @@ final class PluginModule {
         reportLanguageProblems();
         styler().reload(loadTheme());
         messages.reload(styledCatalog());
+        readWindows();
+    }
+
+    /**
+     * Every file an operator edits while the server runs, read again.
+     *
+     * <p>The reload said the configuration was loaded again and read two files of it: an operator who
+     * priced a disc, renamed a tag or moved a window button typed reload, was told it had worked, and saw
+     * nothing change until a restart. Each of these swaps its whole snapshot in one go, so a reader never
+     * sees half a file.
+     */
+    private void readFilesAgain() {
+        tags.reload();
+        shopPrices.load();
+        feelings.load();
+        signWriting.load();
+        levels.reload();
+        contests.reload();
+        worlds.reload();
+        CurrencyFiles monies = money;
+        if (monies != null) {
+            monies.reload();
+        }
+        Announcements toDiscord = announcements;
+        if (toDiscord != null) {
+            toDiscord.load();
+        }
     }
 
     /**

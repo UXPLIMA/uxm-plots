@@ -116,6 +116,42 @@ final class ThePluginEnablesTest {
                 .isNotNull();
     }
 
+    @Test
+    @DisplayName("a reload reads again what an operator edits while the server runs, a catalogue and a window alike")
+    void aReloadReadsTheFilesAgain() throws ReflectiveOperationException, IOException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        PluginModule module = new PluginModule(plugin);
+        module.wire();
+        Path folder = plugin.getDataFolder().toPath();
+        Path catalogue = folder.resolve("catalogues").resolve("personality.conf");
+        String written = Files.readString(catalogue);
+        assertThat(written).contains("word = \"Cat\"");
+        Files.writeString(catalogue, written.replace("word = \"Cat\"", "word = \"Kitten\""));
+        Files.delete(folder.resolve("menus").resolve("hall.conf"));
+
+        // The way /uxmplots reload asks, and the only way: the command reloads the settings and nothing else.
+        Field settingsField = PluginModule.class.getDeclaredField("settings");
+        settingsField.setAccessible(true);
+        ((com.uxplima.plots.adapter.outbound.PluginSettings) settingsField.get(module)).reload();
+
+        Field feelingsField = PluginModule.class.getDeclaredField("feelings");
+        feelingsField.setAccessible(true);
+        com.uxplima.plots.adapter.outbound.PersonalityCatalogue feelings =
+                (com.uxplima.plots.adapter.outbound.PersonalityCatalogue) feelingsField.get(module);
+        assertThat(feelings.find(com.uxplima.plots.domain.personality.Kind.MUSIC, "cat")
+                        .map(com.uxplima.plots.adapter.outbound.PersonalityCatalogue.Entry::word))
+                .describedAs("the reload said the configuration was loaded again and a disc kept its old word"
+                        + " until the next restart")
+                .contains("Kitten");
+        Field engineField = PluginModule.class.getDeclaredField("menus");
+        engineField.setAccessible(true);
+        assertThat(((com.uxplima.uxmlib.menu.Menus) engineField.get(module)).registeredSpec("hall"))
+                .describedAs("a window whose file is gone is forgotten on reload, as the window class promises")
+                .isEmpty();
+    }
+
     /**
      * Put the plugin back where a server has it during {@code onEnable}, when commands may still be registered.
      *
