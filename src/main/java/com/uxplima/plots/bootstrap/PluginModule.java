@@ -2514,7 +2514,7 @@ final class PluginModule {
         plugin.getServer().getPluginManager().registerEvents(new PlotChangeListener(locations, built), plugin);
         ScheduledSnapshots photographing = new ScheduledSnapshots(
                 built,
-                repository,
+                resolved,
                 worlds,
                 Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands")::takeOnTheTimer,
                 () -> settings.current().snapshots().scheduled());

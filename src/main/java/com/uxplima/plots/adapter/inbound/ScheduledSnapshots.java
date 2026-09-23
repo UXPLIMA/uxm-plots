@@ -78,9 +78,15 @@ public final class ScheduledSnapshots {
             changed.forgetAll();
             return 0;
         }
+        // Each build once. A picture of a plot is the whole of its build, so two squares of one merge built on in
+        // the same few minutes were two pictures of the same thing, and each took a place under the cap.
+        java.util.Set<PlotId> builds = new java.util.LinkedHashSet<>();
+        for (PlotId square : changed.take(asked.perSweep())) {
+            plots.find(square).map(com.uxplima.plots.domain.Plot::id).ifPresent(builds::add);
+        }
         int started = 0;
-        for (PlotId plot : changed.take(asked.perSweep())) {
-            if (photograph(plot)) {
+        for (PlotId build : builds) {
+            if (photograph(build)) {
                 started++;
             }
         }

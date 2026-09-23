@@ -83,6 +83,20 @@ final class ScheduledSnapshotsTest {
     }
 
     @Test
+    @DisplayName("two squares of one merged build built on in one sweep are one picture of the build")
+    void aMergeIsPhotographedOnce() {
+        claimed(ONE);
+        plots.merged.put(TWO, ONE);
+        changed.changed(ONE);
+        changed.changed(TWO);
+
+        assertThat(sweeping.sweep()).isEqualTo(1);
+        assertThat(photographed)
+                .describedAs("a picture of a plot is its whole build, so a second would be the same picture again")
+                .containsExactly(ONE);
+    }
+
+    @Test
     @DisplayName("leaves a plot nobody holds alone")
     void anunclaimedPlotIsLeft() {
         changed.changed(ONE);
@@ -148,9 +162,12 @@ final class ScheduledSnapshotsTest {
             claimed.put(plot.id(), plot);
         }
 
+        /** Squares merged into a root, which answer with the root's plot as the merged view does. */
+        private final Map<PlotId, PlotId> merged = new HashMap<>();
+
         @Override
         public Optional<Plot> find(PlotId id) {
-            return Optional.ofNullable(claimed.get(id));
+            return Optional.ofNullable(claimed.get(merged.getOrDefault(id, id)));
         }
 
         @Override
