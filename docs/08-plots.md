@@ -211,6 +211,9 @@ the square somebody happens to be standing on.
 - **Contests.** An entry is written on the build's root and the freeze reads every square
   as the build. A winner is archived whole; a viewing plot holds one square, so it shows
   the one the entry was made from and says the build is larger.
+- **What it gathers.** Its votes, tips, guestbook, reports, build sessions, tenancies and
+  places in the gallery rows are kept on the build, whichever square they came from, so one
+  voter rates it once and a paid place is drawn whatever square it was bought from.
 - **Changing hands.** A sale, a hand-over by staff and a release break the group up and put
   the roads and the crossings back, as the owner's own unmerge does.
 
