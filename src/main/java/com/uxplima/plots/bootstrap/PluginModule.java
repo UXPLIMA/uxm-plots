@@ -1266,7 +1266,6 @@ final class PluginModule {
                 bindings.pagedLists());
         this.menus = engine;
         MenuBasics.register(bindings, engine);
-        com.uxplima.plots.adapter.inbound.gui.ListControls.register(bindings);
         // Whether the viewer holds a node, written plots:holds:<node>. A button that opens another window has
         // to ask what that window's command asks, or a member of staff with one node walks into a list the
         // server never gave them. Named in this plugin's own space rather than as the library's perm, which

@@ -72,25 +72,35 @@ final class NoConditionTakesALibraryNameTest {
     }
 
     /**
-     * The one exception, and the terms of it.
+     * The names a window's syntax fixes are the library's, and this plugin takes none of them.
      *
-     * <p>A window writes {@code list-sort}, {@code has-next} and the rest, so those names are the window syntax's
-     * and cannot be ours. The library should answer them and did not, so this plugin does, in one file, and only
-     * where the library has not: the release that answers them itself then wins instead of stopping the plugin.
+     * <p>A window writes {@code list-sort}, {@code has-next} and the rest, so those names can never be ours. uxmLib
+     * did not answer them until 0.130.0, and this plugin answered them itself in the meantime, in one file and only
+     * where the library had not. The library answers them now, so that file is gone, and a registration of one of
+     * them anywhere here would be the second registration the registry refuses.
      */
     @Test
-    @DisplayName("a name the window syntax fixes is taken in one place, and only when the library has not")
-    void aFixedNameIsTakenOnlyWhenFree() throws IOException {
-        String controls = Files.readString(
-                MAIN.resolve(Path.of("com", "uxplima", "plots", "adapter", "inbound", "gui", "ListControls.java")),
-                StandardCharsets.UTF_8);
+    @DisplayName("no name the window syntax fixes is registered here, because the library answers them")
+    void noFixedNameIsTakenHere() throws IOException {
+        List<String> taken = new ArrayList<>();
+        Pattern fixed = Pattern.compile(
+                "\\.(?:condition|action)\\(\\s*(?:\"(?:list-sort|list-filter|list-search|has-next|has-previous|has-prev)\"|"
+                        + "ListControlSyntax\\.(?:SORT|FILTER|SEARCH)_ACTION)");
+        try (Stream<Path> files = Files.walk(MAIN)) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (fixed.matcher(Files.readString(file, StandardCharsets.UTF_8))
+                        .find()) {
+                    taken.add(file.getFileName().toString());
+                }
+            }
+        }
 
-        assertThat(controls)
-                .describedAs("each registration asks the library's registry first")
-                .contains("if (!bindings.actions().has(name)) {")
-                .contains("if (!bindings.conditions().has(name)) {");
-        assertThat(controls.split("bindings\\.(?:action|condition)\\(", -1).length - 1)
-                .describedAs("and those two guarded calls are the only registrations in the file")
-                .isEqualTo(2);
+        assertThat(taken)
+                .describedAs("the library answers these; a second registration stops the plugin")
+                .isEmpty();
+        assertThat(fixed.matcher("bindings.condition(\"has-next\", (c, a) -> true)")
+                        .find())
+                .isTrue();
     }
 }
