@@ -658,6 +658,9 @@ public enum Keys implements MessageKey {
     ADMIN_REPORTS_NONE("admin.reports.none", "<dim>nothing is waiting"),
     ADMIN_REPORTS_LINE("admin.reports.line", "<value><plot><dim> reported by <muted><who><dim>: <body><reason>"),
     ADMIN_REPORT_DECIDED("admin.report.decided", "<tag:'PLOTS'> <body>Marked as <value><decision><body>."),
+    ADMIN_REPORT_WORD_VALID("admin.report.word.valid", "valid"),
+    ADMIN_REPORT_WORD_CLEANED("admin.report.word.cleaned", "cleaned"),
+    ADMIN_REPORT_WORD_UNFOUNDED("admin.report.word.unfounded", "unfounded"),
     ADMIN_REPORT_CHOOSE_FIRST(
             "admin.report.choose-first", "<etag:'ERROR'> <body>Click a report in the list first, then decide it here."),
     MENU_STAFF_CHOSEN("menu.staff.chosen", "<plot>, reported by <who>"),

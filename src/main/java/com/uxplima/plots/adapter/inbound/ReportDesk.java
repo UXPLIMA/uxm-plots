@@ -71,6 +71,21 @@ public final class ReportDesk {
         decide(staff, oldest.get(), decision);
     }
 
+    /**
+     * The decision in the reader's language. The announcement keeps the raw word, because that one is a token
+     * in an operator's own line; the member of staff read "Marked as valid" in every language.
+     */
+    private String wordFor(Player staff, ReportState decision) {
+        Keys word =
+                switch (decision) {
+                    case VALID -> Keys.ADMIN_REPORT_WORD_VALID;
+                    case CLEANED -> Keys.ADMIN_REPORT_WORD_CLEANED;
+                    default -> Keys.ADMIN_REPORT_WORD_UNFOUNDED;
+                };
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(staff, word));
+    }
+
     /** Decide one report, which is what a window clicks on. */
     public void decide(Player staff, Report report, ReportState decision) {
         Objects.requireNonNull(staff, "staff");
@@ -81,7 +96,7 @@ public final class ReportDesk {
                 reports.get().decide(staff.getUniqueId(), report.plot(), report.reporter(), report.filedAt(), decision);
         switch (outcome) {
             case Reports.Outcome.Decided decided -> {
-                messages.send(staff, Keys.ADMIN_REPORT_DECIDED, Text.placeholder("decision", decision.id()));
+                messages.send(staff, Keys.ADMIN_REPORT_DECIDED, Text.placeholder("decision", wordFor(staff, decision)));
                 announcing.accept(Map.of(
                         "plot", report.plot().toString(),
                         "decision", decision.id(),
