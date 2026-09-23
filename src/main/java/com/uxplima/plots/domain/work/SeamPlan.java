@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.uxplima.plots.domain.PlotBounds;
+import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.world.PlotTerrain;
 import org.jspecify.annotations.NullMarked;
 
@@ -20,11 +21,25 @@ import org.jspecify.annotations.NullMarked;
  * a command that destroys a build to undo a setting.
  */
 @NullMarked
-public record SeamPlan(PlotTerrain terrain, PlotBounds strip, boolean claimed) implements BlockPlan {
+public record SeamPlan(PlotTerrain terrain, PlotBounds strip, java.util.function.Predicate<PlotCoordinates> claimed)
+        implements BlockPlan {
 
+    /** The same answer for both walls, which an owner parting their own plots gives: both are still theirs. */
+    public SeamPlan(PlotTerrain terrain, PlotBounds strip, boolean claimed) {
+        this(terrain, strip, square -> claimed);
+    }
+
+    /**
+     * Each wall painted as its own plot stands.
+     *
+     * <p>A group broken up because a plot changed hands puts the road back between plots that may now be
+     * nobody's. Painted claimed on both sides, a released plot's wall said it was taken on the side facing
+     * the rest of the old build, and the colour is how a player walking the road finds a free plot.
+     */
     public SeamPlan {
         Objects.requireNonNull(terrain, "terrain");
         Objects.requireNonNull(strip, "strip");
+        Objects.requireNonNull(claimed, "claimed");
     }
 
     @Override
@@ -42,6 +57,8 @@ public record SeamPlan(PlotTerrain terrain, PlotBounds strip, boolean claimed) i
         if (!strip.contains(blockX, blockZ)) {
             return Optional.empty();
         }
-        return terrain.materialAt(blockX, y, blockZ, claimed);
+        boolean taken =
+                terrain.spec().grid().plotAt(blockX, blockZ).map(claimed::test).orElse(false);
+        return terrain.materialAt(blockX, y, blockZ, taken);
     }
 }

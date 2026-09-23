@@ -1796,7 +1796,10 @@ final class PluginModule {
         if (parted instanceof com.uxplima.plots.application.MergePlots.Outcome.Parted were && built != null) {
             worlds.find(plot.world())
                     .ifPresent(world -> com.uxplima.plots.adapter.inbound.command.PlotMerges.putTheRoadsBack(
-                            built, were.were(), world));
+                            built,
+                            were.were(),
+                            world,
+                            square -> held.find(square).isPresent()));
         }
     }
 

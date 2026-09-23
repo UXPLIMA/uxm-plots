@@ -177,8 +177,12 @@ public final class PlotOperations {
             PlotId plot,
             PlotId neighbour,
             PlotWorldSpec world,
-            boolean claimed,
+            java.util.function.Predicate<PlotId> stillHeld,
             Consumer<PlotWorkQueue.Outcome> whenDone) {
+        // Asked of each wall's own plot when the walk reaches it, which is after whatever broke the group up
+        // has written who holds what.
+        java.util.function.Predicate<com.uxplima.plots.domain.PlotCoordinates> claimed =
+                square -> stillHeld.test(new PlotId(world.world(), square));
         @Nullable World in = server.getWorld(world.world());
         if (in == null) {
             return Optional.empty();

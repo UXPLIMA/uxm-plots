@@ -43,6 +43,9 @@ final class AGroupBrokenUpPutsItsRoadsBackTest {
                 .contains("instanceofcom.uxplima.plots.application.MergePlots.Outcome.Partedwere")
                 // The call as it stands. Asking only that the group's plots were named somewhere passed a
                 // break that handed the helper one plot, which has no road next to itself to put back.
-                .contains("PlotMerges.putTheRoadsBack(built,were.were(),world)");
+                .contains("PlotMerges.putTheRoadsBack(built,were.were(),world,")
+                // Each wall painted as its own plot stands once the group is gone, read off the store the plots
+                // were just written to: a released plot painted as held reads as taken on its road.
+                .contains("square->held.find(square).isPresent()));");
     }
 }

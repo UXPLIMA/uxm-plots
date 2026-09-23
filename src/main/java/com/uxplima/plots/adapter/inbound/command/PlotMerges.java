@@ -104,7 +104,9 @@ public final class PlotMerges {
         MergePlots.Outcome outcome = merging.unmerge(owner.getUniqueId(), here);
         said(owner, outcome);
         if (outcome instanceof MergePlots.Outcome.Parted parted) {
-            worlds.find(here.world()).ifPresent(world -> putTheRoadsBack(operations, parted.were(), world));
+            // Parted by their owner, so every plot is still theirs and every wall is painted as held.
+            worlds.find(here.world())
+                    .ifPresent(world -> putTheRoadsBack(operations, parted.were(), world, plot -> true));
         }
     }
 
@@ -134,14 +136,18 @@ public final class PlotMerges {
      * the same: by its owner, here, and by the plot changing hands, where the rows went and the open roads
      * stayed between plots that now belong to different people, or to nobody.
      */
-    public static void putTheRoadsBack(PlotOperations operations, Set<PlotId> were, PlotWorldSpec world) {
+    public static void putTheRoadsBack(
+            PlotOperations operations,
+            Set<PlotId> were,
+            PlotWorldSpec world,
+            java.util.function.Predicate<PlotId> stillHeld) {
         for (PlotId one : were) {
             // East and south only, so each pair is met once from its west or north end. Walking all four sides
             // met every pair from both ends and wrote every seam twice.
             for (Side side : List.of(Side.EAST, Side.SOUTH)) {
                 PlotId next = new PlotId(one.world(), side.from(one.coordinates()));
                 if (were.contains(next)) {
-                    operations.closeTheSeam(one, next, world, true, done -> {});
+                    operations.closeTheSeam(one, next, world, stillHeld, done -> {});
                 }
             }
         }

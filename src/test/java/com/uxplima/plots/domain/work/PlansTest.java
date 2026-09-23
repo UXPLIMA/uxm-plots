@@ -225,4 +225,32 @@ final class PlansTest {
                     .isEmpty();
         }
     }
+
+    @Nested
+    @DisplayName("the road put back between two plots that were one")
+    final class SeamPutBack {
+
+        @Test
+        @DisplayName("paints each wall as its own plot stands, so a released plot does not read as taken")
+        void eachWallAsItsOwnPlot() {
+            com.uxplima.plots.domain.world.PlotWorldSpec world = Worlds.small("creative");
+            PlotTerrain terrain = new PlotTerrain(world);
+            com.uxplima.plots.domain.PlotCoordinates kept = new com.uxplima.plots.domain.PlotCoordinates(1, 0);
+            SeamPlan plan = new SeamPlan(
+                    terrain,
+                    world.grid().seamBetween(new com.uxplima.plots.domain.PlotCoordinates(0, 0), kept),
+                    kept::equals);
+            int top = terrain.wallTopY();
+
+            assertThat(plan.materialAt(7, top, 3))
+                    .describedAs("the released plot's wall")
+                    .isEqualTo(terrain.materialAt(7, top, 3, false));
+            assertThat(plan.materialAt(10, top, 3))
+                    .describedAs("the kept plot's wall")
+                    .isEqualTo(terrain.materialAt(10, top, 3, true));
+            assertThat(terrain.materialAt(7, top, 3, false))
+                    .describedAs("which only means something if the two colours differ in this world")
+                    .isNotEqualTo(terrain.materialAt(7, top, 3, true));
+        }
+    }
 }

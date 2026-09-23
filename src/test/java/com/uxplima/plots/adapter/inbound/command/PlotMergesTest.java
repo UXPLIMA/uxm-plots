@@ -85,7 +85,7 @@ final class PlotMergesTest {
         merges.unmerge(player, southEast);
 
         Mockito.verify(operations, Mockito.times(4))
-                .closeTheSeam(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.any());
+                .closeTheSeam(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
         Mockito.verify(operations)
                 .closeTheCrossing(Mockito.eq(northWest), Mockito.any(), Mockito.anyBoolean(), Mockito.any());
     }
