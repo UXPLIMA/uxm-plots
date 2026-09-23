@@ -1098,7 +1098,7 @@ final class PluginModule {
                         Objects.requireNonNull(notices, "the notices are built with the stores"),
                         feelings,
                         new PlotOutline(
-                                worlds, scheduler, () -> settings.current().outline()),
+                                worlds, scheduler, () -> settings.current().outline(), this::squaresOf),
                         new Shop(
                                 shelves(),
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
@@ -2092,6 +2092,17 @@ final class PluginModule {
         }
         return counting.release(
                 resolver.find(square).map(com.uxplima.plots.domain.Plot::id).orElse(square));
+    }
+
+    /** Every square of the build a square belongs to, which only this class and the merge code may ask. */
+    private java.util.Set<com.uxplima.plots.domain.PlotId> squaresOf(com.uxplima.plots.domain.PlotId square) {
+        SqlMergeRepository joined = merges;
+        if (joined == null) {
+            return java.util.Set.of(square);
+        }
+        return joined.groupHolding(square)
+                .map(com.uxplima.plots.domain.merge.Merged::members)
+                .orElse(java.util.Set.of(square));
     }
 
     /** The one effect runner, which exists from the moment the scheduler does. */

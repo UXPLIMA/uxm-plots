@@ -1,6 +1,9 @@
 package com.uxplima.plots.adapter.inbound;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.bukkit.Location;
@@ -28,6 +31,10 @@ import org.jspecify.annotations.NullMarked;
  * <p>It is drawn for the player who asked and for nobody else. Somebody checking where their plot ends is
  * not asking to light the neighbourhood up.
  *
+ * <p>A merged build is drawn whole: every square it holds gets its own line. The roads between the squares of
+ * a merge stay roads, so the build's edge is the edge of each square, and a line round the one underfoot
+ * told the owner of four squares that they owned one.
+ *
  * <p>The line is walked once per draw and the draws are a repeating task that cancels itself. Nothing is
  * remembered between them, so a player who logs out mid-draw leaves a task that finds nobody and stops.
  */
@@ -44,7 +51,15 @@ public final class PlotOutline {
     private final Scheduler scheduler;
     private final Supplier<PluginSettings.Outline> settings;
 
-    public PlotOutline(PlotWorlds worlds, Scheduler scheduler, Supplier<PluginSettings.Outline> settings) {
+    /** Every square of the build a square belongs to, the square alone when it is not merged. */
+    private final Function<PlotId, Set<PlotId>> squaresOf;
+
+    public PlotOutline(
+            PlotWorlds worlds,
+            Scheduler scheduler,
+            Supplier<PluginSettings.Outline> settings,
+            Function<PlotId, Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -61,7 +76,10 @@ public final class PlotOutline {
             return;
         }
         PluginSettings.Outline how = settings.get();
-        PlotBounds bounds = spec.grid().bounds(plot.coordinates());
+        List<PlotBounds> squares = squaresOf.apply(plot).stream()
+                .filter(square -> square.world().equals(plot.world()))
+                .map(square -> spec.grid().bounds(square.coordinates()))
+                .toList();
         int y = spec.layers().walkableY() + ABOVE;
         long[] drawn = {0};
         long draws = Math.max(1L, how.showFor().toMillis() / how.every().toMillis());
@@ -73,7 +91,9 @@ public final class PlotOutline {
                 task.cancel();
                 return;
             }
-            outline(player, in, bounds, y, how.particle());
+            for (PlotBounds bounds : squares) {
+                outline(player, in, bounds, y, how.particle());
+            }
         });
     }
 
