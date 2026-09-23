@@ -72,4 +72,17 @@ final class ArchitectureTest {
     @ArchTest
     static final ArchRule nothingUsesLegacyChatColour =
             noClasses().should().dependOnClassesThat().haveFullyQualifiedName("org.bukkit.ChatColor");
+
+    // Folia refuses Entity.teleport for every entity, on its own region's thread as well, with "Must use
+    // teleportAsync while in region threading". A player sent to a plot, a hologram moved over one and a
+    // display put back all go through teleportAsync, which is the one call both servers accept.
+    @ArchTest
+    static final ArchRule noEntityIsTeleportedInPlace = noClasses()
+            .should()
+            .callMethodWhere(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
+                            com.tngtech.archunit.core.domain.properties.HasName.Predicates.name("teleport"))
+                    .and(com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
+                            com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
+                                    com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameStartingWith(
+                                            "org.bukkit.entity.")))));
 }

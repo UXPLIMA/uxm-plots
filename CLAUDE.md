@@ -71,6 +71,7 @@ Each item names the guard that fails the build. The guards are in
   `nothingStartsItsOwnThread`.
 - `CommandExecutor` or `TabCompleter`. Guard: `nothingImplementsLegacyCommandHandlers`.
 - `ChatColor` and legacy colour codes. Guard: `nothingUsesLegacyChatColour`.
+- `Entity.teleport`, which Folia refuses. Use `teleportAsync`. Guard: `noEntityIsTeleportedInPlace`.
 - A user-facing string literal anywhere but the key enum. Guard: `NoInlineTextTest`.
 - A hardcoded value that an operator would want to change.
 - `Future.get()` on a server thread, `new Thread(...)`, an empty `catch`,
