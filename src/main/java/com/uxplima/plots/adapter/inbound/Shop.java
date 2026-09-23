@@ -141,7 +141,8 @@ public final class Shop {
                     shopper,
                     lineFor(shopper, kind, entry),
                     Text.placeholder("id", entry.id()),
-                    Text.placeholder("word", entry.word()),
+                    Text.placeholder(
+                            "word", com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)),
                     Text.placeholder(
                             "price",
                             entry.costs()
@@ -168,12 +169,20 @@ public final class Shop {
         Offer entry = found.get();
         Money price = entry.costs().orElse(null);
         if (price == null) {
-            messages.send(shopper, Keys.SHOP_NOT_FOR_SALE, Text.placeholder("word", entry.word()));
+            messages.send(
+                    shopper,
+                    Keys.SHOP_NOT_FOR_SALE,
+                    Text.placeholder(
+                            "word", com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)));
             return;
         }
         if (owning.owns(shopper.getUniqueId(), kind, entry.id())) {
             // Asked before the money, because asked after it the answer comes too late to keep it.
-            messages.send(shopper, Keys.SHOP_ALREADY_YOURS, Text.placeholder("word", entry.word()));
+            messages.send(
+                    shopper,
+                    Keys.SHOP_ALREADY_YOURS,
+                    Text.placeholder(
+                            "word", com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)));
             return;
         }
         Currency currency = currencies.find(price.currency()).orElse(null);
@@ -235,12 +244,24 @@ public final class Shop {
                 messages.send(
                         shopper,
                         Keys.SHOP_BOUGHT,
-                        Text.placeholder("word", entry.word()),
+                        Text.placeholder(
+                                "word",
+                                com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)),
                         Text.placeholder("price", ReadableMoney.of(done.price(), messages, shopper)));
             case WhatTheyOwn.Bought.AlreadyTheirs theirs ->
-                messages.send(shopper, Keys.SHOP_ALREADY_YOURS, Text.placeholder("word", entry.word()));
+                messages.send(
+                        shopper,
+                        Keys.SHOP_ALREADY_YOURS,
+                        Text.placeholder(
+                                "word",
+                                com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)));
             case WhatTheyOwn.Bought.NotForSale none ->
-                messages.send(shopper, Keys.SHOP_NOT_FOR_SALE, Text.placeholder("word", entry.word()));
+                messages.send(
+                        shopper,
+                        Keys.SHOP_NOT_FOR_SALE,
+                        Text.placeholder(
+                                "word",
+                                com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, shopper)));
             case WhatTheyOwn.Bought.CannotAfford poor ->
                 messages.send(
                         shopper,

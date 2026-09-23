@@ -502,7 +502,11 @@ public final class PlotCommand {
                                                 kind.get(),
                                                 choice.isBlank() ? null : choice.trim()),
                                 kind.get(),
-                                choice.trim()));
+                                // What the entry is called rather than the id typed to choose it.
+                                wiring.feelings()
+                                        .find(kind.get(), choice.trim())
+                                        .map(com.uxplima.plots.adapter.outbound.PersonalityCatalogue.Entry::word)
+                                        .orElse(choice.trim())));
     }
 
     /**
@@ -1240,7 +1244,12 @@ public final class PlotCommand {
                             player.getUniqueId(),
                             new WhatTheyOwn.OnOffer(
                                     TagCatalogue.KIND, entry.tag().id(), entry.permission(), null))) {
-                messages.send(player, Keys.PLOT_TAG_NOT_PERMITTED, Text.placeholder("tag", entry.word()));
+                messages.send(
+                        player,
+                        Keys.PLOT_TAG_NOT_PERMITTED,
+                        Text.placeholder(
+                                "tag",
+                                com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, player)));
                 return;
             }
             wiring.replies()

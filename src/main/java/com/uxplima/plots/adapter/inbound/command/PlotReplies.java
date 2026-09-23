@@ -662,18 +662,25 @@ public final class PlotReplies {
         }
     }
 
-    /** What came of choosing how a plot feels. */
+    /**
+     * What came of choosing how a plot feels.
+     *
+     * @param choice what the chosen entry is called in the catalogue, or blank when the choice came off
+     */
     public void felt(Player player, SetPersonality.Outcome outcome, Kind kind, String choice) {
+        String kindWord = com.uxplima.plots.adapter.outbound.KindWords.of(kind, messages, player);
         switch (outcome) {
             case SetPersonality.Outcome.Changed done -> {
                 if (choice.isBlank()) {
-                    messages.send(player, Keys.PLOT_FEEL_CLEARED, Text.placeholder("kind", kind.id()));
+                    messages.send(player, Keys.PLOT_FEEL_CLEARED, Text.placeholder("kind", kindWord));
                 } else {
                     messages.send(
                             player,
                             Keys.PLOT_FEEL_SET,
-                            Text.placeholder("kind", kind.id()),
-                            Text.placeholder("choice", choice));
+                            Text.placeholder("kind", kindWord),
+                            Text.placeholder(
+                                    "choice",
+                                    com.uxplima.plots.adapter.outbound.EntryWords.of(choice, messages, player)));
                 }
             }
             case SetPersonality.Outcome.Unchanged same -> messages.send(player, Keys.PLOT_FEEL_UNCHANGED);
@@ -683,7 +690,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_FEEL_NOT_ON_OFFER,
-                        Text.placeholder("kind", kind.id()),
+                        Text.placeholder("kind", kindWord),
                         Text.placeholder("input", nothing.named()));
         }
     }
@@ -707,7 +714,8 @@ public final class PlotReplies {
                     player,
                     Keys.PLOT_FEEL_LINE,
                     Text.placeholder("id", entry.id()),
-                    Text.placeholder("word", entry.word()));
+                    Text.placeholder(
+                            "word", com.uxplima.plots.adapter.outbound.EntryWords.of(entry.word(), messages, player)));
         }
     }
 

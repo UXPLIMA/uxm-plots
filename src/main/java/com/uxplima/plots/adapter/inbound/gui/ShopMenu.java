@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Shop;
+import com.uxplima.plots.adapter.outbound.EntryWords;
 import com.uxplima.plots.adapter.outbound.ShopWords;
 import com.uxplima.plots.application.SetPersonality;
 import com.uxplima.plots.application.message.Keys;
@@ -91,7 +92,9 @@ public final class ShopMenu {
         for (String name : words.names()) {
             bindings.placeholder(
                     name,
-                    context -> rowOf(context).map(row -> words.of(row, name)).orElse(""));
+                    context -> rowOf(context)
+                            .map(row -> EntryWords.of(words.of(row, name), messages, context.viewer()))
+                            .orElse(""));
         }
         bindings.pagedList(LIST, this::page);
         bindings.action(ACTION_BUY, this::buy);
@@ -202,7 +205,8 @@ public final class ShopMenu {
             messages.send(
                     shopper,
                     Keys.SHOP_ALREADY_USABLE,
-                    com.uxplima.uxmlib.text.Text.placeholder("word", row.entry().word()));
+                    com.uxplima.uxmlib.text.Text.placeholder(
+                            "word", EntryWords.of(row.entry().word(), messages, shopper)));
             return;
         }
         scheduler.async(() -> shop.buy(shopper, row.kind(), row.entry().id()));
