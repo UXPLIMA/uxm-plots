@@ -212,6 +212,22 @@ public final class PluginHealth {
     }
 
     /**
+     * What the world edits line says about the editor that is installed.
+     *
+     * <p>FastAsyncWorldEdit sets aside any extent a plugin hands it unless the plugin is on the list in its
+     * own configuration, and routes its fast paths past the rest, so under it nothing here holds an edit
+     * inside a plot. The line said it did. An operator reads this line to learn whether anything is guarding
+     * their plots, so under that editor it says, in so many words, that nothing is yet.
+     */
+    public static String worldEditSaying(String editor, long guarded, long worlds) {
+        if (editor.toLowerCase(java.util.Locale.ROOT).contains("fastasync")) {
+            return editor + " is here, and it does not let this plugin hold its edits inside a plot yet:"
+                    + " give players an editor only where a plot's own rules are not needed";
+        }
+        return editor + " is here, and " + guarded + " of " + worlds + " worlds hold its edits inside a plot";
+    }
+
+    /**
      * How many boards are standing in the world, and how many lines they are.
      *
      * <p>Never a failure. A post in a world the server has not loaded is not drawn and says nothing about

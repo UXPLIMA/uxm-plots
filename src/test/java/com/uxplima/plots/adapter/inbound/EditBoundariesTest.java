@@ -41,12 +41,19 @@ final class EditBoundariesTest {
 
     private final List<UUID> told = new ArrayList<>();
 
+    /** The forbidden list, as the operator writes it. */
+    private final List<String> forbidden = List.of("COMMAND_BLOCK", "SPAWNER", "COMMAND_BLOCK_MINECART");
+
     /** The plots being judged, which a test sets to freeze one. */
     private final java.util.Set<PlotId> judged = new java.util.HashSet<>();
 
     private EditBoundaries boundaries(Plot... claimed) {
         return new EditBoundaries(
-                new OneWorld(SPEC), new These(List.of(claimed)), edit -> told.add(edit.player()), judged::contains);
+                new OneWorld(SPEC),
+                new These(List.of(claimed)),
+                edit -> told.add(edit.player()),
+                judged::contains,
+                () -> forbidden);
     }
 
     @Test
@@ -55,6 +62,30 @@ final class EditBoundariesTest {
         EditBoundaries boundaries = boundaries(plot(0, 0));
 
         assertThat(boundaries.mayChange(edit(OWNER, "creative", false), 3, 64, 3))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("an edit may not write a forbidden block, even in the owner's own plot")
+    void aForbiddenBlockIsNotWritten() {
+        EditBoundaries boundaries = boundaries(plot(0, 0));
+
+        assertThat(boundaries.mayWrite(edit(OWNER, "creative", false), 3, 64, 3, "minecraft:command_block"))
+                .describedAs("the list a block put down by hand is read against, now asked of an edit too")
+                .isFalse();
+        assertThat(boundaries.mayWrite(edit(OWNER, "creative", false), 3, 64, 3, "minecraft:stone"))
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("an edit may not make a forbidden entity, and staff may")
+    void aForbiddenEntityIsNotMade() {
+        EditBoundaries boundaries = boundaries(plot(0, 0));
+
+        assertThat(boundaries.mayCreate(edit(OWNER, "creative", false), 3, 64, 3, "minecraft:command_block_minecart"))
+                .isFalse();
+        assertThat(boundaries.mayCreate(edit(OWNER, "creative", true), 3, 64, 3, "minecraft:command_block_minecart"))
+                .describedAs("the bypass lets staff past the list, as it does for a block put down by hand")
                 .isTrue();
     }
 
@@ -153,7 +184,11 @@ final class EditBoundariesTest {
                 java.util.Map.of(),
                 java.util.List.of());
         EditBoundaries boundaries = new EditBoundaries(
-                new OneWorld(unguarded), new These(List.of()), edit -> told.add(edit.player()), judged::contains);
+                new OneWorld(unguarded),
+                new These(List.of()),
+                edit -> told.add(edit.player()),
+                judged::contains,
+                () -> forbidden);
 
         assertThat(boundaries.mayChange(edit(GUEST, "creative", false), 3, 64, 3))
                 .describedAs("a server that runs its own arrangement asked for it, and this is where they" + " say so")

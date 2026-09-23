@@ -50,11 +50,22 @@ public final class EditBoundaries implements EditBoundary {
      */
     private final java.util.function.Predicate<PlotId> judged;
 
+    /**
+     * The forbidden list, the same one a block put down by hand is read against.
+     *
+     * <p>An edit was told where and by whom and never what, so a player allowed to edit their own plot could
+     * fill it with command blocks or paste a schematic full of spawners. The library says what an edit writes
+     * now, and the list is asked of it.
+     */
+    private final java.util.function.Supplier<java.util.List<String>> forbidden;
+
     public EditBoundaries(
             PlotWorlds worlds,
             PlotRepository plots,
             Consumer<Edit> refusal,
-            java.util.function.Predicate<PlotId> judged) {
+            java.util.function.Predicate<PlotId> judged,
+            java.util.function.Supplier<java.util.List<String>> forbidden) {
+        this.forbidden = Objects.requireNonNull(forbidden, "forbidden");
         this.judged = Objects.requireNonNull(judged, "judged");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -91,6 +102,39 @@ public final class EditBoundaries implements EditBoundary {
             return false;
         }
         return plot.may(edit.player(), TrustGrade.BUILD);
+    }
+
+    /** A block written by an edit: where it may go, and whether it is on the forbidden list. */
+    @Override
+    public boolean mayWrite(Edit edit, int x, int y, int z, String block) {
+        return mayChange(edit, x, y, z) && !forbiddenIn(edit, block);
+    }
+
+    /** An entity an edit makes, which is how a command block minecart arrives in a paste. */
+    @Override
+    public boolean mayCreate(Edit edit, int x, int y, int z, String entity) {
+        return mayChange(edit, x, y, z) && !forbiddenIn(edit, entity);
+    }
+
+    /**
+     * Whether what an edit writes is on the list, in a world this plugin holds edits in.
+     *
+     * <p>The id comes namespaced, {@code minecraft:command_block}, and the list is written the way a block or an
+     * entity is named, {@code COMMAND_BLOCK}: the part after the colon, in capitals, is the same word. Staff and
+     * a world that runs its own arrangement are let past, as they are for the boundary itself.
+     */
+    private boolean forbiddenIn(Edit edit, String id) {
+        PlotWorldSpec world = worlds.find(edit.world()).orElse(null);
+        if (world == null || !world.guardEdits() || edit.holds(PlotAccess.BYPASS)) {
+            return false;
+        }
+        String bare = id.substring(id.indexOf(':') + 1).trim().toUpperCase(java.util.Locale.ROOT);
+        for (String written : forbidden.get()) {
+            if (written.trim().toUpperCase(java.util.Locale.ROOT).equals(bare)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

@@ -2723,7 +2723,8 @@ final class PluginModule {
                 worlds,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 edit -> tellThemTheEditStopped(scheduler, refusals, edit),
-                Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen));
+                Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen,
+                () -> settings.current().protection().forbiddenBlocks()));
         this.editGuard = editing;
         PlotFlagLookup flagLookup = new PlotFlagLookup(
                 locations,
@@ -2867,8 +2868,7 @@ final class PluginModule {
                     long guarded = worlds.all().stream()
                             .filter(com.uxplima.plots.domain.world.PlotWorldSpec::guardEdits)
                             .count();
-                    return guard.pluginName() + " is here, and " + guarded + " of " + worlds.count()
-                            + " worlds hold its edits inside a plot";
+                    return PluginHealth.worldEditSaying(guard.pluginName(), guarded, worlds.count());
                 }),
                 PluginHealth.boardPosts(
                         () -> boardPosts == null ? 0 : boardPosts.count(),
