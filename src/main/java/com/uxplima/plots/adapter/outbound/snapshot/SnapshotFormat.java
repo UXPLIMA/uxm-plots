@@ -40,6 +40,16 @@ final class SnapshotFormat {
      */
     private static final int SET = 2;
 
+    /**
+     * How many entries a list starts with room for, whatever the file claims.
+     *
+     * <p>A count in a file is a claim, and a damaged file claims anything. Sized to the claim, a file that
+     * said two billion runs asked for sixteen gigabytes before reading one, and the answer was the server
+     * running out of memory rather than a picture that would not open. The lists grow as entries are really
+     * read, so a false count ends at the end of the file instead.
+     */
+    private static final int FIRST = 4096;
+
     private SnapshotFormat() {}
 
     static void write(DataOutputStream data, PlotId plot, BlockSnapshot snapshot, Instant takenAt) throws IOException {
@@ -92,7 +102,7 @@ final class SnapshotFormat {
         if (count < 1) {
             throw new IOException("this snapshot says it holds " + count + " pieces");
         }
-        List<BlockSnapshot> pieces = new ArrayList<>(count);
+        List<BlockSnapshot> pieces = new ArrayList<>(Math.min(count, FIRST));
         for (int index = 0; index < count; index++) {
             pieces.add(piece(data));
         }
@@ -127,22 +137,46 @@ final class SnapshotFormat {
         }
     }
 
+    /**
+     * One piece, or an {@link IOException} when the file is damaged in any way at all.
+     *
+     * <p>Every way a piece can be wrong is said as the one kind of failure a reader catches. The bounds and the
+     * runs refuse a wrong shape with an {@link IllegalArgumentException}, and that used to pass straight
+     * through a catch of an unreadable file: a restore of a damaged picture stopped on its lane and told the
+     * owner nothing.
+     */
     private static BlockSnapshot piece(DataInputStream data) throws IOException {
-        PlotBounds bounds = new PlotBounds(data.readInt(), data.readInt(), data.readInt(), data.readInt());
-        int lowestY = data.readInt();
-        int highestY = data.readInt();
-        int paletteSize = data.readInt();
-        List<String> palette = new ArrayList<>(paletteSize);
-        for (int index = 0; index < paletteSize; index++) {
-            palette.add(data.readUTF());
+        try {
+            PlotBounds bounds = new PlotBounds(data.readInt(), data.readInt(), data.readInt(), data.readInt());
+            int lowestY = data.readInt();
+            int highestY = data.readInt();
+            int paletteSize = counted(data.readInt(), "palette entries");
+            List<String> palette = new ArrayList<>(Math.min(paletteSize, FIRST));
+            for (int index = 0; index < paletteSize; index++) {
+                palette.add(data.readUTF());
+            }
+            int runs = counted(data.readInt(), "runs");
+            int[] materials = new int[Math.min(runs, FIRST)];
+            int[] lengths = new int[materials.length];
+            for (int index = 0; index < runs; index++) {
+                if (index == materials.length) {
+                    materials = java.util.Arrays.copyOf(materials, Math.min(runs, materials.length * 2));
+                    lengths = java.util.Arrays.copyOf(lengths, materials.length);
+                }
+                materials[index] = data.readInt();
+                lengths[index] = data.readInt();
+            }
+            return new BlockSnapshot(bounds, lowestY, highestY, palette, materials, lengths);
+        } catch (IllegalArgumentException damaged) {
+            throw new IOException("this snapshot is damaged: " + damaged.getMessage(), damaged);
         }
-        int runs = data.readInt();
-        int[] materials = new int[runs];
-        int[] lengths = new int[runs];
-        for (int index = 0; index < runs; index++) {
-            materials[index] = data.readInt();
-            lengths[index] = data.readInt();
+    }
+
+    /** A count out of the file, refused when it cannot be one. */
+    private static int counted(int claimed, String what) throws IOException {
+        if (claimed < 0) {
+            throw new IOException("this snapshot says it holds " + claimed + " " + what);
         }
-        return new BlockSnapshot(bounds, lowestY, highestY, palette, materials, lengths);
+        return claimed;
     }
 }
