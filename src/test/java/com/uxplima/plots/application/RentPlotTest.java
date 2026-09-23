@@ -56,6 +56,25 @@ final class RentPlotTest {
         at(WHEN).offer(owner, PLOT, PRICE, WEEK);
     }
 
+    @Test
+    @DisplayName("a merged build is let whole: offered from one square, rented from another, built on everywhere")
+    void aMergeIsLetWhole() {
+        PlotId member = new PlotId("creative", new PlotCoordinates(1, 0));
+        claimed();
+        plots.merge(member, PLOT);
+
+        at(WHEN).offer(owner, member, PRICE, WEEK);
+        at(WHEN).rent(tenant, PLOT, price -> true);
+
+        assertThat(at(WHEN).isRentedBy(tenant, PLOT)).isTrue();
+        assertThat(at(WHEN).isRentedBy(tenant, member))
+                .describedAs("the protection asks by the square a block is on, and every square is the build")
+                .isTrue();
+        assertThat(at(WHEN).rent(UUID.randomUUID(), member, price -> true))
+                .describedAs("and the other square is not a second letting of the same build")
+                .isInstanceOf(RentPlot.Outcome.AlreadyLet.class);
+    }
+
     @Nested
     @DisplayName("the sign")
     final class Sign {

@@ -2426,7 +2426,7 @@ final class PluginModule {
         this.rentRows = letting;
         // One of these, shared by the rent verbs and by the protection layer. The protection layer asks it
         // on every block event, so it reads a map and a clock and never a query.
-        this.renting = new RentPlot(repository, letting, Clock.systemUTC());
+        this.renting = new RentPlot(resolved, letting, Clock.systemUTC());
         // One of these, shared by the shop's till, the shop's list and every gate that asks whether
         // somebody may use a thing. Two would be two answers to one question.
         this.owning = new WhatTheyOwn(bought, this::holds, this::levelGrantsTheEntry, Clock.systemUTC());

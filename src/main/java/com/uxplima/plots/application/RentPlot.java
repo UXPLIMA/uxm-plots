@@ -83,45 +83,54 @@ public final class RentPlot {
     public Outcome offer(UUID owner, PlotId id, Money price, Duration period) {
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(id, "id");
+        // The build, whichever square it was asked from: a merged build is let whole or not at all.
+        PlotId build = buildOf(id);
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(period, "period");
 
-        Optional<Plot> held = plots.find(id);
+        Optional<Plot> held = plots.find(build);
         if (held.isEmpty()) {
-            return new Outcome.NotClaimed(id);
+            return new Outcome.NotClaimed(build);
         }
         if (!held.get().isOwner(owner)) {
             return new Outcome.NotTheOwner(held.get());
         }
-        ForRent offer = new ForRent(id, owner, price, period, clock.instant());
+        ForRent offer = new ForRent(build, owner, price, period, clock.instant());
         rents.saveOffer(offer);
         return new Outcome.Offered(offer);
+    }
+
+    /** The build a square belongs to: its merge's root, or the square itself. */
+    private PlotId buildOf(PlotId square) {
+        return plots.find(square).map(Plot::id).orElse(square);
     }
 
     /** Take the sign down. A tenancy already running is untouched: it was paid for. */
     public Outcome withdraw(UUID owner, PlotId id) {
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(id, "id");
+        PlotId build = buildOf(id);
 
-        Optional<Plot> held = plots.find(id);
+        Optional<Plot> held = plots.find(build);
         if (held.isEmpty()) {
-            return new Outcome.NotClaimed(id);
+            return new Outcome.NotClaimed(build);
         }
         if (!held.get().isOwner(owner)) {
             return new Outcome.NotTheOwner(held.get());
         }
-        if (rents.offerOn(id).isEmpty()) {
-            return new Outcome.NotForRent(id);
+        if (rents.offerOn(build).isEmpty()) {
+            return new Outcome.NotForRent(build);
         }
-        rents.removeOffer(id);
-        return new Outcome.Withdrawn(id);
+        rents.removeOffer(build);
+        return new Outcome.Withdrawn(build);
     }
 
     /** What a plot is offered at, when the sign is still the owner's. */
     public Optional<ForRent> termsOf(PlotId id) {
         Objects.requireNonNull(id, "id");
-        return rents.offerOn(id)
-                .filter(offer -> plots.find(id)
+        PlotId build = buildOf(id);
+        return rents.offerOn(build)
+                .filter(offer -> plots.find(build)
                         .map(plot -> offer.stillLetBy(plot.owner()))
                         .orElse(false));
     }
@@ -144,7 +153,8 @@ public final class RentPlot {
     public boolean isRentedBy(UUID player, PlotId id) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(id, "id");
-        return rents.tenancyOn(id)
+        PlotId build = buildOf(id);
+        return rents.tenancyOn(build)
                 .filter(tenancy -> tenancy.tenant().equals(player))
                 .map(tenancy -> stands(tenancy, clock.instant()))
                 .orElse(false);
@@ -168,7 +178,8 @@ public final class RentPlot {
     /** Who is renting a plot right now, when anybody is. */
     public Optional<Tenancy> runningOn(PlotId id) {
         Objects.requireNonNull(id, "id");
-        return rents.tenancyOn(id).filter(tenancy -> stands(tenancy, clock.instant()));
+        PlotId build = buildOf(id);
+        return rents.tenancyOn(build).filter(tenancy -> stands(tenancy, clock.instant()));
     }
 
     /** What one player is renting right now, which is what a list command draws. */
@@ -190,22 +201,23 @@ public final class RentPlot {
     public Outcome rent(UUID tenant, PlotId id, Predicate<Money> pay) {
         Objects.requireNonNull(tenant, "tenant");
         Objects.requireNonNull(id, "id");
+        PlotId build = buildOf(id);
         Objects.requireNonNull(pay, "pay");
 
-        Optional<Plot> held = plots.find(id);
+        Optional<Plot> held = plots.find(build);
         if (held.isEmpty()) {
-            return new Outcome.NotClaimed(id);
+            return new Outcome.NotClaimed(build);
         }
         if (held.get().isOwner(tenant)) {
-            return new Outcome.TheirOwn(id);
+            return new Outcome.TheirOwn(build);
         }
-        Optional<ForRent> offer = termsOf(id);
+        Optional<ForRent> offer = termsOf(build);
         if (offer.isEmpty()) {
-            return new Outcome.NotForRent(id);
+            return new Outcome.NotForRent(build);
         }
         Instant now = clock.instant();
         // A row the previous owner let is not this owner's, so it neither blocks a new tenant nor renews.
-        Optional<Tenancy> standing = rents.tenancyOn(id)
+        Optional<Tenancy> standing = rents.tenancyOn(build)
                 .filter(tenancy -> tenancy.owner().equals(held.get().owner()));
         if (standing.isPresent()
                 && standing.get().runsAt(now)
@@ -220,7 +232,7 @@ public final class RentPlot {
         Tenancy taken = renewed
                 ? standing.get().extendedBy(offer.get().period(), now)
                 : Tenancy.starting(
-                        id, tenant, held.get().owner(), now, offer.get().period());
+                        build, tenant, held.get().owner(), now, offer.get().period());
         rents.saveTenancy(taken);
         return new Outcome.Renting(taken, price, renewed);
     }
