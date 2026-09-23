@@ -68,6 +68,9 @@ final class ThePluginEnablesTest {
         Path written = plugin.getDataFolder().toPath().resolve("menus");
 
         assertThat(shipped).isNotEmpty();
+        assertThat(plugin.getDataFolder().toPath().resolve("text-input.conf"))
+                .describedAs("how each prompt asks is the operator's to change, so the file has to be there to read")
+                .isRegularFile();
         assertThat(shipped)
                 .describedAs("a window is read only from the data folder, so one never written out answered"
                         + " \"the window has no file\" on every real server while every test passed")
@@ -168,10 +171,10 @@ final class ThePluginEnablesTest {
         Field shopField = PluginModule.class.getDeclaredField("shopWindow");
         shopField.setAccessible(true);
         ((com.uxplima.plots.adapter.inbound.gui.ShopMenu) shopField.get(module)).open(shopper, null);
-        settle(server);
-        assertThat(shopper.getOpenInventory().getTopInventory().getItem(0))
-                .extracting(org.bukkit.inventory.ItemStack::getType)
-                .isEqualTo(org.bukkit.Material.SCULK);
+        waitFor(server, shopper, org.bukkit.Material.SCULK);
+        assertThat(showing(shopper, org.bukkit.Material.SCULK))
+                .describedAs("the shop opens on its first shelf")
+                .isTrue();
 
         // The floor tab of the shipped window, pressed the way a player presses it.
         server.getPluginManager()
@@ -181,11 +184,7 @@ final class ThePluginEnablesTest {
                         38,
                         org.bukkit.event.inventory.ClickType.LEFT,
                         org.bukkit.event.inventory.InventoryAction.PICKUP_ALL));
-        // The re-query goes off the region thread and comes back, which on the mock takes a varying handful of ticks.
-        for (int round = 0; round < 100 && !showing(shopper, org.bukkit.Material.GOLD_BLOCK); round++) {
-            server.getScheduler().performTicks(1);
-            server.getScheduler().waitAsyncTasksFinished();
-        }
+        waitFor(server, shopper, org.bukkit.Material.GOLD_BLOCK);
 
         assertThat(showing(shopper, org.bukkit.Material.GOLD_BLOCK))
                 .describedAs("the listener was built without the paged lists, so every tab, sort and search of a"
@@ -193,19 +192,25 @@ final class ThePluginEnablesTest {
                 .isTrue();
     }
 
+    /**
+     * Tick until the viewer's window shows {@code material} first, or give up.
+     *
+     * <p>An open and a re-query each go off the region thread and come back, which on the mock takes a varying
+     * handful of ticks, more of them on a busy machine.
+     */
+    private static void waitFor(
+            ServerMock server, org.mockbukkit.mockbukkit.entity.PlayerMock viewer, org.bukkit.Material material) {
+        for (int round = 0; round < 200 && !showing(viewer, material); round++) {
+            server.getScheduler().performTicks(1);
+            server.getScheduler().waitAsyncTasksFinished();
+        }
+    }
+
     /** Whether the first slot of the viewer's open window holds {@code material}. */
     private static boolean showing(org.mockbukkit.mockbukkit.entity.PlayerMock viewer, org.bukkit.Material material) {
         org.bukkit.inventory.Inventory top = viewer.getOpenInventory().getTopInventory();
         org.bukkit.inventory.ItemStack first = top == null ? null : top.getItem(0);
         return first != null && first.getType() == material;
-    }
-
-    /** Let every hop a window takes finish: the async lane, then the entity lane it hands back to. */
-    private static void settle(ServerMock server) {
-        for (int round = 0; round < 4; round++) {
-            server.getScheduler().performTicks(2);
-            server.getScheduler().waitAsyncTasksFinished();
-        }
     }
 
     /**

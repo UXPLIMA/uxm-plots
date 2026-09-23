@@ -293,6 +293,9 @@ final class PluginModule {
     /** Where the windows live, one file per window, named after the window. */
     private static final String MENUS = "menus";
 
+    /** How each prompt asks a player to type: an anvil, a chat line, a sign or a dialog. */
+    private static final String TEXT_INPUT = "text-input.conf";
+
     /** Where the lists an operator writes live: the tags, and everything the decoration shop offers. */
     private static final String CATALOGUES = "catalogues";
 
@@ -570,6 +573,9 @@ final class PluginModule {
 
     /** Where a Discord channel is told things, held so the doctor can say how many are wired up. */
     private @Nullable Announcements announcements;
+
+    /** How each prompt asks, from text-input.conf, held so a reload reads the file again. */
+    private com.uxplima.uxmlib.gui.input.@Nullable InputSettings typingSettings;
 
     /** The watch that notices a contest has moved on, and the timer that runs it. */
     private @Nullable ContestWatch contestWatch;
@@ -887,6 +893,7 @@ final class PluginModule {
                 BedrockDetector.forServer(plugin.getServer()),
                 BedrockScreen.forServer(plugin.getServer()));
         this.closeTextInput = installed.uninstall();
+        this.typingSettings = installed.settings();
         return installed.textInput();
     }
 
@@ -3708,6 +3715,10 @@ final class PluginModule {
         if (toDiscord != null) {
             toDiscord.load();
         }
+        com.uxplima.uxmlib.gui.input.InputSettings typing = typingSettings;
+        if (typing != null) {
+            typing.reload();
+        }
     }
 
     /**
@@ -3741,6 +3752,7 @@ final class PluginModule {
         saveIfAbsent(dataFolder, "config.conf");
         mergeShippedConfig(dataFolder);
         saveIfAbsent(dataFolder, "commands.conf");
+        saveIfAbsent(dataFolder, TEXT_INPUT);
         saveIfAbsent(dataFolder, CurrencyFiles.FILE);
         saveIfAbsent(dataFolder, LevelFile.FILE);
         saveIfAbsent(dataFolder, SignFile.FILE);
