@@ -49,6 +49,7 @@ public final class ContestWatch {
     private final Scheduler scheduler;
     private final Server server;
     private final Clock clock;
+    private final org.slf4j.Logger logger;
 
     /** What each contest was in last time. Seeded silently, so a restart announces nothing. */
     private final Map<String, ContestPhase> lastSeen = new HashMap<>();
@@ -61,7 +62,9 @@ public final class ContestWatch {
             Effects effects,
             Scheduler scheduler,
             Server server,
-            Clock clock) {
+            Clock clock,
+            org.slf4j.Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.entries = Objects.requireNonNull(entries, "entries");
         this.announcements = Objects.requireNonNull(announcements, "announcements");
@@ -82,8 +85,20 @@ public final class ContestWatch {
             if (seeding || phase == before) {
                 continue;
             }
-            announce(contest, phase, now);
-            play(contest, phase, now);
+            // Each on its own. The phase is already marked as seen, so a moment this pass does not reach is a
+            // moment nobody hears: a webhook that threw lost the fanfare for good, and every contest after it
+            // waited a pass.
+            step(contest, "announce", () -> announce(contest, phase, now));
+            step(contest, "fanfare", () -> play(contest, phase, now));
+        }
+    }
+
+    /** Run one part of noticing a contest moved on, and say in the console when it failed. */
+    private void step(ContestSpec contest, String what, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException failed) {
+            logger.warn("event=contest_watch_step_failed contest={} step={}", contest.id(), what, failed);
         }
     }
 

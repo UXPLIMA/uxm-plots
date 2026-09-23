@@ -2672,7 +2672,8 @@ final class PluginModule {
                 effects(),
                 scheduler,
                 plugin.getServer(),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                plugin.getSLF4JLogger());
         this.contestWatch = watching;
         this.contestWatchTick = scheduler.asyncTimer(CONTEST_WATCH, CONTEST_WATCH, handle -> watching.sweep());
         // One bar per contest and language rather than per player, and everything in it worked out from
