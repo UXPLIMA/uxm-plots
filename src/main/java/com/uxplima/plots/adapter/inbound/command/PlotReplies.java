@@ -393,12 +393,15 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TIP_NOT_READY,
-                        Text.placeholder("currency", missing.currency().id().id()));
+                        Text.placeholder(
+                                "currency",
+                                ReadableMoney.name(missing.currency().id(), messages, player)));
             case TipBuilder.Outcome.NotWhole whole ->
                 messages.send(
                         player,
                         Keys.PLOT_TIP_NOT_WHOLE,
-                        Text.placeholder("currency", whole.currency().id().id()));
+                        Text.placeholder(
+                                "currency", ReadableMoney.name(whole.currency().id(), messages, player)));
             case TipBuilder.Outcome.OutOfRange range ->
                 messages.send(
                         player,
@@ -414,7 +417,8 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TIP_OWNER_AWAY,
-                        Text.placeholder("currency", away.currency().id().id()));
+                        Text.placeholder(
+                                "currency", ReadableMoney.name(away.currency().id(), messages, player)));
             case TipBuilder.Outcome.PutBack back ->
                 messages.send(
                         player,
@@ -471,7 +475,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_PRICE_CANNOT_BE_PAID,
-                        Text.placeholder("currency", wanted.wanted().id()));
+                        Text.placeholder("currency", ReadableMoney.name(wanted.wanted(), messages, player)));
         }
     }
 

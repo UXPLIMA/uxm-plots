@@ -94,7 +94,7 @@ public final class PlotSlots {
             messages.send(
                     buyer,
                     Keys.PLOT_SLOT_NOT_READY,
-                    Text.placeholder("currency", price.get().currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(price.get().currency(), messages, buyer)));
             logger.warn(
                     "event=slot_currency_missing currency={}",
                     price.get().currency().id());

@@ -68,6 +68,9 @@ final class ReadableMoneyTest {
                 LocaleSource.ofDefault(TURKISH));
 
         assertThat(ReadableMoney.of(money("diamonds", "100"), turkish, reader)).isEqualTo("100.00 elmas");
+        assertThat(ReadableMoney.name(new CurrencyId("diamonds"), turkish, reader))
+                .describedAs("a refusal that names a currency alone names it the same way")
+                .isEqualTo("elmas");
         assertThat(ReadableMoney.of(money("shells", "3"), turkish, reader))
                 .describedAs("an operator's own currency with no line anywhere still reads as something")
                 .isEqualTo("3.00 shells");
@@ -93,6 +96,27 @@ final class ReadableMoneyTest {
         assertThat(RAW.matcher("Text.placeholder(\"fee\", contest.fee().map(Object::toString)")
                         .find())
                 .describedAs("the form the contest info page used, which the first version of this scan missed")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("no currency reaches a message as its id")
+    void noCurrencyIsItsId() throws IOException {
+        Pattern named = Pattern.compile("Text\\.placeholder\\(\\s*\"currency\",\\s*[\\w.()]+\\.id\\(\\)\\)");
+        List<String> raw = new ArrayList<>();
+        try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path file :
+                    sources.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (named.matcher(Files.readString(file, StandardCharsets.UTF_8))
+                        .find()) {
+                    raw.add(file.getFileName().toString());
+                }
+            }
+        }
+
+        assertThat(raw).describedAs("name it with ReadableMoney.name").isEmpty();
+        assertThat(named.matcher("Text.placeholder(\"currency\", price.currency().id())")
+                        .find())
                 .isTrue();
     }
 

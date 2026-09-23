@@ -155,7 +155,7 @@ public final class PlotRents {
             messages.send(
                     tenant,
                     Keys.PLOT_RENT_NOT_READY,
-                    Text.placeholder("currency", price.currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(price.currency(), messages, tenant)));
             logger.warn(
                     "event=rent_currency_missing plot={} currency={}",
                     plot,

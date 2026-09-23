@@ -237,7 +237,7 @@ public final class ContestCommand {
             messages.send(
                     player,
                     Keys.CONTEST_FEE_CANNOT_BE_PAID,
-                    Text.placeholder("currency", fee.get().currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(fee.get().currency(), messages, player)));
             return;
         }
         new com.uxplima.plots.adapter.inbound.Payments(scheduler).charge(player, currency, fee.get(), paid -> {

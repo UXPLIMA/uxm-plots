@@ -183,7 +183,7 @@ public final class Shop {
             messages.send(
                     shopper,
                     Keys.SHOP_CANNOT_BE_PAID,
-                    Text.placeholder("currency", price.currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(price.currency(), messages, shopper)));
             return;
         }
         // The lane the money lives on, which is the player's own region for a currency that lives inside

@@ -5,6 +5,7 @@ import java.util.Objects;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
+import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.uxmlib.text.message.MessageKey;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -27,9 +28,19 @@ public final class ReadableMoney {
         Objects.requireNonNull(money, "money");
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(reader, "reader");
-        String id = money.currency().id();
-        String name = PlainTextComponentSerializer.plainText()
+        return money.amount().toPlainString() + " " + name(money.currency(), messages, reader);
+    }
+
+    /**
+     * A currency alone, in the reader's words: what a refusal names when it says a currency cannot be used.
+     * It named the id, so a Turkish reader was told this server cannot take "diamonds".
+     */
+    public static String name(CurrencyId currency, Messages messages, Audience reader) {
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(messages, "messages");
+        Objects.requireNonNull(reader, "reader");
+        String id = currency.id();
+        return PlainTextComponentSerializer.plainText()
                 .serialize(messages.render(reader, MessageKey.of(SECTION + id, id)));
-        return money.amount().toPlainString() + " " + name;
     }
 }

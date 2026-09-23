@@ -145,7 +145,7 @@ public final class PlotShowcase {
             messages.send(
                     buyer,
                     Keys.PLOT_SPONSOR_NOT_READY,
-                    Text.placeholder("currency", price.get().currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(price.get().currency(), messages, buyer)));
             logger.warn(
                     "event=sponsor_currency_missing currency={}",
                     price.get().currency().id());

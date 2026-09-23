@@ -125,7 +125,7 @@ public final class PlotSales {
             messages.send(
                     buyer,
                     Keys.PLOT_SALE_NOT_READY,
-                    Text.placeholder("currency", price.currency().id()));
+                    Text.placeholder("currency", ReadableMoney.name(price.currency(), messages, buyer)));
             logger.warn(
                     "event=sale_currency_missing plot={} currency={}",
                     plot,
@@ -142,7 +142,7 @@ public final class PlotSales {
             messages.send(
                     buyer,
                     Keys.PLOT_SALE_SELLER_AWAY,
-                    Text.placeholder("currency", currency.id().id()));
+                    Text.placeholder("currency", ReadableMoney.name(currency.id(), messages, buyer)));
             return;
         }
         new Payments(scheduler).charge(buyer, currency, price, taken -> {

@@ -131,7 +131,7 @@ public final class PlotPurchases {
                 messages.send(
                         buyer,
                         Keys.PLOT_PRICE_CANNOT_BE_PAID,
-                        Text.placeholder("currency", wanted.wanted().id()));
+                        Text.placeholder("currency", ReadableMoney.name(wanted.wanted(), messages, buyer)));
             case PriceOfNextPlot.Answer.Costs costs ->
                 payments.charge(buyer, costs.currency(), costs.amount(), paid -> {
                     if (!Boolean.TRUE.equals(paid)) {
