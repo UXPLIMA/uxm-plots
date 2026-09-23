@@ -1379,7 +1379,8 @@ final class PluginModule {
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                messages);
         this.inactiveWindow = new InactiveMenu(
                 bindings,
                 open,
