@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.outbound.PhaseWords;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.contest.ContestPhase;
@@ -64,6 +65,7 @@ public final class ContestMenu {
     private static final String PLACEHOLDER_NAME = "contest_name";
     private static final String PLACEHOLDER_ID = "contest_id";
     private static final String PLACEHOLDER_PHASE = "contest_phase";
+    private static final String PLACEHOLDER_PHASE_WORD = "contest_phase_word";
     private static final String PLACEHOLDER_THEME = "contest_theme";
     private static final String PLACEHOLDER_FEE = "contest_fee";
     private static final String PLACEHOLDER_ROOM = "contest_room";
@@ -112,6 +114,8 @@ public final class ContestMenu {
                 PLACEHOLDER_ID,
                 context -> contestOf(context).map(ContestSpec::id).orElse(""));
         bindings.placeholder(PLACEHOLDER_PHASE, context -> phaseOf(context).id());
+        bindings.placeholder(
+                PLACEHOLDER_PHASE_WORD, context -> PhaseWords.of(phaseOf(context), messages, context.viewer()));
         bindings.placeholder(
                 PLACEHOLDER_THEME,
                 context -> contestOf(context)

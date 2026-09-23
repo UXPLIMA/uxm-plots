@@ -38,8 +38,8 @@ final class ReadableMoneyTest {
     private static final Locale TURKISH = Locale.forLanguageTag("tr");
 
     /** A price, an amount or a fee handed to a message as the money's own text. */
-    private static final Pattern RAW =
-            Pattern.compile("Text\\.placeholder\\(\\s*\"(price|amount|fee)\",\\s*[\\w.()]+\\.toString\\(\\)\\)");
+    private static final Pattern RAW = Pattern.compile("Text\\.placeholder\\(\\s*\"(price|amount|fee)\",\\s*[\\w.()]+"
+            + "(\\.toString\\(\\)|\\.map\\((Object|Money)::toString\\))");
 
     private PlayerMock reader;
 
@@ -89,6 +89,10 @@ final class ReadableMoneyTest {
         assertThat(raw).describedAs("write it with ReadableMoney").isEmpty();
         assertThat(RAW.matcher("Text.placeholder(\n        \"price\", poor.price().toString())")
                         .find())
+                .isTrue();
+        assertThat(RAW.matcher("Text.placeholder(\"fee\", contest.fee().map(Object::toString)")
+                        .find())
+                .describedAs("the form the contest info page used, which the first version of this scan missed")
                 .isTrue();
     }
 

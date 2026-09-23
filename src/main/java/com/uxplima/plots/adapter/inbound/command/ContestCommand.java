@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
+import com.uxplima.plots.adapter.outbound.PhaseWords;
 import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
@@ -20,7 +21,6 @@ import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.contest.ContestEntry;
-import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
 import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.plots.domain.contest.EntryMode;
@@ -321,7 +321,7 @@ public final class ContestCommand {
                 messages.send(
                         player,
                         Keys.CONTEST_NOT_ACCEPTING,
-                        Text.placeholder("phase", phase.phase().id()));
+                        Text.placeholder("phase", PhaseWords.of(phase.phase(), messages, player)));
             case HandOutAPlot.Outcome.AlreadyIn already -> messages.send(player, Keys.CONTEST_ALREADY_IN);
             case HandOutAPlot.Outcome.NoGroundLeft full ->
                 messages.send(
@@ -558,7 +558,7 @@ public final class ContestCommand {
                 messages.send(
                         player,
                         Keys.CONTEST_NOT_JUDGING,
-                        Text.placeholder("phase", phase.phase().id()));
+                        Text.placeholder("phase", PhaseWords.of(phase.phase(), messages, player)));
             case JudgeEntry.Outcome.TheirOwn mine -> messages.send(player, Keys.CONTEST_YOUR_OWN);
             case JudgeEntry.Outcome.LookLonger wait ->
                 messages.send(
@@ -637,7 +637,7 @@ public final class ContestCommand {
                 messages.send(
                         player,
                         Keys.CONTEST_NOT_ACCEPTING,
-                        Text.placeholder("phase", phase.phase().id()));
+                        Text.placeholder("phase", PhaseWords.of(phase.phase(), messages, player)));
             case EnterContest.Outcome.Full full ->
                 messages.send(player, Keys.CONTEST_FULL, Text.placeholder("capacity", String.valueOf(full.capacity())));
             case EnterContest.Outcome.AlreadyIn already -> messages.send(player, Keys.CONTEST_ALREADY_IN);
@@ -710,7 +710,7 @@ public final class ContestCommand {
                     Keys.CONTEST_LINE,
                     Text.placeholder("contest", contest.name()),
                     Text.placeholder("id", contest.id()),
-                    Text.placeholder("phase", phaseWord(contest)),
+                    Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
                     Text.placeholder("left", minutesLeft(contest)));
         }
     }
@@ -736,13 +736,17 @@ public final class ContestCommand {
         messages.send(
                 sender.bukkit(),
                 Keys.CONTEST_INFO_PHASE,
-                Text.placeholder("phase", phaseWord(contest)),
+                Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
                 Text.placeholder("left", minutesLeft(contest)));
         messages.send(
                 sender.bukkit(),
                 Keys.CONTEST_INFO_ENTRY,
                 Text.placeholder("mode", contest.mode().id()),
-                Text.placeholder("fee", contest.fee().map(Object::toString).orElse("")));
+                Text.placeholder(
+                        "fee",
+                        contest.fee()
+                                .map(fee -> ReadableMoney.of(fee, messages, sender.bukkit()))
+                                .orElse("")));
         messages.send(
                 sender.bukkit(),
                 Keys.CONTEST_INFO_JUDGING,
@@ -750,10 +754,9 @@ public final class ContestCommand {
                 Text.placeholder("jury", share(contest.judging().juryShare())));
     }
 
-    /** Which phase it is in, as a word an operator wrote in the catalogue. */
-    private String phaseWord(ContestSpec contest) {
-        ContestPhase phase = contest.phaseAt(clock.instant());
-        return phase.id();
+    /** Which phase it is in, as a word of the reader's language file. */
+    private String phaseWord(ContestSpec contest, org.bukkit.command.CommandSender reader) {
+        return PhaseWords.of(contest.phaseAt(clock.instant()), messages, reader);
     }
 
     /** How many minutes are left of the phase, which is zero for a contest that is over for good. */

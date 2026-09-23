@@ -9,6 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
+import com.uxplima.plots.adapter.outbound.PhaseWords;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.message.Keys;
@@ -334,7 +335,7 @@ public final class StaffBench {
                 staff,
                 Keys.ADMIN_BENCH_PHASE_ENDED,
                 Text.placeholder("contest", held.get().id()),
-                Text.placeholder("phase", held.get().phaseAt(clock.instant()).id()));
+                Text.placeholder("phase", PhaseWords.of(held.get().phaseAt(clock.instant()), messages, staff)));
     }
 
     /**

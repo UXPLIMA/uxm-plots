@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.outbound.PhaseWords;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.PlotId;
@@ -303,7 +304,7 @@ public final class ScorecardMenu {
                 messages.send(
                         viewer,
                         Keys.CONTEST_NOT_JUDGING,
-                        Text.placeholder("phase", phase.phase().id()));
+                        Text.placeholder("phase", PhaseWords.of(phase.phase(), messages, viewer)));
             case JudgeEntry.Outcome.TheirOwn own -> messages.send(viewer, Keys.CONTEST_YOUR_OWN);
             case JudgeEntry.Outcome.LookLonger longer ->
                 messages.send(

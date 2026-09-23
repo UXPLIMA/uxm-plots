@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 
 import net.kyori.adventure.bossbar.BossBar;
 
+import com.uxplima.plots.adapter.outbound.PhaseWords;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.application.message.Keys;
@@ -185,7 +186,7 @@ public final class ContestBossBar {
                 watching,
                 Keys.CONTEST_BAR,
                 Text.placeholder("contest", contest.name()),
-                Text.placeholder("phase", phase.id()),
+                Text.placeholder("phase", PhaseWords.of(phase, messages, watching)),
                 Text.placeholder("left", ReadableLengths.of(contest.schedule().phaseLeftAt(now), messages, watching))));
         bar.color(how.colour());
         bar.overlay(how.overlay());
