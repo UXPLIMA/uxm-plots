@@ -378,6 +378,7 @@ public enum Keys implements MessageKey {
     CONTEST_PHASE_LOCKED("contest-phase.locked", "locked"),
     CONTEST_PHASE_JUDGING("contest-phase.judging", "judging"),
     CONTEST_PHASE_CLOSED("contest-phase.closed", "closed"),
+    CATEGORY_OVERALL("category.overall", "Overall"),
     FEEL_KIND_MUSIC("feel-kind.music", "music"),
     FEEL_KIND_AMBIENCE("feel-kind.ambience", "ambience"),
     FEEL_KIND_TIME("feel-kind.time", "time"),

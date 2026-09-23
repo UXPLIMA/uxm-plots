@@ -133,7 +133,10 @@ public final class ScorecardMenu {
                 (context, arguments) -> !categoriesOf(context).isEmpty());
         bindings.placeholder(
                 PLACEHOLDER_CATEGORY,
-                context -> rowOf(context).map(Row::category).orElse(""));
+                context -> rowOf(context)
+                        .map(row -> com.uxplima.plots.adapter.outbound.CategoryWords.of(
+                                row.category(), messages, context.viewer()))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_STARS,
                 context -> rowOf(context)

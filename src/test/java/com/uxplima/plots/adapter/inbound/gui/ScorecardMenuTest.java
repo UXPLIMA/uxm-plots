@@ -103,6 +103,20 @@ final class ScorecardMenuTest {
         assertThat(paid).isEmpty();
     }
 
+    @Test
+    @DisplayName("the row every card has reads as a word, not as the id its votes are stored under")
+    void theRowReadsAsAWord() {
+        String drawn = bindings.placeholder("card_category")
+                .orElseThrow()
+                .apply(MenuContext.of(voter, null, 0)
+                        .withEntry(new ScorecardMenu.Row(
+                                ContestVote.OVERALL,
+                                com.uxplima.plots.domain.Stars.parse(3).orElseThrow())));
+
+        // A contest with no categories scores one row, and every card drew it as "overall" in every language.
+        assertThat(drawn).isEqualTo("Overall");
+    }
+
     private void judged(boolean changed) {
         Mockito.when(judging.judge(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.anyMap()))
                 .thenReturn(new JudgeEntry.Outcome.Judged(

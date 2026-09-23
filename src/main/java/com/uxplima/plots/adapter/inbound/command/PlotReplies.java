@@ -798,7 +798,8 @@ public final class PlotReplies {
                 .forEach((part, average) -> messages.send(
                         player,
                         Keys.PLOT_INFO_RATING_PART,
-                        Text.placeholder("part", part),
+                        Text.placeholder(
+                                "part", com.uxplima.plots.adapter.outbound.CategoryWords.of(part, messages, player)),
                         Text.placeholder("average", String.format(java.util.Locale.ROOT, "%.1f", average))));
     }
 
