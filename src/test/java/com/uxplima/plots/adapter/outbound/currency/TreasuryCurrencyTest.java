@@ -117,6 +117,14 @@ final class TreasuryCurrencyTest {
     }
 
     @Test
+    @DisplayName("a player in debt reads nothing to spend, rather than throwing out of the read")
+    void aDebtReadsAsNothing() {
+        balances.put(player.getUniqueId(), -40.0d);
+
+        assertThat(gems.balanceOf(player.getUniqueId())).isEqualTo(Money.zero(ID));
+    }
+
+    @Test
     @DisplayName("an absent player reads nothing and is neither charged nor paid")
     void anAbsentPlayerIsNotReached() {
         UUID away = UUID.randomUUID();

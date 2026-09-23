@@ -1,6 +1,5 @@
 package com.uxplima.plots.adapter.outbound.currency;
 
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -67,7 +66,7 @@ public final class VaultCurrency implements Currency {
     @Override
     public Money balanceOf(UUID player) {
         Objects.requireNonNull(player, "player");
-        return new Money(id, BigDecimal.valueOf(economy.balance(server.getOfflinePlayer(player))));
+        return Balances.spendable(id, economy.balance(server.getOfflinePlayer(player)));
     }
 
     @Override

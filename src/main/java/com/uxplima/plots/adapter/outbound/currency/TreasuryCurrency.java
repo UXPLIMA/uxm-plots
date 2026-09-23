@@ -1,6 +1,5 @@
 package com.uxplima.plots.adapter.outbound.currency;
 
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -75,7 +74,7 @@ public final class TreasuryCurrency implements Currency {
         if (here == null) {
             return Money.zero(id);
         }
-        return new Money(id, BigDecimal.valueOf(wallet.balance(here, named)));
+        return Balances.spendable(id, wallet.balance(here, named));
     }
 
     @Override
