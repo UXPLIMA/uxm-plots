@@ -118,7 +118,7 @@ final class NothingPersonalTouchesTheWorldTest {
                 .describedAs("drawn for the one player who asked. A particle spawned in the world is drawn"
                         + " for everybody who can see that spot, and somebody checking where their plot"
                         + " ends has not asked to light the neighbourhood up.")
-                .contains("player.spawnParticle(");
+                .contains("Particles.spawn(player,");
     }
 
     @Test

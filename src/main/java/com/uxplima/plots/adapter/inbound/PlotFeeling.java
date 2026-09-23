@@ -8,17 +8,19 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-import org.bukkit.Particle;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
 import net.kyori.adventure.sound.Sound.Source;
 
 import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
+import com.uxplima.plots.adapter.outbound.WrittenParticles;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.personality.Kind;
 import com.uxplima.plots.domain.personality.Personality;
+import com.uxplima.uxmlib.particle.ParticleOptions;
+import com.uxplima.uxmlib.particle.Particles;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -238,10 +240,18 @@ public final class PlotFeeling {
         if (around == null) {
             return;
         }
+        // Speed 1, which is what the overload without one always drew with, so an ambience looks as it did.
         entryValue(personality, Kind.AMBIENCE)
-                .flatMap(this::particleOf)
-                .ifPresent(particle -> player.spawnParticle(
-                        particle, around, ambienceCount.get(), AMBIENCE_SPREAD, AMBIENCE_SPREAD, AMBIENCE_SPREAD));
+                .flatMap(written -> particleOf(written, around))
+                .ifPresent(particle -> Particles.spawn(
+                        player,
+                        around,
+                        particle,
+                        ambienceCount.get(),
+                        AMBIENCE_SPREAD,
+                        AMBIENCE_SPREAD,
+                        AMBIENCE_SPREAD,
+                        1.0d));
     }
 
     /** What the catalogue says this plot's choice means, or nothing when it no longer offers it. */
@@ -283,13 +293,12 @@ public final class PlotFeeling {
         }
     }
 
-    private Optional<Particle> particleOf(String written) {
-        for (Particle particle : Particle.values()) {
-            if (particle.name().equalsIgnoreCase(written.trim().replace('-', '_'))) {
-                return Optional.of(particle);
-            }
+    /** The ambience's particle and the data it needs, as the catalogue writes it, such as dust #ff0000. */
+    private Optional<ParticleOptions> particleOf(String written, org.bukkit.Location around) {
+        Optional<ParticleOptions> read = WrittenParticles.read(written, around);
+        if (read.isEmpty()) {
+            logger.warn("event=personality_particle_unreadable value={}", written);
         }
-        logger.warn("event=personality_particle_unreadable value={}", written);
-        return Optional.empty();
+        return read;
     }
 }

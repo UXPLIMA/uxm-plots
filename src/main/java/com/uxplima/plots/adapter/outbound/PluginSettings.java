@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import org.bukkit.Particle;
-
 import com.uxplima.plots.adapter.inbound.ContestBossBar;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.application.BuyASlot;
@@ -858,12 +856,13 @@ public final class PluginSettings {
     /**
      * The line in the air that shows where a plot ends.
      *
-     * @param particle what it is drawn with. No block is ever placed: a line of wool left behind by a
-     *     server that stopped mid-draw is a line somebody has to dig out of their house
+     * @param particle what it is drawn with, as the file writes it: a name, and the data a particle such as
+     *     dust needs after it. No block is ever placed: a line of wool left behind by a server that stopped
+     *     mid-draw is a line somebody has to dig out of their house
      * @param showFor how long it stays up altogether
      * @param every how often it is redrawn, because particles do not last
      */
-    public record Outline(Particle particle, Duration showFor, Duration every) {
+    public record Outline(String particle, Duration showFor, Duration every) {
 
         public Outline {
             Objects.requireNonNull(particle, "particle");
@@ -882,13 +881,9 @@ public final class PluginSettings {
                 Duration.ofMillis(config.getLong("personality.border.every-millis", 500L)));
     }
 
-    private static Particle particleOf(String written) {
-        for (Particle particle : Particle.values()) {
-            if (particle.name().equalsIgnoreCase(written.trim().replace('-', '_'))) {
-                return particle;
-            }
-        }
-        return Particle.END_ROD;
+    /** What the border is drawn with, or the shipped end rod when the file names no particle the server has. */
+    private static String particleOf(String written) {
+        return WrittenParticles.names(written) ? written.strip() : "END_ROD";
     }
 
     /**

@@ -45,6 +45,9 @@ final class PlotOutlineTest {
 
     private PlotOutline outline;
 
+    /** What the border is drawn with, which a test may change before it draws. */
+    private String particle = "END_ROD";
+
     @BeforeEach
     void setUp() {
         World creative = Mockito.mock(World.class);
@@ -54,7 +57,7 @@ final class PlotOutlineTest {
         outline = new PlotOutline(
                 worlds(),
                 scheduler,
-                () -> new PluginSettings.Outline(Particle.END_ROD, Duration.ofSeconds(1L), Duration.ofSeconds(1L)),
+                () -> new PluginSettings.Outline(particle, Duration.ofSeconds(1L), Duration.ofSeconds(1L)),
                 square -> merged.getOrDefault(square, Set.of(square)));
     }
 
@@ -96,6 +99,32 @@ final class PlotOutlineTest {
                 .anyMatch(point -> point.getBlockX() == 9 && point.getBlockZ() == 7);
     }
 
+    @Test
+    @DisplayName("a border written as a particle that needs data is drawn with that data, not refused")
+    void aDataParticleIsDrawnWithItsData() {
+        particle = "dust #ff0000";
+
+        outline.show(player, here);
+        scheduler.timers.get(0).accept(Mockito.mock(TaskHandle.class));
+
+        ArgumentCaptor<Object> data = ArgumentCaptor.forClass(Object.class);
+        Mockito.verify(player, Mockito.atLeastOnce())
+                .spawnParticle(
+                        Mockito.eq(Particle.DUST),
+                        Mockito.any(Location.class),
+                        Mockito.eq(1),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d),
+                        data.capture());
+        assertThat(data.getValue())
+                .describedAs("dust drawn with no colour is a particle the server refuses outright")
+                .isInstanceOfSatisfying(
+                        Particle.DustOptions.class,
+                        dust -> assertThat(dust.getColor().asRGB()).isEqualTo(0xff0000));
+    }
+
     /** Run one draw and hand back every point it lit. */
     private List<Location> pointsDrawn() {
         outline.show(player, here);
@@ -109,7 +138,8 @@ final class PlotOutlineTest {
                         Mockito.eq(0.0d),
                         Mockito.eq(0.0d),
                         Mockito.eq(0.0d),
-                        Mockito.eq(0.0d));
+                        Mockito.eq(0.0d),
+                        Mockito.isNull());
         return at.getAllValues();
     }
 
@@ -127,7 +157,8 @@ final class PlotOutlineTest {
                         Mockito.eq(0.0d),
                         Mockito.eq(0.0d),
                         Mockito.eq(0.0d),
-                        Mockito.eq(0.0d));
+                        Mockito.eq(0.0d),
+                        Mockito.isNull());
         Set<Integer> columns = new HashSet<>();
         for (Location point : at.getAllValues()) {
             SPEC.grid().plotAt(point.getBlockX(), point.getBlockZ()).ifPresent(square -> columns.add(square.x()));

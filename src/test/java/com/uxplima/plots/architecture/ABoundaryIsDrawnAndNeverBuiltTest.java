@@ -25,9 +25,9 @@ import org.junit.jupiter.api.Test;
  * easier to see on a bright day, by somebody who has the block placing machinery one import away.
  *
  * <p>The second rule is quieter and easier to lose. <b>It is drawn for the player who asked and for
- * nobody else.</b> {@code player.spawnParticle} and {@code world.spawnParticle} take the same arguments
- * and read the same in a diff, and one of them lights the neighbourhood up for everybody who can see the
- * spot. Somebody checking where their plot ends has not asked for that.
+ * nobody else.</b> The library's {@code Particles.spawn} takes a player or a world as its first argument,
+ * the two read the same in a diff, and one of them lights the neighbourhood up for everybody who can see
+ * the spot. Somebody checking where their plot ends has not asked for that.
  */
 final class ABoundaryIsDrawnAndNeverBuiltTest {
 
@@ -73,10 +73,17 @@ final class ABoundaryIsDrawnAndNeverBuiltTest {
         // answer to a private question and the other is a firework over somebody's roof.
         assertThat(drawing)
                 .describedAs("somebody checking where their plot ends has not asked to light the" + " neighbourhood up")
-                .contains("player.spawnParticle(")
+                .contains("Particles.spawn(player,")
                 .doesNotContain("in.spawnParticle(")
                 .doesNotContain("world.spawnParticle(")
-                .doesNotContain("getWorld().spawnParticle(");
+                .doesNotContain("getWorld().spawnParticle(")
+                .doesNotContain("Particles.spawn(in,")
+                .doesNotContain("Particles.spawn(world,");
+        // Every call through the library, not only one of them: Particles.spawn(player.getWorld(), ...) names the
+        // player and draws for the whole world.
+        assertThat(drawing.split("Particles\\.spawn\\(", -1).length - 1)
+                .describedAs("every draw through the library is the one that takes the player")
+                .isEqualTo(drawing.split("Particles\\.spawn\\(player,", -1).length - 1);
     }
 
     @Test

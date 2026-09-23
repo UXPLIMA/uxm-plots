@@ -7,15 +7,17 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.WrittenParticles;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.uxmlib.particle.ParticleOptions;
+import com.uxplima.uxmlib.particle.Particles;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.jspecify.annotations.NullMarked;
 
@@ -94,9 +96,17 @@ public final class PlotOutline {
                 task.cancel();
                 return;
             }
-            for (long[] block : edge) {
-                point(player, in, block[0] + CENTRE, y, block[1] + CENTRE, how.particle());
+            if (edge.isEmpty()) {
+                return;
             }
+            // Read against the first block, where a particle whose data needs a place looks for it. A file that
+            // names data this server cannot read draws nothing rather than having the server refuse the particle.
+            Location first = new Location(in, edge.get(0)[0] + CENTRE, y, edge.get(0)[1] + CENTRE);
+            WrittenParticles.read(how.particle(), first).ifPresent(particle -> {
+                for (long[] block : edge) {
+                    point(player, in, block[0] + CENTRE, y, block[1] + CENTRE, particle);
+                }
+            });
         });
     }
 
@@ -121,10 +131,10 @@ public final class PlotOutline {
         return List.copyOf(found.values());
     }
 
-    private static void point(Player player, World in, double x, int y, double z, Particle particle) {
+    private static void point(Player player, World in, double x, int y, double z, ParticleOptions particle) {
         // Sent to the one player rather than spawned in the world. A particle spawned in the world is drawn
         // for everybody who can see that spot, and somebody checking where their plot ends has not asked to
         // light the neighbourhood up.
-        player.spawnParticle(particle, new Location(in, x, y, z), 1, 0.0d, 0.0d, 0.0d, 0.0d);
+        Particles.spawn(player, new Location(in, x, y, z), particle, 1);
     }
 }
