@@ -47,6 +47,9 @@ public final class PlotSnapshots {
     /** Every square of the build a square belongs to, the square alone when it is not merged. */
     private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
 
+    /** The root of the build a square belongs to, which a merged build's pictures are kept under. */
+    private final java.util.function.UnaryOperator<PlotId> buildOf;
+
     public PlotSnapshots(
             PlotOperations operations,
             SnapshotFiles files,
@@ -55,8 +58,10 @@ public final class PlotSnapshots {
             Supplier<PluginSettings.SnapshotRules> rules,
             Clock clock,
             Logger logger,
-            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf,
+            java.util.function.UnaryOperator<PlotId> buildOf) {
         this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
+        this.buildOf = Objects.requireNonNull(buildOf, "buildOf");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.files = Objects.requireNonNull(files, "files");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -66,11 +71,93 @@ public final class PlotSnapshots {
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
-    /** Take one and tell the player what it was called. */
+    /**
+     * Take one of the whole build and tell the player what it was called.
+     *
+     * <p>A merged build is photographed whole, its opened roads and crossings with its plots, and kept under
+     * its root, so the picture is the same one whichever square it was taken from.
+     */
     public void take(Player player, PlotId plot, PlotWorldSpec world) {
-        operations.snapshot(plot, world, snapshot -> writeAndTell(player, plot, snapshot), outcome -> {
-            if (!outcome.finished()) {
-                messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
+        PlotId root = buildOf.apply(plot);
+        photograph(
+                plot,
+                world,
+                SnapshotKind.TAKEN,
+                name -> messages.send(
+                        player,
+                        Keys.PLOT_SNAPSHOT_TAKEN,
+                        Text.placeholder("name", name),
+                        Text.placeholder(
+                                "count", String.valueOf(files.list(root).size()))),
+                () -> messages.send(player, Keys.PLOT_SNAPSHOT_FAILED));
+    }
+
+    /**
+     * Photograph every piece of the build a plot belongs to, and write them as one picture under its root.
+     *
+     * <p>{@code written} runs with the name once the file is on the disk and never before, which is the
+     * promise every caller that writes over the build afterwards stands on. {@code failed} runs once instead
+     * when any piece could not be read or the file could not be written.
+     */
+    private void photograph(
+            PlotId plot,
+            PlotWorldSpec world,
+            SnapshotKind kind,
+            java.util.function.Consumer<String> written,
+            Runnable failed) {
+        PlotId root = buildOf.apply(plot);
+        List<com.uxplima.plots.domain.PlotBounds> pieces = world.grid()
+                .piecesOf(squaresOf(plot).stream().map(PlotId::coordinates).toList());
+        java.time.Instant at = clock.instant();
+        java.util.concurrent.atomic.AtomicReferenceArray<BlockSnapshot> taken =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size());
+        java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(pieces.size());
+        java.util.concurrent.atomic.AtomicBoolean broken = new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable once = () -> {
+            if (broken.compareAndSet(false, true)) {
+                failed.run();
+            }
+        };
+        for (int index = 0; index < pieces.size(); index++) {
+            int slot = index;
+            boolean queued = operations
+                    .snapshotOf(plot, pieces.get(index), world, snapshot -> taken.set(slot, snapshot), outcome -> {
+                        if (!outcome.finished()) {
+                            logger.warn("event=snapshot_unfinished plot={} kind={}", root, kind.id());
+                            once.run();
+                            return;
+                        }
+                        if (left.decrementAndGet() == 0 && !broken.get()) {
+                            writeSet(root, taken, at, kind, written, once);
+                        }
+                    })
+                    .isPresent();
+            if (!queued) {
+                once.run();
+                return;
+            }
+        }
+    }
+
+    /** Write every piece as one file on the async lane, and say so only once it is on the disk. */
+    private void writeSet(
+            PlotId root,
+            java.util.concurrent.atomic.AtomicReferenceArray<BlockSnapshot> taken,
+            java.time.Instant at,
+            SnapshotKind kind,
+            java.util.function.Consumer<String> written,
+            Runnable failed) {
+        scheduler.async(() -> {
+            List<BlockSnapshot> pieces = new java.util.ArrayList<>(taken.length());
+            for (int index = 0; index < taken.length(); index++) {
+                pieces.add(Objects.requireNonNull(taken.get(index), "a finished piece has a picture"));
+            }
+            try {
+                String name = files.writeSet(root, pieces, at, kind, caps());
+                written.accept(name);
+            } catch (IOException unwritable) {
+                logger.warn("event=snapshot_unwritable plot={}", root, unwritable);
+                failed.run();
             }
         });
     }
@@ -83,13 +170,12 @@ public final class PlotSnapshots {
      *
      * <p>A merged build is reset whole. Reset by the square underfoot, the rest of the build stood where it
      * was with a generated square in the middle of it and the walls of that square standing in the opened
-     * roads. Every square is photographed and reset in turn, and the walls the resets painted back where the
-     * squares face each other are taken out once the last one is done. The roads between the squares and
-     * the crossing are left as they are: no picture covers them, and writing over them would take down
-     * whatever was built across them with nothing to put it back from.
+     * roads. The whole build is photographed first, its roads and crossings with its plots, then every
+     * square is reset in turn, and the roads and crossings are opened again after the last: the picture
+     * holds what stood on them, so they can be put back.
      */
     public void resetKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
-        eachSquareKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, false), 0, 0L);
+        rewriteKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, false));
     }
 
     /** Every square of the build a square belongs to, in one order whichever square was asked about. */
@@ -108,41 +194,38 @@ public final class PlotSnapshots {
     private record Rewriting(
             Player player, PlotId asked, List<PlotId> squares, PlotWorldSpec world, boolean clearing) {}
 
-    /** Photograph and rewrite one square, then go on to the next, and open the seams after the last. */
-    private void eachSquareKeepingAPicture(Rewriting run, int index, long changed) {
-        if (index == run.squares().size()) {
-            takeOutTheFacingWalls(run, changed);
-            return;
-        }
-        PlotId square = run.squares().get(index);
+    /** Photograph the whole build, and rewrite its squares only once the picture is on the disk. */
+    private void rewriteKeepingAPicture(Rewriting run) {
         if (!rules.get().beforeReset()) {
-            rewrite(run, index, changed);
+            rewrite(run, 0, 0L);
             return;
         }
-        operations.snapshot(square, run.world(), snapshot -> write(square, snapshot), outcome -> {
-            if (!outcome.finished()) {
-                messages.send(run.player(), Keys.PLOT_SNAPSHOT_FAILED);
-                return;
-            }
-            rewrite(run, index, changed);
-        });
+        photograph(
+                run.asked(),
+                run.world(),
+                SnapshotKind.FORCED,
+                name -> rewrite(run, 0, 0L),
+                () -> messages.send(run.player(), Keys.PLOT_SNAPSHOT_FAILED));
     }
 
     /**
-     * Take out the walls every two squares of the build that are next door face each other with, and say it
-     * is done.
+     * Open the road between every two squares of the build that are next door and every crossing inside it,
+     * and say it is done.
      *
-     * <p>Only those two lines are written, inside squares that were photographed first. The road between them
-     * and any crossing are in no picture and are left alone.
+     * <p>They are in the picture taken before the reset, so what stood on them can be put back.
      */
-    private void takeOutTheFacingWalls(Rewriting run, long changed) {
+    private void openTheRoads(Rewriting run, long changed) {
         List<PlotId> squares = run.squares();
         for (int one = 0; one < squares.size(); one++) {
             for (int other = one + 1; other < squares.size(); other++) {
                 if (nextDoor(squares.get(one), squares.get(other))) {
-                    operations.openTheWalls(squares.get(one), squares.get(other), run.world(), done -> {});
+                    operations.openTheSeam(squares.get(one), squares.get(other), run.world(), done -> {});
                 }
             }
+        }
+        for (com.uxplima.plots.domain.PlotCoordinates corner : com.uxplima.plots.domain.PlotGrid.crossingsAmong(
+                squares.stream().map(PlotId::coordinates).toList())) {
+            operations.openTheCrossing(new PlotId(run.asked().world(), corner), run.world(), done -> {});
         }
         messages.send(
                 run.player(),
@@ -167,13 +250,13 @@ public final class PlotSnapshots {
      * the build stood round a bare square, and whatever was built across the opened roads stayed standing.
      */
     public void clearKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
-        eachSquareKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, true), 0, 0L);
+        rewriteKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, true));
     }
 
-    /** Read what this plot has kept, newest first. */
+    /** Read what this build has kept, newest first, from whichever of its squares somebody stands on. */
     public void list(Player player, PlotId plot) {
         scheduler.async(() -> {
-            List<SnapshotFiles.Stored> held = files.list(plot);
+            List<SnapshotFiles.Stored> held = files.list(buildOf.apply(plot));
             if (held.isEmpty()) {
                 messages.send(player, Keys.PLOT_SNAPSHOT_NONE);
                 return;
@@ -190,24 +273,63 @@ public final class PlotSnapshots {
         });
     }
 
-    /** Put one back over the plot. */
+    /**
+     * Put one back over the build, every piece of it.
+     *
+     * <p>Refused when the build is not the shape it was when the picture was taken. A picture of four
+     * plots put back after one was sold writes over somebody else's plot, and a picture of one put back over
+     * four leaves three of them as they are while saying the build was restored.
+     */
     public void restore(Player player, PlotId plot, PlotWorldSpec world, String name) {
         scheduler.async(() -> {
-            BlockSnapshot snapshot;
+            PlotId root = buildOf.apply(plot);
+            List<BlockSnapshot> pieces;
             try {
-                snapshot = files.read(plot, name).orElse(null);
+                pieces = files.readSet(root, name).orElse(null);
             } catch (IOException unreadable) {
-                logger.warn("event=snapshot_unreadable plot={} name={}", plot, name, unreadable);
+                logger.warn("event=snapshot_unreadable plot={} name={}", root, name, unreadable);
                 messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
                 return;
             }
-            if (snapshot == null) {
+            if (pieces == null) {
                 messages.send(player, Keys.PLOT_SNAPSHOT_UNKNOWN, Text.placeholder("name", name));
                 return;
             }
+            List<com.uxplima.plots.domain.PlotBounds> now = world.grid()
+                    .piecesOf(squaresOf(plot).stream().map(PlotId::coordinates).toList());
+            if (!now.equals(pieces.stream().map(BlockSnapshot::bounds).toList())) {
+                messages.send(player, Keys.PLOT_SNAPSHOT_OTHER_SHAPE, Text.placeholder("name", name));
+                return;
+            }
             messages.send(player, Keys.PLOT_SNAPSHOT_RESTORING, Text.placeholder("name", name));
-            operations.restore(plot, world, snapshot, outcome -> tellHowItWent(player, outcome));
+            java.util.function.Consumer<PlotWorkQueue.Outcome> tally = tally(player, root, pieces.size());
+            for (BlockSnapshot piece : pieces) {
+                operations.restore(plot, world, piece, tally);
+            }
         });
+    }
+
+    /** One line once the last piece is down, or one when the first of them stops. */
+    private java.util.function.Consumer<PlotWorkQueue.Outcome> tally(Player player, PlotId root, int pieces) {
+        java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(pieces);
+        java.util.concurrent.atomic.AtomicLong changed = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicBoolean broken = new java.util.concurrent.atomic.AtomicBoolean();
+        return outcome -> {
+            if (!outcome.finished()) {
+                if (broken.compareAndSet(false, true)) {
+                    messages.send(player, Keys.PLOT_RESET_FAILED);
+                }
+                return;
+            }
+            changed.addAndGet(outcome.blocksChanged());
+            if (left.decrementAndGet() == 0 && !broken.get()) {
+                messages.send(
+                        player,
+                        Keys.PLOT_RESET_DONE,
+                        Text.placeholder("plot", root.toString()),
+                        Text.placeholder("changed", String.valueOf(changed.get())));
+            }
+        };
     }
 
     /** Reset or clear one square, and go on to the next once it is done. */
@@ -217,7 +339,11 @@ public final class PlotSnapshots {
                 messages.send(run.player(), run.clearing() ? Keys.PLOT_CLEAR_FAILED : Keys.PLOT_RESET_FAILED);
                 return;
             }
-            eachSquareKeepingAPicture(run, index + 1, changed + outcome.blocksChanged());
+            if (index + 1 == run.squares().size()) {
+                openTheRoads(run, changed + outcome.blocksChanged());
+                return;
+            }
+            rewrite(run, index + 1, changed + outcome.blocksChanged());
         };
         PlotId square = run.squares().get(index);
         if (run.clearing()) {
@@ -225,35 +351,6 @@ public final class PlotSnapshots {
         } else {
             operations.reset(square, run.world(), true, next);
         }
-    }
-
-    private void tellHowItWent(Player player, PlotWorkQueue.Outcome outcome) {
-        if (!outcome.finished()) {
-            messages.send(player, Keys.PLOT_RESET_FAILED);
-            return;
-        }
-        messages.send(
-                player,
-                Keys.PLOT_RESET_DONE,
-                Text.placeholder("plot", outcome.plot().toString()),
-                Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
-    }
-
-    private void writeAndTell(Player player, PlotId plot, BlockSnapshot snapshot) {
-        scheduler.async(() -> {
-            try {
-                String name = files.write(plot, snapshot, clock.instant(), SnapshotKind.TAKEN, caps());
-                messages.send(
-                        player,
-                        Keys.PLOT_SNAPSHOT_TAKEN,
-                        Text.placeholder("name", name),
-                        Text.placeholder(
-                                "count", String.valueOf(files.list(plot).size())));
-            } catch (IOException unwritable) {
-                logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
-                messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
-            }
-        });
     }
 
     /**
@@ -305,32 +402,19 @@ public final class PlotSnapshots {
     public void takeOnTheTimer(PlotId plot, PlotWorldSpec world) {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(world, "world");
-        operations.snapshot(plot, world, snapshot -> writeQuietly(plot, snapshot, SnapshotKind.SCHEDULED), outcome -> {
-            if (!outcome.finished()) {
-                logger.warn("event=snapshot_unfinished plot={} reason=scheduled", plot);
-            }
-        });
+        // The whole build, as a picture taken by hand is: a timer that photographed the root alone kept nothing
+        // of the rest of a merge.
+        photograph(
+                plot,
+                world,
+                SnapshotKind.SCHEDULED,
+                name -> {},
+                () -> logger.warn("event=snapshot_unfinished plot={} reason=scheduled", plot));
     }
 
     /** How many of each kind this plot keeps, read fresh so a reload takes effect on the next picture. */
     private SnapshotFiles.Caps caps() {
         return new SnapshotFiles.Caps(rules.get().keep(), rules.get().keepAutomatic());
-    }
-
-    /** The same write with nobody to tell, which the automatic one before a reset uses. */
-    private void write(PlotId plot, BlockSnapshot snapshot) {
-        writeQuietly(plot, snapshot, SnapshotKind.FORCED);
-    }
-
-    /** The write with nobody to tell, which the two the plugin takes on its own share. */
-    private void writeQuietly(PlotId plot, BlockSnapshot snapshot, SnapshotKind kind) {
-        scheduler.async(() -> {
-            try {
-                files.write(plot, snapshot, clock.instant(), kind, caps());
-            } catch (IOException unwritable) {
-                logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
-            }
-        });
     }
 
     /** A file size a player can read, which is kilobytes and never bytes. */

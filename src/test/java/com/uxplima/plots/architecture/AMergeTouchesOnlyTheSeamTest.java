@@ -51,11 +51,6 @@ final class AMergeTouchesOnlyTheSeamTest {
                         + " square of road, by both plans, and nothing wider")
                 .hasSize(3);
         assertThat(packed)
-                .describedAs("after a merged reset only the two walls are written, never the road, which no"
-                        + " picture covers")
-                .contains("for(PlotBoundswall:world.grid().wallsFacing(plot.coordinates(),neighbour.coordinates())){"
-                        + "MergePlanplan=newMergePlan(newPlotTerrain(world),wall,");
-        assertThat(packed)
                 .contains("newMergePlan(newPlotTerrain(world),crossing.get(),")
                 .contains("newSeamPlan(newPlotTerrain(world),crossing.get(),claimed)");
     }

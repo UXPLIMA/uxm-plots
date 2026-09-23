@@ -322,4 +322,31 @@ final class PlotGridTest {
                     .containsExactly(new PlotBounds(0, 7, 7, 7), new PlotBounds(0, 10, 7, 10));
         }
     }
+
+    @Nested
+    @DisplayName("the pieces a merged build is made of")
+    final class Pieces {
+
+        @Test
+        @DisplayName("two plots side by side are two squares and the road between their walls")
+        void twoAndARoad() {
+            assertThat(grid.piecesOf(java.util.List.of(new PlotCoordinates(1, 0), new PlotCoordinates(0, 0))))
+                    .containsExactly(
+                            new PlotBounds(0, 0, 7, 7), new PlotBounds(10, 0, 17, 7), new PlotBounds(8, 0, 9, 7));
+        }
+
+        @Test
+        @DisplayName("a square of four is four plots, four roads and the crossing, and a plot alone is itself")
+        void aSquareOfFour() {
+            java.util.List<PlotBounds> pieces = grid.piecesOf(java.util.List.of(
+                    new PlotCoordinates(0, 0),
+                    new PlotCoordinates(1, 0),
+                    new PlotCoordinates(0, 1),
+                    new PlotCoordinates(1, 1)));
+
+            assertThat(pieces).hasSize(9).contains(new PlotBounds(8, 8, 9, 9));
+            assertThat(grid.piecesOf(java.util.List.of(new PlotCoordinates(2, 2))))
+                    .containsExactly(grid.bounds(new PlotCoordinates(2, 2)));
+        }
+    }
 }

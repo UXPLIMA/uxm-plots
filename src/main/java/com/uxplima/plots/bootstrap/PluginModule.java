@@ -913,7 +913,8 @@ final class PluginModule {
                 () -> settings.current().snapshots(),
                 Clock.systemUTC(),
                 plugin.getSLF4JLogger(),
-                this::squaresOf);
+                this::squaresOf,
+                this::buildOf);
         this.snapshots = snapshots;
         OwnerGate gate = new OwnerGate(
                 messages, owner, built, worlds, Objects.requireNonNull(freeze, "the freeze is built with the stores"));

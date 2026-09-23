@@ -1,0 +1,92 @@
+package com.uxplima.plots.adapter.outbound.work;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.bukkit.Material;
+import org.bukkit.World;
+
+import com.uxplima.plots.domain.PlotBounds;
+import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.testing.DirectScheduler;
+import com.uxplima.plots.testing.Worlds;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.slf4j.helpers.NOPLogger;
+
+/**
+ * A piece of a merged build's picture is taken of, and put back over, exactly its own rectangle.
+ *
+ * <p>The road a merge opened is in no plot's square, so a picture of a plot never held it. The picture of a
+ * whole build is a set of rectangles, and the road is one of them.
+ */
+final class PiecePictureTest {
+
+    private static final PlotWorldSpec SPEC = Worlds.small("creative");
+
+    /** The road between plot nought and the plot east of it, one block high to keep the walk short. */
+    private static final PlotBounds ROAD = new PlotBounds(8, 0, 9, 7);
+
+    private final DirectScheduler scheduler = new DirectScheduler();
+    private final PlotId plot = PlotId.of("creative", 0, 0);
+
+    private World world;
+    private PlotOperations operations;
+
+    @BeforeEach
+    void setUp() {
+        ServerMock server = MockBukkit.mock();
+        // As low as the world's layers go, and a few blocks above its ground, so the walk is short.
+        org.mockbukkit.mockbukkit.world.WorldMock made = new org.mockbukkit.mockbukkit.world.WorldMock(
+                Material.AIR, SPEC.layers().bottomY(), SPEC.layers().walkableY() + 8, 0);
+        made.setName("creative");
+        server.addWorld(made);
+        world = made;
+        scheduler.holdDelayedWork = true;
+        PlotWorkQueue queue = new PlotWorkQueue(scheduler, () -> 4096, () -> true, held -> {}, NOPLogger.NOP_LOGGER);
+        operations = new PlotOperations(server, queue, scheduler);
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    @Test
+    @DisplayName("what stood on the road comes back, and the plot beside it is not written")
+    void theRoadComesBack() {
+        int y = SPEC.layers().walkableY() + 3;
+        world.getBlockAt(8, y, 3).setType(Material.GOLD_BLOCK);
+        List<BlockSnapshot> taken = new ArrayList<>();
+        operations.snapshotOf(plot, ROAD, SPEC, taken::add, done -> {});
+        drain();
+        assertThat(taken).hasSize(1);
+        assertThat(taken.get(0).bounds()).isEqualTo(ROAD);
+
+        world.getBlockAt(8, y, 3).setType(Material.AIR);
+        world.getBlockAt(5, y, 3).setType(Material.DIAMOND_BLOCK);
+        operations.restore(plot, SPEC, taken.get(0), done -> {});
+        drain();
+
+        assertThat(world.getBlockAt(8, y, 3).getType())
+                .describedAs("the block built across the road is back")
+                .isEqualTo(Material.GOLD_BLOCK);
+        assertThat(world.getBlockAt(5, y, 3).getType())
+                .describedAs("the plot beside the road is outside the piece and left as it is")
+                .isEqualTo(Material.DIAMOND_BLOCK);
+    }
+
+    private void drain() {
+        for (int turn = 0; turn < 10_000 && !scheduler.delayed.isEmpty(); turn++) {
+            scheduler.letDelayedWorkGo();
+        }
+    }
+}

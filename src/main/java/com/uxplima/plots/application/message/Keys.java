@@ -42,6 +42,10 @@ public enum Keys implements MessageKey {
     PLOT_INFO_CLAIMED("plot.info.claimed", "<muted>claimed<body>  <value><when>"),
     PLOT_INFO_MEMBERS("plot.info.members", "<muted>members<body>  <value><members>"),
     PLOT_INFO_BANNED("plot.info.banned", "<muted>banned<body>  <value><banned>"),
+    PLOT_SNAPSHOT_OTHER_SHAPE(
+            "plot.snapshot.other-shape",
+            "<etag:'ERROR'> <body><value><name><body> was taken when this build had another shape. Putting it back"
+                    + " would write over ground that is not part of it now."),
     PLOT_INFO_REDSTONE_PAUSED(
             "plot.info.redstone-paused",
             "<muted>redstone<body>  <value>switched off<body> for running too fast, back on by itself soon"),

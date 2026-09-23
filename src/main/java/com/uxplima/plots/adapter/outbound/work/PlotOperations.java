@@ -62,11 +62,36 @@ public final class PlotOperations {
             PlotWorldSpec world,
             Consumer<com.uxplima.plots.domain.snapshot.BlockSnapshot> whenTaken,
             Consumer<PlotWorkQueue.Outcome> whenDone) {
+        return submit(plot, boundsOf(plot, world), world, whenTaken, whenDone);
+    }
+
+    /**
+     * A picture of any rectangle of a plot world: a plot, or the road or crossing a merge opened.
+     *
+     * <p>Queued under the plot it belongs to, so it waits behind whatever else that build has running.
+     *
+     * @return empty when the world has gone
+     */
+    public Optional<Integer> snapshotOf(
+            PlotId plot,
+            PlotBounds bounds,
+            PlotWorldSpec world,
+            Consumer<com.uxplima.plots.domain.snapshot.BlockSnapshot> whenTaken,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        return submit(plot, bounds, world, whenTaken, whenDone);
+    }
+
+    /** A walk over one rectangle that reads it into a picture. */
+    private Optional<Integer> submit(
+            PlotId plot,
+            PlotBounds bounds,
+            PlotWorldSpec world,
+            Consumer<com.uxplima.plots.domain.snapshot.BlockSnapshot> whenTaken,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
         @Nullable World in = server.getWorld(world.world());
         if (in == null) {
             return Optional.empty();
         }
-        PlotBounds bounds = boundsOf(plot, world);
         int lowest = world.layers().bottomY();
         int highest = in.getMaxHeight() - 1;
         ScanIntoSnapshot scan = new ScanIntoSnapshot(
@@ -84,13 +109,21 @@ public final class PlotOperations {
      *
      * <p>A snapshot is a plan like any other, so a restore is the same machinery as a reset with a
      * different source of truth.
+     *
+     * <p>The walk follows the picture and not the plot it is queued under. A picture of one plot is that
+     * plot's square; a piece of a merged build's picture may be the road or the crossing between its plots,
+     * which no plot's square holds.
      */
     public Optional<Integer> restore(
             PlotId plot,
             PlotWorldSpec world,
             com.uxplima.plots.domain.snapshot.BlockSnapshot snapshot,
             Consumer<PlotWorkQueue.Outcome> whenDone) {
-        return submit(plot, world, from -> snapshot, whenDone);
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        return Optional.of(queue.submit(plot, in, snapshot.bounds(), new ApplyPlan(snapshot), whenDone));
     }
 
     /**
@@ -157,30 +190,6 @@ public final class PlotOperations {
                 seam,
                 new ApplyPlan(new com.uxplima.plots.domain.work.SeamPlan(new PlotTerrain(world), seam, claimed)),
                 whenDone));
-    }
-
-    /**
-     * Take the two walls facing each other out from between two plots of one build, and leave the road.
-     *
-     * <p>What a whole-build reset or clear writes after its squares: each square's reset painted its walls
-     * back, and those lie inside the squares, which were photographed first. The road between them is in no
-     * picture, so it is not touched.
-     *
-     * @return empty when the world has gone
-     */
-    public Optional<Integer> openTheWalls(
-            PlotId plot, PlotId neighbour, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
-        @Nullable World in = server.getWorld(world.world());
-        if (in == null) {
-            return Optional.empty();
-        }
-        Optional<Integer> queued = Optional.empty();
-        for (PlotBounds wall : world.grid().wallsFacing(plot.coordinates(), neighbour.coordinates())) {
-            com.uxplima.plots.domain.work.MergePlan plan =
-                    new com.uxplima.plots.domain.work.MergePlan(new PlotTerrain(world), wall, in.getMaxHeight() - 1);
-            queued = Optional.of(queue.submit(plot, in, wall, new ApplyPlan(plan), whenDone));
-        }
-        return queued;
     }
 
     /**

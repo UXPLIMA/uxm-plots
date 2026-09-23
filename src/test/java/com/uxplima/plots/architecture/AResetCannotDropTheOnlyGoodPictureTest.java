@@ -95,11 +95,14 @@ final class AResetCannotDropTheOnlyGoodPictureTest {
                         + " automatic picture that nothing ever drops, which fills a disk from the other"
                         + " side")
                 .isEqualTo(1);
-        assertThat(bodyOf(code, "void writeAndTell(").replaceAll("\\s+", ""))
+        // A picture of a whole build is written by one method, so the kind is chosen where each caller asks
+        // for it: by hand, before a quiet take, and before a reset or clear.
+        assertThat(bodyOf(code, "public void take(").replaceAll("\\s+", ""))
                 .describedAs("and it is the one a player typed a command for")
                 .contains("SnapshotKind.TAKEN");
         assertThat(bodyOf(code, "void writeThen(").replaceAll("\\s+", "")).contains("SnapshotKind.FORCED");
-        assertThat(bodyOf(code, "void write(PlotId").replaceAll("\\s+", "")).contains("SnapshotKind.FORCED");
+        assertThat(bodyOf(code, "void rewriteKeepingAPicture(").replaceAll("\\s+", ""))
+                .contains("SnapshotKind.FORCED");
     }
 
     @Test

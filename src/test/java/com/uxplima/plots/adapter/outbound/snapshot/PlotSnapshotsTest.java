@@ -17,7 +17,10 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
+import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
+import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.snapshot.SnapshotBuilder;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.testing.DirectScheduler;
 import com.uxplima.plots.testing.Worlds;
@@ -32,11 +35,12 @@ import org.mockito.Mockito;
 import org.slf4j.helpers.NOPLogger;
 
 /**
- * A merged build is reset whole, each square photographed before it goes.
+ * A merged build is photographed, reset and put back whole, its opened roads with its plots.
  *
- * <p>The reset took the square underfoot: a merge of four got one generated square in the middle of the
- * build, with that square's walls standing in the roads the merge had opened. The first fix opened the roads
- * again after the squares, which wrote air over whatever was built across them, and no picture covers a road.
+ * <p>The reset took the square underfoot, and a picture held one square: what was built across the roads a
+ * merge opened was in no picture. The first whole-build reset then opened the roads again and wrote air over
+ * them with nothing to put it back from. A picture of a build is every piece of it now, kept under its root,
+ * and the roads are opened only once that picture is on the disk.
  */
 final class PlotSnapshotsTest {
 
@@ -48,6 +52,9 @@ final class PlotSnapshotsTest {
     /** Every call the runner made on the blocks, in order. */
     private final List<String> calls = new ArrayList<>();
 
+    /** Which squares the merge holds right now, which a test changes to reshape it. */
+    private Set<PlotId> merged = Set.of(west, east);
+
     private final PlotOperations operations = Mockito.mock(PlotOperations.class);
 
     @TempDir
@@ -58,29 +65,23 @@ final class PlotSnapshotsTest {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        Mockito.when(operations.snapshot(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+        Mockito.when(operations.snapshotOf(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenAnswer(asked -> {
-                    PlotId square = asked.getArgument(0);
-                    calls.add("picture " + square);
-                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(3))
-                            .accept(new PlotWorkQueue.Outcome(square, 10L, 0L, true));
+                    PlotBounds bounds = asked.getArgument(1);
+                    calls.add("picture " + bounds);
+                    ((Consumer<BlockSnapshot>) asked.getArgument(3)).accept(air(bounds));
+                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(4))
+                            .accept(new PlotWorkQueue.Outcome(asked.getArgument(0), 1L, 0L, true));
                     return Optional.of(1);
                 });
         Mockito.when(operations.reset(Mockito.any(), Mockito.any(), Mockito.anyBoolean(), Mockito.any()))
-                .thenAnswer(asked -> {
-                    PlotId square = asked.getArgument(0);
-                    calls.add("reset " + square);
-                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(3))
-                            .accept(new PlotWorkQueue.Outcome(square, 10L, 5L, true));
-                    return Optional.of(1);
-                });
+                .thenAnswer(asked -> rewrote("reset", asked.getArgument(0), asked.getArgument(3)));
         Mockito.when(operations.clear(Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenAnswer(asked -> rewrote("clear", asked.getArgument(0), asked.getArgument(2)));
+        Mockito.when(operations.restore(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenAnswer(asked -> {
-                    PlotId square = asked.getArgument(0);
-                    calls.add("clear " + square);
-                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(2))
-                            .accept(new PlotWorkQueue.Outcome(square, 10L, 5L, true));
-                    return Optional.of(1);
+                    BlockSnapshot piece = asked.getArgument(2);
+                    return rewrote("restore", piece.bounds(), asked.getArgument(3));
                 });
         Mockito.when(operations.openTheCrossing(Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenAnswer(asked -> {
@@ -92,13 +93,10 @@ final class PlotSnapshotsTest {
                     calls.add("seam " + asked.getArgument(0) + " " + asked.getArgument(1));
                     return Optional.of(1);
                 });
-        Mockito.when(operations.openTheWalls(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
-                .thenAnswer(asked -> {
-                    calls.add("walls " + asked.getArgument(0) + " " + asked.getArgument(1));
-                    return Optional.of(1);
-                });
         PluginSettings.SnapshotRules rules = Mockito.mock(PluginSettings.SnapshotRules.class);
         Mockito.when(rules.beforeReset()).thenReturn(true);
+        Mockito.when(rules.keep()).thenReturn(5);
+        Mockito.when(rules.keepAutomatic()).thenReturn(5);
         snapshots = new PlotSnapshots(
                 operations,
                 new SnapshotFiles(folder),
@@ -109,9 +107,24 @@ final class PlotSnapshotsTest {
                 () -> rules,
                 Clock.systemUTC(),
                 NOPLogger.NOP_LOGGER,
-                square -> square.equals(west) || square.equals(east)
-                        ? Set.of(west, east)
-                        : square.world().equals("square") ? four() : Set.of(square));
+                square -> merged.contains(square) ? merged : square.world().equals("square") ? four() : Set.of(square),
+                square -> merged.contains(square) ? west : square);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Optional<Integer> rewrote(String verb, Object what, Object whenDone) {
+        calls.add(verb + " " + what);
+        ((Consumer<PlotWorkQueue.Outcome>) whenDone).accept(new PlotWorkQueue.Outcome(west, 1L, 5L, true));
+        return Optional.of(1);
+    }
+
+    /** A picture of nothing but air over a rectangle, one block high, which is all these cases need. */
+    private static BlockSnapshot air(PlotBounds bounds) {
+        SnapshotBuilder builder = new SnapshotBuilder(bounds, 0, 0);
+        for (long block = 0; block < builder.expected(); block++) {
+            builder.accept("AIR");
+        }
+        return builder.build();
     }
 
     /** Somebody to tell, reading English. */
@@ -122,44 +135,80 @@ final class PlotSnapshotsTest {
     }
 
     @Test
-    @DisplayName("every square of a merge is photographed, then reset, and the walls facing each other taken out")
+    @DisplayName("the whole merge is photographed, road and all, then each square reset, then the road opened")
     void aMergeIsResetWhole() {
         snapshots.resetKeepingAPicture(owner(), east, SPEC);
 
         assertThat(calls)
-                .describedAs("each square's picture before its reset, both squares, and their facing walls at the end,"
-                        + " the road between them left alone because no picture covers it")
+                .describedAs("the road is in the picture before anything is written, and opened only after")
                 .containsExactly(
-                        "picture " + west,
+                        "picture " + SPEC.grid().bounds(west.coordinates()),
+                        "picture " + SPEC.grid().bounds(east.coordinates()),
+                        "picture " + new PlotBounds(8, 0, 9, 7),
                         "reset " + west,
-                        "picture " + east,
                         "reset " + east,
-                        "walls " + west + " " + east);
+                        "seam " + west + " " + east);
     }
 
     @Test
-    @DisplayName("a merge is cleared whole, square by square, in the same order as a reset")
+    @DisplayName("a merge is cleared whole, in the same order as a reset")
     void aMergeIsClearedWhole() {
         snapshots.clearKeepingAPicture(owner(), west, SPEC);
 
         assertThat(calls)
-                .containsExactly(
-                        "picture " + west,
-                        "clear " + west,
-                        "picture " + east,
-                        "clear " + east,
-                        "walls " + west + " " + east);
+                .filteredOn(call -> !call.startsWith("picture"))
+                .containsExactly("clear " + west, "clear " + east, "seam " + west + " " + east);
     }
 
     @Test
-    @DisplayName("a square of four takes out the walls of its four pairs and writes no road and no crossing")
-    void aSquareOfFourTouchesNoRoad() {
+    @DisplayName("a square of four is nine pieces in its picture, and has its roads and crossing opened after")
+    void aSquareOfFour() {
         snapshots.resetKeepingAPicture(owner(), PlotId.of("square", 1, 1), SPEC);
 
-        assertThat(calls).filteredOn(call -> call.startsWith("walls")).hasSize(4);
+        assertThat(calls).filteredOn(call -> call.startsWith("picture")).hasSize(9);
+        assertThat(calls).filteredOn(call -> call.startsWith("seam")).hasSize(4);
+        assertThat(calls).contains("crossing " + PlotId.of("square", 0, 0));
+    }
+
+    @Test
+    @DisplayName("a plot on its own is one picture and one reset, and no road is touched")
+    void aPlotAloneIsItself() {
+        PlotId alone = PlotId.of("creative", 5, 5);
+
+        snapshots.resetKeepingAPicture(owner(), alone, SPEC);
+
+        assertThat(calls).containsExactly("picture " + SPEC.grid().bounds(alone.coordinates()), "reset " + alone);
+    }
+
+    @Test
+    @DisplayName("a picture taken from one square is put back whole from the other, road included")
+    void aPictureIsPutBackWhole() {
+        snapshots.take(owner(), east, SPEC);
+        String name = new SnapshotFiles(folder).list(west).get(0).name();
+        calls.clear();
+
+        snapshots.restore(owner(), west, SPEC, name);
+
         assertThat(calls)
-                .describedAs("the roads and the crossing are in no picture, and what was built on them stays")
-                .noneMatch(call -> call.startsWith("seam") || call.startsWith("crossing"));
+                .containsExactlyInAnyOrder(
+                        "restore " + SPEC.grid().bounds(west.coordinates()),
+                        "restore " + SPEC.grid().bounds(east.coordinates()),
+                        "restore " + new PlotBounds(8, 0, 9, 7));
+    }
+
+    @Test
+    @DisplayName("a picture of a merge is refused once the build has another shape")
+    void anotherShapeIsRefused() {
+        snapshots.take(owner(), east, SPEC);
+        String name = new SnapshotFiles(folder).list(west).get(0).name();
+        calls.clear();
+        merged = Set.of(west, PlotId.of("creative", 0, 1));
+
+        snapshots.restore(owner(), west, SPEC, name);
+
+        assertThat(calls)
+                .describedAs("put back, it would write over the square east of it, which the build no longer holds")
+                .isEmpty();
     }
 
     /** A merge of four in a square, in a world of its own so the other cases do not see it. */
@@ -169,15 +218,5 @@ final class PlotSnapshotsTest {
                 PlotId.of("square", 1, 0),
                 PlotId.of("square", 0, 1),
                 PlotId.of("square", 1, 1));
-    }
-
-    @Test
-    @DisplayName("a plot on its own is photographed and reset, and no seam is touched")
-    void aPlotAloneIsItself() {
-        PlotId alone = PlotId.of("creative", 5, 5);
-
-        snapshots.resetKeepingAPicture(owner(), alone, SPEC);
-
-        assertThat(calls).containsExactly("picture " + alone, "reset " + alone);
     }
 }

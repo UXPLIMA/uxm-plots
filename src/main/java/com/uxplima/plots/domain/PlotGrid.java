@@ -154,9 +154,8 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
      * The wall of each of two plots next door that faces the other: the two lines of a seam that lie inside
      * the plots, without the road between them.
      *
-     * <p>A reset paints a plot's walls back, those two lines included. A merged build reset whole takes them
-     * out again and leaves the road alone, because the road is in no picture and what somebody built across
-     * it could not be put back.
+     * <p>The part of a seam that belongs to the plots rather than to the road: what a merge takes out of each
+     * plot when it opens the road between them.
      *
      * @throws IllegalArgumentException when the two are not side by side
      */
@@ -170,6 +169,45 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
                 : List.of(
                         new PlotBounds(seam.minX(), seam.minZ(), seam.maxX(), seam.minZ()),
                         new PlotBounds(seam.minX(), seam.maxZ(), seam.maxX(), seam.maxZ()));
+    }
+
+    /**
+     * Every rectangle a merged build covers: each plot, the road between every two that are next door, and
+     * the crossing in the middle of every square of four.
+     *
+     * <p>What a picture of a whole build is made of. The roads are taken between the walls, which belong to
+     * the plots either side and are already in their pieces. A plot on its own is a list of one.
+     */
+    public List<PlotBounds> piecesOf(java.util.Collection<PlotCoordinates> squares) {
+        List<PlotCoordinates> sorted = squares.stream()
+                .distinct()
+                .sorted(java.util.Comparator.comparingInt(PlotCoordinates::x).thenComparingInt(PlotCoordinates::z))
+                .toList();
+        List<PlotBounds> pieces = new ArrayList<>();
+        sorted.forEach(square -> pieces.add(bounds(square)));
+        if (roadSize == 0) {
+            return List.copyOf(pieces);
+        }
+        for (PlotCoordinates square : sorted) {
+            for (PlotCoordinates next : List.of(
+                    new PlotCoordinates(square.x() + 1, square.z()), new PlotCoordinates(square.x(), square.z() + 1))) {
+                if (sorted.contains(next)) {
+                    pieces.add(roadBetween(square, next));
+                }
+            }
+        }
+        for (PlotCoordinates corner : crossingsAmong(sorted)) {
+            crossingAfter(corner).ifPresent(pieces::add);
+        }
+        return List.copyOf(pieces);
+    }
+
+    /** The road between two plots next door, without the walls either side of it. */
+    private PlotBounds roadBetween(PlotCoordinates one, PlotCoordinates other) {
+        PlotBounds seam = seamBetween(one, other);
+        return one.z() == other.z()
+                ? new PlotBounds(seam.minX() + 1, seam.minZ(), seam.maxX() - 1, seam.maxZ())
+                : new PlotBounds(seam.minX(), seam.minZ() + 1, seam.maxX(), seam.maxZ() - 1);
     }
 
     /**

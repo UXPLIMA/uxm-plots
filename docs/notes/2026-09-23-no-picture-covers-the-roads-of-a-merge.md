@@ -27,3 +27,16 @@ A picture of a merged build covers its squares, its opened roads and its crossin
 set under the build's root, and a restore puts the set back. One rectangle round the build is not
 the answer: a merge may be an L, and the rectangle round an L holds a square that is somebody
 else's.
+
+## Resolved
+
+The same day. A snapshot file holds a set of pieces, and `PlotGrid.piecesOf` names them: every plot
+of the build, the road between every two that are next door, and the crossing inside every square of
+four. A picture by hand, one on the timer and the one a reset or clear takes first are all the whole
+build, kept under its root, and the list reads the root from whichever square somebody stands on. A
+restore puts every piece back over its own rectangle, and is refused when the build no longer has the
+shape the picture was taken of. With the roads in the picture, a whole-build reset opens them again.
+
+Still one plot at a time: the quiet picture a release or a template takes before it writes, which is
+of the plot it was asked about. A picture taken before this change is a picture of one square, kept in
+that square's folder, and a merged build's list does not show it.

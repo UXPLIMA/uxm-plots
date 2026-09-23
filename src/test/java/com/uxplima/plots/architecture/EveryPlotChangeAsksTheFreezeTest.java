@@ -87,7 +87,6 @@ final class EveryPlotChangeAsksTheFreezeTest {
             "operations.openTheSeam(",
             "operations.closeTheSeam(",
             "operations.openTheCrossing(",
-            "operations.openTheWalls(",
             "operations.closeTheCrossing(",
             "operations.reset(",
             "operations.clear(",
@@ -107,8 +106,8 @@ final class EveryPlotChangeAsksTheFreezeTest {
      */
     private static final java.util.Map<String, String> REACHED_ANOTHER_WAY = java.util.Map.of(
             "PlotSnapshots.java",
-                    "its restore, reset and clear run only as verbs handed to OwnerGate, and the walls it"
-                            + " takes out after a merged reset are inside squares that verb just reset",
+                    "its restore, reset and clear run only as verbs handed to OwnerGate, and the roads it"
+                            + " opens after a merged reset are the ones that build already had open",
             "PlotTemplates.java",
                     "apply runs through OwnerGate, and a starter layout goes on a plot claimed a"
                             + " moment ago, which has no entry on it",

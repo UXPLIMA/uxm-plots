@@ -58,9 +58,9 @@ final class EveryOverwriteTakesAPictureTest {
                     new String[] {"snapshots.takeQuietly(", "putDownQuietly("},
             "adapter/inbound/PlotRelease.java#private void release(",
                     new String[] {"snapshots.takeQuietly(", "abandon.run("},
-            // A reset and a clear both photograph and rewrite every square of a build in turn, here.
-            "adapter/outbound/snapshot/PlotSnapshots.java#private void eachSquareKeepingAPicture(",
-                    new String[] {"operations.snapshot(", "rewrite(run"},
+            // A reset and a clear both photograph the whole build here, and rewrite it once that is written.
+            "adapter/outbound/snapshot/PlotSnapshots.java#private void rewriteKeepingAPicture(",
+                    new String[] {"photograph(", "rewrite(run"},
             "adapter/inbound/PlotSurfaces.java#public void lay(", new String[] {"photograph.thenRun(", "write(owner"});
 
     /** The body of one method, so a call further down the file cannot answer for the one being checked. */
