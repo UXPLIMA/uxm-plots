@@ -1016,6 +1016,8 @@ final class PluginModule {
                     }
                 },
                 wallMarks,
+                (plot, written, failed) -> worlds.find(plot.world())
+                        .ifPresentOrElse(world -> snapshots.takeQuietly(plot, world, written, failed), failed),
                 plugin.getSLF4JLogger());
         return new PlotCommand(
                 messages,

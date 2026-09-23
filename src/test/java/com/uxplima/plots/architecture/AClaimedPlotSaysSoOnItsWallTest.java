@@ -135,9 +135,10 @@ final class AClaimedPlotSaysSoOnItsWallTest {
     @Test
     @DisplayName("the wall is repainted after the plot has actually gone, not before")
     void themarkFollowsTheHandOver() throws IOException {
+        // The hand over is giveUp, which abandon calls once the plot's picture is written.
         String body = bodyOf(
                         codeOf(MAIN.resolve(Path.of("adapter", "inbound", "command", "PlotPurchases.java"))),
-                        "void abandon(")
+                        "void giveUp(")
                 .replaceAll("\\s+", "");
 
         assertThat(body.indexOf("abandon.run("))

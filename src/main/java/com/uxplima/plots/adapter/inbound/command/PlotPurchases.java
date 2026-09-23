@@ -55,6 +55,21 @@ public final class PlotPurchases {
 
     private final Logger logger;
 
+    /**
+     * Taking a picture of a plot before it is given up, and saying when it is safely written.
+     *
+     * <p>Requirement twenty six: a picture before any delete. The blocks stay in the ground when a plot is
+     * given up, and the next owner holds them from the moment they claim: they can take the old build down
+     * by hand before any reset takes a picture of it. So the picture is taken while the build is still the
+     * one that was left, and the plot is given up only once it is on disk.
+     */
+    @FunctionalInterface
+    public interface Photographer {
+        void photograph(com.uxplima.plots.domain.PlotId plot, Runnable written, Runnable failed);
+    }
+
+    private final Photographer photographer;
+
     public PlotPurchases(
             ClaimPlot claim,
             AbandonPlot abandon,
@@ -64,7 +79,9 @@ public final class PlotPurchases {
             Messages messages,
             java.util.function.Consumer<com.uxplima.plots.domain.PlotId> starter,
             com.uxplima.plots.adapter.inbound.ClaimedWalls walls,
+            Photographer photographer,
             Logger logger) {
+        this.photographer = Objects.requireNonNull(photographer, "photographer");
         this.claim = Objects.requireNonNull(claim, "claim");
         this.abandon = Objects.requireNonNull(abandon, "abandon");
         this.prices = Objects.requireNonNull(prices, "prices");
@@ -152,6 +169,17 @@ public final class PlotPurchases {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(then, "then");
 
+        java.util.Optional<AbandonPlot.Outcome> refused = abandon.refusal(seller.getUniqueId(), id);
+        if (refused.isPresent()) {
+            then.accept(refused.get());
+            return;
+        }
+        photographer.photograph(
+                id, () -> giveUp(seller, id, then), () -> messages.send(seller, Keys.PLOT_ABANDON_UNPHOTOGRAPHED));
+    }
+
+    /** Give the plot up, once its picture is on disk, and hand back what a refund owes. */
+    private void giveUp(Player seller, PlotId id, Consumer<AbandonPlot.Outcome> then) {
         PriceOfNextPlot.Answer refund = prices.forRefund(seller.getUniqueId(), id.world());
         AbandonPlot.Outcome outcome = abandon.run(seller.getUniqueId(), id);
         then.accept(outcome);

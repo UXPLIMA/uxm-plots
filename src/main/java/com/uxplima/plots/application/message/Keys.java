@@ -23,6 +23,10 @@ public enum Keys implements MessageKey {
     PLOT_CLAIM_TOTAL_LIMIT(
             "plot.claim-total-limit",
             "<etag:'ERROR'> <body>You hold every plot you may hold, which is <value><limit><body>."),
+    PLOT_ABANDON_UNPHOTOGRAPHED(
+            "plot.abandon-unphotographed",
+            "<etag:'ERROR'> <body>A picture of the plot could not be taken, so it was not given up. Try again in"
+                    + " a moment."),
     PLOT_ABANDON_ASK(
             "plot.abandon-ask",
             "<etag:'ERROR'> <body>This gives the plot away: the build, the ratings, the guestbook and the"

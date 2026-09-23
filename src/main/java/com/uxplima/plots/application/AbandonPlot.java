@@ -115,6 +115,26 @@ public final class AbandonPlot {
         record NotTheOwner(Plot plot) implements Outcome {}
     }
 
+    /**
+     * Why this player may not give this plot up, asked without changing anything.
+     *
+     * <p>Asked before a picture is taken, because a picture is not free: a forced one pushes the oldest forced
+     * one out, and a stranger who could make one by typing abandon on somebody else's plot could push out the
+     * only good picture its owner had.
+     */
+    public java.util.Optional<Outcome> refusal(UUID player, PlotId id) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(id, "id");
+        var held = plots.find(id);
+        if (held.isEmpty()) {
+            return java.util.Optional.of(new Outcome.NotClaimed(id));
+        }
+        if (!held.get().isOwner(player)) {
+            return java.util.Optional.of(new Outcome.NotTheOwner(held.get()));
+        }
+        return java.util.Optional.empty();
+    }
+
     public Outcome run(UUID player, PlotId id) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(id, "id");
