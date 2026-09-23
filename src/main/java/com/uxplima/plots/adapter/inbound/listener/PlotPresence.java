@@ -49,11 +49,26 @@ public final class PlotPresence implements Listener, Standing {
     private final Clock clock;
     private final Map<UUID, Where> standing = new ConcurrentHashMap<>();
 
+    /** The build a square belongs to, which is the square itself when it is not merged. */
+    private final java.util.function.UnaryOperator<PlotId> buildOf;
+
     public PlotPresence(PlotLocations where) {
         this(where, Clock.systemUTC());
     }
 
     public PlotPresence(PlotLocations where, Clock clock) {
+        this(where, clock, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * The same, noting the build a square belongs to rather than the square.
+     *
+     * <p>A rating asks how long somebody has stood in a build, by the build's own id. Noted by square, a walk
+     * across a merge restarted the clock at every road it crossed, and somebody standing anywhere but the
+     * root read as never having been there: a merged build could not be rated from most of itself.
+     */
+    public PlotPresence(PlotLocations where, Clock clock, java.util.function.UnaryOperator<PlotId> buildOf) {
+        this.buildOf = Objects.requireNonNull(buildOf, "buildOf");
         this.where = Objects.requireNonNull(where, "where");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -138,7 +153,7 @@ public final class PlotPresence implements Listener, Standing {
             standing.remove(player);
             return;
         }
-        PlotId plot = now.get();
+        PlotId plot = buildOf.apply(now.get());
         standing.compute(
                 player,
                 (key, before) ->

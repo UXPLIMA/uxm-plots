@@ -2495,7 +2495,7 @@ final class PluginModule {
                 },
                 this::buildOf);
         this.freeze = frozen;
-        PlotPresence standing = new PlotPresence(locations);
+        PlotPresence standing = new PlotPresence(locations, Clock.systemUTC(), this::buildOf);
         this.presence = standing;
         plugin.getServer().getPluginManager().registerEvents(standing, plugin);
         PlotChat channel = new PlotChat();
