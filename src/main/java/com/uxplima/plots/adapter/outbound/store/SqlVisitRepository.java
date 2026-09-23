@@ -34,6 +34,15 @@ public final class SqlVisitRepository implements VisitRepository {
     private static final java.util.List<String> COLUMNS =
             java.util.List.of("world", "x", "z", "player_id", "visits", "last_at");
 
+    /**
+     * What makes a row one visitor on one plot: four columns, named one by one.
+     *
+     * <p>They were once passed as a single string with commas in it. The library read that as one column,
+     * found no column of that name among the bound ones and refused, so every visit ever recorded threw
+     * before it reached the disk, and every count started again from nothing at each restart.
+     */
+    private static final java.util.List<String> KEY = java.util.List.of("world", "x", "z", "player_id");
+
     private final Database database;
     private final com.uxplima.uxmlib.scheduler.Scheduler scheduler;
     private final Logger logger;
@@ -124,8 +133,10 @@ public final class SqlVisitRepository implements VisitRepository {
     }
 
     private void write(PlotId plot, UUID visitor, int visits, Instant when) {
-        String upsert = database.dialect().upsert(TABLE, "world, x, z, player_id", COLUMNS);
         try {
+            // Built inside the try: a backend with no upsert refuses here, and a refusal thrown on the
+            // worker thread is a refusal nobody reads.
+            String upsert = database.dialect().upsert(TABLE, KEY, COLUMNS);
             database.inTransaction(sql -> sql.update(upsert, statement -> {
                 statement.setString(1, plot.world());
                 statement.setInt(2, plot.x());
