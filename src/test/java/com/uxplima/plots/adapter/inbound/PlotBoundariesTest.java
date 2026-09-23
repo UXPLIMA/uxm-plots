@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.bukkit.Location;
 import org.bukkit.World;
 
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.testing.Worlds;
 import org.junit.jupiter.api.AfterEach;
@@ -90,6 +92,29 @@ final class PlotBoundariesTest {
     void heightDoesNotMatter() {
         assertThat(boundaries.crosses(new Location(creative, 1, 10, 1), new Location(creative, 6, 200, 6)))
                 .isFalse();
+    }
+
+    @Test
+    @DisplayName("across the opened road of a merged build is not a crossing, and the road is the build's")
+    void aMergedBuildIsOnePlot() {
+        PlotId west = PlotId.of("creative", 0, 0);
+        PlotId east = PlotId.of("creative", 1, 0);
+        PlotLocations merged = new PlotLocations(
+                new OneWorld(), (one, other) -> Set.of(west, east).containsAll(Set.of(one, other)));
+        PlotBoundaries withAMerge = new PlotBoundaries(merged);
+
+        assertThat(withAMerge.crosses(at(creative, 7, 3), at(creative, 10, 3)))
+                .describedAs("water poured on one side of a merged build flows to the other")
+                .isFalse();
+        assertThat(merged.plotAt(at(creative, 8, 3)))
+                .describedAs("the strip the merge opened is the build's ground, not a road anybody may use")
+                .contains(west);
+        assertThat(merged.plotAt(at(creative, 8, 12)))
+                .describedAs("the road beside a plot the merge does not hold is still a road")
+                .isEmpty();
+        assertThat(merged.plotAt(at(creative, 8, 8)))
+                .describedAs("a crossing is the build's only when all four plots round it are")
+                .isEmpty();
     }
 
     private static Location at(World world, int x, int z) {

@@ -1,5 +1,7 @@
 package com.uxplima.plots.domain;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.NullMarked;
@@ -61,6 +63,34 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
         }
         return Optional.of(new PlotCoordinates(
                 Math.floorDiv(blockX - originX, cellSize()), Math.floorDiv(blockZ - originZ, cellSize())));
+    }
+
+    /**
+     * The plots a block lies between: the one it is in, or the two either side of a road, or the four round a
+     * crossing.
+     *
+     * <p>A merge opens the road between two plots and builds across it, so a block on that strip belongs to
+     * the build when the plots either side of it are one. Which plots those are is arithmetic and this type's
+     * business; whether they are one is not, and the caller asks. The first plot named is always the one
+     * the block's own cell starts with.
+     */
+    public List<PlotCoordinates> between(int blockX, int blockZ) {
+        int cellX = Math.floorDiv(blockX - originX, cellSize());
+        int cellZ = Math.floorDiv(blockZ - originZ, cellSize());
+        boolean roadX = Math.floorMod(blockX - originX, cellSize()) >= plotSize;
+        boolean roadZ = Math.floorMod(blockZ - originZ, cellSize()) >= plotSize;
+        List<PlotCoordinates> sides = new ArrayList<>(4);
+        sides.add(new PlotCoordinates(cellX, cellZ));
+        if (roadX) {
+            sides.add(new PlotCoordinates(cellX + 1, cellZ));
+        }
+        if (roadZ) {
+            sides.add(new PlotCoordinates(cellX, cellZ + 1));
+        }
+        if (roadX && roadZ) {
+            sides.add(new PlotCoordinates(cellX + 1, cellZ + 1));
+        }
+        return List.copyOf(sides);
     }
 
     /** Whether the block stands on a road rather than inside a plot. */

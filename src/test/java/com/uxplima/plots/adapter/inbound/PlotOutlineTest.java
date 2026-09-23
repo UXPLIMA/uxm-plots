@@ -30,8 +30,7 @@ import org.mockito.Mockito;
 /**
  * A merged build's outline is drawn round every square it holds.
  *
- * <p>The roads between the squares of a merge stay roads, so the edge of the build is the edge of each of its
- * squares. The outline drew the one square underfoot, and told the owner of four squares that they owned one.
+ * <p>The outline drew the one square underfoot, and told the owner of four squares that they owned one.
  */
 final class PlotOutlineTest {
 

@@ -31,9 +31,9 @@ import org.jspecify.annotations.NullMarked;
  * <p>It is drawn for the player who asked and for nobody else. Somebody checking where their plot ends is
  * not asking to light the neighbourhood up.
  *
- * <p>A merged build is drawn whole: every square it holds gets its own line. The roads between the squares of
- * a merge stay roads, so the build's edge is the edge of each square, and a line round the one underfoot
- * told the owner of four squares that they owned one.
+ * <p>A merged build is drawn whole: every square it holds gets its own line, and a line round the one
+ * underfoot told the owner of four squares that they owned one. The merge opened the roads between those
+ * squares, so the lines along them run inside the build; the outer edge is what matters and it is drawn.
  *
  * <p>The line is walked once per draw and the draws are a repeating task that cancels itself. Nothing is
  * remembered between them, so a player who logs out mid-draw leaves a task that finds nobody and stops.

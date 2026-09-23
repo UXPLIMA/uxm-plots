@@ -212,4 +212,34 @@ final class PlotGridTest {
         assertThat(grid.isRoad(8, 8)).isTrue();
         assertThat(grid.isRoad(0, 0)).isFalse();
     }
+
+    @Nested
+    @DisplayName("which plots a block lies between")
+    final class Between {
+
+        @Test
+        @DisplayName("a block inside a plot lies in that plot alone")
+        void insideIsOne() {
+            assertThat(grid.between(3, 3)).containsExactly(new PlotCoordinates(0, 0));
+        }
+
+        @Test
+        @DisplayName("a block on the road lies between the plot before it and the plot after it")
+        void aRoadIsTwo() {
+            assertThat(grid.between(8, 3)).containsExactly(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0));
+            assertThat(grid.between(3, 9)).containsExactly(new PlotCoordinates(0, 0), new PlotCoordinates(0, 1));
+        }
+
+        @Test
+        @DisplayName("a crossing lies between four, and the negative side repeats")
+        void aCrossingIsFour() {
+            assertThat(grid.between(8, 8))
+                    .containsExactly(
+                            new PlotCoordinates(0, 0),
+                            new PlotCoordinates(1, 0),
+                            new PlotCoordinates(0, 1),
+                            new PlotCoordinates(1, 1));
+            assertThat(grid.between(-1, 3)).containsExactly(new PlotCoordinates(-1, 0), new PlotCoordinates(0, 0));
+        }
+    }
 }

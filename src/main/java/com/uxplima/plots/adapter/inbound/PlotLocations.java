@@ -1,7 +1,9 @@
 package com.uxplima.plots.adapter.inbound;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 
 import org.bukkit.Location;
 
@@ -23,8 +25,23 @@ public final class PlotLocations {
 
     private final PlotWorlds worlds;
 
+    /**
+     * Whether two plots are held as one build.
+     *
+     * <p>A merge opens the road between its plots and the owner builds across it. Read as road, that strip
+     * refused its own owner and, on a server that lets anybody build on roads, let anybody build in the
+     * middle of somebody's merged plot.
+     */
+    private final BiPredicate<PlotId, PlotId> joined;
+
+    /** Locations in a server with no merges, which is every test that is not about one. */
     public PlotLocations(PlotWorlds worlds) {
+        this(worlds, (one, other) -> false);
+    }
+
+    public PlotLocations(PlotWorlds worlds, BiPredicate<PlotId, PlotId> joined) {
         this.worlds = Objects.requireNonNull(worlds, "worlds");
+        this.joined = Objects.requireNonNull(joined, "joined");
     }
 
     /** Where a location stands. */
@@ -52,7 +69,29 @@ public final class PlotLocations {
         return spec.grid()
                 .plotAt(location.getBlockX(), location.getBlockZ())
                 .<Where>map(coordinates -> new Where.InAPlot(spec, new PlotId(name, coordinates)))
-                .orElseGet(() -> new Where.OnARoad(spec));
+                .orElseGet(() -> roadOrSeam(spec, name, location.getBlockX(), location.getBlockZ()));
+    }
+
+    /**
+     * A road, unless every plot it lies between is one build, in which case it is that build's ground.
+     *
+     * <p>Answered as the first of those plots. The merged view answers every one of them with the root, so
+     * the square named here changes nothing anybody reads about the plot.
+     */
+    private Where roadOrSeam(PlotWorldSpec spec, String name, int blockX, int blockZ) {
+        List<PlotId> sides = spec.grid().between(blockX, blockZ).stream()
+                .map(coordinates -> new PlotId(name, coordinates))
+                .toList();
+        PlotId first = sides.get(0);
+        boolean oneBuild = sides.stream().skip(1).allMatch(other -> joined.test(first, other));
+        return oneBuild ? new Where.InAPlot(spec, first) : new Where.OnARoad(spec);
+    }
+
+    /** Whether two plots are the same build: the same plot, or two held as one. */
+    public boolean sameBuild(PlotId one, PlotId other) {
+        Objects.requireNonNull(one, "one");
+        Objects.requireNonNull(other, "other");
+        return one.equals(other) || joined.test(one, other);
     }
 
     /**

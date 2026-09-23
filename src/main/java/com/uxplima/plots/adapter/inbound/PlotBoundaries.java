@@ -44,7 +44,8 @@ public final class PlotBoundaries {
         }
         Optional<PlotId> from = plotAt(origin);
         Optional<PlotId> to = plotAt(target);
-        return !from.equals(to) || from.isEmpty();
+        // Two squares of one merged build are one plot, and water poured on one side of it flows to the other.
+        return from.isEmpty() || to.isEmpty() || !where.sameBuild(from.get(), to.get());
     }
 
     /** The same question about two blocks, which is how most of these events hand it over. */

@@ -2094,6 +2094,13 @@ final class PluginModule {
                 resolver.find(square).map(com.uxplima.plots.domain.Plot::id).orElse(square));
     }
 
+    /** Whether two squares are held as one build, read on every block event that lands on a road. */
+    private boolean sameBuild(com.uxplima.plots.domain.PlotId one, com.uxplima.plots.domain.PlotId other) {
+        SqlMergeRepository joined = merges;
+        return joined != null
+                && joined.groupHolding(one).map(group -> group.holds(other)).orElse(false);
+    }
+
     /** Every square of the build a square belongs to, which only this class and the merge code may ask. */
     private java.util.Set<com.uxplima.plots.domain.PlotId> squaresOf(com.uxplima.plots.domain.PlotId square) {
         SqlMergeRepository joined = merges;
@@ -2443,7 +2450,7 @@ final class PluginModule {
         // size of the social graph rather than the size of the world.
         Duration watch = settings.current().follows().watchEvery();
         this.followWatch = scheduler.asyncTimer(watch, watch, handle -> telling.watchLevels());
-        PlotLocations locations = new PlotLocations(worlds);
+        PlotLocations locations = new PlotLocations(worlds, this::sameBuild);
         // Built here rather than with the commands, because the protection layer asks it on every block
         // event and the protection layer is wired first.
         BuildSessions sessions =
