@@ -76,6 +76,43 @@ final class PlotOutlineTest {
                 .containsExactlyInAnyOrder(0, 1);
     }
 
+    @Test
+    @DisplayName("a merged build is drawn round its edge, and never across the road the merge opened")
+    void aMergeIsDrawnRoundItsEdge() {
+        Set<PlotId> both = Set.of(here, there);
+        merged.put(here, both);
+        merged.put(there, both);
+
+        List<Location> points = pointsDrawn();
+
+        assertThat(points)
+                .describedAs("where the two squares face each other is inside the build")
+                .noneMatch(point -> (point.getBlockX() == 7 || point.getBlockX() == 10)
+                        && point.getBlockZ() > 0
+                        && point.getBlockZ() < 7);
+        assertThat(points)
+                .describedAs("the road's two ends are the build's edge")
+                .anyMatch(point -> point.getBlockX() == 8 && point.getBlockZ() == 0)
+                .anyMatch(point -> point.getBlockX() == 9 && point.getBlockZ() == 7);
+    }
+
+    /** Run one draw and hand back every point it lit. */
+    private List<Location> pointsDrawn() {
+        outline.show(player, here);
+        scheduler.timers.get(0).accept(Mockito.mock(TaskHandle.class));
+        ArgumentCaptor<Location> at = ArgumentCaptor.forClass(Location.class);
+        Mockito.verify(player, Mockito.atLeastOnce())
+                .spawnParticle(
+                        Mockito.eq(Particle.END_ROD),
+                        at.capture(),
+                        Mockito.eq(1),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d),
+                        Mockito.eq(0.0d));
+        return at.getAllValues();
+    }
+
     /** Run one draw and read which squares, by their grid column, had a point on their west edge. */
     private Set<Integer> squaresDrawn() {
         outline.show(player, here);

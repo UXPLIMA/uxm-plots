@@ -31,9 +31,10 @@ import org.jspecify.annotations.NullMarked;
  * <p>It is drawn for the player who asked and for nobody else. Somebody checking where their plot ends is
  * not asking to light the neighbourhood up.
  *
- * <p>A merged build is drawn whole: every square it holds gets its own line, and a line round the one
- * underfoot told the owner of four squares that they owned one. The merge opened the roads between those
- * squares, so the lines along them run inside the build; the outer edge is what matters and it is drawn.
+ * <p>A merged build is drawn whole, round its edge: a line round the square underfoot told the owner of four
+ * squares that they owned one, and a line round each square drew lines across the roads the merge opened,
+ * through the middle of the build. The edge is worked out once when it is shown, as the blocks of the build
+ * that have a block beside them that is not, and each draw lights those.
  *
  * <p>The line is walked once per draw and the draws are a repeating task that cancels itself. Nothing is
  * remembered between them, so a player who logs out mid-draw leaves a task that finds nobody and stops.
@@ -41,8 +42,8 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class PlotOutline {
 
-    /** How far apart the points on the line are. Close enough to read as a line, far enough to be cheap. */
-    private static final double STEP = 1.0d;
+    /** Where in a block its point goes, which is its middle, so the line sits over the edge blocks. */
+    private static final double CENTRE = 0.5d;
 
     /** How far above the ground the line is drawn, so it is visible over a wall rather than inside it. */
     private static final int ABOVE = 1;
@@ -76,10 +77,12 @@ public final class PlotOutline {
             return;
         }
         PluginSettings.Outline how = settings.get();
-        List<PlotBounds> squares = squaresOf.apply(plot).stream()
-                .filter(square -> square.world().equals(plot.world()))
-                .map(square -> spec.grid().bounds(square.coordinates()))
-                .toList();
+        List<PlotBounds> pieces = spec.grid()
+                .piecesOf(squaresOf.apply(plot).stream()
+                        .filter(square -> square.world().equals(plot.world()))
+                        .map(PlotId::coordinates)
+                        .toList());
+        List<long[]> edge = edgeOf(pieces);
         int y = spec.layers().walkableY() + ABOVE;
         long[] drawn = {0};
         long draws = Math.max(1L, how.showFor().toMillis() / how.every().toMillis());
@@ -91,22 +94,31 @@ public final class PlotOutline {
                 task.cancel();
                 return;
             }
-            for (PlotBounds bounds : squares) {
-                outline(player, in, bounds, y, how.particle());
+            for (long[] block : edge) {
+                point(player, in, block[0] + CENTRE, y, block[1] + CENTRE, how.particle());
             }
         });
     }
 
-    /** One pass round the square, sent to one player. */
-    private static void outline(Player player, World in, PlotBounds bounds, int y, Particle particle) {
-        for (double x = bounds.minX(); x <= bounds.maxX() + 1; x += STEP) {
-            point(player, in, x, y, bounds.minZ(), particle);
-            point(player, in, x, y, bounds.maxZ() + 1.0d, particle);
+    /**
+     * Every block on the build's edge, once each.
+     *
+     * <p>Only the ring of each piece can hold an edge block, so that is all that is walked; a ring block
+     * with the rest of the build all round it is where two pieces meet, and it is left dark.
+     */
+    private static List<long[]> edgeOf(List<PlotBounds> pieces) {
+        com.uxplima.plots.domain.BuildShape shape = new com.uxplima.plots.domain.BuildShape(pieces);
+        java.util.Map<Long, long[]> found = new java.util.LinkedHashMap<>();
+        for (PlotBounds piece : pieces) {
+            for (int x = piece.minX(); x <= piece.maxX(); x++) {
+                for (int z = piece.minZ(); z <= piece.maxZ(); z++) {
+                    if (piece.isEdge(x, z) && shape.isEdge(x, z)) {
+                        found.putIfAbsent(((long) x << 32) ^ (z & 0xffffffffL), new long[] {x, z});
+                    }
+                }
+            }
         }
-        for (double z = bounds.minZ(); z <= bounds.maxZ() + 1; z += STEP) {
-            point(player, in, bounds.minX(), y, z, particle);
-            point(player, in, bounds.maxX() + 1.0d, y, z, particle);
-        }
+        return List.copyOf(found.values());
     }
 
     private static void point(Player player, World in, double x, int y, double z, Particle particle) {
