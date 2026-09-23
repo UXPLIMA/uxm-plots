@@ -83,8 +83,10 @@ public final class PlotSnapshots {
      *
      * <p>A merged build is reset whole. Reset by the square underfoot, the rest of the build stood where it
      * was with a generated square in the middle of it and the walls of that square standing in the opened
-     * roads. Every square is photographed and reset in turn, and the roads between them are opened again
-     * once the last one is done, because a reset paints each square's walls back.
+     * roads. Every square is photographed and reset in turn, and the walls the resets painted back where the
+     * squares face each other are taken out once the last one is done. The roads between the squares and
+     * the crossing are left as they are: no picture covers them, and writing over them would take down
+     * whatever was built across them with nothing to put it back from.
      */
     public void resetKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
         eachSquareKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, false), 0, 0L);
@@ -109,7 +111,7 @@ public final class PlotSnapshots {
     /** Photograph and rewrite one square, then go on to the next, and open the seams after the last. */
     private void eachSquareKeepingAPicture(Rewriting run, int index, long changed) {
         if (index == run.squares().size()) {
-            openTheSeams(run, changed);
+            takeOutTheFacingWalls(run, changed);
             return;
         }
         PlotId square = run.squares().get(index);
@@ -127,22 +129,20 @@ public final class PlotSnapshots {
     }
 
     /**
-     * Open the road between every two squares of the build that are next door, and say it is done.
+     * Take out the walls every two squares of the build that are next door face each other with, and say it
+     * is done.
      *
-     * <p>Only the strip between them is written, so nothing a square's reset put down is touched.
+     * <p>Only those two lines are written, inside squares that were photographed first. The road between them
+     * and any crossing are in no picture and are left alone.
      */
-    private void openTheSeams(Rewriting run, long changed) {
+    private void takeOutTheFacingWalls(Rewriting run, long changed) {
         List<PlotId> squares = run.squares();
         for (int one = 0; one < squares.size(); one++) {
             for (int other = one + 1; other < squares.size(); other++) {
                 if (nextDoor(squares.get(one), squares.get(other))) {
-                    operations.openTheSeam(squares.get(one), squares.get(other), run.world(), done -> {});
+                    operations.openTheWalls(squares.get(one), squares.get(other), run.world(), done -> {});
                 }
             }
-        }
-        for (com.uxplima.plots.domain.PlotCoordinates corner : com.uxplima.plots.domain.PlotGrid.crossingsAmong(
-                squares.stream().map(PlotId::coordinates).toList())) {
-            operations.openTheCrossing(new PlotId(run.asked().world(), corner), run.world(), done -> {});
         }
         messages.send(
                 run.player(),

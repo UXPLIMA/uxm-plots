@@ -160,6 +160,30 @@ public final class PlotOperations {
     }
 
     /**
+     * Take the two walls facing each other out from between two plots of one build, and leave the road.
+     *
+     * <p>What a whole-build reset or clear writes after its squares: each square's reset painted its walls
+     * back, and those lie inside the squares, which were photographed first. The road between them is in no
+     * picture, so it is not touched.
+     *
+     * @return empty when the world has gone
+     */
+    public Optional<Integer> openTheWalls(
+            PlotId plot, PlotId neighbour, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        Optional<Integer> queued = Optional.empty();
+        for (PlotBounds wall : world.grid().wallsFacing(plot.coordinates(), neighbour.coordinates())) {
+            com.uxplima.plots.domain.work.MergePlan plan =
+                    new com.uxplima.plots.domain.work.MergePlan(new PlotTerrain(world), wall, in.getMaxHeight() - 1);
+            queued = Optional.of(queue.submit(plot, in, wall, new ApplyPlan(plan), whenDone));
+        }
+        return queued;
+    }
+
+    /**
      * Take the road out of the crossing where four plots of one build meet, as a seam is taken out.
      *
      * @return empty when the world has gone or the grid has no roads

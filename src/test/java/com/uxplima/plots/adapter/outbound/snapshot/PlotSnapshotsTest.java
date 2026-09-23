@@ -35,7 +35,8 @@ import org.slf4j.helpers.NOPLogger;
  * A merged build is reset whole, each square photographed before it goes.
  *
  * <p>The reset took the square underfoot: a merge of four got one generated square in the middle of the
- * build, with that square's walls standing in the roads the merge had opened.
+ * build, with that square's walls standing in the roads the merge had opened. The first fix opened the roads
+ * again after the squares, which wrote air over whatever was built across them, and no picture covers a road.
  */
 final class PlotSnapshotsTest {
 
@@ -91,6 +92,11 @@ final class PlotSnapshotsTest {
                     calls.add("seam " + asked.getArgument(0) + " " + asked.getArgument(1));
                     return Optional.of(1);
                 });
+        Mockito.when(operations.openTheWalls(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenAnswer(asked -> {
+                    calls.add("walls " + asked.getArgument(0) + " " + asked.getArgument(1));
+                    return Optional.of(1);
+                });
         PluginSettings.SnapshotRules rules = Mockito.mock(PluginSettings.SnapshotRules.class);
         Mockito.when(rules.beforeReset()).thenReturn(true);
         snapshots = new PlotSnapshots(
@@ -116,22 +122,23 @@ final class PlotSnapshotsTest {
     }
 
     @Test
-    @DisplayName("every square of a merge is photographed, then reset, and the road between is opened again")
+    @DisplayName("every square of a merge is photographed, then reset, and the walls facing each other taken out")
     void aMergeIsResetWhole() {
         snapshots.resetKeepingAPicture(owner(), east, SPEC);
 
         assertThat(calls)
-                .describedAs("each square's picture before its reset, both squares, and the seam once at the end")
+                .describedAs("each square's picture before its reset, both squares, and their facing walls at the end,"
+                        + " the road between them left alone because no picture covers it")
                 .containsExactly(
                         "picture " + west,
                         "reset " + west,
                         "picture " + east,
                         "reset " + east,
-                        "seam " + west + " " + east);
+                        "walls " + west + " " + east);
     }
 
     @Test
-    @DisplayName("a merge is cleared whole in the same order, so nothing built across its roads is left")
+    @DisplayName("a merge is cleared whole, square by square, in the same order as a reset")
     void aMergeIsClearedWhole() {
         snapshots.clearKeepingAPicture(owner(), west, SPEC);
 
@@ -141,19 +148,18 @@ final class PlotSnapshotsTest {
                         "clear " + west,
                         "picture " + east,
                         "clear " + east,
-                        "seam " + west + " " + east);
+                        "walls " + west + " " + east);
     }
 
     @Test
-    @DisplayName("a square of four has its crossing opened again with its seams")
-    void aSquareOfFourOpensItsCrossing() {
+    @DisplayName("a square of four takes out the walls of its four pairs and writes no road and no crossing")
+    void aSquareOfFourTouchesNoRoad() {
         snapshots.resetKeepingAPicture(owner(), PlotId.of("square", 1, 1), SPEC);
 
+        assertThat(calls).filteredOn(call -> call.startsWith("walls")).hasSize(4);
         assertThat(calls)
-                .describedAs("four seams and the one crossing they leave standing between them")
-                .filteredOn(call -> call.startsWith("seam") || call.startsWith("crossing"))
-                .hasSize(5)
-                .contains("crossing " + PlotId.of("square", 0, 0));
+                .describedAs("the roads and the crossing are in no picture, and what was built on them stays")
+                .noneMatch(call -> call.startsWith("seam") || call.startsWith("crossing"));
     }
 
     /** A merge of four in a square, in a world of its own so the other cases do not see it. */

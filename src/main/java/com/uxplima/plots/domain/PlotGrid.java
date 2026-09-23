@@ -151,6 +151,28 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
     }
 
     /**
+     * The wall of each of two plots next door that faces the other: the two lines of a seam that lie inside
+     * the plots, without the road between them.
+     *
+     * <p>A reset paints a plot's walls back, those two lines included. A merged build reset whole takes them
+     * out again and leaves the road alone, because the road is in no picture and what somebody built across
+     * it could not be put back.
+     *
+     * @throws IllegalArgumentException when the two are not side by side
+     */
+    public List<PlotBounds> wallsFacing(PlotCoordinates one, PlotCoordinates other) {
+        PlotBounds seam = seamBetween(one, other);
+        boolean acrossX = one.z() == other.z();
+        return acrossX
+                ? List.of(
+                        new PlotBounds(seam.minX(), seam.minZ(), seam.minX(), seam.maxZ()),
+                        new PlotBounds(seam.maxX(), seam.minZ(), seam.maxX(), seam.maxZ()))
+                : List.of(
+                        new PlotBounds(seam.minX(), seam.minZ(), seam.maxX(), seam.minZ()),
+                        new PlotBounds(seam.minX(), seam.maxZ(), seam.maxX(), seam.maxZ()));
+    }
+
+    /**
      * The crossing of two roads to the south east of a plot, where four plots meet.
      *
      * <p>No seam covers it: each seam runs the length of the two plots either side of it and stops at their

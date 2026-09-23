@@ -308,4 +308,18 @@ final class PlotGridTest {
                     .isEmpty();
         }
     }
+
+    @Nested
+    @DisplayName("the walls two plots face each other with")
+    final class WallsFacing {
+
+        @Test
+        @DisplayName("are the two lines of the seam inside the plots, and not the road between them")
+        void twoLinesNotTheRoad() {
+            assertThat(grid.wallsFacing(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0)))
+                    .containsExactly(new PlotBounds(7, 0, 7, 7), new PlotBounds(10, 0, 10, 7));
+            assertThat(grid.wallsFacing(new PlotCoordinates(0, 1), new PlotCoordinates(0, 0)))
+                    .containsExactly(new PlotBounds(0, 7, 7, 7), new PlotBounds(0, 10, 7, 10));
+        }
+    }
 }
