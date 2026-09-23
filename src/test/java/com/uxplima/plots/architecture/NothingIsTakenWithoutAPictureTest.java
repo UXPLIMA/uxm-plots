@@ -95,8 +95,13 @@ final class NothingIsTakenWithoutAPictureTest {
     @DisplayName("a picture that failed says so to whoever is waiting")
     void afailedPictureIsSaid() throws IOException {
         String source = Files.readString(SNAPSHOTS, StandardCharsets.UTF_8);
-        int from = source.indexOf("public void takeQuietly(");
-        int to = source.indexOf("public void takeOnTheTimer(");
+        // The quiet take is the whole build's picture, so its two ways to fail are in the one method that
+        // takes the pieces and the one that writes them, and the quiet take hands its own on to both.
+        int quietly = source.indexOf("public void takeQuietly(");
+        assertThat(source.substring(quietly, source.indexOf("public void takeOnTheTimer(")))
+                .contains("photograph(plot, world, SnapshotKind.FORCED, name -> then.run(), failed);");
+        int from = source.indexOf("private void photograph(");
+        int to = source.indexOf("\n    }\n", source.indexOf("private void writeSet("));
         String quiet = source.substring(from, to);
 
         assertThat(quiet.split("failed\\.run\\(\\);", -1).length - 1)
@@ -127,9 +132,9 @@ final class NothingIsTakenWithoutAPictureTest {
     void afailedWriteRunsNothing() throws IOException {
         String source = Files.readString(SNAPSHOTS, StandardCharsets.UTF_8);
 
-        int write = source.indexOf("private void writeThen(");
+        int write = source.indexOf("private void writeSet(");
         int caught = source.indexOf("catch (IOException", write);
-        int runs = source.indexOf("then.run();", write);
+        int runs = source.indexOf("written.accept(name);", write);
 
         assertThat(runs)
                 .describedAs("the quiet take has to run what it was given")

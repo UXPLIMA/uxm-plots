@@ -370,26 +370,9 @@ public final class PlotSnapshots {
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(then, "then");
         Objects.requireNonNull(failed, "failed");
-        operations.snapshot(plot, world, snapshot -> writeThen(plot, snapshot, then, failed), outcome -> {
-            if (!outcome.finished()) {
-                logger.warn("event=snapshot_unfinished plot={} reason=quiet_take", plot);
-                failed.run();
-            }
-        });
-    }
-
-    /** The same write, with something to run once the file is on the disk. */
-    private void writeThen(PlotId plot, BlockSnapshot snapshot, Runnable then, Runnable failed) {
-        scheduler.async(() -> {
-            try {
-                files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());
-                then.run();
-            } catch (IOException unwritable) {
-                // Nothing runs. A build that could not be photographed is a build that is not taken back.
-                logger.warn("event=snapshot_unwritable plot={}", plot, unwritable);
-                failed.run();
-            }
-        });
+        // The whole build. A merged plot taken back from an owner three months gone goes whole, and a picture
+        // of its root alone was all they could ever have been given back.
+        photograph(plot, world, SnapshotKind.FORCED, name -> then.run(), failed);
     }
 
     /**

@@ -120,8 +120,10 @@ final class EveryOverwriteTakesAPictureTest {
     @DisplayName("the writer only runs its 'then' when the picture reached the disk")
     void thethenIsInsideTheTry() throws IOException {
         String code = codeOf(MAIN.resolve("adapter/outbound/snapshot/PlotSnapshots.java"));
+        // Every picture written before something is overwritten is a whole build now, written in one place,
+        // and what runs afterwards is handed the name on the line after the write.
         int write = code.indexOf(
-                "files.write(plot, snapshot, clock.instant(), SnapshotKind.FORCED, caps());\n                then.run();");
+                "String name = files.writeSet(root, pieces, at, kind, caps());\n                written.accept(name);");
 
         assertThat(write)
                 .describedAs("then.run() has to sit on the line after the write and inside the same try."

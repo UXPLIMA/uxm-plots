@@ -211,6 +211,45 @@ final class PlotSnapshotsTest {
                 .isEmpty();
     }
 
+    @Test
+    @DisplayName("a quiet take before a release is of the whole merge, and what follows waits for it")
+    void aQuietTakeIsWhole() {
+        List<String> ran = new ArrayList<>();
+
+        snapshots.takeQuietly(
+                east,
+                SPEC,
+                () -> ran.add("then " + new SnapshotFiles(folder).list(west).size()),
+                () -> {
+                    ran.add("failed");
+                });
+
+        assertThat(calls).filteredOn(call -> call.startsWith("picture")).hasSize(3);
+        assertThat(ran)
+                .describedAs("run once, and only when the picture of the whole build is already on the disk")
+                .containsExactly("then 1");
+    }
+
+    @Test
+    @DisplayName("a quiet take that could not read a piece says so once and runs nothing")
+    @SuppressWarnings("unchecked")
+    void aQuietTakeThatFailsRunsNothing() {
+        Mockito.doAnswer(asked -> {
+                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(4))
+                            .accept(new PlotWorkQueue.Outcome(asked.getArgument(0), 1L, 0L, false));
+                    return Optional.of(1);
+                })
+                .when(operations)
+                .snapshotOf(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+        List<String> ran = new ArrayList<>();
+
+        snapshots.takeQuietly(east, SPEC, () -> ran.add("then"), () -> ran.add("failed"));
+
+        assertThat(ran)
+                .describedAs("a build it failed to photograph is a build that is not taken back")
+                .containsExactly("failed");
+    }
+
     /** A merge of four in a square, in a world of its own so the other cases do not see it. */
     private static Set<PlotId> four() {
         return Set.of(

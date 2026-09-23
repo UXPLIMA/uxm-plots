@@ -100,7 +100,8 @@ final class AResetCannotDropTheOnlyGoodPictureTest {
         assertThat(bodyOf(code, "public void take(").replaceAll("\\s+", ""))
                 .describedAs("and it is the one a player typed a command for")
                 .contains("SnapshotKind.TAKEN");
-        assertThat(bodyOf(code, "void writeThen(").replaceAll("\\s+", "")).contains("SnapshotKind.FORCED");
+        assertThat(bodyOf(code, "public void takeQuietly(").replaceAll("\\s+", ""))
+                .contains("SnapshotKind.FORCED");
         assertThat(bodyOf(code, "void rewriteKeepingAPicture(").replaceAll("\\s+", ""))
                 .contains("SnapshotKind.FORCED");
     }
