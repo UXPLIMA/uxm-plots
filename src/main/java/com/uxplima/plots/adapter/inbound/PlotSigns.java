@@ -63,7 +63,18 @@ public final class PlotSigns {
     private final Supplier<Integer> radius;
 
     /** Which plots have a sign up, so one is not spawned twice and every one is taken down once. */
-    private final Map<PlotId, Hologram> up = new HashMap<>();
+    private final Map<PlotId, Up> up = new HashMap<>();
+
+    /**
+     * One sign in the air, and the theme it was put up in.
+     *
+     * <p>The theme is part of how a sign is built, not of its text, so redrawing the text never changed it. An
+     * owner who bought a theme and chose it saw the old one until everybody walked away and the sign came
+     * down, and a plot sold kept the seller's. Held here so a sign whose theme has changed is put up again.
+     */
+    private record Up(
+            Hologram sign,
+            @org.jspecify.annotations.Nullable String theme) {}
 
     public PlotSigns(
             Server server,
@@ -106,14 +117,14 @@ public final class PlotSigns {
             }
             // Removed rather than left standing. A hologram let go of without being removed is an entity
             // nothing owns, ticking in a chunk nobody is in, until somebody finds it a month later.
-            held.getValue().remove();
+            held.getValue().sign().remove();
             return true;
         });
     }
 
     /** Take every sign down, which shutting down and turning the setting off both do. */
     public void takeEverythingDown() {
-        up.values().forEach(Hologram::remove);
+        up.values().forEach(held -> held.sign().remove());
         up.clear();
     }
 
@@ -177,12 +188,18 @@ public final class PlotSigns {
         if (lines.isEmpty()) {
             return;
         }
-        Hologram held = up.get(id);
-        if (held != null) {
+        @org.jspecify.annotations.Nullable String theme = themeOn(id);
+        Up held = up.get(id);
+        if (held != null && Objects.equals(held.theme(), theme)) {
             // Redrawn rather than respawned. A sign that was taken down and put back every few seconds
             // would flicker for everybody standing near it.
-            held.setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
+            held.sign().setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
             return;
+        }
+        if (held != null) {
+            // Its theme has changed, which only a new sign can wear. Once, when it changes, so no flicker.
+            held.sign().remove();
+            up.remove(id);
         }
         Location where = entranceOf(id).orElse(null);
         if (where == null) {
@@ -193,8 +210,8 @@ public final class PlotSigns {
         // The theme the owner chose, or the operator's own look when they chose none. Requirement seventy
         // one sells hologram themes and requirement thirty two says the appearance is the operator's: the
         // themes are theirs to write and which one a plot wears is the owner's to pick out of them.
-        file.appearanceOf(themeOn(id)).applyTo(builder);
-        up.put(id, holograms.spawn(builder, where));
+        file.appearanceOf(theme).applyTo(builder);
+        up.put(id, new Up(holograms.spawn(builder, where), theme));
     }
 
     /**
