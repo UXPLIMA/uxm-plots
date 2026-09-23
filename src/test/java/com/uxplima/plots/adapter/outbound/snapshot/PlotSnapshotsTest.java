@@ -73,6 +73,14 @@ final class PlotSnapshotsTest {
                             .accept(new PlotWorkQueue.Outcome(square, 10L, 5L, true));
                     return Optional.of(1);
                 });
+        Mockito.when(operations.clear(Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenAnswer(asked -> {
+                    PlotId square = asked.getArgument(0);
+                    calls.add("clear " + square);
+                    ((Consumer<PlotWorkQueue.Outcome>) asked.getArgument(2))
+                            .accept(new PlotWorkQueue.Outcome(square, 10L, 5L, true));
+                    return Optional.of(1);
+                });
         Mockito.when(operations.openTheSeam(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenAnswer(asked -> {
                     calls.add("seam " + asked.getArgument(0) + " " + asked.getArgument(1));
@@ -112,6 +120,20 @@ final class PlotSnapshotsTest {
                         "reset " + west,
                         "picture " + east,
                         "reset " + east,
+                        "seam " + west + " " + east);
+    }
+
+    @Test
+    @DisplayName("a merge is cleared whole in the same order, so nothing built across its roads is left")
+    void aMergeIsClearedWhole() {
+        snapshots.clearKeepingAPicture(owner(), west, SPEC);
+
+        assertThat(calls)
+                .containsExactly(
+                        "picture " + west,
+                        "clear " + west,
+                        "picture " + east,
+                        "clear " + east,
                         "seam " + west + " " + east);
     }
 

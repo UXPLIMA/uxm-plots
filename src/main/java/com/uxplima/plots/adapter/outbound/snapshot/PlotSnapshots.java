@@ -87,26 +87,34 @@ public final class PlotSnapshots {
      * once the last one is done, because a reset paints each square's walls back.
      */
     public void resetKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
-        List<PlotId> squares = squaresOf.apply(plot).stream()
+        eachSquareKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, false), 0, 0L);
+    }
+
+    /** Every square of the build a square belongs to, in one order whichever square was asked about. */
+    private List<PlotId> squaresOf(PlotId plot) {
+        return squaresOf.apply(plot).stream()
                 .sorted(java.util.Comparator.comparingInt(
                                 (PlotId square) -> square.coordinates().x())
                         .thenComparingInt(square -> square.coordinates().z()))
                 .toList();
-        resetEachKeepingAPicture(new Resetting(player, plot, squares, world), 0, 0L);
     }
 
-    /** One reset of a whole build: who asked, about which square, and every square it covers. */
-    private record Resetting(Player player, PlotId asked, List<PlotId> squares, PlotWorldSpec world) {}
+    /**
+     * One reset or clear of a whole build: who asked, about which square, every square it covers, and which of
+     * the two it is.
+     */
+    private record Rewriting(
+            Player player, PlotId asked, List<PlotId> squares, PlotWorldSpec world, boolean clearing) {}
 
-    /** Photograph and reset one square, then go on to the next, and open the seams after the last. */
-    private void resetEachKeepingAPicture(Resetting run, int index, long changed) {
+    /** Photograph and rewrite one square, then go on to the next, and open the seams after the last. */
+    private void eachSquareKeepingAPicture(Rewriting run, int index, long changed) {
         if (index == run.squares().size()) {
             openTheSeams(run, changed);
             return;
         }
         PlotId square = run.squares().get(index);
         if (!rules.get().beforeReset()) {
-            reset(run, index, changed);
+            rewrite(run, index, changed);
             return;
         }
         operations.snapshot(square, run.world(), snapshot -> write(square, snapshot), outcome -> {
@@ -114,7 +122,7 @@ public final class PlotSnapshots {
                 messages.send(run.player(), Keys.PLOT_SNAPSHOT_FAILED);
                 return;
             }
-            reset(run, index, changed);
+            rewrite(run, index, changed);
         });
     }
 
@@ -123,7 +131,7 @@ public final class PlotSnapshots {
      *
      * <p>Only the strip between them is written, so nothing a square's reset put down is touched.
      */
-    private void openTheSeams(Resetting run, long changed) {
+    private void openTheSeams(Rewriting run, long changed) {
         List<PlotId> squares = run.squares();
         for (int one = 0; one < squares.size(); one++) {
             for (int other = one + 1; other < squares.size(); other++) {
@@ -134,7 +142,7 @@ public final class PlotSnapshots {
         }
         messages.send(
                 run.player(),
-                Keys.PLOT_RESET_DONE,
+                run.clearing() ? Keys.PLOT_CLEAR_DONE : Keys.PLOT_RESET_DONE,
                 Text.placeholder("plot", run.asked().toString()),
                 Text.placeholder("changed", String.valueOf(changed)));
     }
@@ -150,19 +158,12 @@ public final class PlotSnapshots {
      *
      * <p>The same order and the same switch as a reset, because it is the same risk: a clear takes down
      * everything somebody built, and a picture taken afterwards is a picture of bare ground.
+     *
+     * <p>A merged build is cleared whole, as it is reset whole. Cleared by the square underfoot, the rest of
+     * the build stood round a bare square, and whatever was built across the opened roads stayed standing.
      */
     public void clearKeepingAPicture(Player player, PlotId plot, PlotWorldSpec world) {
-        if (!rules.get().beforeReset()) {
-            clear(player, plot, world);
-            return;
-        }
-        operations.snapshot(plot, world, snapshot -> write(plot, snapshot), outcome -> {
-            if (!outcome.finished()) {
-                messages.send(player, Keys.PLOT_SNAPSHOT_FAILED);
-                return;
-            }
-            clear(player, plot, world);
-        });
+        eachSquareKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, true), 0, 0L);
     }
 
     /** Read what this plot has kept, newest first. */
@@ -205,30 +206,21 @@ public final class PlotSnapshots {
         });
     }
 
-    private void clear(Player player, PlotId plot, PlotWorldSpec world) {
-        operations.clear(plot, world, outcome -> toldAboutTheClear(player, outcome));
-    }
-
-    private void toldAboutTheClear(Player player, PlotWorkQueue.Outcome outcome) {
-        if (!outcome.finished()) {
-            messages.send(player, Keys.PLOT_CLEAR_FAILED);
-            return;
-        }
-        messages.send(
-                player,
-                Keys.PLOT_CLEAR_DONE,
-                Text.placeholder("plot", outcome.plot().toString()),
-                Text.placeholder("changed", String.valueOf(outcome.blocksChanged())));
-    }
-
-    private void reset(Resetting run, int index, long changed) {
-        operations.reset(run.squares().get(index), run.world(), true, outcome -> {
+    /** Reset or clear one square, and go on to the next once it is done. */
+    private void rewrite(Rewriting run, int index, long changed) {
+        java.util.function.Consumer<PlotWorkQueue.Outcome> next = outcome -> {
             if (!outcome.finished()) {
-                messages.send(run.player(), Keys.PLOT_RESET_FAILED);
+                messages.send(run.player(), run.clearing() ? Keys.PLOT_CLEAR_FAILED : Keys.PLOT_RESET_FAILED);
                 return;
             }
-            resetEachKeepingAPicture(run, index + 1, changed + outcome.blocksChanged());
-        });
+            eachSquareKeepingAPicture(run, index + 1, changed + outcome.blocksChanged());
+        };
+        PlotId square = run.squares().get(index);
+        if (run.clearing()) {
+            operations.clear(square, run.world(), next);
+        } else {
+            operations.reset(square, run.world(), true, next);
+        }
     }
 
     private void tellHowItWent(Player player, PlotWorkQueue.Outcome outcome) {
