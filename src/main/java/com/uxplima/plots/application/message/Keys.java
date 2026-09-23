@@ -827,11 +827,11 @@ public enum Keys implements MessageKey {
     PLOT_SNAPSHOT_TAKING("plot.snapshot.taking", "<tag:'PLOTS'> <body>Taking a picture of <value><plot><body>."),
     PLOT_SNAPSHOT_TAKEN(
             "plot.snapshot.taken",
-            "<tag:'PLOTS'> <body>Taken. It is called <value><name><body>, and you have <value><count><body> kept."),
+            "<tag:'PLOTS'> <body>Taken. It is number <value><index><body> of the <value><count><body> kept."),
     PLOT_SNAPSHOT_FAILED("plot.snapshot.failed", "<etag:'ERROR'> <body>The picture could not be taken or written."),
     PLOT_SNAPSHOT_NONE("plot.snapshot.none", "<tag:'PLOTS'> <body>This plot has no pictures kept."),
     PLOT_SNAPSHOT_HEADER("plot.snapshot.header", "<h:'Pictures of this plot'>"),
-    PLOT_SNAPSHOT_LINE("plot.snapshot.line", "<value><name><dim> taken <muted><when><dim>, <muted><size>"),
+    PLOT_SNAPSHOT_LINE("plot.snapshot.line", "<value><index><dim>. <body><when><dim>, <size>, <muted><name>"),
     PLOT_SNAPSHOT_UNKNOWN(
             "plot.snapshot.unknown", "<etag:'ERROR'> <body>There is no picture called <value><name><body>."),
     PLOT_SNAPSHOT_RESTORING(

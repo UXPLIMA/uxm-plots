@@ -197,6 +197,24 @@ final class PlotSnapshotsTest {
     }
 
     @Test
+    @DisplayName("a picture is put back by its number in the list, newest first, as well as by its name")
+    void aPictureIsPutBackByItsNumber() {
+        snapshots.take(owner(), west, SPEC);
+        List<SnapshotFiles.Stored> held = new SnapshotFiles(folder).list(west);
+        calls.clear();
+
+        snapshots.restore(owner(), west, SPEC, "1");
+
+        assertThat(calls).isNotEmpty().allMatch(call -> call.startsWith("restore "));
+        assertThat(PlotSnapshots.named(held, "1")).isEqualTo(held.get(0).name());
+        assertThat(PlotSnapshots.named(held, "2"))
+                .describedAs("a number past the end is handed on as written, to be refused as unknown")
+                .isEqualTo("2");
+        assertThat(PlotSnapshots.named(held, held.get(0).name()))
+                .isEqualTo(held.get(0).name());
+    }
+
+    @Test
     @DisplayName("a picture of a merge is refused once the build has another shape")
     void anotherShapeIsRefused() {
         snapshots.take(owner(), east, SPEC);

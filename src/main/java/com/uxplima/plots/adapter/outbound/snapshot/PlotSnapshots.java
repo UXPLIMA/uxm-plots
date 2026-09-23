@@ -87,7 +87,7 @@ public final class PlotSnapshots {
                 name -> messages.send(
                         player,
                         Keys.PLOT_SNAPSHOT_TAKEN,
-                        Text.placeholder("name", name),
+                        Text.placeholder("index", String.valueOf(1)),
                         Text.placeholder(
                                 "count", String.valueOf(files.list(root).size()))),
                 () -> messages.send(player, Keys.PLOT_SNAPSHOT_FAILED));
@@ -263,10 +263,12 @@ public final class PlotSnapshots {
                 return;
             }
             messages.send(player, Keys.PLOT_SNAPSHOT_HEADER);
-            for (SnapshotFiles.Stored one : held) {
+            for (int at = 0; at < held.size(); at++) {
+                SnapshotFiles.Stored one = held.get(at);
                 messages.send(
                         player,
                         Keys.PLOT_SNAPSHOT_LINE,
+                        Text.placeholder("index", String.valueOf(at + 1)),
                         Text.placeholder("name", one.name()),
                         Text.placeholder(
                                 "when",
@@ -284,9 +286,10 @@ public final class PlotSnapshots {
      * plots put back after one was sold writes over somebody else's plot, and a picture of one put back over
      * four leaves three of them as they are while saying the build was restored.
      */
-    public void restore(Player player, PlotId plot, PlotWorldSpec world, String name) {
+    public void restore(Player player, PlotId plot, PlotWorldSpec world, String written) {
         scheduler.async(() -> {
             PlotId root = buildOf.apply(plot);
+            String name = named(files.list(root), written);
             List<BlockSnapshot> pieces;
             try {
                 pieces = files.readSet(root, name).orElse(null);
@@ -311,6 +314,28 @@ public final class PlotSnapshots {
                 operations.restore(plot, world, piece, tally);
             }
         });
+    }
+
+    /**
+     * The picture somebody meant: its number in the list, newest first, or its name.
+     *
+     * <p>A name is the time in milliseconds and a kind, {@code 1790149277294-taken}, which nobody types from a
+     * chat line. The number is what the list shows first, so {@code restore 1} puts back the newest. A name
+     * always carries its kind after a dash, so a bare number is never one, and a number past the end is
+     * handed on as written to be refused as unknown.
+     *
+     * <p>A scheduled picture taken between the question and the confirmation moves every number by one. What
+     * comes back is then the picture one step newer, which is nearer to what stands now, and nothing built is
+     * lost that a picture did not already hold.
+     */
+    static String named(List<SnapshotFiles.Stored> held, String written) {
+        if (!written.isEmpty() && written.chars().allMatch(Character::isDigit) && written.length() < 6) {
+            int number = Integer.parseInt(written);
+            if (number >= 1 && number <= held.size()) {
+                return held.get(number - 1).name();
+            }
+        }
+        return written;
     }
 
     /** One line once the last piece is down, or one when the first of them stops. */
