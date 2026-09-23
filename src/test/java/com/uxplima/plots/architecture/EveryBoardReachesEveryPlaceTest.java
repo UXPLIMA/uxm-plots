@@ -272,4 +272,22 @@ final class EveryBoardReachesEveryPlaceTest {
                     .doesNotContain("BoardKind." + kind);
         }
     }
+
+    @Test
+    @DisplayName("the placeholder table an operator reads names every board they can ask for")
+    void thePlaceholderTableNamesEveryBoard() throws IOException {
+        String written = Files.readString(PLACEHOLDERS, StandardCharsets.UTF_8);
+        int from = written.indexOf("{@code <board>} is");
+        int to = written.indexOf("{@code <place>}", from);
+        assertThat(from).describedAs("the sentence that lists the boards").isNotNegative();
+        String sentence = written.substring(from, to).replaceAll("\\s*\\*\\s*", " ");
+
+        // The placeholder reads the enum, so a board the table leaves out still answers. Nobody asks for it,
+        // though, because the table is where an operator learns what they may write: honours was missing here.
+        for (String kind : everyBoard()) {
+            assertThat(sentence)
+                    .describedAs("the table should name %s", kind)
+                    .contains(kind.toLowerCase(java.util.Locale.ROOT));
+        }
+    }
 }

@@ -82,7 +82,7 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_board_<board>_<place>_plot%}</td><td>where the plot is</td></tr>
  * </table>
  *
- * <p>{@code <board>} is rating, trending, visits, tips or level, and {@code <place>} counts from one. A
+ * <p>{@code <board>} is rating, trending, visits, tips, level or honours, and {@code <place>} counts from one. A
  * place further down a board than there are plots reads as nothing, so a scoreboard written for ten lines
  * on a server with three simply shows three.
  */
