@@ -791,6 +791,34 @@ public final class PlotReplies {
         return Component.join(JoinConfiguration.separator(messages.render(reader, Keys.PLOT_INFO_SEPARATOR)), written);
     }
 
+    /**
+     * A member's grades as a reader reads them: each grade's own word out of the catalogue, in grade order.
+     *
+     * <p>Plain text, because a window's placeholder takes text. The keys a command takes are English on
+     * purpose, since they are typed. A window that shows what somebody may do is read, and it used to show
+     * those typed keys to every language.
+     */
+    public String gradeWords(Player reader, Set<TrustGrade> grades) {
+        Objects.requireNonNull(reader, "reader");
+        Objects.requireNonNull(grades, "grades");
+        net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer plain =
+                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+        String separator = plain.serialize(messages.render(reader, Keys.PLOT_GRADE_WORD_SEPARATOR));
+        return grades.stream()
+                .sorted()
+                .map(grade -> plain.serialize(messages.render(reader, wordFor(grade))))
+                .collect(Collectors.joining(separator));
+    }
+
+    private static Keys wordFor(TrustGrade grade) {
+        return switch (grade) {
+            case BUILD -> Keys.PLOT_GRADE_WORD_BUILD;
+            case INTERACT -> Keys.PLOT_GRADE_WORD_INTERACT;
+            case CONTAINER -> Keys.PLOT_GRADE_WORD_CONTAINER;
+            case SETTINGS -> Keys.PLOT_GRADE_WORD_SETTINGS;
+        };
+    }
+
     private static String gradesOf(Set<TrustGrade> grades) {
         return grades.stream().map(TrustGrade::key).sorted().collect(Collectors.joining(GRADE_SEPARATOR));
     }

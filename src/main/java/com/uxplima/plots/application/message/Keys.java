@@ -54,6 +54,15 @@ public enum Keys implements MessageKey {
             "<muted>redstone<body>  <value>switched off<body> for running too fast, back on by itself soon"),
     PLOT_INFO_NOBODY("plot.info.nobody", "<dim>nobody"),
     PLOT_INFO_SEPARATOR("plot.info.separator", "<dim>, "),
+    // What each grade is called where a window shows what a member may do. The key a command takes is typed
+    // and stays English; these are read, and the members window used to show the typed keys to every language.
+    PLOT_GRADE_WORD_BUILD("plot.grade-word.build", "build"),
+    PLOT_GRADE_WORD_INTERACT("plot.grade-word.interact", "interact"),
+    PLOT_GRADE_WORD_CONTAINER("plot.grade-word.container", "containers"),
+    PLOT_GRADE_WORD_SETTINGS("plot.grade-word.settings", "settings"),
+    // Between two of those words. Plain rather than the info line's separator, which carries a style tag: a
+    // window's placeholder is text, and a tag in it is drawn as the tag.
+    PLOT_GRADE_WORD_SEPARATOR("plot.grade-word.separator", ", "),
     PLOT_INFO_UNCLAIMED("plot.info.unclaimed", "<tag:'PLOTS'> <body><value><plot><body> is free. Claim it."),
 
     PLOT_AUTO_NONE_FREE(

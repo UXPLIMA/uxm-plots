@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.bukkit.entity.Player;
 
@@ -167,7 +166,9 @@ public final class MembersMenu {
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_GRADES,
-                context -> rowOf(context).map(MembersMenu::gradesOf).orElse(""));
+                context -> rowOf(context)
+                        .map(row -> verbs.replies().gradeWords(context.viewer(), row.grades()))
+                        .orElse(""));
     }
 
     /** Show everybody who builds on or is kept off one plot. */
@@ -247,10 +248,6 @@ public final class MembersMenu {
                 0L,
                 Duration.between(clock.instant(), session.opened().plus(session.length()))
                         .toMinutes()));
-    }
-
-    private static String gradesOf(Row row) {
-        return row.grades().stream().sorted().map(TrustGrade::key).collect(Collectors.joining(", "));
     }
 
     private static Optional<Row> rowOf(MenuContext context) {
