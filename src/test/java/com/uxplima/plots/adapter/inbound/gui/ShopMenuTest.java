@@ -97,6 +97,22 @@ final class ShopMenuTest {
     }
 
     @Test
+    @DisplayName("a row is drawn with its catalogue's block and named in the reader's words")
+    void aRowWearsItsIcon() throws java.io.IOException {
+        assertThat(said("shop_icon", free())).isEqualTo("MUSIC_DISC_CAT");
+        assertThat(said(
+                        "shop_word",
+                        new Shop.Row(
+                                new Offer("weather", "storm", "@catalogue.weather.storm", "LIGHTNING_ROD", "", null),
+                                false,
+                                false)))
+                .isEqualTo("Fırtına");
+        // The window every server gets. It drew each row as paper, so a disc and a floor of gold looked alike.
+        assertThat(java.nio.file.Files.readString(Path.of("src", "main", "resources", "menus", "shop.conf")))
+                .contains("material = \"%shop_icon%\"");
+    }
+
+    @Test
     @DisplayName("a click on a free row says it is theirs already, and never reaches the till")
     void aFreeRowIsNotRefused() {
         buy(free());

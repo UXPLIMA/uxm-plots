@@ -45,6 +45,9 @@ public final class ShopWords {
         map.put("shop_id", row -> row.entry().id());
         map.put("shop_word", row -> row.entry().word());
         map.put("shop_kind", Shop.Row::kind);
+        // The block the catalogue draws the thing with. The shop drew every row as paper, so a disc, a lantern
+        // and a floor of gold looked alike until somebody read them.
+        map.put("shop_icon", row -> row.entry().icon());
         // Empty rather than a zero for something that is not for sale. A price of nought reads as free,
         // and a thing behind a permission node is not free: it is not for sale at all.
         map.put("shop_price", row -> row.entry().costs().map(Money::toString).orElse(""));
