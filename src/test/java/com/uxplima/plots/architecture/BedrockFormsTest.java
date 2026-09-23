@@ -29,11 +29,12 @@ import org.junit.jupiter.api.Test;
  * <p>The windows are read off the folder rather than listed here, because a list here is the one that
  * goes stale: a window added next month would be a window nobody checked.
  *
- * <p>The editor's own windows are not menu engine windows. They are laid out by slot number in a grammar
- * of their own and drawn by the editor's layout class, so the engine never sees them and neither does a
- * form. They are told apart by that grammar rather than by their names, and a real engine window that
- * lost its items block therefore still fails. Whether the editor should be a form as well is a question
- * for the editor, not for this guard.
+ * <p>The editor's own windows are not menu files. They are laid out by slot number in a grammar of their
+ * own, so the file checks below tell them apart by that grammar rather than by their names, and a real
+ * engine window that lost its items block therefore still fails. They are forms all the same: an editor is
+ * opened through the library's editor view, which hands a Bedrock viewer a form of its settings rather
+ * than a chest. This comment once said the engine never saw them, which was not true, and the last test
+ * here holds the thing that makes it untrue.
  */
 final class BedrockFormsTest {
 
@@ -187,5 +188,30 @@ final class BedrockFormsTest {
     private static boolean isBespokeLayout(Path file) throws IOException {
         String text = Files.readString(file, StandardCharsets.UTF_8);
         return !text.contains("items {") && text.contains("-slot");
+    }
+
+    @Test
+    @DisplayName("every in-game editor opens through the library's editor view, which is a form to a Bedrock viewer")
+    void everyEditorIsAForm() throws IOException {
+        Path gui = Path.of("src", "main", "java", "com", "uxplima", "plots", "adapter", "inbound", "gui");
+        List<String> editors = new ArrayList<>();
+        List<String> handRolled = new ArrayList<>();
+        try (java.util.stream.Stream<Path> files = Files.list(gui)) {
+            for (Path file : files.filter(path -> path.getFileName().toString().endsWith("Editor.java"))
+                    .toList()) {
+                editors.add(file.getFileName().toString());
+                String source = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+                if (!source.contains("EntityEditorView") || !source.contains(".menus(")) {
+                    handRolled.add(file.getFileName().toString());
+                }
+            }
+        }
+
+        assertThat(editors)
+                .describedAs("the world and contest editors, read off the folder")
+                .isNotEmpty();
+        assertThat(handRolled)
+                .describedAs("an editor built any other way is a chest to a Bedrock operator")
+                .isEmpty();
     }
 }
