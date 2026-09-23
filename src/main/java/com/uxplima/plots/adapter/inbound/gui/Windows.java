@@ -90,12 +90,34 @@ public final class Windows {
         spec.items().forEach((name, item) -> {
             if (item.list().isEmpty()
                     && item.priority() > 1
+                    && !shownOnlyWithNothingToPage(item)
                     && item.slots().slots().stream().anyMatch(paged::contains)) {
                 found.add(name);
             }
         });
         return List.copyOf(found);
     }
+
+    /**
+     * Whether a tile is drawn only while its list has nothing to page, which no page turn can then write over.
+     *
+     * <p>Every list window draws a tile in the middle of the list saying there is nothing in it, and it said so in
+     * the startup log nine times as a button a page turn writes over. It is shown under a condition that says the
+     * list is empty, switched off or has none, which this plugin names ending in {@code -empty}, {@code -off} or
+     * {@code -none}; a tile shown under any other condition, or none, is still one a page can bury.
+     */
+    private static boolean shownOnlyWithNothingToPage(com.uxplima.uxmlib.menu.spec.MenuItemSpec item) {
+        List<com.uxplima.uxmlib.menu.spec.Requirement> view = item.view().requirements();
+        return !view.isEmpty()
+                && view.stream()
+                        .allMatch(requirement -> !requirement.inverted()
+                                && NOTHING_TO_PAGE
+                                        .matcher(requirement.condition().id())
+                                        .find());
+    }
+
+    private static final java.util.regex.Pattern NOTHING_TO_PAGE =
+            java.util.regex.Pattern.compile("-(empty|off|none)$");
 
     /** Every window this plugin registered, for the check that every name a file writes is answered. */
     public List<MenuSpec> specs() {

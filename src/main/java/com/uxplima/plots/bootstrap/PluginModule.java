@@ -704,6 +704,9 @@ final class PluginModule {
     /** What the shipped and written windows name that nothing answers, which the enable test reads. */
     private List<String> unanswered = List.of();
 
+    /** The buttons a page turn of their own window would write over, which the enable test reads. */
+    private List<String> buriedByAPage = List.of();
+
     private @Nullable MenuListener menuClicks;
 
     private @Nullable Windows windows;
@@ -1490,12 +1493,15 @@ final class PluginModule {
         for (String name : unanswered) {
             plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", name);
         }
+        List<String> buried = new java.util.ArrayList<>();
         for (com.uxplima.uxmlib.menu.spec.MenuSpec spec : open.specs()) {
             for (String button : Windows.overwritten(spec)) {
+                buried.add(button);
                 plugin.getSLF4JLogger()
                         .warn("'{}' sits in a slot the list is paged through, so a page turn writes over it.", button);
             }
         }
+        this.buriedByAPage = List.copyOf(buried);
     }
 
     /**
@@ -2382,6 +2388,11 @@ final class PluginModule {
                 return java.util.Optional.empty();
             }
         });
+    }
+
+    /** The buttons a page turn would write over, as the startup check found them. */
+    List<String> buriedByAPage() {
+        return buriedByAPage;
     }
 
     /** What the windows name that nothing answers, as the startup check found it. */
