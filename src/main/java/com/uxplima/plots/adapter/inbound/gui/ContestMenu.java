@@ -72,6 +72,7 @@ public final class ContestMenu {
     private static final String PLACEHOLDER_ROOM = "contest_room";
     private static final String PLACEHOLDER_LEFT = "contest_left";
     private static final String PLACEHOLDER_TIME_LEFT = "contest_time_left";
+    private static final String PLACEHOLDER_STANDING = "contest_standing";
 
     /** What a player types to enter, as commands.conf names it, which the button that cannot stand anywhere tells them. */
     private final Supplier<String> enterCommand;
@@ -138,6 +139,12 @@ public final class ContestMenu {
                 PLACEHOLDER_LEFT,
                 context -> contestOf(context).map(this::minutesLeft).orElse(""));
         // The same, in the reader's units. contest_left stays whole minutes, for an operator's own line.
+        bindings.placeholder(
+                PLACEHOLDER_STANDING,
+                context -> contestOf(context)
+                        .map(contest -> com.uxplima.plots.adapter.outbound.ContestStanding.words(
+                                contest, clock.instant(), messages, context.viewer()))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_TIME_LEFT,
                 context -> contestOf(context)

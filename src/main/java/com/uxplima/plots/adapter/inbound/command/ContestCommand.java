@@ -14,7 +14,6 @@ import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
 import com.uxplima.plots.adapter.outbound.EntryModeWords;
 import com.uxplima.plots.adapter.outbound.PhaseWords;
-import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
@@ -714,8 +713,7 @@ public final class ContestCommand {
                     Keys.CONTEST_LINE,
                     Text.placeholder("contest", contest.name()),
                     Text.placeholder("id", contest.id()),
-                    Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
-                    Text.placeholder("left", timeLeft(contest, sender.bukkit())));
+                    Text.parsed("standing", standing(contest, sender.bukkit())));
         }
     }
 
@@ -738,13 +736,11 @@ public final class ContestCommand {
                 theme.isEmpty() ? Keys.CONTEST_INFO_THEME_HIDDEN : Keys.CONTEST_INFO_THEME,
                 Text.placeholder("theme", theme));
         messages.send(
-                sender.bukkit(),
-                Keys.CONTEST_INFO_PHASE,
-                Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
-                Text.placeholder("left", timeLeft(contest, sender.bukkit())));
+                sender.bukkit(), Keys.CONTEST_INFO_PHASE, Text.parsed("standing", standing(contest, sender.bukkit())));
+        // A free contest says nothing about a fee rather than an empty space where one would go.
         messages.send(
                 sender.bukkit(),
-                Keys.CONTEST_INFO_ENTRY,
+                contest.fee().isPresent() ? Keys.CONTEST_INFO_ENTRY_FEE : Keys.CONTEST_INFO_ENTRY,
                 Text.placeholder("mode", EntryModeWords.of(contest.mode(), messages, sender.bukkit())),
                 Text.placeholder(
                         "fee",
@@ -758,14 +754,9 @@ public final class ContestCommand {
                 Text.placeholder("jury", share(contest.judging().juryShare())));
     }
 
-    /** Which phase it is in, as a word of the reader's language file. */
-    private String phaseWord(ContestSpec contest, org.bukkit.command.CommandSender reader) {
-        return PhaseWords.of(contest.phaseAt(clock.instant()), messages, reader);
-    }
-
-    /** What is left of the phase in the reader's units, which is nothing left for a contest over for good. */
-    private String timeLeft(ContestSpec contest, org.bukkit.command.CommandSender reader) {
-        return ReadableLengths.of(contest.schedule().phaseLeftAt(clock.instant()), messages, reader);
+    /** Its phase and what is left of it, or its phase alone once it is over. */
+    private String standing(ContestSpec contest, org.bukkit.command.CommandSender reader) {
+        return com.uxplima.plots.adapter.outbound.ContestStanding.of(contest, clock.instant(), messages, reader);
     }
 
     /** A share of the score as a whole percentage, which is how an operator wrote it in their head. */
