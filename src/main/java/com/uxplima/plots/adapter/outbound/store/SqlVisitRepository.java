@@ -134,8 +134,8 @@ public final class SqlVisitRepository implements VisitRepository {
 
     private void write(PlotId plot, UUID visitor, int visits, Instant when) {
         try {
-            // Built inside the try: a backend with no upsert refuses here, and a refusal thrown on the
-            // worker thread is a refusal nobody reads.
+            // Built inside the try: a backend with no upsert refuses here, and a refusal thrown out of the
+            // worker task reaches the log only as the scheduler's line about a task that threw.
             String upsert = database.dialect().upsert(TABLE, KEY, COLUMNS);
             database.inTransaction(sql -> sql.update(upsert, statement -> {
                 statement.setString(1, plot.world());
