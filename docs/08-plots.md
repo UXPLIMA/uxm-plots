@@ -185,7 +185,36 @@ The world and contest editors are windows too, laid out by `editors/world.conf` 
 `editors/contest.conf`. Every setting a world or a contest holds as one value has a button there
 or a written reason in `EveryOneValueSettingHasAButtonTest`.
 
-## 12. Where to look
+## 12. A merged build is one build
+
+Merging opens the road between two plots so the owner can build across it. From then on
+everything the plugin does to the build does it to the whole of it, and nothing is done by
+the square somebody happens to be standing on.
+
+- **The ground.** The strip a merge opens is the road and the wall of each plot facing it,
+  worked out by `PlotGrid` and nothing wider: a merge never touches either build. The square
+  of road where four plots meet is opened by the plot that closes the square in. A road
+  block belongs to the build when every plot round it is one build, so its owner builds
+  there, a guest does not, a world editor is held to the same rule, and water flows across.
+- **What happens to it.** A reset, a clear, a floor, a wall, a border, the ground and a
+  biome all go over every piece: the plots, the opened roads and the crossings. A wall
+  follows the edge of the whole build, worked out by `BuildShape`, and never runs across a
+  road the merge opened.
+- **Pictures.** A picture of a merged build is every piece of it, kept as one set under its
+  root. A reset photographs the whole build first, so the roads can be put back. A restore
+  is refused when the build no longer has the shape it had when the picture was taken, so
+  a picture never writes over a plot that has left the build.
+- **Counting.** The redstone limit counts the build once. The entity cap is counted over the
+  whole build, once for every plot of land it holds, so merging neither buys room nor takes
+  it away. Presence notes the build rather than the square, so a visitor walking across it
+  can still rate it.
+- **Contests.** An entry is written on the build's root and the freeze reads every square
+  as the build. A winner is archived whole; a viewing plot holds one square, so it shows
+  the one the entry was made from and says the build is larger.
+- **Changing hands.** A sale, a hand-over by staff and a release break the group up and put
+  the roads and the crossings back, as the owner's own unmerge does.
+
+## 13. Where to look
 
 | Question | File |
 |----------|------|
