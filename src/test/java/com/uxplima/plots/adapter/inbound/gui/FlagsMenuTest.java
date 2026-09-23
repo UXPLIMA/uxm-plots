@@ -99,7 +99,7 @@ final class FlagsMenuTest {
     void aRowIsNamed() {
         MenuContext row = MenuContext.of(owner, PLOT, 0).withEntry(PlotFlag.FALL_DAMAGE);
 
-        assertThat(bindings.placeholder("flag_name").orElseThrow().apply(row)).isEqualTo("dusme hasari");
+        assertThat(bindings.placeholder("flag_name").orElseThrow().apply(row)).isEqualTo("düşme hasarı");
         assertThat(bindings.placeholder("flag_key").orElseThrow().apply(row)).isEqualTo("fall-damage");
     }
 

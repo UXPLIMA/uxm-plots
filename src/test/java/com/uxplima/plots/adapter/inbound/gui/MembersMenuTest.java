@@ -125,6 +125,6 @@ final class MembersMenuTest {
 
         String grades = bindings.placeholder("member_grades").orElseThrow().apply(row);
 
-        assertThat(grades).isEqualTo("insa, etkilesim");
+        assertThat(grades).isEqualTo("inşa, etkileşim");
     }
 }
