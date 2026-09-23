@@ -762,6 +762,10 @@ public enum Keys implements MessageKey {
     CONTEST_EDITOR_HIDE_BUILDER("contest.editor.hide-builder", "<body>Judge without the builder's name"),
     CONTEST_EDITOR_ENTRY_MODE("contest.editor.entry-mode", "<body>What an entrant enters with"),
     CONTEST_EDITOR_ENTRY_MODE_VALUE("contest.editor.entry-mode-value", "<mode>"),
+    CONTEST_EDITOR_ENTRY_MODE_ONE(
+            "contest.editor.entry-mode-one",
+            "<tag:'PLOTS'> <body>Entrants bring their own plot. Handing each a fresh one needs a pool of ground,"
+                    + " which is written in the contest's file."),
     CONTEST_EDITOR_CAPACITY("contest.editor.capacity", "<body>How many may enter"),
     CONTEST_EDITOR_BUILDING("contest.editor.building", "<body>Hours of building"),
     CONTEST_EDITOR_LOCKED("contest.editor.locked", "<body>Hours locked before judging"),

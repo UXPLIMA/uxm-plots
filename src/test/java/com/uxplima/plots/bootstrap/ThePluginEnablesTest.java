@@ -74,6 +74,29 @@ final class ThePluginEnablesTest {
                 .allMatch(window -> Files.isRegularFile(written.resolve(window)));
     }
 
+    @Test
+    @DisplayName("the window engine can draw an editor, because the world and contest editors open through it")
+    void theEngineDrawsEditors() throws ReflectiveOperationException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        PluginModule module = new PluginModule(plugin);
+        module.wire();
+
+        // Both fields are private, so they are read by name; a rename fails here loudly rather than passing.
+        Field engineField = PluginModule.class.getDeclaredField("menus");
+        engineField.setAccessible(true);
+        Object engine = engineField.get(module);
+        assertThat(engine).isNotNull();
+        Field renderer = engine.getClass().getDeclaredField("editorRenderer");
+        renderer.setAccessible(true);
+
+        assertThat(renderer.get(engine))
+                .describedAs("an engine built without one throws \"wired without editor support\" the moment"
+                        + " /uxmplots world or /contest edit is typed, which is what a real server did")
+                .isNotNull();
+    }
+
     /**
      * Put the plugin back where a server has it during {@code onEnable}, when commands may still be registered.
      *

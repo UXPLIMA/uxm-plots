@@ -253,6 +253,7 @@ import com.uxplima.uxmlib.menu.Menus;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.binding.MenuPlaceholders;
 import com.uxplima.uxmlib.menu.providers.IconProviders;
+import com.uxplima.uxmlib.menu.render.EditorRenderer;
 import com.uxplima.uxmlib.menu.render.ItemRenderer;
 import com.uxplima.uxmlib.menu.render.MenuRenderer;
 import com.uxplima.uxmlib.menu.runtime.MenuListener;
@@ -1244,11 +1245,13 @@ final class PluginModule {
         MenuRenderer renderer = new MenuRenderer(
                 new ItemRenderer(words, () -> styler().theme(), bindings.placeholders(), IconProviders.defaults()),
                 bindings.conditions());
+        // The editor renderer is what draws the world and contest editors. It was null, so both commands threw
+        // "wired without editor support" on a real server, and no test opened an editor through this engine.
         Menus engine = new Menus(
                 renderer,
                 scheduler,
                 bindings.lists(),
-                null,
+                new EditorRenderer(words, () -> styler().theme()),
                 bindings.actions(),
                 bindings.conditions(),
                 null,

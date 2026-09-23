@@ -202,7 +202,7 @@ public final class ContestEditor {
      * operator is looking at something that no longer exists, and drawing values for it would invite them
      * to write one back into a file nothing would read.
      */
-    private List<EditableProperty> buttonsOf(String id) {
+    List<EditableProperty> buttonsOf(String id) {
         ContestSpec contest = contests.find(id).orElse(null);
         if (contest == null) {
             return List.of();
@@ -357,8 +357,18 @@ public final class ContestEditor {
      * contest drop out of the list because they clicked a button in our window.
      */
     private EditableProperty entryMode(String id, ContestSpec contest) {
-        List<EntryMode> offered =
-                contest.ground().isPresent() ? List.of(EntryMode.values()) : List.of(EntryMode.OWN_PLOT);
+        if (contest.ground().isEmpty()) {
+            // One mode is not a toggle. A toggle of one state threw, and took the whole editor with it, so the
+            // shipped example contest, which names no pool, could not be opened in game at all. The button
+            // shows the mode and says, when clicked, what a second one needs.
+            return values.shown(new com.uxplima.uxmlib.menu.property.ActionProperty(
+                    Keys.CONTEST_EDITOR_ENTRY_MODE.path(),
+                    Material.OAK_DOOR,
+                    viewer ->
+                            word(viewer, Keys.CONTEST_EDITOR_ENTRY_MODE_VALUE, Map.of("mode", EntryMode.OWN_PLOT.id())),
+                    (viewer, reopen) -> messages.send(viewer, Keys.CONTEST_EDITOR_ENTRY_MODE_ONE)));
+        }
+        List<EntryMode> offered = List.of(EntryMode.values());
         return values.shown(new ToggleProperty<>(
                 Keys.CONTEST_EDITOR_ENTRY_MODE.path(),
                 Material.OAK_DOOR,
