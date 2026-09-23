@@ -46,6 +46,10 @@ final class PlotSignsTest {
 
     private final PlotId plot = PlotId.of("creative", 0, 0);
     private final Map<PlotId, Plot> rows = new LinkedHashMap<>();
+
+    /** Squares that belong to a merge, and the root each answers with. */
+    private final Map<PlotId, PlotId> merged = new LinkedHashMap<>();
+
     private final HologramManager holograms = Mockito.mock(HologramManager.class);
     private final List<Hologram> spawned = new java.util.ArrayList<>();
 
@@ -93,6 +97,20 @@ final class PlotSignsTest {
     }
 
     @Test
+    @DisplayName("a merged build wears one sign, over its root, however many squares it covers")
+    void aMergeWearsOneSign() {
+        // The plot store answers every member of a merge with the root's plot, as the merged view does.
+        PlotId member = PlotId.of("creative", 1, 0);
+        merged.put(member, plot);
+
+        signs.sweep();
+
+        assertThat(spawned)
+                .describedAs("two squares of one build are one build, and one sign hangs over it")
+                .hasSize(1);
+    }
+
+    @Test
     @DisplayName("a sign is put up again in the new theme the moment the owner chooses one")
     void aNewThemeIsWorn() {
         signs.sweep();
@@ -125,7 +143,7 @@ final class PlotSignsTest {
         return new PlotRepository() {
             @Override
             public Optional<Plot> find(PlotId id) {
-                return Optional.ofNullable(rows.get(id));
+                return Optional.ofNullable(rows.get(merged.getOrDefault(id, id)));
             }
 
             @Override

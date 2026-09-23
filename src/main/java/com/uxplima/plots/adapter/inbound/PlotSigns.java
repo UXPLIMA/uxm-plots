@@ -153,20 +153,20 @@ public final class PlotSigns {
         int reach = radius.get();
         for (int x = middle.x() - reach; x <= middle.x() + reach; x++) {
             for (int z = middle.z() - reach; z <= middle.z() + reach; z++) {
-                PlotId id = PlotId.of(world.world(), x, z);
-                if (wearsOne(id)) {
-                    found.add(id);
-                }
+                // The plot a square belongs to, which for a merged square is its group's root. The plot store
+                // answers every member of a merge with the root's plot, so asked square by square a merge of
+                // four hung four identical signs; one build wears one sign, over its root's entrance.
+                plots.find(PlotId.of(world.world(), x, z))
+                        .filter(PlotSigns::wearsOne)
+                        .ifPresent(plot -> found.add(plot.id()));
             }
         }
         return found;
     }
 
     /** Whether this plot has somebody's build on it and its owner has left the sign switched on. */
-    private boolean wearsOne(PlotId id) {
-        return plots.find(id)
-                .map(plot -> plot.flag(PlotFlag.HOLOGRAM).orElse(PlotFlag.HOLOGRAM.shippedDefault()))
-                .orElse(false);
+    private static boolean wearsOne(com.uxplima.plots.domain.Plot plot) {
+        return plot.flag(PlotFlag.HOLOGRAM).orElse(PlotFlag.HOLOGRAM.shippedDefault());
     }
 
     /**
