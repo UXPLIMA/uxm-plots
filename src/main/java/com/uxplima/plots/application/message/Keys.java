@@ -601,6 +601,7 @@ public enum Keys implements MessageKey {
     CONTEST_WRONG_MODE(
             "contest.wrong-mode",
             "<etag:'ERROR'> <body>That contest hands out its own plots, so you do not bring one."),
+    CONTEST_ENTRIES_KEPT_BACK("contest.entries.kept-back", "a builder named when the result is out"),
     CONTEST_ENTRIES_HEADER("contest.entries.header", "<h:'What is entered'>"),
     CONTEST_ENTRIES_NONE("contest.entries.none", "<dim>nothing yet"),
     CONTEST_ENTRIES_LINE("contest.entries.line", "<value><who><dim> at <muted><plot>"),
@@ -721,7 +722,7 @@ public enum Keys implements MessageKey {
     PLOT_CHAT_CLOSED(
             "plot.chat.closed",
             "<etag:'ERROR'> <body>The owner has closed this plot's channel, so you are talking to the" + " server."),
-    PLOT_BOARD_HEADER("plot.board.header", "<h:'<board>'>"),
+    PLOT_BOARD_HEADER("plot.board.header", "<accent><board>"),
     PLOT_BOARD_LINE("plot.board.line", "<value><place><dim>. <value><name><body> <value><score>"),
     PLOT_BOARD_EMPTY("plot.board.empty", "<dim>nothing on this one yet"),
     PLOT_BOARD_PLANTED(
@@ -750,7 +751,7 @@ public enum Keys implements MessageKey {
     CONTEST_LINE(
             "contest.line", "<value><contest><dim> (<muted><id><dim>) <body><phase><dim>, <value><left><dim> left"),
     CONTEST_NO_SUCH("contest.no-such", "<etag:'ERROR'> <body>There is no contest called <value><input><body>."),
-    CONTEST_INFO_NAME("contest.info.name", "<h:'<contest>'>"),
+    CONTEST_INFO_NAME("contest.info.name", "<accent><contest>"),
     CONTEST_INFO_THEME("contest.info.theme", "<muted>theme<body>  <value><theme>"),
     CONTEST_INFO_THEME_HIDDEN("contest.info.theme-hidden", "<muted>theme<body>  <dim>kept back until building opens"),
     CONTEST_INFO_PHASE("contest.info.phase", "<muted>now<body>  <value><phase><dim>, <value><left><dim> left"),

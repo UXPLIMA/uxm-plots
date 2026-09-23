@@ -529,7 +529,7 @@ public final class ContestCommand {
                         sender.bukkit(),
                         Keys.CONTEST_STANDING_LINE,
                         Text.placeholder("place", String.valueOf(place++)),
-                        Text.placeholder("who", who(scored.entry(), true)),
+                        Text.placeholder("who", who(scored.entry(), true, sender.bukkit())),
                         Text.placeholder(
                                 "score",
                                 String.format(
@@ -602,19 +602,21 @@ public final class ContestCommand {
                 messages.send(
                         sender.bukkit(),
                         Keys.CONTEST_ENTRIES_LINE,
-                        Text.placeholder("who", who(entry, named)),
+                        Text.placeholder("who", who(entry, named, sender.bukkit())),
                         Text.placeholder("plot", entry.plot().toString()));
             }
         });
     }
 
     /** What a line calls an entry: its team, its builder, or nothing while the contest hides them. */
-    private String who(ContestEntry entry, boolean named) {
+    private String who(ContestEntry entry, boolean named, org.bukkit.command.CommandSender reader) {
         if (entry.isTeam()) {
             return entry.team().orElse("");
         }
         if (!named) {
-            return "";
+            // Said, not left out. A line that starts with "at creative:0;0" reads as a line that lost its name.
+            return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                    .serialize(messages.render(reader, Keys.CONTEST_ENTRIES_KEPT_BACK));
         }
         return entry.builders().stream().findFirst().map(names::of).orElse("");
     }

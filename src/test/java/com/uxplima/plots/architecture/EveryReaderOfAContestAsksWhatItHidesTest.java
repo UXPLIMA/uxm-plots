@@ -124,13 +124,21 @@ final class EveryReaderOfAContestAsksWhatItHidesTest {
     @Test
     @DisplayName("naming a builder is refused without the contest's answer in hand")
     void thebuilderIsNamedOnlyPastTheQuestion() throws IOException {
-        String naming = bodyOf(codeOf(COMMAND), "private String who(ContestEntry entry, boolean named)");
+        String naming = bodyOf(codeOf(COMMAND), "private String who(ContestEntry entry, boolean named");
 
-        assertThat(naming.indexOf("if(!named){return\"\";}"))
+        // The refusal says that the builder is kept back, in the reader's words, rather than writing nothing; what
+        // it must never do is reach the builders before it has the contest's answer.
+        int refused = naming.indexOf("if(!named){");
+        assertThat(refused)
                 .describedAs("the one place that turns an entry into a name has to refuse without the"
                         + " answer, or the answer is advice")
                 .isNotNegative()
                 .isLessThan(naming.indexOf("entry.builders()"));
+        assertThat(naming.substring(refused, naming.indexOf('}', refused)))
+                .describedAs("and the whole refusal, return and all, reads no builder and no name")
+                .contains("return")
+                .doesNotContain("builders")
+                .doesNotContain("names");
     }
 
     @Test
