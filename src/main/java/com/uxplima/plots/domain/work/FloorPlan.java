@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.uxplima.plots.domain.BuildShape;
 import com.uxplima.plots.domain.PlotBounds;
 import org.jspecify.annotations.NullMarked;
 
@@ -24,10 +25,17 @@ import org.jspecify.annotations.NullMarked;
  * @param tile how many blocks wide one square of the pattern is, at least one
  */
 @NullMarked
-public record FloorPlan(PlotBounds bounds, int y, List<String> pattern, int tile) implements BlockPlan {
+public record FloorPlan(PlotBounds bounds, int y, List<String> pattern, int tile, BuildShape shape)
+        implements BlockPlan {
+
+    /** The floor of one plot. */
+    public FloorPlan(PlotBounds bounds, int y, List<String> pattern, int tile) {
+        this(bounds, y, pattern, tile, BuildShape.of(bounds));
+    }
 
     public FloorPlan {
         Objects.requireNonNull(bounds, "bounds");
+        Objects.requireNonNull(shape, "shape");
         Objects.requireNonNull(pattern, "pattern");
         if (pattern.isEmpty()) {
             throw new IllegalArgumentException("a floor pattern names no material");
@@ -50,7 +58,9 @@ public record FloorPlan(PlotBounds bounds, int y, List<String> pattern, int tile
 
     @Override
     public Optional<String> materialAt(int blockX, int blockY, int blockZ) {
-        if (blockY != y || bounds.isEdge(blockX, blockZ) || !bounds.contains(blockX, blockZ)) {
+        // Inside the build's edge rather than the square's, so a merged build's floor runs across the roads
+        // the merge opened; and on this piece only, which is what the walk was queued for.
+        if (blockY != y || !bounds.contains(blockX, blockZ) || shape.isEdge(blockX, blockZ)) {
             return Optional.empty();
         }
         return Optional.of(pattern.get(indexAt(blockX, blockZ)));
@@ -63,8 +73,8 @@ public record FloorPlan(PlotBounds bounds, int y, List<String> pattern, int tile
      * the same on every plot instead of being cut differently depending on where the plot sits.
      */
     private int indexAt(int blockX, int blockZ) {
-        int column = Math.floorDiv(blockX - bounds.minX(), tile);
-        int row = Math.floorDiv(blockZ - bounds.minZ(), tile);
+        int column = Math.floorDiv(blockX - shape.minX(), tile);
+        int row = Math.floorDiv(blockZ - shape.minZ(), tile);
         return Math.floorMod(column + row, pattern.size());
     }
 }

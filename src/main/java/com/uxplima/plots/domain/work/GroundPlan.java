@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.uxplima.plots.domain.BuildShape;
 import com.uxplima.plots.domain.PlotBounds;
 import org.jspecify.annotations.NullMarked;
 
@@ -30,11 +31,17 @@ import org.jspecify.annotations.NullMarked;
  * @param tile how many blocks wide one square of the pattern is, at least one
  */
 @NullMarked
-public record GroundPlan(PlotBounds bounds, int bottomY, int groundY, List<String> pattern, int tile)
+public record GroundPlan(PlotBounds bounds, int bottomY, int groundY, List<String> pattern, int tile, BuildShape shape)
         implements BlockPlan {
+
+    /** The ground under one plot. */
+    public GroundPlan(PlotBounds bounds, int bottomY, int groundY, List<String> pattern, int tile) {
+        this(bounds, bottomY, groundY, pattern, tile, BuildShape.of(bounds));
+    }
 
     public GroundPlan {
         Objects.requireNonNull(bounds, "bounds");
+        Objects.requireNonNull(shape, "shape");
         Objects.requireNonNull(pattern, "pattern");
         if (pattern.isEmpty()) {
             throw new IllegalArgumentException("a ground pattern names no material");
@@ -63,11 +70,11 @@ public record GroundPlan(PlotBounds bounds, int bottomY, int groundY, List<Strin
         if (y <= bottomY || y >= groundY) {
             return Optional.empty();
         }
-        if (bounds.isEdge(blockX, blockZ) || !bounds.contains(blockX, blockZ)) {
+        if (!bounds.contains(blockX, blockZ) || shape.isEdge(blockX, blockZ)) {
             return Optional.empty();
         }
-        int column = Math.floorDiv(blockX - bounds.minX(), tile);
-        int row = Math.floorDiv(blockZ - bounds.minZ(), tile);
+        int column = Math.floorDiv(blockX - shape.minX(), tile);
+        int row = Math.floorDiv(blockZ - shape.minZ(), tile);
         return Optional.of(pattern.get(Math.floorMod(column + row, pattern.size())));
     }
 }

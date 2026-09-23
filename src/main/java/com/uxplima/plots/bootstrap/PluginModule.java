@@ -1150,7 +1150,8 @@ final class PluginModule {
                                 snapshots::takeQuietly,
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 messages,
-                                scheduler),
+                                scheduler,
+                                this::squaresOf),
                         new com.uxplima.plots.adapter.inbound.PlotBiomes(
                                 built,
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),

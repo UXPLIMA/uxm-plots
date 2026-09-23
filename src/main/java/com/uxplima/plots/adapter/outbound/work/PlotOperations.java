@@ -274,7 +274,12 @@ public final class PlotOperations {
      * pattern is laid over, and the shape is the plan's business rather than this one's: three methods here
      * would be three places to get the height wrong, and the height is the thing nobody checks by reading.
      *
+     * <p>Over the whole build: every piece of it walked, each against the shape of all of them, so a merged
+     * build's wall goes round its edge and its floor runs across its opened roads. {@code whenDone} hears once,
+     * when the last piece is down, with the pieces added together.
+     *
      * @param pattern the materials in the order they repeat, which is a weighted pattern already laid out
+     * @param squares every plot of the build, which is the one plot when it is not merged
      * @return empty when the world has gone
      */
     public Optional<Integer> setSurface(
@@ -283,19 +288,56 @@ public final class PlotOperations {
             Surface surface,
             List<String> pattern,
             int tile,
+            java.util.Collection<com.uxplima.plots.domain.PlotCoordinates> squares,
             Consumer<PlotWorkQueue.Outcome> whenDone) {
-        return submit(plot, world, from -> plan(plot, world, surface, pattern, tile), whenDone);
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        List<PlotBounds> pieces = world.grid().piecesOf(squares);
+        com.uxplima.plots.domain.BuildShape shape = new com.uxplima.plots.domain.BuildShape(pieces);
+        Consumer<PlotWorkQueue.Outcome> together = together(plot, pieces.size(), whenDone);
+        Optional<Integer> queued = Optional.empty();
+        for (PlotBounds piece : pieces) {
+            queued = Optional.of(queue.submit(
+                    plot, in, piece, new ApplyPlan(plan(piece, shape, world, surface, pattern, tile)), together));
+        }
+        return queued;
+    }
+
+    /** One outcome for several pieces: the counts added, finished only when every piece finished. */
+    private static Consumer<PlotWorkQueue.Outcome> together(
+            PlotId plot, int pieces, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(pieces);
+        java.util.concurrent.atomic.AtomicLong looked = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicLong changed = new java.util.concurrent.atomic.AtomicLong();
+        java.util.concurrent.atomic.AtomicBoolean whole = new java.util.concurrent.atomic.AtomicBoolean(true);
+        return outcome -> {
+            looked.addAndGet(outcome.blocksLookedAt());
+            changed.addAndGet(outcome.blocksChanged());
+            if (!outcome.finished()) {
+                whole.set(false);
+            }
+            if (left.decrementAndGet() == 0) {
+                whenDone.accept(new PlotWorkQueue.Outcome(plot, looked.get(), changed.get(), whole.get()));
+            }
+        };
     }
 
     /** Which shape a face is, which is the whole of what tells the three apart. */
-    private static BlockPlan plan(PlotId plot, PlotWorldSpec world, Surface surface, List<String> pattern, int tile) {
-        PlotBounds bounds = boundsOf(plot, world);
+    private static BlockPlan plan(
+            PlotBounds piece,
+            com.uxplima.plots.domain.BuildShape shape,
+            PlotWorldSpec world,
+            Surface surface,
+            List<String> pattern,
+            int tile) {
         int ground = world.layers().topY();
         return switch (surface) {
-            case FLOOR -> new FloorPlan(bounds, ground, pattern, tile);
-            case WALL -> new WallPlan(bounds, ground, pattern, List.of(), tile);
-            case BORDER -> new WallPlan(bounds, ground, List.of(), pattern, tile);
-            case GROUND -> new GroundPlan(bounds, world.layers().bottomY(), ground, pattern, tile);
+            case FLOOR -> new FloorPlan(piece, ground, pattern, tile, shape);
+            case WALL -> new WallPlan(piece, ground, pattern, List.of(), tile, shape);
+            case BORDER -> new WallPlan(piece, ground, List.of(), pattern, tile, shape);
+            case GROUND -> new GroundPlan(piece, world.layers().bottomY(), ground, pattern, tile, shape);
         };
     }
 

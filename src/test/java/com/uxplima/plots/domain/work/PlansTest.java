@@ -177,4 +177,52 @@ final class PlansTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Nested
+    @DisplayName("a face laid over a merged build")
+    final class OverAMerge {
+
+        /** Two plots side by side and the road between them: x 0 to 7, the road 8 and 9, then 10 to 17. */
+        private final com.uxplima.plots.domain.BuildShape both =
+                new com.uxplima.plots.domain.BuildShape(PlotGrid.of(8, 2)
+                        .piecesOf(List.of(
+                                new com.uxplima.plots.domain.PlotCoordinates(0, 0),
+                                new com.uxplima.plots.domain.PlotCoordinates(1, 0))));
+
+        @Test
+        @DisplayName("a wall goes round the build, and not across the road the merge opened")
+        void aWallGoesRoundTheBuild() {
+            WallPlan west = new WallPlan(plot, -61, List.of("STONE"), List.of(), 1, both);
+            WallPlan road = new WallPlan(new PlotBounds(8, 0, 9, 7), -61, List.of("STONE"), List.of(), 1, both);
+
+            assertThat(west.materialAt(0, -61, 3))
+                    .describedAs("the build's west edge")
+                    .contains("STONE");
+            assertThat(west.materialAt(7, -61, 3))
+                    .describedAs("where the square's wall stood, facing the road into the rest of the build")
+                    .isEmpty();
+            assertThat(road.materialAt(8, -61, 0))
+                    .describedAs("the road's north end is the build's edge too")
+                    .contains("STONE");
+            assertThat(road.materialAt(8, -61, 3))
+                    .describedAs("the middle of the road is inside")
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("a floor runs across the old wall line and the road, and stops at the build's edge")
+        void aFloorRunsAcross() {
+            FloorPlan west = new FloorPlan(plot, -61, List.of("OAK_PLANKS"), 1, both);
+            FloorPlan road = new FloorPlan(new PlotBounds(8, 0, 9, 7), -61, List.of("OAK_PLANKS"), 1, both);
+
+            assertThat(west.materialAt(7, -61, 3)).contains("OAK_PLANKS");
+            assertThat(road.materialAt(8, -61, 3)).contains("OAK_PLANKS");
+            assertThat(west.materialAt(0, -61, 3))
+                    .describedAs("the build's own wall")
+                    .isEmpty();
+            assertThat(west.materialAt(8, -61, 3))
+                    .describedAs("each piece writes its own ground, so two walks never write one block")
+                    .isEmpty();
+        }
+    }
 }

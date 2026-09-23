@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.uxplima.plots.domain.BuildShape;
 import com.uxplima.plots.domain.PlotBounds;
 import org.jspecify.annotations.NullMarked;
 
@@ -26,13 +27,21 @@ import org.jspecify.annotations.NullMarked;
  * @param body the materials the ring is made of, in the order they repeat, or empty to leave it
  * @param top the materials of the course on top of the ring, or empty to leave it
  * @param tile how many blocks long one run of the pattern is, at least one
+ * @param shape the build the ring goes round, which for a single plot is its square: on a merged build the
+ *     ring follows the edge of the whole build, so no wall goes up across the roads the merge opened
  */
 @NullMarked
-public record WallPlan(PlotBounds bounds, int groundY, List<String> body, List<String> top, int tile)
+public record WallPlan(PlotBounds bounds, int groundY, List<String> body, List<String> top, int tile, BuildShape shape)
         implements BlockPlan {
+
+    /** The ring round one plot. */
+    public WallPlan(PlotBounds bounds, int groundY, List<String> body, List<String> top, int tile) {
+        this(bounds, groundY, body, top, tile, BuildShape.of(bounds));
+    }
 
     public WallPlan {
         Objects.requireNonNull(bounds, "bounds");
+        Objects.requireNonNull(shape, "shape");
         Objects.requireNonNull(body, "body");
         Objects.requireNonNull(top, "top");
         if (body.isEmpty() && top.isEmpty()) {
@@ -62,7 +71,9 @@ public record WallPlan(PlotBounds bounds, int groundY, List<String> body, List<S
 
     @Override
     public Optional<String> materialAt(int blockX, int y, int blockZ) {
-        if (!bounds.isEdge(blockX, blockZ)) {
+        // This piece's own ground, and the build's edge. The bounds keep the walk to the piece it was queued
+        // for; the shape says where the build stops.
+        if (!bounds.contains(blockX, blockZ) || !shape.isEdge(blockX, blockZ)) {
             return Optional.empty();
         }
         if (y == groundY) {
@@ -81,8 +92,8 @@ public record WallPlan(PlotBounds bounds, int groundY, List<String> body, List<S
         if (pattern.isEmpty()) {
             return Optional.empty();
         }
-        int column = Math.floorDiv(blockX - bounds.minX(), tile);
-        int row = Math.floorDiv(blockZ - bounds.minZ(), tile);
+        int column = Math.floorDiv(blockX - shape.minX(), tile);
+        int row = Math.floorDiv(blockZ - shape.minZ(), tile);
         return Optional.of(pattern.get(Math.floorMod(column + row, pattern.size())));
     }
 }

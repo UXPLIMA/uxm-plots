@@ -84,6 +84,33 @@ final class PiecePictureTest {
                 .isEqualTo(Material.DIAMOND_BLOCK);
     }
 
+    @Test
+    @DisplayName("a wall laid on a merge goes round the whole build and never across the road it opened")
+    void aWallGoesRoundAMerge() {
+        int ground = SPEC.layers().topY();
+
+        operations.setSurface(
+                plot,
+                SPEC,
+                com.uxplima.plots.domain.world.Surface.WALL,
+                List.of("STONE_BRICKS"),
+                1,
+                List.of(plot.coordinates(), new com.uxplima.plots.domain.PlotCoordinates(1, 0)),
+                done -> {});
+        drain();
+
+        assertThat(world.getBlockAt(0, ground, 3).getType()).isEqualTo(Material.STONE_BRICKS);
+        assertThat(world.getBlockAt(17, ground, 3).getType())
+                .describedAs("the far square's outer edge, reached from the near one")
+                .isEqualTo(Material.STONE_BRICKS);
+        assertThat(world.getBlockAt(8, ground, 0).getType())
+                .describedAs("the road's end is the build's edge")
+                .isEqualTo(Material.STONE_BRICKS);
+        assertThat(world.getBlockAt(7, ground, 3).getType())
+                .describedAs("no wall where the squares face each other across the opened road")
+                .isNotEqualTo(Material.STONE_BRICKS);
+    }
+
     private void drain() {
         for (int turn = 0; turn < 10_000 && !scheduler.delayed.isEmpty(); turn++) {
             scheduler.letDelayedWorkGo();

@@ -112,12 +112,17 @@ public final class PlotSurfaces {
     private final Messages messages;
     private final Scheduler scheduler;
 
+    /** Every plot of the build a plot belongs to, so a face is laid over the whole of it. */
+    private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
+
     public PlotSurfaces(
             PlotOperations operations,
             Photograph photograph,
             WhatTheyOwn owning,
             Messages messages,
-            Scheduler scheduler) {
+            Scheduler scheduler,
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.photograph = Objects.requireNonNull(photograph, "photograph");
         this.owning = Objects.requireNonNull(owning, "owning");
@@ -195,7 +200,13 @@ public final class PlotSurfaces {
     private void write(
             Player owner, PlotId plot, PlotWorldSpec world, Surface surface, BlockPattern pattern, Words words) {
         operations.setSurface(
-                plot, world, surface, pattern.sequence(), pattern.tile(), done -> told(owner, words, done));
+                plot,
+                world,
+                surface,
+                pattern.sequence(),
+                pattern.tile(),
+                squaresOf.apply(plot).stream().map(PlotId::coordinates).toList(),
+                done -> told(owner, words, done));
     }
 
     /** Every pattern a world offers for one face, by name, which is what a suggestion draws. */
