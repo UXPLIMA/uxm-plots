@@ -125,10 +125,13 @@ public final class PluginSettings {
      *
      * @param nameMaxLength how long the name an owner writes on their plot may be. It is drawn in a window
      *     and on a hologram, so a server whose screens are narrow lowers it.
+     * @param autoSearchRings how far the auto claim looks for a free plot, in rings around where it starts
+     * @param autoWorld the plot world an auto claim uses when the player is in none, blank for the first
      */
-    public record Plots(int nameMaxLength, int autoSearchRings) {
+    public record Plots(int nameMaxLength, int autoSearchRings, String autoWorld) {
 
         public Plots {
+            Objects.requireNonNull(autoWorld, "autoWorld");
             if (nameMaxLength < 1) {
                 throw new IllegalArgumentException("plots.name-max-length must be at least 1, got: " + nameMaxLength);
             }
@@ -1068,7 +1071,10 @@ public final class PluginSettings {
     }
 
     private static Plots plots(HoconConfig config) {
-        return new Plots(config.getInt("plots.name-max-length", 32), config.getInt("plots.auto-search-rings", 16));
+        return new Plots(
+                config.getInt("plots.name-max-length", 32),
+                config.getInt("plots.auto-search-rings", 16),
+                config.getString("plots.auto-world", "").trim());
     }
 
     private static Limits limits(HoconConfig config) {

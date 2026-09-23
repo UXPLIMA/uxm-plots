@@ -64,6 +64,7 @@ import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.application.port.TipRepository;
 import com.uxplima.plots.application.port.VisitRepository;
+import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
@@ -306,6 +307,8 @@ public final class PlotCommand {
      * <p>It searches outward from where the player is standing rather than handing out the next index in a
      * counter, so a new player lands beside the roads they can already see. A world whose plots near them
      * are all taken says so rather than sending them to the far edge of the map.
+     *
+     * <p>A player in no plot world is sent to one, the way somebody who has just joined from a lobby expects.
      */
     @FromConfig(value = "auto", fallbackName = "auto", description = "Take the next free plot and go to it")
     @Permission("uxmplots.claim")
@@ -319,13 +322,19 @@ public final class PlotCommand {
         if (standing == null) {
             return;
         }
-        Optional<PlotWorldSpec> world = wiring.worlds().find(standing.getWorld().getName());
+        Optional<PlotWorldSpec> here = wiring.worlds().find(standing.getWorld().getName());
+        Optional<PlotWorldSpec> world = AutoWorld.choose(
+                here, wiring.worlds().all(), settings.current().plots().autoWorld());
         if (world.isEmpty()) {
             messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
             return;
         }
         PlotWorldSpec spec = world.get();
-        wiring.travel().claimNearest(player, spec, spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ()));
+        // From where they stand in a plot world, and from the middle of one they are not in yet.
+        PlotCoordinates from = here.isPresent()
+                ? spec.grid().nearestPlot(standing.getBlockX(), standing.getBlockZ())
+                : spec.grid().nearestPlot(0, 0);
+        wiring.travel().claimNearest(player, spec, from);
     }
 
     /** Take the plot you are standing on. */
