@@ -1787,7 +1787,16 @@ final class PluginModule {
         if (joined == null || held == null) {
             return;
         }
-        new com.uxplima.plots.application.MergePlots(held, joined).unmerge(owner, plot);
+        com.uxplima.plots.application.MergePlots.Outcome parted =
+                new com.uxplima.plots.application.MergePlots(held, joined).unmerge(owner, plot);
+        // The rows alone left the roads the merge opened open, between plots that now belong to different
+        // people or to nobody: no road, no wall, and ground the protection reads as a road again.
+        PlotOperations built = operations;
+        if (parted instanceof com.uxplima.plots.application.MergePlots.Outcome.Parted were && built != null) {
+            worlds.find(plot.world())
+                    .ifPresent(world -> com.uxplima.plots.adapter.inbound.command.PlotMerges.putTheRoadsBack(
+                            built, were.were(), world));
+        }
     }
 
     /**

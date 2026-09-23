@@ -104,7 +104,7 @@ public final class PlotMerges {
         MergePlots.Outcome outcome = merging.unmerge(owner.getUniqueId(), here);
         said(owner, outcome);
         if (outcome instanceof MergePlots.Outcome.Parted parted) {
-            worlds.find(here.world()).ifPresent(world -> closeEverySeam(parted.were(), world));
+            worlds.find(here.world()).ifPresent(world -> putTheRoadsBack(operations, parted.were(), world));
         }
     }
 
@@ -129,8 +129,12 @@ public final class PlotMerges {
      *
      * <p>Every pair rather than every plot, because the roads are between them. A group of four in a square
      * has four seams, and walking the pairs finds all of them without anybody writing down which.
+     *
+     * <p>Public and on its own because a group is broken up in two ways, and both have to leave the ground
+     * the same: by its owner, here, and by the plot changing hands, where the rows went and the open roads
+     * stayed between plots that now belong to different people, or to nobody.
      */
-    private void closeEverySeam(Set<PlotId> were, PlotWorldSpec world) {
+    public static void putTheRoadsBack(PlotOperations operations, Set<PlotId> were, PlotWorldSpec world) {
         for (PlotId one : were) {
             // East and south only, so each pair is met once from its west or north end. Walking all four sides
             // met every pair from both ends and wrote every seam twice.
