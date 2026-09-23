@@ -102,6 +102,30 @@ public final class Worlds {
                 plain.biomes());
     }
 
+    /** A world that offers biomes, which is the one thing a biome test needs it to have. */
+    public static PlotWorldSpec withBiomes(String name, List<com.uxplima.plots.domain.world.BiomeChoice> biomes) {
+        PlotWorldSpec plain = of(name);
+        return new PlotWorldSpec(
+                plain.world(),
+                plain.grid(),
+                plain.layers(),
+                plain.walls(),
+                plain.roadMaterial(),
+                plain.biome(),
+                plain.maxPlotsPerPlayer(),
+                plain.flagDefaults(),
+                plain.lockedFlags(),
+                plain.entities(),
+                plain.price(),
+                plain.starterTemplate(),
+                plain.gameMode(),
+                plain.pregen(),
+                plain.guardEdits(),
+                plain.visitPolicy(),
+                plain.patterns(),
+                biomes);
+    }
+
     /** A world whose plots start behind a gate of its own, which is what requirement one asks for. */
     public static PlotWorldSpec gated(String name, VisitPolicy policy) {
         PlotWorldSpec plain = of(name);
