@@ -211,7 +211,8 @@ public final class ShopMenu {
     /** What a row costs, in words when there is no price to show. */
     private String costOf(Player viewer, Shop.Row row) {
         if (row.entry().costs().isPresent()) {
-            return row.entry().costs().get().toString();
+            return com.uxplima.plots.adapter.outbound.ReadableMoney.of(
+                    row.entry().costs().get(), messages, viewer);
         }
         return said(viewer, row.entry().freeToAll() ? Keys.MENU_SHOP_COST_FREE : Keys.MENU_SHOP_COST_NONE);
     }

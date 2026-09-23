@@ -32,6 +32,7 @@ import com.uxplima.plots.adapter.inbound.gui.ShopOpener;
 import com.uxplima.plots.adapter.outbound.PersonalityCatalogue;
 import com.uxplima.plots.adapter.outbound.PlotScores;
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.adapter.outbound.snapshot.PlotSnapshots;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
@@ -1650,7 +1651,7 @@ public final class PlotCommand {
                     owner,
                     Keys.PLOT_TIP_RECEIVED,
                     Text.placeholder("player", payer.getName()),
-                    Text.placeholder("amount", paid.amount().toString()));
+                    Text.placeholder("amount", ReadableMoney.of(paid.amount(), messages, owner)));
         }
     }
 

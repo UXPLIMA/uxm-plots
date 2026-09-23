@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -141,7 +142,11 @@ public final class Shop {
                     lineFor(shopper, kind, entry),
                     Text.placeholder("id", entry.id()),
                     Text.placeholder("word", entry.word()),
-                    Text.placeholder("price", entry.costs().map(Money::toString).orElse("")));
+                    Text.placeholder(
+                            "price",
+                            entry.costs()
+                                    .map(money -> ReadableMoney.of(money, messages, shopper))
+                                    .orElse("")));
         }
     }
 
@@ -186,7 +191,10 @@ public final class Shop {
         Payments payments = new Payments(scheduler);
         payments.charge(shopper, currency, price, paid -> {
             if (!paid) {
-                messages.send(shopper, Keys.SHOP_NOT_ENOUGH, Text.placeholder("price", price.toString()));
+                messages.send(
+                        shopper,
+                        Keys.SHOP_NOT_ENOUGH,
+                        Text.placeholder("price", ReadableMoney.of(price, messages, shopper)));
                 return;
             }
             WhatTheyOwn.Bought bought = answer(shopper, kind, entry);
@@ -228,7 +236,7 @@ public final class Shop {
                         shopper,
                         Keys.SHOP_BOUGHT,
                         Text.placeholder("word", entry.word()),
-                        Text.placeholder("price", done.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(done.price(), messages, shopper)));
             case WhatTheyOwn.Bought.AlreadyTheirs theirs ->
                 messages.send(shopper, Keys.SHOP_ALREADY_YOURS, Text.placeholder("word", entry.word()));
             case WhatTheyOwn.Bought.NotForSale none ->
@@ -237,7 +245,7 @@ public final class Shop {
                 messages.send(
                         shopper,
                         Keys.SHOP_NOT_ENOUGH,
-                        Text.placeholder("price", poor.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(poor.price(), messages, shopper)));
         }
         return bought;
     }

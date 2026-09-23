@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.outbound.ReadableDates;
 import com.uxplima.plots.adapter.outbound.ReadableLengths;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.RentPlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -111,7 +112,7 @@ public final class PlotRents {
                     Keys.PLOT_RENT_LINE,
                     Text.placeholder("plot", offer.plot().toString()),
                     Text.placeholder("owner", names.of(offer.owner())),
-                    Text.placeholder("price", offer.price().toString()),
+                    Text.placeholder("price", ReadableMoney.of(offer.price(), messages, asking)),
                     Text.placeholder("period", ReadableLengths.of(offer.period(), messages, asking)));
         }
     }
@@ -165,7 +166,10 @@ public final class PlotRents {
         Payments payments = new Payments(scheduler);
         payments.charge(tenant, currency, price, taken -> {
             if (!taken) {
-                messages.send(tenant, Keys.PLOT_RENT_NOT_ENOUGH, Text.placeholder("price", price.toString()));
+                messages.send(
+                        tenant,
+                        Keys.PLOT_RENT_NOT_ENOUGH,
+                        Text.placeholder("price", ReadableMoney.of(price, messages, tenant)));
                 return;
             }
             payTheOwner(tenant, plot, owner, currency, price, payments);
@@ -190,7 +194,7 @@ public final class PlotRents {
                     messages.send(
                             tenant,
                             given ? Keys.PLOT_RENT_OWNER_UNPAID : Keys.PLOT_RENT_STUCK,
-                            Text.placeholder("price", price.toString()));
+                            Text.placeholder("price", ReadableMoney.of(price, messages, tenant)));
                 });
                 return;
             }
@@ -278,7 +282,8 @@ public final class PlotRents {
                 messages.send(
                         player,
                         Keys.PLOT_RENT_OFFERED,
-                        Text.placeholder("price", offered.offer().price().toString()),
+                        Text.placeholder(
+                                "price", ReadableMoney.of(offered.offer().price(), messages, player)),
                         Text.placeholder(
                                 "period", ReadableLengths.of(offered.offer().period(), messages, player)));
             case RentPlot.Outcome.Withdrawn down -> messages.send(player, Keys.PLOT_RENT_WITHDRAWN);
@@ -307,7 +312,7 @@ public final class PlotRents {
                 messages.send(
                         player,
                         Keys.PLOT_RENT_NOT_ENOUGH,
-                        Text.placeholder("price", poor.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(poor.price(), messages, player)));
         }
     }
 }

@@ -14,6 +14,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
 import com.uxplima.plots.adapter.outbound.ReadableDates;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
@@ -382,7 +383,7 @@ public final class PlotReplies {
                         player,
                         Keys.PLOT_TIP_PAID,
                         Text.placeholder("owner", names.of(paid.plot().owner())),
-                        Text.placeholder("amount", paid.amount().toString()));
+                        Text.placeholder("amount", ReadableMoney.of(paid.amount(), messages, player)));
             }
             case TipBuilder.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case TipBuilder.Outcome.NotAVisitor building -> messages.send(player, Keys.PLOT_TIP_YOUR_OWN);
@@ -418,7 +419,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TIP_PUT_BACK,
-                        Text.placeholder("amount", back.amount().toString()));
+                        Text.placeholder("amount", ReadableMoney.of(back.amount(), messages, player)));
             case TipBuilder.Outcome.Stuck stuck -> {
                 logger.warn(
                         "event=tip_refund_failed player={} plot={} amount={}",
@@ -428,7 +429,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TIP_STUCK,
-                        Text.placeholder("amount", stuck.amount().toString()));
+                        Text.placeholder("amount", ReadableMoney.of(stuck.amount(), messages, player)));
             }
             case TipBuilder.Outcome.Ready waiting -> {
                 // Never handed to a player: it is what the money waits on, and the tip answers again once
@@ -445,7 +446,8 @@ public final class PlotReplies {
             return;
         }
         for (com.uxplima.plots.domain.Money amount : totals) {
-            messages.send(player, Keys.PLOT_TIP_LINE, Text.placeholder("amount", amount.toString()));
+            messages.send(
+                    player, Keys.PLOT_TIP_LINE, Text.placeholder("amount", ReadableMoney.of(amount, messages, player)));
         }
     }
 
@@ -463,7 +465,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_PRICE_NEXT,
-                        Text.placeholder("price", costs.amount().toString()));
+                        Text.placeholder("price", ReadableMoney.of(costs.amount(), messages, player)));
             case PriceOfNextPlot.Answer.NoSuchWorld none -> messages.send(player, Keys.PLOT_NOT_A_PLOT_WORLD);
             case PriceOfNextPlot.Answer.CannotBePaid wanted ->
                 messages.send(

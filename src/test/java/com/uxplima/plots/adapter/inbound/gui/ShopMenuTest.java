@@ -87,7 +87,9 @@ final class ShopMenuTest {
         assertThat(said("shop_standing", free())).isEqualTo("herkese açık");
         assertThat(said("shop_cost", granted())).isEqualTo("satılmıyor");
         assertThat(said("shop_standing", granted())).isEqualTo("sana verildi");
-        assertThat(said("shop_cost", forSale())).isEqualTo("16.00 diamonds");
+        assertThat(said("shop_cost", forSale()))
+                .describedAs("the currency in the reader's words, not its id")
+                .isEqualTo("16.00 elmas");
         assertThat(said("shop_standing", forSale())).isEqualTo("satılık");
         assertThat(said("shop_state", forSale()))
                 .describedAs("the raw word stays, for an operator's own line")

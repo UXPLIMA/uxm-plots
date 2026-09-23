@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.message.Keys;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,19 @@ final class EveryLineShippedIsReadTest {
             keys.add(key.path());
         }
         Set<String> namedInWindows = namesInResources();
+        // A currency's name is read by the id currencies.conf gives it, which is the operator's word and not
+        // a constant of ours. So a currency line is read when, and only when, the shipped file declares that
+        // id: a line for a currency nobody declares is still an orphan.
+        Set<String> currencies = new LinkedHashSet<>();
+        HoconConfigurationLoader.builder()
+                .path(RESOURCES.resolve("currencies.conf"))
+                .build()
+                .load()
+                .node("currencies")
+                .childrenMap()
+                .keySet()
+                .forEach(id -> currencies.add(ReadableMoney.SECTION + id));
+        assertThat(currencies).isNotEmpty();
 
         List<String> orphans = new ArrayList<>();
         for (String path : pathsIn(ENGLISH)) {
@@ -65,6 +79,9 @@ final class EveryLineShippedIsReadTest {
                 continue;
             }
             if (LIBRARY_BLOCKS.stream().anyMatch(path::startsWith)) {
+                continue;
+            }
+            if (currencies.contains(path)) {
                 continue;
             }
             orphans.add(path);

@@ -1,0 +1,35 @@
+package com.uxplima.plots.adapter.outbound;
+
+import java.util.Objects;
+
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+
+import com.uxplima.plots.domain.Money;
+import com.uxplima.uxmlib.text.message.MessageKey;
+import com.uxplima.uxmlib.text.message.Messages;
+
+/**
+ * An amount of money in the reader's words: the number, then the currency's name in their language.
+ *
+ * <p>A currency is the operator's, named by an id in {@code currencies.conf}, so its name cannot be a key this
+ * plugin ships. It is a line under {@code currency} in each language file instead, keyed by the id, and a
+ * currency a file does not name reads as its id. A Turkish reader was told a plot cost "100.00 diamonds".
+ */
+public final class ReadableMoney {
+
+    /** Where a language file names a currency, followed by the currency's id. */
+    public static final String SECTION = "currency.";
+
+    private ReadableMoney() {}
+
+    public static String of(Money money, Messages messages, Audience reader) {
+        Objects.requireNonNull(money, "money");
+        Objects.requireNonNull(messages, "messages");
+        Objects.requireNonNull(reader, "reader");
+        String id = money.currency().id();
+        String name = PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(reader, MessageKey.of(SECTION + id, id)));
+        return money.amount().toPlainString() + " " + name;
+    }
+}

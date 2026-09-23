@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
 import com.uxplima.plots.application.HandOutAPlot;
@@ -242,13 +243,13 @@ public final class ContestCommand {
                 messages.send(
                         player,
                         Keys.CONTEST_FEE_NOT_ENOUGH,
-                        Text.placeholder("fee", fee.get().toString()));
+                        Text.placeholder("fee", ReadableMoney.of(fee.get(), messages, player)));
                 return;
             }
             messages.send(
                     player,
                     Keys.CONTEST_FEE_PAID,
-                    Text.placeholder("fee", fee.get().toString()));
+                    Text.placeholder("fee", ReadableMoney.of(fee.get(), messages, player)));
             then.run();
         });
     }
@@ -281,7 +282,7 @@ public final class ContestCommand {
             messages.send(
                     player,
                     Keys.CONTEST_FEE_PUT_BACK,
-                    Text.placeholder("fee", fee.get().toString()));
+                    Text.placeholder("fee", ReadableMoney.of(fee.get(), messages, player)));
         });
     }
 
@@ -299,7 +300,7 @@ public final class ContestCommand {
                 contest.id(),
                 fee,
                 reason);
-        messages.send(player, Keys.CONTEST_FEE_STUCK, Text.placeholder("fee", fee.toString()));
+        messages.send(player, Keys.CONTEST_FEE_STUCK, Text.placeholder("fee", ReadableMoney.of(fee, messages, player)));
     }
 
     /** What came of asking a contest for a plot. */

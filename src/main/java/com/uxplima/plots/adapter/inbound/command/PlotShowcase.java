@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.inbound.PlotLocations;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.FeaturePlots;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -115,7 +116,7 @@ public final class PlotShowcase {
         messages.send(
                 asking,
                 Keys.PLOT_SPONSOR_OFFER,
-                Text.placeholder("price", price.get().toString()),
+                Text.placeholder("price", ReadableMoney.of(price.get(), messages, asking)),
                 Text.placeholder("free", String.valueOf(featuring.freeIn(Showcase.SPONSORED))),
                 Text.placeholder(
                         "hours", String.valueOf(rules.get().sponsoredFor().toHours())));
@@ -156,7 +157,7 @@ public final class PlotShowcase {
                 messages.send(
                         buyer,
                         Keys.PLOT_SPONSOR_NOT_ENOUGH,
-                        Text.placeholder("price", price.get().toString()));
+                        Text.placeholder("price", ReadableMoney.of(price.get(), messages, buyer)));
                 return;
             }
             FeaturePlots.Outcome outcome = featuring.put(plot, Showcase.SPONSORED, buyer.getUniqueId());

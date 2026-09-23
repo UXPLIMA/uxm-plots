@@ -10,6 +10,7 @@ import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.SellPlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -99,7 +100,7 @@ public final class PlotSales {
                     Keys.PLOT_SALE_LINE,
                     Text.placeholder("plot", sale.plot().toString()),
                     Text.placeholder("owner", names.of(sale.seller())),
-                    Text.placeholder("price", sale.price().toString()));
+                    Text.placeholder("price", ReadableMoney.of(sale.price(), messages, asking)));
         }
     }
 
@@ -146,7 +147,10 @@ public final class PlotSales {
         }
         new Payments(scheduler).charge(buyer, currency, price, taken -> {
             if (!taken) {
-                messages.send(buyer, Keys.PLOT_SALE_NOT_ENOUGH, Text.placeholder("price", price.toString()));
+                messages.send(
+                        buyer,
+                        Keys.PLOT_SALE_NOT_ENOUGH,
+                        Text.placeholder("price", ReadableMoney.of(price, messages, buyer)));
                 return;
             }
             handOver(buyer, plot, seller, currency, price);
@@ -178,7 +182,7 @@ public final class PlotSales {
                     messages.send(
                             buyer,
                             given ? Keys.PLOT_SALE_SELLER_UNPAID : Keys.PLOT_SALE_STUCK,
-                            Text.placeholder("price", price.toString()));
+                            Text.placeholder("price", ReadableMoney.of(price, messages, buyer)));
                 });
                 return;
             }
@@ -237,7 +241,7 @@ public final class PlotSales {
                         watching,
                         Keys.PLOT_SALE_SOLD,
                         Text.placeholder("player", buyer.getName()),
-                        Text.placeholder("price", price.toString()));
+                        Text.placeholder("price", ReadableMoney.of(price, messages, watching)));
             }
         });
     }
@@ -278,13 +282,13 @@ public final class PlotSales {
                 messages.send(
                         player,
                         Keys.PLOT_SALE_LISTED,
-                        Text.placeholder("price", listed.sale().price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(listed.sale().price(), messages, player)));
             case SellPlot.Outcome.Unlisted down -> messages.send(player, Keys.PLOT_SALE_UNLISTED);
             case SellPlot.Outcome.Sold sold ->
                 messages.send(
                         player,
                         Keys.PLOT_SALE_BOUGHT,
-                        Text.placeholder("price", sold.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(sold.price(), messages, player)));
             case SellPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case SellPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
             case SellPlot.Outcome.NotForSale none -> messages.send(player, Keys.PLOT_SALE_NOT_FOR_SALE);
@@ -295,7 +299,7 @@ public final class PlotSales {
                 messages.send(
                         player,
                         Keys.PLOT_SALE_NOT_ENOUGH,
-                        Text.placeholder("price", poor.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(poor.price(), messages, player)));
         }
     }
 }

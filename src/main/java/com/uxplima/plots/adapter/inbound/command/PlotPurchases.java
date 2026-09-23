@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.ClaimPlot;
 import com.uxplima.plots.application.PriceOfNextPlot;
@@ -137,7 +138,7 @@ public final class PlotPurchases {
                         messages.send(
                                 buyer,
                                 Keys.PLOT_PRICE_NOT_ENOUGH,
-                                Text.placeholder("price", costs.amount().toString()));
+                                Text.placeholder("price", ReadableMoney.of(costs.amount(), messages, buyer)));
                         return;
                     }
                     ClaimPlot.Outcome outcome = claim.run(buyer.getUniqueId(), id);
@@ -145,7 +146,7 @@ public final class PlotPurchases {
                         messages.send(
                                 buyer,
                                 Keys.PLOT_PRICE_PAID,
-                                Text.placeholder("price", costs.amount().toString()));
+                                Text.placeholder("price", ReadableMoney.of(costs.amount(), messages, buyer)));
                         started(outcome);
                         then.accept(outcome);
                         return;
@@ -197,7 +198,7 @@ public final class PlotPurchases {
                 messages.send(
                         seller,
                         Keys.PLOT_REFUNDED,
-                        Text.placeholder("price", costs.amount().toString()));
+                        Text.placeholder("price", ReadableMoney.of(costs.amount(), messages, seller)));
                 return;
             }
             // The plot is already gone, so this cannot be undone by giving it back. An operator has to
@@ -213,7 +214,7 @@ public final class PlotPurchases {
                 messages.send(
                         buyer,
                         Keys.PLOT_PRICE_PUT_BACK,
-                        Text.placeholder("price", costs.amount().toString()));
+                        Text.placeholder("price", ReadableMoney.of(costs.amount(), messages, buyer)));
                 return;
             }
             logger.warn(

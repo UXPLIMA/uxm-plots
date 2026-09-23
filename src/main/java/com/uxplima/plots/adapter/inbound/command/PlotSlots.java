@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.application.BuyASlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -72,9 +73,7 @@ public final class PlotSlots {
             return;
         }
         messages.send(
-                asking,
-                Keys.PLOT_SLOT_NEXT,
-                Text.placeholder("price", next.get().toString()));
+                asking, Keys.PLOT_SLOT_NEXT, Text.placeholder("price", ReadableMoney.of(next.get(), messages, asking)));
     }
 
     /**
@@ -106,7 +105,7 @@ public final class PlotSlots {
                 messages.send(
                         buyer,
                         Keys.PLOT_SLOT_NOT_ENOUGH,
-                        Text.placeholder("price", price.get().toString()));
+                        Text.placeholder("price", ReadableMoney.of(price.get(), messages, buyer)));
                 return;
             }
             said(buyer, buying.buy(buyer.getUniqueId(), asked -> true), price.get(), currency);
@@ -166,7 +165,7 @@ public final class PlotSlots {
                         buyer,
                         Keys.PLOT_SLOT_BOUGHT,
                         Text.placeholder("held", String.valueOf(bought.held())),
-                        Text.placeholder("price", bought.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(bought.price(), messages, buyer)));
             case BuyASlot.Outcome.AtTheLimit full -> {
                 // They reached the cap between being charged and being written, which one more click in
                 // the same second does. Their money goes straight back rather than being remembered.
@@ -181,7 +180,7 @@ public final class PlotSlots {
                 messages.send(
                         buyer,
                         Keys.PLOT_SLOT_NOT_ENOUGH,
-                        Text.placeholder("price", poor.price().toString()));
+                        Text.placeholder("price", ReadableMoney.of(poor.price(), messages, buyer)));
         }
     }
 }
