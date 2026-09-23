@@ -156,22 +156,40 @@ public final class BoundaryListener implements Listener {
     }
 
     /**
-     * An arrow fired from outside setting off a button, a target or a bell inside.
+     * An arrow fired from outside setting off a button, a target or a bell inside, or striking what lives there.
      *
      * <p>Compared against where the projectile started rather than against who fired it, because the rule
      * here is not about permission: a change may not leave the plot it started in, and an arrow is a
      * change that travels. A projectile whose origin the server has forgotten is left alone.
+     *
+     * <p>An entity counts as much as a block. This read only a block that was hit, so an arrow from the road
+     * into a plot's animals, villagers or armour stands went through, and a stranger outside the wall could
+     * kill what the owner kept. A player is the exception, because whether one player may hit another is the
+     * pvp flag's answer at the victim's feet and not a boundary's.
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onProjectileHit(ProjectileHitEvent event) {
-        Block hit = event.getHitBlock();
         Location from = event.getEntity().getOrigin();
-        if (!settings.get().projectiles() || hit == null || from == null) {
+        Location target = targetOf(event);
+        if (!settings.get().projectiles() || target == null || from == null) {
             return;
         }
-        if (boundaries.crosses(from, hit.getLocation())) {
+        if (boundaries.crosses(from, target)) {
             event.setCancelled(true);
         }
+    }
+
+    /** Where a projectile landed that this layer answers for: a block, or an entity that is not a player. */
+    private static @org.jspecify.annotations.Nullable Location targetOf(ProjectileHitEvent event) {
+        Block block = event.getHitBlock();
+        if (block != null) {
+            return block.getLocation();
+        }
+        org.bukkit.entity.Entity struck = event.getHitEntity();
+        if (struck == null || struck instanceof org.bukkit.entity.Player) {
+            return null;
+        }
+        return struck.getLocation();
     }
 
     /**
