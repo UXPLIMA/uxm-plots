@@ -206,15 +206,21 @@ public final class JudgeEntry {
      * through picks up where they were.
      */
     public Optional<ContestEntry> nextToJudge(UUID voter, ContestSpec contest) {
+        return toJudge(voter, contest).stream().findFirst();
+    }
+
+    /**
+     * Every entry this voter has left to judge, in the order the tour offers them: never their own, never one they
+     * build on, never one they have judged.
+     */
+    public List<ContestEntry> toJudge(UUID voter, ContestSpec contest) {
         Objects.requireNonNull(voter, "voter");
         Objects.requireNonNull(contest, "contest");
         List<PlotId> judged = votes.judgedBy(contest.id(), voter);
-        for (ContestEntry entry : entries.of(contest.id())) {
-            if (!entry.isBuiltBy(voter) && !buildsOn(voter, entry.plot()) && !judged.contains(entry.plot())) {
-                return Optional.of(entry);
-            }
-        }
-        return Optional.empty();
+        return entries.of(contest.id()).stream()
+                .filter(entry ->
+                        !entry.isBuiltBy(voter) && !buildsOn(voter, entry.plot()) && !judged.contains(entry.plot()))
+                .toList();
     }
 
     /**

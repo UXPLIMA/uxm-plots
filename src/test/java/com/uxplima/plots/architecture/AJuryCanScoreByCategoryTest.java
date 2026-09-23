@@ -129,6 +129,12 @@ final class AJuryCanScoreByCategoryTest {
                 .contains("walk(player,");
         String tour = bodyOf(code, "private void walk(Player player, ContestSpec contest)")
                 .replaceAll("\\s+", "");
+        assertThat(tour.indexOf("travel.mayEnter("))
+                .describedAs(
+                        "the tour went to an entry whose gate was shut and handed the voter a card for a build they"
+                                + " could not enter; it picks one they would be let into")
+                .isNotNegative()
+                .isLessThan(tour.indexOf("travel.goToPlot("));
 
         assertThat(tour.indexOf("travel.goToPlot("))
                 .describedAs("the card is shown after the voter is put in the build, because a card about"

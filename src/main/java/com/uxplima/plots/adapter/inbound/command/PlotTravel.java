@@ -182,6 +182,32 @@ public final class PlotTravel {
     }
 
     /**
+     * Whether this player would be let in, asked without a word said: the same ban, visiting policy and gate
+     * {@link #goToPlot} refuses on.
+     *
+     * <p>The vote tour asks it of every entry left to judge, so a voter is taken to one they can enter rather than
+     * told about each shut one in turn. A plot in a world this server does not hold is left to the network to answer.
+     * Reads the plot store, so it belongs on the async lane.
+     */
+    public boolean mayEnter(Player player, PlotId id) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(id, "id");
+        Optional<Plot> held = plots.find(id);
+        if (held.isEmpty()) {
+            return true;
+        }
+        if (held.get().isBanned(player.getUniqueId())) {
+            return false;
+        }
+        if (!held.get().admits(player.getUniqueId()) && !player.hasPermission(PlotAccess.BYPASS)) {
+            return false;
+        }
+        return worlds.find(id.world())
+                .map(world -> !gateShut(player, held.get(), world))
+                .orElse(true);
+    }
+
+    /**
      * Whether the owner has shut the gate on this visitor with the {@code entry} flag.
      *
      * <p>The arrival listener refuses the same step, and it refuses it silently, because a footstep refused

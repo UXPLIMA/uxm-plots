@@ -506,9 +506,19 @@ public final class ContestCommand {
      */
     private void walk(Player player, ContestSpec contest) {
         scheduler.async(() -> {
-            Optional<ContestEntry> next = judging.nextToJudge(player.getUniqueId(), contest);
-            if (next.isEmpty()) {
+            List<ContestEntry> left = judging.toJudge(player.getUniqueId(), contest);
+            if (left.isEmpty()) {
                 messages.send(player, Keys.CONTEST_TOUR_DONE);
+                return;
+            }
+            // The first one they would be let into. An owner who shut the gate or closed the plot keeps it shut, and
+            // the tour used to go there anyway: the voter was refused at the wall and handed a card for a build
+            // they were not in, whose dwell time could never start.
+            Optional<ContestEntry> next = left.stream()
+                    .filter(entry -> travel.mayEnter(player, entry.plot()))
+                    .findFirst();
+            if (next.isEmpty()) {
+                messages.send(player, Keys.CONTEST_TOUR_SHUT);
                 return;
             }
             messages.send(player, Keys.CONTEST_TOUR_NEXT);

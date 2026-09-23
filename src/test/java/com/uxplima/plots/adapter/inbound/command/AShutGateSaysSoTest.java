@@ -113,6 +113,18 @@ final class AShutGateSaysSoTest {
         Mockito.verify(teleports).send(visitor, SHUT, PLOT);
     }
 
+    @Test
+    @DisplayName("the tour can ask without a word whether a voter would be let in")
+    void theTourAsksQuietly() {
+        own(Plot.claimedBy(PLOT, owner.getUniqueId(), Instant.EPOCH));
+
+        // The vote tour asks this of every entry it could offer, and a line for each shut one would be a wall of
+        // refusals; it went to the shut one anyway and handed the voter a card for a build they could not enter.
+        assertThat(travel.mayEnter(visitor, PLOT)).isFalse();
+        assertThat(travel.mayEnter(owner, PLOT)).isTrue();
+        assertThat(read(visitor)).isEmpty();
+    }
+
     private void own(Plot plot) {
         Mockito.when(plots.find(PLOT)).thenReturn(Optional.of(plot));
     }
