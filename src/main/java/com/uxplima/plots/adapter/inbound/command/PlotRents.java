@@ -11,6 +11,7 @@ import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
+import com.uxplima.plots.adapter.outbound.ReadableDates;
 import com.uxplima.plots.application.RentPlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -282,7 +283,12 @@ public final class PlotRents {
                 messages.send(
                         player,
                         Keys.PLOT_RENT_ALREADY_LET,
-                        Text.placeholder("until", let.tenancy().until().toString()));
+                        Text.placeholder(
+                                "until",
+                                ReadableDates.moment(
+                                        let.tenancy().until(),
+                                        messages.localeOf(player),
+                                        java.time.ZoneId.systemDefault())));
             case RentPlot.Outcome.CannotAfford poor ->
                 messages.send(
                         player,

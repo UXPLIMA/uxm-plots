@@ -67,6 +67,56 @@ final class EveryDateIsInTheReadersLanguageTest {
         }
     }
 
+    /**
+     * A moment printed as itself. An instant's own text is {@code 2026-09-23T07:34:21.889336079Z}, which the info
+     * page, the picture list and a let plot's refusal all showed a player. None of them used a formatter, so the
+     * test above had nothing to see. The accessors a moment is read through here all end in {@code At}, or are
+     * one of the few words below.
+     */
+    private static final Pattern RAW_MOMENT =
+            Pattern.compile("\\.(\\w*At|until|since|when|expires)\\(\\)\\.toString\\(\\)"
+                    + "|String\\.valueOf\\(\\w+(?:\\.\\w+(?:\\(\\))?)*\\.(\\w*At|until|since|when|expires)\\(\\)\\)");
+
+    @Test
+    @DisplayName("no moment is printed as an instant prints itself")
+    void noMomentIsPrintedRaw() throws IOException {
+        List<String> offenders = new ArrayList<>();
+        try (Stream<Path> sources = Files.walk(SOURCE_ROOT)) {
+            for (Path file :
+                    sources.filter(path -> path.toString().endsWith(".java")).toList()) {
+                offenders.addAll(raw(
+                        Files.readString(file, StandardCharsets.UTF_8),
+                        file.getFileName().toString()));
+            }
+        }
+
+        assertThat(offenders)
+                .describedAs("format it with ReadableDates in the reader's language")
+                .isEmpty();
+    }
+
+    @Test
+    @DisplayName("the raw scan sees both ways of printing a moment, and passes a formatted one or a count")
+    void theRawScanCanSeeOne() {
+        String source = """
+                Text.placeholder("when", plot.claimedAt().toString());
+                Text.placeholder("until", String.valueOf(let.tenancy().until()));
+                Text.placeholder("when", ReadableDates.day(plot.claimedAt(), reader, zone));
+                Text.placeholder("hours", String.valueOf(hoursOf(showing.until())));
+                """;
+
+        assertThat(raw(source, "sample")).hasSize(2);
+    }
+
+    private static List<String> raw(String source, String name) {
+        List<String> found = new ArrayList<>();
+        Matcher matcher = RAW_MOMENT.matcher(source);
+        while (matcher.find()) {
+            found.add(name + ": " + matcher.group());
+        }
+        return found;
+    }
+
     private static List<String> unlocalized(Path file) throws IOException {
         String source = Files.readString(file, StandardCharsets.UTF_8);
         List<String> found = new ArrayList<>();

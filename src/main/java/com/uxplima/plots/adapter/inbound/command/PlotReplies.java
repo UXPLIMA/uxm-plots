@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 
+import com.uxplima.plots.adapter.outbound.ReadableDates;
 import com.uxplima.plots.adapter.outbound.TagCatalogue;
 import com.uxplima.plots.application.AbandonPlot;
 import com.uxplima.plots.application.BanFromPlot;
@@ -733,7 +734,10 @@ public final class PlotReplies {
         messages.send(
                 player,
                 Keys.PLOT_INFO_CLAIMED,
-                Text.placeholder("when", plot.claimedAt().toString()));
+                Text.placeholder(
+                        "when",
+                        ReadableDates.day(
+                                plot.claimedAt(), messages.localeOf(player), java.time.ZoneId.systemDefault())));
         messages.send(player, Keys.PLOT_INFO_MEMBERS, Text.component("members", membersOf(player, plot)));
         messages.send(player, Keys.PLOT_INFO_BANNED, Text.component("banned", namesOf(player, plot.banned())));
         if (redstonePaused.test(plot.id())) {

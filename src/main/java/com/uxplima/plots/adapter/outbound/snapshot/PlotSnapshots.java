@@ -9,6 +9,7 @@ import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.ReadableDates;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.application.message.Keys;
@@ -267,7 +268,10 @@ public final class PlotSnapshots {
                         player,
                         Keys.PLOT_SNAPSHOT_LINE,
                         Text.placeholder("name", one.name()),
-                        Text.placeholder("when", one.takenAt().toString()),
+                        Text.placeholder(
+                                "when",
+                                ReadableDates.moment(
+                                        one.takenAt(), messages.localeOf(player), java.time.ZoneId.systemDefault())),
                         Text.placeholder("size", kilobytes(one.bytes())));
             }
         });
