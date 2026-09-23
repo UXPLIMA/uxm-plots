@@ -1,6 +1,7 @@
 package com.uxplima.plots.adapter.outbound.snapshot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -192,6 +193,31 @@ final class SnapshotFilesTest {
     }
 
     @Test
+    @DisplayName("a picture of a merged build reads back as every piece it was written with")
+    void asetReadsBackWhole(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+        BlockSnapshot road = strip();
+
+        String name = files.writeSet(PLOT, List.of(mixed(), road), NOW, SnapshotKind.TAKEN, keeping(5));
+
+        assertThat(files.readSet(PLOT, name)).contains(List.of(mixed(), road));
+        assertThat(files.list(PLOT)).describedAs("one picture, listed once").hasSize(1);
+        assertThatThrownBy(() -> files.read(PLOT, name))
+                .describedAs("read as one picture it would put back one square and say the build was restored")
+                .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    @DisplayName("a picture of one plot reads as a set of one")
+    void oneIsASetOfOne(@TempDir Path folder) throws IOException {
+        SnapshotFiles files = new SnapshotFiles(folder);
+
+        String name = files.write(PLOT, mixed(), NOW, SnapshotKind.TAKEN, keeping(5));
+
+        assertThat(files.readSet(PLOT, name)).contains(List.of(mixed()));
+    }
+
+    @Test
     @DisplayName("a file written in a format this release does not read is refused rather than misread")
     void anunknownFormatIsRefused(@TempDir Path folder) throws IOException {
         SnapshotFiles files = new SnapshotFiles(folder);
@@ -233,6 +259,15 @@ final class SnapshotFilesTest {
     @FunctionalInterface
     private interface IoCall {
         void run() throws IOException;
+    }
+
+    /** A second piece somewhere else, the shape of the road between two plots. */
+    private static BlockSnapshot strip() {
+        SnapshotBuilder builder = new SnapshotBuilder(new PlotBounds(8, 0, 9, 7), 0, 3);
+        for (long block = 0; block < builder.expected(); block++) {
+            builder.accept(block % 2 == 0 ? "GRAVEL" : "AIR");
+        }
+        return builder.build();
     }
 
     /** A snapshot with several runs, so the round trip is not proved by one. */

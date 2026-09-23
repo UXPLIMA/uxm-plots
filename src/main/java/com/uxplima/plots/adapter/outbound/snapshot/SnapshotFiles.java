@@ -72,13 +72,41 @@ public final class SnapshotFiles {
         Objects.requireNonNull(takenAt, "takenAt");
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(caps, "caps");
+        return writing(plot, takenAt, kind, caps, data -> SnapshotFormat.write(data, plot, snapshot, takenAt));
+    }
+
+    /**
+     * Write a picture of a merged build: every piece of it under one name, in the folder of its root.
+     *
+     * <p>Named and capped like any other picture, so it lists, ages and drops with the rest.
+     *
+     * @return the name it was written under
+     */
+    public String writeSet(PlotId plot, List<BlockSnapshot> pieces, Instant takenAt, SnapshotKind kind, Caps caps)
+            throws IOException {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(pieces, "pieces");
+        Objects.requireNonNull(takenAt, "takenAt");
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(caps, "caps");
+        List<BlockSnapshot> kept = List.copyOf(pieces);
+        return writing(plot, takenAt, kind, caps, data -> SnapshotFormat.writeSet(data, plot, kept, takenAt));
+    }
+
+    /** What goes into the file, which is the only part a single picture and a set do differently. */
+    @FunctionalInterface
+    private interface Body {
+        void writeTo(DataOutputStream data) throws IOException;
+    }
+
+    private String writing(PlotId plot, Instant takenAt, SnapshotKind kind, Caps caps, Body body) throws IOException {
         Path into = folderFor(plot);
         Files.createDirectories(into);
         String name = nameFor(takenAt, kind);
         Path file = into.resolve(name + SUFFIX);
         try (OutputStream out = new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(file)));
                 DataOutputStream data = new DataOutputStream(out)) {
-            SnapshotFormat.write(data, plot, snapshot, takenAt);
+            body.writeTo(data);
         }
         dropOldest(plot, kind, caps.forKind(kind));
         return name;
@@ -104,6 +132,24 @@ public final class SnapshotFiles {
         }
         found.sort(Comparator.comparing(Stored::takenAt).reversed());
         return List.copyOf(found);
+    }
+
+    /**
+     * Every piece of a picture, one for a picture of a single plot.
+     *
+     * @return empty when there is no picture of that name
+     */
+    public Optional<List<BlockSnapshot>> readSet(PlotId plot, String name) throws IOException {
+        Objects.requireNonNull(plot, "plot");
+        Objects.requireNonNull(name, "name");
+        Path file = folderFor(plot).resolve(name + SUFFIX);
+        if (!Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try (InputStream in = new GZIPInputStream(new BufferedInputStream(Files.newInputStream(file)));
+                DataInputStream data = new DataInputStream(in)) {
+            return Optional.of(SnapshotFormat.readSet(data));
+        }
     }
 
     /** Read one back, or empty when there is no such file or it is not one of ours. */
