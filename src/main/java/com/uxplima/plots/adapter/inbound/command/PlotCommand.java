@@ -1730,29 +1730,57 @@ public final class PlotCommand {
         wiring.randomVisit().send(player(sender));
     }
 
-    /** Go to somebody else's plot. Without a number, the first one they claimed. */
-    @FromConfig(value = "visit", fallbackName = "visit", description = "Go to somebody else's plot")
+    /**
+     * Go to somebody's plot, or to a plot by its id or its name: {@code visit Steve}, {@code visit Steve 2},
+     * {@code visit creative:-3;5}, {@code visit Sky Garden}.
+     *
+     * <p>The brief's verb takes a player or a plot, and it took a player only: an id this plugin prints everywhere
+     * was answered as a player nobody had seen. A player is tried first, since a name is the usual thing to type,
+     * and a number after a player's name is which of their plots. Anything else is a plot, read the way tp reads
+     * one.
+     */
+    @FromConfig(value = "visit", fallbackName = "visit", description = "Go to somebody's plot, or to a plot")
     @Permission("uxmplots.visit")
     @PlayerOnly
-    public void visit(
-            Sender sender,
-            @Arg("player") @SuggestUsing(PlayerNames.KEY) String who,
-            @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
+    public void visit(Sender sender, @Arg(value = "target", greedy = true) String written) {
         Player player = player(sender);
         scheduler.async(() -> {
-            Optional<UUID> found = wiring.names().idOf(who);
-            if (found.isEmpty()) {
-                messages.send(player, Keys.PLOT_UNKNOWN_PLAYER, Text.placeholder("name", who));
+            Visit asked = Visit.read(written);
+            Optional<UUID> found = wiring.names().idOf(asked.name());
+            if (found.isPresent()) {
+                wiring.travel()
+                        .goToNumbered(
+                                player,
+                                wiring.plots().ownedBy(found.get()),
+                                asked.number(),
+                                Keys.PLOT_THEY_HAVE_NONE,
+                                Text.placeholder("name", asked.name()));
                 return;
             }
-            wiring.travel()
-                    .goToNumbered(
-                            player,
-                            wiring.plots().ownedBy(found.get()),
-                            number,
-                            Keys.PLOT_THEY_HAVE_NONE,
-                            Text.placeholder("name", who));
+            wiring.byName()
+                    .of(player, written.strip(), Keys.PLOT_VISIT_UNKNOWN)
+                    .ifPresent(id -> wiring.travel().goToPlot(player, id));
         });
+    }
+
+    /** A player's name and which of their plots, read off the end of what was typed. */
+    record Visit(String name, int number) {
+
+        /** {@code Steve 2} is Steve's second plot; anything without a number after it is its own first. */
+        static Visit read(String written) {
+            String typed = written.strip();
+            int space = typed.lastIndexOf(' ');
+            if (space > 0) {
+                String tail = typed.substring(space + 1);
+                if (!tail.isEmpty() && tail.chars().allMatch(Character::isDigit) && tail.length() < 6) {
+                    int number = Integer.parseInt(tail);
+                    if (number > 0) {
+                        return new Visit(typed.substring(0, space).strip(), number);
+                    }
+                }
+            }
+            return new Visit(typed, 1);
+        }
     }
 
     /** What a verb does once it knows the plot and the player standing on it. */

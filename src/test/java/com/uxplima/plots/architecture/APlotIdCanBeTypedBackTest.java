@@ -20,11 +20,13 @@ import org.junit.jupiter.api.Test;
  *
  * <p>This plugin writes a plot as {@code creative:-1;0} on every page, and a single word stops at the colon, so
  * {@code /plot tp creative:-1;0} was refused by the command itself, before the plugin read it. The javadoc of
- * that very command gave the id as its example. A plot argument is the rest of the line.
+ * that very command gave the id as its example. A plot argument is the rest of the line. So is visit's, which
+ * took a player only and answered an id as a player nobody had seen.
  */
 final class APlotIdCanBeTypedBackTest {
 
-    private static final Pattern PLOT_ARGUMENT = Pattern.compile("@Arg\\(([^)]*\"plot\"[^)]*)\\)");
+    /** An argument that may be a plot: {@code plot}, or {@code target}, which visit reads as a player or a plot. */
+    private static final Pattern PLOT_ARGUMENT = Pattern.compile("@Arg\\(([^)]*\"(?:plot|target)\"[^)]*)\\)");
 
     @Test
     @DisplayName("every plot argument takes the rest of the line")
@@ -45,9 +47,9 @@ final class APlotIdCanBeTypedBackTest {
         }
 
         assertThat(seen)
-                .describedAs("a command goes to a plot and one decides a report about one, so none found is a"
+                .describedAs("tp and visit go to a plot and one decides a report about one, so fewer found is a"
                         + " scan that stopped reading")
-                .isGreaterThanOrEqualTo(2);
+                .isGreaterThanOrEqualTo(3);
         assertThat(cut)
                 .describedAs("make it @Arg(value = \"plot\", greedy = true)")
                 .isEmpty();

@@ -120,6 +120,9 @@ public enum Keys implements MessageKey {
                     + " Say which one."),
     PLOT_UNKNOWN_PLOT("plot.unknown-plot", "<etag:'ERROR'> <body><value><input><body> is not a plot."),
     PLOT_UNKNOWN_PLAYER("plot.unknown-player", "<etag:'ERROR'> <body>This server has never seen <value><name><body>."),
+    PLOT_VISIT_UNKNOWN(
+            "plot.visit-unknown",
+            "<etag:'ERROR'> <body>Nobody here is called <value><input><body>, and no plot is either."),
     PLOT_THEY_HAVE_NONE("plot.they-have-none", "<etag:'ERROR'> <body><value><name><body> has no plot."),
     PLOT_BANNED_FROM_IT("plot.banned-from-it", "<etag:'ERROR'> <body>You are not welcome on this plot."),
 

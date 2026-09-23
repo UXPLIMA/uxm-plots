@@ -49,8 +49,19 @@ public final class PlotsByName {
      * <p>Reads the plot store, so it belongs on the async lane like every other read of it.
      */
     public Optional<PlotId> of(Player who, String written) {
+        return of(who, written, Keys.PLOT_UNKNOWN_PLOT);
+    }
+
+    /**
+     * The same, saying {@code unknown} when nothing is called that.
+     *
+     * <p>A visit tries a player first, so by the time it asks here the word was not a player either, and the line
+     * has to say both.
+     */
+    public Optional<PlotId> of(Player who, String written, Keys unknown) {
         Objects.requireNonNull(who, "who");
         Objects.requireNonNull(written, "written");
+        Objects.requireNonNull(unknown, "unknown");
 
         Optional<PlotId> parsed = PlotId.parse(written);
         if (parsed.isPresent()) {
@@ -58,7 +69,7 @@ public final class PlotsByName {
         }
         List<Plot> named = plots.named(written);
         if (named.isEmpty()) {
-            messages.send(who, Keys.PLOT_UNKNOWN_PLOT, Text.placeholder("input", written));
+            messages.send(who, unknown, Text.placeholder("input", written));
             return Optional.empty();
         }
         if (named.size() > 1) {

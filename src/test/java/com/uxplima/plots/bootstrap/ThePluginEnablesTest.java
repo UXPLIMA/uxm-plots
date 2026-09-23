@@ -196,13 +196,17 @@ final class ThePluginEnablesTest {
      * Tick until the viewer's window shows {@code material} first, or give up.
      *
      * <p>An open and a re-query each go off the region thread and come back, which on the mock takes a varying
-     * handful of ticks, more of them on a busy machine.
+     * handful of ticks, and a busy machine takes longer still.
      */
     private static void waitFor(
             ServerMock server, org.mockbukkit.mockbukkit.entity.PlayerMock viewer, org.bukkit.Material material) {
-        for (int round = 0; round < 200 && !showing(viewer, material); round++) {
+        // Bounded by the clock rather than by a count of ticks: a tick costs nothing, so on a loaded machine two
+        // hundred of them ran out before the async lane had even started.
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
+        while (!showing(viewer, material) && System.nanoTime() < until) {
             server.getScheduler().performTicks(1);
             server.getScheduler().waitAsyncTasksFinished();
+            java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(10));
         }
     }
 

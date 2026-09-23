@@ -108,7 +108,10 @@ final class ANameReachesThePlotItSitsOnTest {
     @Test
     @DisplayName("the id is tried before the name, because an id cannot be ambiguous")
     void theidGoesFirst() throws IOException {
-        String resolving = bodyOf(codeOf(RESOLVER), codeOf(RESOLVER).indexOf("public Optional<PlotId> of("))
+        String resolving = bodyOf(
+                        codeOf(RESOLVER),
+                        codeOf(RESOLVER)
+                                .indexOf("public Optional<PlotId> of(Player who, String written, Keys unknown)"))
                 .replaceAll("\\s+", "");
 
         assertThat(resolving.indexOf("PlotId.parse(written)"))
@@ -121,7 +124,10 @@ final class ANameReachesThePlotItSitsOnTest {
     @Test
     @DisplayName("several plots with one name are said out loud rather than chosen between")
     void severalAreSaid() throws IOException {
-        String resolving = bodyOf(codeOf(RESOLVER), codeOf(RESOLVER).indexOf("public Optional<PlotId> of("))
+        String resolving = bodyOf(
+                        codeOf(RESOLVER),
+                        codeOf(RESOLVER)
+                                .indexOf("public Optional<PlotId> of(Player who, String written, Keys unknown)"))
                 .replaceAll("\\s+", "");
 
         // The nearest, the newest, the highest rated: each is defensible and none is in the brief. A
