@@ -129,6 +129,28 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
     }
 
     /**
+     * The strip between two plots next door to each other: the road, and the wall of each plot facing it.
+     *
+     * <p>What a merge opens and an unmerge closes, and nothing more. It was the whole of both plots, and the
+     * plan that opens a seam writes air over everything it is given above the ground: every merge flattened
+     * both builds, and every unmerge repainted the floor of both.
+     *
+     * @throws IllegalArgumentException when the two are not side by side, which a merge refuses first
+     */
+    public PlotBounds seamBetween(PlotCoordinates one, PlotCoordinates other) {
+        int acrossX = Math.abs(one.x() - other.x());
+        int acrossZ = Math.abs(one.z() - other.z());
+        if (acrossX + acrossZ != 1) {
+            throw new IllegalArgumentException(one + " and " + other + " are not next door to each other");
+        }
+        PlotBounds low = bounds(one.x() + one.z() < other.x() + other.z() ? one : other);
+        PlotBounds high = bounds(one.x() + one.z() < other.x() + other.z() ? other : one);
+        return acrossX == 1
+                ? new PlotBounds(low.maxX(), low.minZ(), high.minX(), low.maxZ())
+                : new PlotBounds(low.minX(), low.maxZ(), low.maxX(), high.minZ());
+    }
+
+    /**
      * Where a player stands when they are sent to a plot, in block coordinates.
      *
      * <p>The middle of the square rather than a corner: a corner puts a visitor inside whatever the owner

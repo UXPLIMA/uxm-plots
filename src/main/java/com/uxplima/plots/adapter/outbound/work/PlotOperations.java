@@ -159,15 +159,9 @@ public final class PlotOperations {
                 whenDone));
     }
 
-    /** The road and the two walls between two plots next door to each other. */
+    /** The road and the two walls between two plots next door to each other, and nothing of either plot. */
     private static PlotBounds seamBetween(PlotId plot, PlotId neighbour, PlotWorldSpec world) {
-        PlotBounds here = boundsOf(plot, world);
-        PlotBounds there = boundsOf(neighbour, world);
-        return new PlotBounds(
-                Math.min(here.minX(), there.minX()),
-                Math.min(here.minZ(), there.minZ()),
-                Math.max(here.maxX(), there.maxX()),
-                Math.max(here.maxZ(), there.maxZ()));
+        return world.grid().seamBetween(plot.coordinates(), neighbour.coordinates());
     }
 
     /** Whether this plot is already being worked on. */

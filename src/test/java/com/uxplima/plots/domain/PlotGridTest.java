@@ -242,4 +242,42 @@ final class PlotGridTest {
             assertThat(grid.between(-1, 3)).containsExactly(new PlotCoordinates(-1, 0), new PlotCoordinates(0, 0));
         }
     }
+
+    @Nested
+    @DisplayName("the strip between two plots, which a merge opens")
+    final class SeamBetween {
+
+        @Test
+        @DisplayName("side by side along x: the west plot's wall, the road and the east plot's wall")
+        void alongX() {
+            assertThat(grid.seamBetween(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0)))
+                    .isEqualTo(new PlotBounds(7, 0, 10, 7));
+        }
+
+        @Test
+        @DisplayName("side by side along z, in either order, and on the negative side")
+        void alongZ() {
+            assertThat(grid.seamBetween(new PlotCoordinates(0, 1), new PlotCoordinates(0, 0)))
+                    .isEqualTo(new PlotBounds(0, 7, 7, 10));
+            assertThat(grid.seamBetween(new PlotCoordinates(-1, 0), new PlotCoordinates(0, 0)))
+                    .isEqualTo(new PlotBounds(-3, 0, 0, 7));
+        }
+
+        @Test
+        @DisplayName("none of either build is in it, past the wall facing the road")
+        void noneOfEitherBuild() {
+            PlotBounds seam = grid.seamBetween(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0));
+
+            assertThat(seam.contains(6, 3)).describedAs("inside the west plot").isFalse();
+            assertThat(seam.contains(11, 3)).describedAs("inside the east plot").isFalse();
+            assertThat(seam.contains(8, 3)).describedAs("the road").isTrue();
+        }
+
+        @Test
+        @DisplayName("two plots that are not next door have no seam")
+        void farApartIsRefused() {
+            assertThatThrownBy(() -> grid.seamBetween(new PlotCoordinates(0, 0), new PlotCoordinates(1, 1)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }
