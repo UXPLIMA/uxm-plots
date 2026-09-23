@@ -449,48 +449,64 @@ public final class ContestCommand {
     }
 
     /**
-     * Score the entry you are standing in.
+     * Requirement fifty nine's verb: walk the entries you have not judged, or score the one you stand in.
      *
-     * <p>Standing in it rather than naming it, which is the defence and the convenience at once: a voter
-     * has to be inside a build for the contest's own dwell time before their vote counts, so they are
-     * already there.
+     * <p>{@code vote} alone goes to the next entry and shows its scorecard, which is what the brief means by the
+     * tour. {@code vote <contest> <stars>} scores the entry you are standing in. It used to do only the second, and
+     * {@code vote} with nothing after it was refused as an incomplete command. With no contest named, it takes the
+     * one contest being judged.
+     *
+     * <p>Standing in an entry rather than naming it, which is the defence and the convenience at once: a voter has
+     * to be inside a build for the contest's own dwell time before their vote counts, so they are already there.
      */
-    @FromConfig(value = "vote", fallbackName = "vote", description = "Judge an entry in a contest")
+    @FromConfig(value = "vote", fallbackName = "vote", description = "Walk the entries, or score the one you stand in")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
-    public void vote(Sender sender, @Arg("contest") String id, @Arg(value = "stars", min = 1, max = 5) int stars) {
+    public void vote(
+            Sender sender,
+            @Arg(value = "contest", optional = true, def = "") String id,
+            @Arg(value = "stars", optional = true, def = "0", min = 0, max = 5) int stars) {
+        Player player = sender.player().orElseThrow();
+        Optional<ContestSpec> contest = id.isBlank() ? judgedNow(player) : named(player, id);
+        if (contest.isEmpty()) {
+            return;
+        }
+        if (stars == 0) {
+            walk(player, contest.get());
+            return;
+        }
         Optional<Stars> given = Stars.parse(stars);
         if (given.isEmpty()) {
-            messages.send(sender.player().orElseThrow(), Keys.PLOT_RATE_OUT_OF_RANGE);
+            messages.send(player, Keys.PLOT_RATE_OUT_OF_RANGE);
             return;
         }
         onTheirPlot(
                 sender,
-                id,
-                (player, contest, plot) -> judged(
-                        player,
-                        judging.judge(player.getUniqueId(), contest, plot, Map.of(ContestVote.OVERALL, given.get())),
+                contest.get().id(),
+                (voter, judged, plot) -> judged(
+                        voter,
+                        judging.judge(voter.getUniqueId(), judged, plot, Map.of(ContestVote.OVERALL, given.get())),
                         given.get()));
     }
 
-    /**
-     * Go to an entry you have not judged yet.
-     *
-     * <p>Never your own, which the use case decides rather than this: a tour that worked out for itself
-     * which entries to offer would be a second opinion about who may judge what.
-     */
+    /** Go to an entry you have not judged yet. The same walk as {@code vote} with nothing after it. */
     @FromConfig(value = "tour", fallbackName = "tour", description = "Walk the entries you have not judged")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
-    public void tour(Sender sender, @Arg("contest") String id) {
+    public void tour(Sender sender, @Arg(value = "contest", optional = true, def = "") String id) {
         Player player = sender.player().orElseThrow();
-        Optional<ContestSpec> found = contests.find(id);
-        if (found.isEmpty()) {
-            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
-            return;
-        }
+        (id.isBlank() ? judgedNow(player) : named(player, id)).ifPresent(contest -> walk(player, contest));
+    }
+
+    /**
+     * To the next entry, with its scorecard.
+     *
+     * <p>Never your own, which the use case decides rather than this: a tour that worked out for itself which entries
+     * to offer would be a second opinion about who may judge what.
+     */
+    private void walk(Player player, ContestSpec contest) {
         scheduler.async(() -> {
-            Optional<ContestEntry> next = judging.nextToJudge(player.getUniqueId(), found.get());
+            Optional<ContestEntry> next = judging.nextToJudge(player.getUniqueId(), contest);
             if (next.isEmpty()) {
                 messages.send(player, Keys.CONTEST_TOUR_DONE);
                 return;
@@ -499,8 +515,44 @@ public final class ContestCommand {
             travel.goToPlot(player, next.get().plot());
             // The card, which is what requirement fifty nine means by showing the scorecard. Without it a
             // tour is a teleport and a line of chat, and scoring means knowing a command and a number.
-            card.show(player, found.get(), next.get().plot());
+            card.show(player, contest, next.get().plot());
         });
+    }
+
+    /** A contest by id, or nothing with the refusal said. */
+    private Optional<ContestSpec> named(Player player, String id) {
+        Optional<ContestSpec> found = contests.find(id);
+        if (found.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NO_SUCH, Text.placeholder("input", id));
+        }
+        return found;
+    }
+
+    /** The one contest being judged, or nothing with the reason said: none is, or several are and one must be named. */
+    private Optional<ContestSpec> judgedNow(Player player) {
+        List<ContestSpec> judged = beingJudged(contests.all(), clock.instant());
+        if (judged.size() == 1) {
+            return Optional.of(judged.get(0));
+        }
+        if (judged.isEmpty()) {
+            messages.send(player, Keys.CONTEST_NONE_JUDGED);
+        } else {
+            messages.send(
+                    player,
+                    Keys.CONTEST_SEVERAL_JUDGED,
+                    Text.placeholder(
+                            "contests",
+                            String.join(
+                                    ", ", judged.stream().map(ContestSpec::id).toList())));
+        }
+        return Optional.empty();
+    }
+
+    /** Every contest in its judging phase at {@code now}, in the order they were read. */
+    static List<ContestSpec> beingJudged(List<ContestSpec> all, java.time.Instant now) {
+        return all.stream()
+                .filter(contest -> contest.phaseAt(now) == com.uxplima.plots.domain.contest.ContestPhase.JUDGING)
+                .toList();
     }
 
     /** How a contest stands, which is kept back until judging closes when the file says so. */

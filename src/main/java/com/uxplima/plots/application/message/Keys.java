@@ -778,6 +778,10 @@ public enum Keys implements MessageKey {
     CONTEST_STANDING_RUNNING("contest.standing.running", "<value><phase><dim>, <value><left><dim> left"),
     CONTEST_STANDING_OVER("contest.standing.over", "<value><phase>"),
     CONTEST_NO_SUCH("contest.no-such", "<etag:'ERROR'> <body>There is no contest called <value><input><body>."),
+    CONTEST_NONE_JUDGED("contest.none-judged", "<etag:'ERROR'> <body>No contest is being judged right now."),
+    CONTEST_SEVERAL_JUDGED(
+            "contest.several-judged",
+            "<etag:'ERROR'> <body>Several contests are being judged: <value><contests><body>. Name the one you mean."),
     CONTEST_INFO_NAME("contest.info.name", "<accent><contest>"),
     CONTEST_INFO_THEME("contest.info.theme", "<muted>theme<body>  <value><theme>"),
     CONTEST_INFO_THEME_HIDDEN("contest.info.theme-hidden", "<muted>theme<body>  <dim>kept back until building opens"),

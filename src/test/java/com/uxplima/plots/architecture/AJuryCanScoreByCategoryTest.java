@@ -120,7 +120,15 @@ final class AJuryCanScoreByCategoryTest {
     @Test
     @DisplayName("the vote tour shows the card rather than naming a command")
     void thetourShowsTheCard() throws IOException {
-        String tour = bodyOf(codeOf(COMMAND), "public void tour(Sender sender").replaceAll("\\s+", "");
+        String code = codeOf(COMMAND);
+        // The walk is one method, reached from vote with nothing after it and from tour, so both show the card.
+        assertThat(bodyOf(code, "public void vote(").replaceAll("\\s+", ""))
+                .describedAs("the brief's verb is contest vote, and on its own it walks the entries")
+                .contains("walk(player,");
+        assertThat(bodyOf(code, "public void tour(Sender sender").replaceAll("\\s+", ""))
+                .contains("walk(player,");
+        String tour = bodyOf(code, "private void walk(Player player, ContestSpec contest)")
+                .replaceAll("\\s+", "");
 
         assertThat(tour.indexOf("travel.goToPlot("))
                 .describedAs("the card is shown after the voter is put in the build, because a card about"
