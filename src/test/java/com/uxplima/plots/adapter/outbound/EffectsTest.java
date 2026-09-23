@@ -66,6 +66,26 @@ final class EffectsTest {
     }
 
     @Test
+    @DisplayName("a line may name its words by catalogue key, and they are read in the player's language")
+    void aLineNamesItsWordsByKey() throws org.spongepowered.configurate.serialize.SerializationException {
+        org.spongepowered.configurate.ConfigurationNode english =
+                org.spongepowered.configurate.BasicConfigurationNode.root();
+        english.node("plot", "welcome").set("Welcome to the build");
+        com.uxplima.uxmlib.text.message.Messages catalogue = new com.uxplima.uxmlib.text.message.Messages(
+                com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(
+                        java.util.Map.of(java.util.Locale.ENGLISH, english), java.util.Locale.ENGLISH),
+                com.uxplima.uxmlib.text.message.LocaleSource.ofDefault(java.util.Locale.ENGLISH));
+        Effects reading =
+                new Effects(logger, server, lanes, EffectsTest::noMonies, () -> java.util.Optional.of(catalogue));
+
+        reading.run(player, List.of("[message] @plot.welcome"));
+
+        assertThat(player.nextMessage())
+                .describedAs("the catalogue's words, not the key an operator wrote to point at them")
+                .contains("Welcome to the build");
+    }
+
+    @Test
     @DisplayName("a skill level an operator compares is read off the skill plugin, not left as the token")
     void askillLevelIsRead() {
         Operands.readingSkills(new SkillLevels() {

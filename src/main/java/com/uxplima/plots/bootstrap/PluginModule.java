@@ -2340,7 +2340,11 @@ final class PluginModule {
         // One runner, wired once. Every seam the action engine offers is wired here, so a verb an
         // operator writes reaches the server instead of being discarded by a seam nobody filled in.
         this.effectsHeld = new Effects(
-                plugin.getSLF4JLogger(), plugin.getServer(), scheduler, () -> Objects.requireNonNull(money, "money"));
+                plugin.getSLF4JLogger(),
+                plugin.getServer(),
+                scheduler,
+                () -> Objects.requireNonNull(money, "money"),
+                () -> java.util.Optional.ofNullable(messages));
         this.lanes = scheduler;
         reportLanguageProblems();
 

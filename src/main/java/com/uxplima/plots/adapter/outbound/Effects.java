@@ -49,7 +49,25 @@ public final class Effects {
     /** The monies, as a supplier: the runner is built before they are and reads them when a line asks. */
     private final Supplier<Currencies> monies;
 
+    /**
+     * The catalogue a line's {@code @key} is read from, as a supplier: the runner is built before it is.
+     *
+     * <p>Empty answers the key's own path, which is what a catalogue draws for a key nobody wrote.
+     */
+    private final Supplier<java.util.Optional<com.uxplima.uxmlib.text.message.Messages>> catalogue;
+
+    /** A runner with no catalogue behind it, whose {@code @key} lines draw the key's path. */
     public Effects(Logger logger, Server server, Scheduler scheduler, Supplier<Currencies> monies) {
+        this(logger, server, scheduler, monies, java.util.Optional::empty);
+    }
+
+    public Effects(
+            Logger logger,
+            Server server,
+            Scheduler scheduler,
+            Supplier<Currencies> monies,
+            Supplier<java.util.Optional<com.uxplima.uxmlib.text.message.Messages>> catalogue) {
+        this.catalogue = Objects.requireNonNull(catalogue, "catalogue");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
@@ -163,7 +181,19 @@ public final class Effects {
                 .playerSink(line -> server.dispatchCommand(player, line))
                 .later(takesTheBarDown(player))
                 .wallet(wallet())
+                // A text part may name its words by key, [title] @plot.welcome, and they are read in this
+                // player's own language. Each part names its own, so a subtitle and a bar can each have one.
+                .words(path -> wordsFor(player, path))
                 .build();
+    }
+
+    /** A key's words for one reader, as MiniMessage, or its path when there is no catalogue yet. */
+    private @org.jspecify.annotations.Nullable String wordsFor(Player reader, String path) {
+        return catalogue
+                .get()
+                .map(messages -> net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                        .serialize(messages.render(reader, com.uxplima.uxmlib.text.message.MessageKey.of(path, path))))
+                .orElse(path);
     }
 
     /**
