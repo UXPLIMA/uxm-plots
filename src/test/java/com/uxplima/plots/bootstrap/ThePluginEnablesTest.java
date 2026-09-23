@@ -1,10 +1,15 @@
 package com.uxplima.plots.bootstrap;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -45,6 +50,28 @@ final class ThePluginEnablesTest {
 
         // Not shut down here: the mock cannot cancel a task, and unmocking the server takes every task with it.
         assertThatCode(module::wire).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName(
+            "every window the jar ships is on disk once the plugin is up, because that is the only place one is read")
+    void everyWindowIsWrittenOut() throws ReflectiveOperationException, IOException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        new PluginModule(plugin);
+
+        List<String> shipped;
+        try (Stream<Path> files = Files.list(Path.of("src", "main", "resources", "menus"))) {
+            shipped = files.map(file -> file.getFileName().toString()).sorted().toList();
+        }
+        Path written = plugin.getDataFolder().toPath().resolve("menus");
+
+        assertThat(shipped).isNotEmpty();
+        assertThat(shipped)
+                .describedAs("a window is read only from the data folder, so one never written out answered"
+                        + " \"the window has no file\" on every real server while every test passed")
+                .allMatch(window -> Files.isRegularFile(written.resolve(window)));
     }
 
     /**

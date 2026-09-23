@@ -22,8 +22,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The window files, read and opened.
  *
- * <p>A window is a file under {@code menus/}. An operator who deletes one takes the window away rather than
- * breaking it: the plugin forgets it, and the command that opens it answers in chat instead of throwing.
+ * <p>A window is a file under {@code menus/}, written out from the jar on every start where it is missing. An
+ * operator who deletes one and reloads takes the window away until the next start writes it back, rather than
+ * breaking it: the plugin forgets it, and the command that opens it answers in chat instead of throwing. A
+ * window is switched off for good by switching off the command that opens it.
  *
  * <p>Opening one here is also what makes this plugin work for a Bedrock player. The engine holds the
  * detector and the screen, so a window opened on somebody playing on a phone is drawn as a native form and

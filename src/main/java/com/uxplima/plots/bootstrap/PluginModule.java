@@ -288,6 +288,9 @@ final class PluginModule {
     /** Where the plot worlds live, one file per world, named after the world. */
     private static final String WORLDS = "worlds";
 
+    /** Where the windows live, one file per window, named after the window. */
+    private static final String MENUS = "menus";
+
     /** Where the lists an operator writes live: the tags, and everything the decoration shop offers. */
     private static final String CATALOGUES = "catalogues";
 
@@ -3659,6 +3662,12 @@ final class PluginModule {
         // has to guess the grammar of.
         for (String contest : ClasspathFiles.list(getClass().getClassLoader(), ContestFiles.FOLDER)) {
             saveIfAbsent(dataFolder, ContestFiles.FOLDER + "/" + contest);
+        }
+        // The windows. None was ever written out, and a window is read only from the data folder, so on a real
+        // server every window answered that it had no file: /plot, the gallery, the shop and the rest. The
+        // tests registered their windows by hand and never noticed.
+        for (String window : ClasspathFiles.list(getClass().getClassLoader(), MENUS)) {
+            saveIfAbsent(dataFolder, MENUS + "/" + window);
         }
         // The editor layouts. One file per editor, so an operator moves a button without us.
         for (String editor : ClasspathFiles.list(getClass().getClassLoader(), EditorLayouts.FOLDER)) {
