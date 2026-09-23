@@ -121,7 +121,14 @@ public final class ContestArchive {
         Objects.requireNonNull(contest, "contest");
         Objects.requireNonNull(places, "places");
         for (ContestResult result : places) {
-            keepOne(contest, result);
+            // Each place on its own. A contest is archived once, when it settles, so a place this loop does not
+            // reach is never kept: one that threw used to take every place after it down with it.
+            try {
+                keepOne(contest, result);
+            } catch (RuntimeException failed) {
+                taking.remove(result.plot(), contest.id());
+                logger.warn("event=archive_place_failed contest={} place={}", result.contest(), result.place(), failed);
+            }
         }
     }
 

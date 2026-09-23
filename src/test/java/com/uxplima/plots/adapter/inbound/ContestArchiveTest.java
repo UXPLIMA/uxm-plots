@@ -69,6 +69,9 @@ final class ContestArchiveTest {
                     if (worldGone) {
                         return Optional.empty();
                     }
+                    if (where.equals(broken)) {
+                        throw new IllegalStateException("the region refused the walk");
+                    }
                     pieces.add(piece);
                     taken = whenTaken;
                     done = whenDone;
@@ -88,6 +91,30 @@ final class ContestArchiveTest {
 
     private final List<Consumer<BlockSnapshot>> takings = new ArrayList<>();
     private final List<Consumer<PlotWorkQueue.Outcome>> endings = new ArrayList<>();
+
+    /** A plot whose picture throws when it is asked for, which a test sets. */
+    private PlotId broken = PlotId.of("nowhere", 0, 0);
+
+    @Test
+    @DisplayName("a place whose picture throws does not stop the places after it from being kept")
+    void aFailedPlaceKeepsTheRest() {
+        broken = plot;
+        PlotId second = PlotId.of("creative", 5, 5);
+        ContestArchive archive = archive();
+
+        archive.keep(
+                contest(),
+                List.of(
+                        winner(),
+                        new ContestResult("build-off", 2, second, Set.of(UUID.randomUUID()), null, 4.0d, 9, CLOSED)));
+
+        assertThat(archive.photographing(plot))
+                .describedAs("the one that threw is let go")
+                .isEmpty();
+        assertThat(archive.photographing(second))
+                .describedAs("and the second place is being photographed all the same")
+                .contains("build-off");
+    }
 
     /** The winner's squares, the one plot unless a test merges it. */
     private Set<PlotId> squares = Set.of(plot);
