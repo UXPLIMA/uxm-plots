@@ -7,7 +7,6 @@ import java.util.function.Consumer;
 import com.uxplima.plots.application.port.PlotRepository;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.Plot;
-import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
@@ -59,12 +58,27 @@ public final class EditBoundaries implements EditBoundary {
      */
     private final java.util.function.Supplier<java.util.List<String>> forbidden;
 
+    /** Where a column is, the ground a merge opened included. */
+    private final PlotLocations where;
+
     public EditBoundaries(
             PlotWorlds worlds,
             PlotRepository plots,
             Consumer<Edit> refusal,
             java.util.function.Predicate<PlotId> judged,
             java.util.function.Supplier<java.util.List<String>> forbidden) {
+        this(new PlotLocations(worlds), worlds, plots, refusal, judged, forbidden);
+    }
+
+    /** The same, reading places through the lookup every listener reads them through. */
+    public EditBoundaries(
+            PlotLocations where,
+            PlotWorlds worlds,
+            PlotRepository plots,
+            Consumer<Edit> refusal,
+            java.util.function.Predicate<PlotId> judged,
+            java.util.function.Supplier<java.util.List<String>> forbidden) {
+        this.where = Objects.requireNonNull(where, "where");
         this.forbidden = Objects.requireNonNull(forbidden, "forbidden");
         this.judged = Objects.requireNonNull(judged, "judged");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
@@ -84,12 +98,14 @@ public final class EditBoundaries implements EditBoundary {
         if (edit.holds(PlotAccess.BYPASS)) {
             return true;
         }
-        Optional<PlotCoordinates> at = world.grid().plotAt(x, z);
+        // Through the lookup rather than the grid, so the road a merge opened is the build's here too. Read
+        // from the grid it refused the owner's own edit across the middle of their merged plot.
+        Optional<PlotId> at = where.plotAt(edit.world(), x, z);
         if (at.isEmpty()) {
             // A road. Nobody builds there by hand and nobody edits there either.
             return false;
         }
-        PlotId id = new PlotId(edit.world(), at.get());
+        PlotId id = at.get();
         if (judged.test(id)) {
             // Before the plot's own rights, because this refuses the owner too, and the owner is the one
             // the freeze exists to stop.

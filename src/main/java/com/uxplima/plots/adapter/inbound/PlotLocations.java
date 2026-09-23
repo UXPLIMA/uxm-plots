@@ -60,16 +60,27 @@ public final class PlotLocations {
     /** What stands at {@code location}. */
     public Where at(Location location) {
         Objects.requireNonNull(location, "location");
-        String name = location.getWorld().getName();
+        return at(location.getWorld().getName(), location.getBlockX(), location.getBlockZ());
+    }
+
+    /**
+     * What stands at a column named by its world and its coordinates.
+     *
+     * <p>The world editor's boundary asks this way, because an edit hands over numbers and no location. It
+     * asks the same question every listener asks, so the ground a merge opened is the build's for an edit as
+     * much as for a hand.
+     */
+    public Where at(String name, int blockX, int blockZ) {
+        Objects.requireNonNull(name, "name");
         Optional<PlotWorldSpec> world = worlds.find(name);
         if (world.isEmpty()) {
             return new Where.NotAPlotWorld(name);
         }
         PlotWorldSpec spec = world.get();
         return spec.grid()
-                .plotAt(location.getBlockX(), location.getBlockZ())
+                .plotAt(blockX, blockZ)
                 .<Where>map(coordinates -> new Where.InAPlot(spec, new PlotId(name, coordinates)))
-                .orElseGet(() -> roadOrSeam(spec, name, location.getBlockX(), location.getBlockZ()));
+                .orElseGet(() -> roadOrSeam(spec, name, blockX, blockZ));
     }
 
     /**
@@ -103,6 +114,13 @@ public final class PlotLocations {
     public Optional<com.uxplima.plots.domain.world.PlotWorldSpec> worldOf(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
         return worlds.find(plot.world());
+    }
+
+    /** The plot at a column named by its world and coordinates, or empty on a road or in another world. */
+    public Optional<PlotId> plotAt(String world, int blockX, int blockZ) {
+        return at(world, blockX, blockZ) instanceof Where.InAPlot inside
+                ? Optional.of(inside.plot())
+                : Optional.empty();
     }
 
     /** The plot at {@code location}, or empty when it is a road or another world's business. */

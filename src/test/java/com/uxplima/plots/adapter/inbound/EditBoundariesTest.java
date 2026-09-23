@@ -207,6 +207,29 @@ final class EditBoundariesTest {
                 .containsExactly(GUEST);
     }
 
+    @Test
+    @DisplayName("the road a merge opened is the build's, so its owner may edit across it and a guest may not")
+    void theSeamOfAMergeIsTheBuilds() {
+        PlotId west = new PlotId("creative", new PlotCoordinates(0, 0));
+        PlotId east = new PlotId("creative", new PlotCoordinates(1, 0));
+        EditBoundaries merged = new EditBoundaries(
+                new PlotLocations(
+                        new OneWorld(SPEC), (one, other) -> Set.of(west, east).containsAll(Set.of(one, other))),
+                new OneWorld(SPEC),
+                new These(List.of(plot(0, 0), plot(1, 0))),
+                edit -> told.add(edit.player()),
+                judged::contains,
+                () -> forbidden);
+
+        assertThat(merged.mayChange(edit(OWNER, "creative", false), 8, 64, 3))
+                .describedAs("a house built across the seam is what a merge is for")
+                .isTrue();
+        assertThat(merged.mayChange(edit(GUEST, "creative", false), 8, 64, 3)).isFalse();
+        assertThat(boundaries(plot(0, 0), plot(1, 0)).mayChange(edit(OWNER, "creative", false), 8, 64, 3))
+                .describedAs("two plots side by side and not merged still have a road between them")
+                .isFalse();
+    }
+
     private static Plot plot(int x, int z) {
         return Plot.claimedBy(new PlotId("creative", new PlotCoordinates(x, z)), OWNER, Instant.EPOCH);
     }

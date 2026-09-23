@@ -2775,6 +2775,7 @@ final class PluginModule {
         // does nothing rather than a branch here.
         EditGuard editing = EditGuard.forServer();
         editing.install(new EditBoundaries(
+                locations,
                 worlds,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 edit -> tellThemTheEditStopped(scheduler, refusals, edit),

@@ -74,6 +74,8 @@ final class AnEditIsHeldByUsAndLetGoByTheWorldTest {
         throw new IllegalStateException("the method " + signature + " has no closing brace");
     }
 
+    // The place is looked up through the same lookup every listener uses, so the road a merge opened is the
+    // build's. The anchor names that call; what is asserted about its order is unchanged.
     @Test
     @DisplayName("a world that switched the guard off is not asked about plots at all")
     void theworldSwitchComesFirst() throws IOException {
@@ -85,7 +87,7 @@ final class AnEditIsHeldByUsAndLetGoByTheWorldTest {
                         + " asking about its plots first would be deciding about ground we were told to"
                         + " leave alone")
                 .isNotNegative()
-                .isLessThan(deciding.indexOf("world.grid().plotAt("));
+                .isLessThan(deciding.indexOf("where.plotAt("));
     }
 
     @Test
@@ -98,7 +100,7 @@ final class AnEditIsHeldByUsAndLetGoByTheWorldTest {
                 .describedAs("staff fixing a world are past this, and the node is the one the protection"
                         + " layer honours rather than a second one nobody would think to grant")
                 .isNotNegative()
-                .isLessThan(deciding.indexOf("world.grid().plotAt("));
+                .isLessThan(deciding.indexOf("where.plotAt("));
     }
 
     @Test

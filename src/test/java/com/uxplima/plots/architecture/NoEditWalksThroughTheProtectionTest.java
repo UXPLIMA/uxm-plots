@@ -114,7 +114,9 @@ final class NoEditWalksThroughTheProtectionTest {
         // See docs/notes/2026-09-22-a-formatter-can-pass-a-guard.md.
         String body = bodyOf(codeOf(BOUNDARY), "publicbooleanmayChange(");
 
-        int road = body.indexOf("grid().plotAt(");
+        // The lookup every listener uses, which answers road for a road and the build for the road a merge
+        // opened.
+        int road = body.indexOf("where.plotAt(");
         int unclaimed = body.indexOf("plots.find(");
         int trusted = body.indexOf("TrustGrade.BUILD");
 
@@ -122,10 +124,13 @@ final class NoEditWalksThroughTheProtectionTest {
         assertThat(unclaimed).isGreaterThan(road);
         assertThat(trusted).isGreaterThan(unclaimed);
 
-        assertThat(body.substring(road, unclaimed))
+        // The first answer after the lookup, and not any answer before the plot is read. The freeze refuses in
+        // that stretch as well, and a break that let the road through passed while the freeze's refusal stood
+        // in for it.
+        assertThat(body.substring(body.indexOf("return", road)))
                 .describedAs("a road is nobody's to build on by hand, and an edit that crossed one is an"
                         + " edit that joined two plots together")
-                .contains("returnfalse;");
+                .startsWith("returnfalse;");
         assertThat(body.substring(unclaimed, trusted))
                 .describedAs("an edit over ground nobody has claimed is the cheapest way there is to take"
                         + " a hundred plots, and it is the refusal that sounds most reasonable to remove")
