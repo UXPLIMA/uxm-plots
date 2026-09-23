@@ -141,4 +141,40 @@ final class ContestStorageRoundTripTest {
 
         assertThat(reading.of(CONTEST)).containsExactlyElementsOf(places);
     }
+
+    @Test
+    @DisplayName("a contest that repeats keeps every run, each with its own first place and its own builders")
+    void everyRunIsKept() {
+        UUID lastWeek = UUID.randomUUID();
+        UUID thisWeek = UUID.randomUUID();
+        ContestResult earlier =
+                new ContestResult(CONTEST, 1, PlotId.of("contest", 0, 0), Set.of(lastWeek), null, 4.0d, 3, WHEN);
+        ContestResult later = new ContestResult(
+                CONTEST,
+                1,
+                PlotId.of("contest", 1, 0),
+                Set.of(thisWeek),
+                null,
+                4.5d,
+                5,
+                WHEN.plus(java.time.Duration.ofDays(7)));
+        SqlContestResultRepository writing = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        writing.load();
+
+        writing.save(List.of(earlier));
+        // The second run's first place: it collided with the first run's, the insert failed, and the sweep threw
+        // every minute from then on with nobody announced or paid.
+        writing.save(List.of(later));
+        assertThat(writing.of(CONTEST))
+                .describedAs("held in memory, the first run is not replaced by the second")
+                .containsExactly(earlier, later);
+
+        SqlContestResultRepository reading = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        reading.load();
+        assertThat(reading.of(CONTEST)).containsExactly(earlier, later);
+        assertThat(reading.settled(CONTEST, WHEN.plus(java.time.Duration.ofDays(6))))
+                .isTrue();
+        assertThat(reading.settled(CONTEST, WHEN.plus(java.time.Duration.ofDays(8))))
+                .isFalse();
+    }
 }

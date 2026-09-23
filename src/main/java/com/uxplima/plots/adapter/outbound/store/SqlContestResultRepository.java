@@ -34,21 +34,23 @@ import org.slf4j.Logger;
  */
 public final class SqlContestResultRepository implements ContestResultRepository {
 
-    private static final String RESULT = "uxmplots_result";
-    private static final String BUILDER = "uxmplots_result_builder";
+    /** One row per place per run: a contest that repeats closes once a run under the same id. */
+    private static final String RESULT = "uxmplots_contest_result";
+
+    private static final String BUILDER = "uxmplots_contest_result_builder";
 
     private static final String SELECT_RESULTS =
             "SELECT contest, place, world, x, z, team_name, score, votes, closed_at FROM " + RESULT;
-    private static final String SELECT_BUILDERS = "SELECT contest, place, player_id FROM " + BUILDER;
+    private static final String SELECT_BUILDERS = "SELECT contest, closed_at, place, player_id FROM " + BUILDER;
     private static final String INSERT_RESULT = "INSERT INTO " + RESULT
             + " (contest, place, world, x, z, team_name, score, votes, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
     private static final String INSERT_BUILDER =
-            "INSERT INTO " + BUILDER + " (contest, place, player_id) VALUES (?, ?, ?)";
+            "INSERT INTO " + BUILDER + " (contest, closed_at, place, player_id) VALUES (?, ?, ?, ?)";
 
     private final Database database;
     private final Logger logger;
 
-    /** Every result, by contest, in place order. */
+    /** Every result, by contest, oldest run first and each run in place order. */
     private final Map<String, List<ContestResult>> loaded = new ConcurrentHashMap<>();
 
     public SqlContestResultRepository(Database database, Logger logger) {
@@ -58,20 +60,21 @@ public final class SqlContestResultRepository implements ContestResultRepository
 
     /** Read every result into memory. Called once, at boot, off the main thread. */
     public void load() {
-        Map<String, Map<Integer, Set<UUID>>> builders = new LinkedHashMap<>();
+        Map<String, Set<UUID>> builders = new LinkedHashMap<>();
         Map<String, List<ContestResult>> found = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
             sql.query(SELECT_BUILDERS, statement -> {}, row -> {
-                builders.computeIfAbsent(row.getString("contest"), key -> new LinkedHashMap<>())
-                        .computeIfAbsent(row.getInt("place"), key -> new LinkedHashSet<>())
+                builders.computeIfAbsent(
+                                placeOf(row.getString("contest"), row.getLong("closed_at"), row.getInt("place")),
+                                key -> new LinkedHashSet<>())
                         .add(UUID.fromString(row.getString("player_id")));
                 return row.getString("contest");
             });
             sql.query(SELECT_RESULTS, statement -> {}, row -> {
                 String contest = row.getString("contest");
                 int place = row.getInt("place");
-                Set<UUID> behind = builders.getOrDefault(contest, Map.of()).getOrDefault(place, Set.of());
+                Set<UUID> behind = builders.getOrDefault(placeOf(contest, row.getLong("closed_at"), place), Set.of());
                 if (behind.isEmpty()) {
                     // A place with nobody behind it is not a result. Dropped rather than thrown over: a
                     // half written pair of rows must cost one line of a hall of fame, not a boot.
@@ -94,7 +97,7 @@ public final class SqlContestResultRepository implements ContestResultRepository
 
         loaded.clear();
         found.forEach((contest, places) -> {
-            places.sort(Comparator.comparingInt(ContestResult::place));
+            places.sort(IN_ORDER);
             loaded.put(contest, List.copyOf(places));
         });
     }
@@ -201,15 +204,30 @@ public final class SqlContestResultRepository implements ContestResultRepository
                 }
             }
         });
-        List<ContestResult> sorted = new ArrayList<>(places);
-        sorted.sort(Comparator.comparingInt(ContestResult::place));
-        loaded.put(contest, List.copyOf(sorted));
+        // Added to the runs already held rather than put in their place: the earlier weeks of a contest that
+        // repeats are still who won them, and a plot that won one still wears it.
+        loaded.compute(contest, (key, held) -> {
+            List<ContestResult> all = new ArrayList<>(held == null ? List.of() : held);
+            all.addAll(places);
+            all.sort(IN_ORDER);
+            return List.copyOf(all);
+        });
+    }
+
+    /** The oldest run first, and each run in place order. */
+    private static final Comparator<ContestResult> IN_ORDER =
+            Comparator.comparing(ContestResult::closedAt).thenComparingInt(ContestResult::place);
+
+    /** One place of one run, as the builders are grouped under it. */
+    private static String placeOf(String contest, long closedAt, int place) {
+        return contest + "|" + closedAt + "|" + place;
     }
 
     private static void bind(PreparedStatement statement, ContestResult result, UUID builder) throws SQLException {
         statement.setString(1, result.contest());
-        statement.setInt(2, result.place());
-        statement.setString(3, builder.toString());
+        statement.setLong(2, result.closedAt().toEpochMilli());
+        statement.setInt(3, result.place());
+        statement.setString(4, builder.toString());
     }
 
     /** A score off a row, or nothing when the text is not a number. */
