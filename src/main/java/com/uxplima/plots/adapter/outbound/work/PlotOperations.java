@@ -351,10 +351,18 @@ public final class PlotOperations {
      * <p>The chunks are refreshed when it finishes, or everybody standing there keeps seeing the old colour
      * until they log out. A biome change nobody can see is the same as no biome change.
      *
+     * <p>Over the whole build, every piece of it, as a face is laid: a biome set on the square underfoot
+     * left the rest of a merged build, and the roads it opened, the colour they were.
+     *
+     * @param squares every plot of the build, which is the one plot when it is not merged
      * @return empty when the world has gone, or when the server has no biome by that name
      */
     public Optional<Integer> setBiome(
-            PlotId plot, PlotWorldSpec world, String biome, Consumer<PlotWorkQueue.Outcome> whenDone) {
+            PlotId plot,
+            PlotWorldSpec world,
+            String biome,
+            java.util.Collection<com.uxplima.plots.domain.PlotCoordinates> squares,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
         Optional<Biome> wanted = Biomes.named(biome);
         if (wanted.isEmpty()) {
             return Optional.empty();
@@ -363,12 +371,17 @@ public final class PlotOperations {
         if (in == null) {
             return Optional.empty();
         }
-        PlotBounds bounds = boundsOf(plot, world);
-        return Optional.of(queue.submit(
-                plot, in, bounds, new SetBiome(bounds, world.layers().topY(), wanted.get()), done -> {
-                    showTheNewColour(in, bounds);
-                    whenDone.accept(done);
-                }));
+        List<PlotBounds> pieces = world.grid().piecesOf(squares);
+        Consumer<PlotWorkQueue.Outcome> together = together(plot, pieces.size(), whenDone);
+        Optional<Integer> queued = Optional.empty();
+        for (PlotBounds piece : pieces) {
+            queued = Optional.of(queue.submit(
+                    plot, in, piece, new SetBiome(piece, world.layers().topY(), wanted.get()), done -> {
+                        showTheNewColour(in, piece);
+                        together.accept(done);
+                    }));
+        }
+        return queued;
     }
 
     /**

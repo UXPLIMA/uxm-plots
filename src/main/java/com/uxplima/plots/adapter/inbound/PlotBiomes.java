@@ -38,7 +38,16 @@ public final class PlotBiomes {
     private final Messages messages;
     private final Scheduler scheduler;
 
-    public PlotBiomes(PlotOperations operations, WhatTheyOwn owning, Messages messages, Scheduler scheduler) {
+    /** Every plot of the build a plot belongs to, so a biome goes over the whole of it. */
+    private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
+
+    public PlotBiomes(
+            PlotOperations operations,
+            WhatTheyOwn owning,
+            Messages messages,
+            Scheduler scheduler,
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.operations = Objects.requireNonNull(operations, "operations");
         this.owning = Objects.requireNonNull(owning, "owning");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -67,7 +76,14 @@ public final class PlotBiomes {
             // An operator can write a biome this server has never heard of, and a data pack can be
             // removed after they wrote it. Saying so by name beats a job that changes nothing.
             if (operations
-                    .setBiome(plot, world, choice.biome(), done -> told(owner, done))
+                    .setBiome(
+                            plot,
+                            world,
+                            choice.biome(),
+                            squaresOf.apply(plot).stream()
+                                    .map(PlotId::coordinates)
+                                    .toList(),
+                            done -> told(owner, done))
                     .isEmpty()) {
                 messages.send(owner, Keys.PLOT_BIOME_NOT_ON_THIS_SERVER, Text.placeholder("biome", choice.id()));
             }

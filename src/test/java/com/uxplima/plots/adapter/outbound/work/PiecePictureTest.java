@@ -45,8 +45,17 @@ final class PiecePictureTest {
     void setUp() {
         ServerMock server = MockBukkit.mock();
         // As low as the world's layers go, and a few blocks above its ground, so the walk is short.
-        org.mockbukkit.mockbukkit.world.WorldMock made = new org.mockbukkit.mockbukkit.world.WorldMock(
-                Material.AIR, SPEC.layers().bottomY(), SPEC.layers().walkableY() + 8, 0);
+        // Sending a chunk again is a packet, which MockBukkit does not implement and reports as a skipped test.
+        // A biome change asks for it once its walk is done, so the world here says it was sent.
+        org.mockbukkit.mockbukkit.world.WorldMock made =
+                new org.mockbukkit.mockbukkit.world.WorldMock(
+                        Material.AIR, SPEC.layers().bottomY(), SPEC.layers().walkableY() + 8, 0) {
+                    @Override
+                    @SuppressWarnings("deprecation")
+                    public boolean refreshChunk(int chunkX, int chunkZ) {
+                        return true;
+                    }
+                };
         made.setName("creative");
         server.addWorld(made);
         world = made;
@@ -109,6 +118,30 @@ final class PiecePictureTest {
         assertThat(world.getBlockAt(7, ground, 3).getType())
                 .describedAs("no wall where the squares face each other across the opened road")
                 .isNotEqualTo(Material.STONE_BRICKS);
+    }
+
+    @Test
+    @DisplayName("a biome set on a merge covers the far square and the road, not the square underfoot alone")
+    void aBiomeCoversAMerge() {
+
+        operations.setBiome(
+                plot,
+                SPEC,
+                "DESERT",
+                List.of(plot.coordinates(), new com.uxplima.plots.domain.PlotCoordinates(1, 0)),
+                done -> {});
+        drain();
+        // A biome is kept per cell of four heights and written at the bottom of each; MockBukkit keeps it per
+        // block, so it is read back at a height a cell starts on.
+        int cell = world.getMinHeight();
+
+        assertThat(world.getBiome(3, cell, 3).getKey().toString()).isEqualTo("minecraft:desert");
+        assertThat(world.getBiome(8, cell, 3).getKey().toString())
+                .describedAs("the road the merge opened")
+                .isEqualTo("minecraft:desert");
+        assertThat(world.getBiome(14, cell, 3).getKey().toString())
+                .describedAs("the far square")
+                .isEqualTo("minecraft:desert");
     }
 
     private void drain() {

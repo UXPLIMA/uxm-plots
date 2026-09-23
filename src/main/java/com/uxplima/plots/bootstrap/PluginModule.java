@@ -1156,7 +1156,8 @@ final class PluginModule {
                                 built,
                                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                                 messages,
-                                scheduler),
+                                scheduler,
+                                this::squaresOf),
                         new PlotSlots(
                                 new BuyASlot(
                                         Objects.requireNonNull(slots, "the slots are built with the stores"),
