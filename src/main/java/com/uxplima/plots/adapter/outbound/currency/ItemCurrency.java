@@ -29,6 +29,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Whole numbers only. Half a diamond is not a thing, and a price of half a diamond is refused rather
  * than rounded: rounding takes money the plugin cannot give back.
+ *
+ * <p>Plain items only. A diamond renamed on an anvil, enchanted or given a model is not money: the inventory
+ * will not hand one over when asked for a diamond, so a balance that counted it counted money nobody could
+ * take. It did, and the take trusted the count, so renamed diamonds paid for anything and lost nothing.
  */
 public final class ItemCurrency implements Currency {
 
@@ -70,9 +74,10 @@ public final class ItemCurrency implements Currency {
         if (online == null) {
             return Money.zero(id);
         }
+        ItemStack plain = new ItemStack(material);
         int held = 0;
         for (ItemStack stack : online.getInventory().getStorageContents()) {
-            if (stack != null && stack.getType() == material) {
+            if (stack != null && stack.isSimilar(plain)) {
                 held += stack.getAmount();
             }
         }
@@ -93,7 +98,15 @@ public final class ItemCurrency implements Currency {
         if (balanceOf(player).toWhole() < wanted) {
             return false;
         }
-        online.getInventory().removeItem(new ItemStack(material, wanted));
+        int missing = online.getInventory().removeItem(new ItemStack(material, wanted)).values().stream()
+                .mapToInt(ItemStack::getAmount)
+                .sum();
+        if (missing > 0) {
+            // The pockets gave less than the count said they held. What was taken goes back, and the answer is
+            // no: a take that reports yes on a part payment is a purchase somebody did not pay for.
+            give(player, new Money(id, BigDecimal.valueOf((long) wanted - missing)));
+            return false;
+        }
         return true;
     }
 
