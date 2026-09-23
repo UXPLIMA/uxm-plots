@@ -1102,6 +1102,17 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><word><body> is yours for good, on every plot you hold. It cost"
                     + " <value><price><body>."),
     SHOP_ALREADY_YOURS("shop.already-yours", "<dim><word> is already yours. Nothing was taken."),
+    SHOP_ALREADY_USABLE(
+            "shop.already-usable",
+            "<tag:'PLOTS'> <body><value><word><body> is yours to use already, and costs nothing. Right click puts it on"
+                    + " the plot you opened this over."),
+    MENU_SHOP_COST_FREE("menu.shop.cost.free", "free"),
+    MENU_SHOP_COST_NONE("menu.shop.cost.none", "not sold"),
+    MENU_SHOP_STANDING_OWNED("menu.shop.standing.owned", "yours"),
+    MENU_SHOP_STANDING_GRANTED("menu.shop.standing.granted", "given to you"),
+    MENU_SHOP_STANDING_FREE("menu.shop.standing.free", "free to all"),
+    MENU_SHOP_STANDING_FOR_SALE("menu.shop.standing.for-sale", "for sale"),
+    MENU_SHOP_STANDING_LOCKED("menu.shop.standing.locked", "not for you"),
     SHOP_NOT_ENOUGH("shop.not-enough", "<etag:'ERROR'> <body>That costs <value><price><body>. Nothing was taken."),
     SHOP_CANNOT_BE_PAID(
             "shop.cannot-be-paid",

@@ -60,6 +60,8 @@ public final class ShopMenu {
     private static final String CONDITION_ON_A_PLOT = "plots:shop-on-a-plot";
 
     private static final String PLACEHOLDER_KIND = "shop_showing";
+    private static final String PLACEHOLDER_COST = "shop_cost";
+    private static final String PLACEHOLDER_STANDING = "shop_standing";
 
     /** The filter a file sets to say which catalogue it is showing. */
     private static final String FILTER_KIND = "kind";
@@ -112,6 +114,17 @@ public final class ShopMenu {
                 CONDITION_USABLE,
                 (context, arguments) -> rowOf(context).map(Shop.Row::usable).orElse(false));
         bindings.condition(CONDITION_ON_A_PLOT, (context, arguments) -> plotOf(context) != null);
+        // In the reader's language. shop_price and shop_state stay the raw price and the raw word, for an
+        // operator's own line; the window said "You free" and "Costs" with nothing after it.
+        bindings.placeholder(
+                PLACEHOLDER_COST,
+                context ->
+                        rowOf(context).map(row -> costOf(context.viewer(), row)).orElse(""));
+        bindings.placeholder(
+                PLACEHOLDER_STANDING,
+                context -> rowOf(context)
+                        .map(row -> said(context.viewer(), standingOf(row)))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_KIND,
                 context -> shopping(context).map(state -> state.kind()).orElse(""));
@@ -183,7 +196,39 @@ public final class ShopMenu {
     private void buy(MenuActionContext context) {
         Player shopper = context.viewer();
         Shop.Row row = context.entry(Shop.Row.class);
+        // A row they may already use and cannot buy: free to all, or given by a node. The till would call it
+        // "not something you can buy", which reads as a refusal of something they already have.
+        if (!row.buyable() && !row.owned() && row.usable()) {
+            messages.send(
+                    shopper,
+                    Keys.SHOP_ALREADY_USABLE,
+                    com.uxplima.uxmlib.text.Text.placeholder("word", row.entry().word()));
+            return;
+        }
         scheduler.async(() -> shop.buy(shopper, row.kind(), row.entry().id()));
+    }
+
+    /** What a row costs, in words when there is no price to show. */
+    private String costOf(Player viewer, Shop.Row row) {
+        if (row.entry().costs().isPresent()) {
+            return row.entry().costs().get().toString();
+        }
+        return said(viewer, row.entry().freeToAll() ? Keys.MENU_SHOP_COST_FREE : Keys.MENU_SHOP_COST_NONE);
+    }
+
+    static Keys standingOf(Shop.Row row) {
+        return switch (row.state()) {
+            case "owned" -> Keys.MENU_SHOP_STANDING_OWNED;
+            case "granted" -> Keys.MENU_SHOP_STANDING_GRANTED;
+            case "free" -> Keys.MENU_SHOP_STANDING_FREE;
+            case "for-sale" -> Keys.MENU_SHOP_STANDING_FOR_SALE;
+            default -> Keys.MENU_SHOP_STANDING_LOCKED;
+        };
+    }
+
+    private String said(Player viewer, Keys key) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(viewer, key));
     }
 
     /** Put what was clicked on the plot the window was opened on. */
