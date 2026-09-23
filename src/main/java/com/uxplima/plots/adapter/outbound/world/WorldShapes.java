@@ -54,14 +54,12 @@ public final class WorldShapes {
             Delete this file only if you have deleted the world's region files as well.
             """;
 
-    private final Path container;
+    private final WorldFolders folders;
     private final Consumer<String> problems;
 
-    /**
-     * @param container where the server keeps its worlds, which is a server setting and not ours
-     */
-    public WorldShapes(Path container, Consumer<String> problems) {
-        this.container = Objects.requireNonNull(container, "container");
+    /** @param folders where each world keeps its files, which is the server's answer and not ours */
+    public WorldShapes(WorldFolders folders, Consumer<String> problems) {
+        this.folders = Objects.requireNonNull(folders, "folders");
         this.problems = Objects.requireNonNull(problems, "problems");
     }
 
@@ -74,7 +72,7 @@ public final class WorldShapes {
      */
     public PlotWorldSpec settle(PlotWorldSpec fromFile) {
         Objects.requireNonNull(fromFile, "fromFile");
-        Path folder = container.resolve(fromFile.world());
+        Path folder = folders.of(fromFile.world());
         if (!Files.isDirectory(folder)) {
             return fromFile;
         }

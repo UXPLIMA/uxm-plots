@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.outbound.world;
 
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -35,21 +36,29 @@ public final class WorldCreation {
 
     private final Server server;
     private final Function<String, Optional<? extends ChunkGenerator>> generators;
+    private final WorldFolders folders;
     private final Consumer<String> said;
     private final Consumer<String> problems;
 
     public WorldCreation(
             Server server,
             Function<String, Optional<? extends ChunkGenerator>> generators,
+            WorldFolders folders,
             Consumer<String> said,
             Consumer<String> problems) {
         this.server = Objects.requireNonNull(server, "server");
         this.generators = Objects.requireNonNull(generators, "generators");
+        this.folders = Objects.requireNonNull(folders, "folders");
         this.said = Objects.requireNonNull(said, "said");
         this.problems = Objects.requireNonNull(problems, "problems");
     }
 
-    /** Create every world here that asks to be created and is missing, and answer with the ones that were. */
+    /**
+     * Create or load every world here that asks for it and is missing, and answer with the ones that are new.
+     *
+     * <p>Only the new ones, because the answer is what tells the caller to read the world files again, and
+     * a world that was already standing had its shape read on the way in.
+     */
     public List<String> createMissing(List<PlotWorldSpec> worlds) {
         Objects.requireNonNull(worlds, "worlds");
         List<String> created = new ArrayList<>();
@@ -68,14 +77,17 @@ public final class WorldCreation {
                     + " describes ground this server cannot generate");
             return false;
         }
+        // A world made on an earlier start is on disk and not loaded, because nothing in bukkit.yml names it.
+        // The same call loads it, and the line says which happened so a restart does not read as a new world.
+        boolean standing = Files.isDirectory(folders.of(world));
         try {
             @Nullable World made = server.createWorld(new WorldCreator(world).generator(generator.get()));
             if (made == null) {
                 problems.accept("the server refused to create the world " + world);
                 return false;
             }
-            said.accept("created the plot world " + world);
-            return true;
+            said.accept((standing ? "loaded the plot world " : "created the plot world ") + world);
+            return !standing;
         } catch (UnsupportedOperationException running) {
             problems.accept("this server cannot create a world while it runs, so " + world + " was not created."
                     + " Add it to the worlds section of bukkit.yml with generator: uxmPlots and restart");

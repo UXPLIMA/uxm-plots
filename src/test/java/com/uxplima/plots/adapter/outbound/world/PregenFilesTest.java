@@ -32,7 +32,7 @@ final class PregenFilesTest {
     @BeforeEach
     void setUp() throws IOException {
         Files.createDirectories(container.resolve("creative"));
-        marks = new PregenFiles(container, said::add);
+        marks = new PregenFiles(container::resolve, said::add);
     }
 
     @Test

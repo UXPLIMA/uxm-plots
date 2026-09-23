@@ -167,6 +167,7 @@ import com.uxplima.plots.adapter.outbound.world.PregenFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.adapter.outbound.world.WorldCreation;
+import com.uxplima.plots.adapter.outbound.world.WorldFolders;
 import com.uxplima.plots.adapter.outbound.world.WorldShapes;
 import com.uxplima.plots.adapter.outbound.world.WorldSheet;
 import com.uxplima.plots.application.AbandonPlot;
@@ -784,7 +785,7 @@ final class PluginModule {
         this.worlds = new PlotWorldFiles(
                 dataFolder.resolve(WORLDS),
                 this::sayOnce,
-                new WorldShapes(plugin.getServer().getWorldContainer().toPath(), this::sayOnce)::settle);
+                new WorldShapes(WorldFolders.forServer(plugin.getServer()), this::sayOnce)::settle);
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         this.shopPrices = new ShopCatalogue(dataFolder, this::sayOnce);
         this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
@@ -2392,8 +2393,18 @@ final class PluginModule {
         // the runner below exists, so no list is ever read without it.
         Operands.readingSkills(ContentHooks.skillLevels(plugin.getServer()));
         // The worlds that ask to be created are made before anything below looks one up by name.
-        new WorldCreation(plugin.getServer(), this::generatorFor, plugin.getSLF4JLogger()::info, this::sayOnce)
-                .createMissing(worlds.all());
+        // Read again once any is made, so a new world's shape is written down on the start that made it
+        // rather than on the next one, after an operator has had a restart to change it.
+        if (!new WorldCreation(
+                        plugin.getServer(),
+                        this::generatorFor,
+                        WorldFolders.forServer(plugin.getServer()),
+                        plugin.getSLF4JLogger()::info,
+                        this::sayOnce)
+                .createMissing(worlds.all())
+                .isEmpty()) {
+            worlds.reload();
+        }
         Scheduler scheduler = new PaperScheduler(plugin);
         // One runner, wired once. Every seam the action engine offers is wired here, so a verb an
         // operator writes reaches the server instead of being discarded by a seam nobody filled in.
@@ -2639,7 +2650,7 @@ final class PluginModule {
         GenerateAhead generating = new GenerateAhead(
                 worlds,
                 new AsyncChunks(plugin.getServer(), scheduler, this::sayOnce),
-                new PregenFiles(plugin.getServer().getWorldContainer().toPath(), this::sayOnce),
+                new PregenFiles(WorldFolders.forServer(plugin.getServer()), this::sayOnce),
                 () -> plugin.getServer().getTPS()[0]);
         this.ahead = generating;
         this.aheadTick = scheduler.globalTimer(AHEAD_TICK, AHEAD_TICK, handle -> generating.tick());

@@ -37,7 +37,7 @@ final class WorldShapesTest {
 
     @BeforeEach
     void setUp() {
-        shapes = new WorldShapes(container, said::add);
+        shapes = new WorldShapes(container::resolve, said::add);
     }
 
     @Test

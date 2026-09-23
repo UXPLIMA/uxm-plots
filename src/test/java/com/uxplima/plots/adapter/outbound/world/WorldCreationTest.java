@@ -7,6 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockito.ArgumentCaptor;
 
@@ -39,6 +43,9 @@ final class WorldCreationTest {
     private final List<String> said = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
 
+    @TempDir
+    Path folders;
+
     /** A world creator asks the running server for its keys, so there has to be one. */
     @BeforeEach
     void start() {
@@ -51,7 +58,7 @@ final class WorldCreationTest {
     }
 
     private WorldCreation creation() {
-        return new WorldCreation(server, world -> Optional.of(generator), said::add, problems::add);
+        return new WorldCreation(server, world -> Optional.of(generator), folders::resolve, said::add, problems::add);
     }
 
     @Test
@@ -68,7 +75,24 @@ final class WorldCreationTest {
                 .describedAs("a world made by the server's own generator is vanilla terrain under a plot grid")
                 .isSameAs(generator);
         assertThat(created).containsExactly("creative");
+        assertThat(said).containsExactly("created the plot world creative");
         assertThat(problems).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a world made on an earlier start is loaded, and the log does not call it new")
+    void aStandingWorldIsLoaded() throws IOException {
+        Files.createDirectories(folders.resolve("creative"));
+        when(server.createWorld(any(WorldCreator.class))).thenReturn(made);
+
+        assertThat(creation().createMissing(List.of(Worlds.asking("creative"))))
+                .describedAs("a standing world's shape was read on the way in, and reading it twice says"
+                        + " every refusal twice")
+                .isEmpty();
+        verify(server).createWorld(any(WorldCreator.class));
+        assertThat(said)
+                .describedAs("a line saying created on every restart reads as a world being wiped and made again")
+                .containsExactly("loaded the plot world creative");
     }
 
     @Test
@@ -84,7 +108,8 @@ final class WorldCreationTest {
     @Test
     @DisplayName("ground the server cannot generate is not created as vanilla under our name")
     void noGeneratorNoWorld() {
-        WorldCreation creation = new WorldCreation(server, world -> Optional.empty(), said::add, problems::add);
+        WorldCreation creation =
+                new WorldCreation(server, world -> Optional.empty(), folders::resolve, said::add, problems::add);
 
         assertThat(creation.createMissing(List.of(Worlds.asking("creative")))).isEmpty();
         verify(server, never()).createWorld(any(WorldCreator.class));

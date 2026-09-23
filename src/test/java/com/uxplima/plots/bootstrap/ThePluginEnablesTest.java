@@ -61,7 +61,7 @@ final class ThePluginEnablesTest {
         allowed.setBoolean(plugin, true);
     }
 
-    /** A server that says where its worlds live, which the mock leaves unanswered. */
+    /** A server that says where its worlds live, which the mock leaves unanswered both ways it can be asked. */
     @SuppressWarnings("unchecked") // the mock's own ban list signature, which this class does not touch
     private static final class WithWorlds extends ServerMock {
 
@@ -74,6 +74,12 @@ final class ThePluginEnablesTest {
         @Override
         public File getWorldContainer() {
             return container;
+        }
+
+        /** The main level, inside which a server on 26 keeps every other world. */
+        @Override
+        public Path getLevelDirectory() {
+            return container.toPath().resolve("world");
         }
     }
 }

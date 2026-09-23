@@ -40,12 +40,12 @@ public final class PregenFiles implements PregenMarks {
             is slow and harmless.
             """;
 
-    private final Path container;
+    private final WorldFolders folders;
     private final Consumer<String> problems;
 
-    /** @param container where the server keeps its worlds, which is a server setting and not ours */
-    public PregenFiles(Path container, Consumer<String> problems) {
-        this.container = Objects.requireNonNull(container, "container");
+    /** @param folders where each world keeps its files, which is the server's answer and not ours */
+    public PregenFiles(WorldFolders folders, Consumer<String> problems) {
+        this.folders = Objects.requireNonNull(folders, "folders");
         this.problems = Objects.requireNonNull(problems, "problems");
     }
 
@@ -100,12 +100,12 @@ public final class PregenFiles implements PregenMarks {
         }
     }
 
-    /** The file a world name points at, or nothing when the name could point outside the container. */
+    /** The file a world name points at, or nothing when the name could point outside the server's worlds. */
     private @org.jspecify.annotations.Nullable Path fileOf(String world) {
         if (world.isBlank() || world.contains("/") || world.contains("\\") || world.contains("..")) {
             problems.accept("'" + world + "' is not the name of a world");
             return null;
         }
-        return container.resolve(world).resolve(FILE);
+        return folders.of(world).resolve(FILE);
     }
 }
