@@ -75,6 +75,21 @@ final class ThePluginEnablesTest {
     }
 
     @Test
+    @DisplayName("every name a shipped window writes is answered, so no button in it is a dead click")
+    void everyWindowNameIsAnswered() throws ReflectiveOperationException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        PluginModule module = new PluginModule(plugin);
+        module.wire();
+
+        assertThat(module.unansweredInWindows())
+                .describedAs("the shop's tabs, the gallery's sort and search, the hall's filters and the board's"
+                        + " tabs named list controls nothing answered, and the log said so where nobody read it")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("the window engine can draw an editor, because the world and contest editors open through it")
     void theEngineDrawsEditors() throws ReflectiveOperationException {
         MockBukkit.mock(new WithWorlds(worlds.toFile()));

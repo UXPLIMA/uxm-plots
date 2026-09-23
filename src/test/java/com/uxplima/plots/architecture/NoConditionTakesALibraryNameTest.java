@@ -70,4 +70,27 @@ final class NoConditionTakesALibraryNameTest {
                         + " so the plugin would stop on enable the day the library claimed it")
                 .allMatch(name -> name.startsWith("plots:"));
     }
+
+    /**
+     * The one exception, and the terms of it.
+     *
+     * <p>A window writes {@code list-sort}, {@code has-next} and the rest, so those names are the window syntax's
+     * and cannot be ours. The library should answer them and did not, so this plugin does, in one file, and only
+     * where the library has not: the release that answers them itself then wins instead of stopping the plugin.
+     */
+    @Test
+    @DisplayName("a name the window syntax fixes is taken in one place, and only when the library has not")
+    void aFixedNameIsTakenOnlyWhenFree() throws IOException {
+        String controls = Files.readString(
+                MAIN.resolve(Path.of("com", "uxplima", "plots", "adapter", "inbound", "gui", "ListControls.java")),
+                StandardCharsets.UTF_8);
+
+        assertThat(controls)
+                .describedAs("each registration asks the library's registry first")
+                .contains("if (!bindings.actions().has(name)) {")
+                .contains("if (!bindings.conditions().has(name)) {");
+        assertThat(controls.split("bindings\\.(?:action|condition)\\(", -1).length - 1)
+                .describedAs("and those two guarded calls are the only registrations in the file")
+                .isEqualTo(2);
+    }
 }

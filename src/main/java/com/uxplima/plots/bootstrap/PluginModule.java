@@ -701,6 +701,9 @@ final class PluginModule {
     /** The menu engine and what it drew, held so the shutdown can take them down again. */
     private @Nullable Menus menus;
 
+    /** What the shipped and written windows name that nothing answers, which the enable test reads. */
+    private List<String> unanswered = List.of();
+
     private @Nullable MenuListener menuClicks;
 
     private @Nullable Windows windows;
@@ -1260,6 +1263,7 @@ final class PluginModule {
                 bindings.pagedLists());
         this.menus = engine;
         MenuBasics.register(bindings, engine);
+        com.uxplima.plots.adapter.inbound.gui.ListControls.register(bindings);
         // Whether the viewer holds a node, written plots:holds:<node>. A button that opens another window has
         // to ask what that window's command asks, or a member of staff with one node walks into a list the
         // server never gave them. Named in this plugin's own space rather than as the library's perm, which
@@ -1482,8 +1486,9 @@ final class PluginModule {
                 Clock.systemUTC(),
                 () -> commandLine(ContestCommand.KEY, "enter"));
         readWindows();
-        for (String unanswered : bindings.validate(open.specs())) {
-            plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", unanswered);
+        this.unanswered = bindings.validate(open.specs());
+        for (String name : unanswered) {
+            plugin.getSLF4JLogger().warn("A window file names '{}', and nothing answers it.", name);
         }
         for (com.uxplima.uxmlib.menu.spec.MenuSpec spec : open.specs()) {
             for (String button : Windows.overwritten(spec)) {
@@ -2377,6 +2382,11 @@ final class PluginModule {
                 return java.util.Optional.empty();
             }
         });
+    }
+
+    /** What the windows name that nothing answers, as the startup check found it. */
+    List<String> unansweredInWindows() {
+        return unanswered;
     }
 
     /** Build the graph and register everything that the server must see. */
