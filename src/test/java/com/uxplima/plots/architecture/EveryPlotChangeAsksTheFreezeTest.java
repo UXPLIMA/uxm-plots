@@ -86,6 +86,8 @@ final class EveryPlotChangeAsksTheFreezeTest {
             "operations.show(",
             "operations.openTheSeam(",
             "operations.closeTheSeam(",
+            "operations.openTheCrossing(",
+            "operations.closeTheCrossing(",
             "operations.reset(",
             "operations.clear(",
             "operations.setSurface(",

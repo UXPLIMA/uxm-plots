@@ -81,6 +81,11 @@ final class PlotSnapshotsTest {
                             .accept(new PlotWorkQueue.Outcome(square, 10L, 5L, true));
                     return Optional.of(1);
                 });
+        Mockito.when(operations.openTheCrossing(Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenAnswer(asked -> {
+                    calls.add("crossing " + asked.getArgument(0));
+                    return Optional.of(1);
+                });
         Mockito.when(operations.openTheSeam(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenAnswer(asked -> {
                     calls.add("seam " + asked.getArgument(0) + " " + asked.getArgument(1));
@@ -98,7 +103,9 @@ final class PlotSnapshotsTest {
                 () -> rules,
                 Clock.systemUTC(),
                 NOPLogger.NOP_LOGGER,
-                square -> square.equals(west) || square.equals(east) ? Set.of(west, east) : Set.of(square));
+                square -> square.equals(west) || square.equals(east)
+                        ? Set.of(west, east)
+                        : square.world().equals("square") ? four() : Set.of(square));
     }
 
     /** Somebody to tell, reading English. */
@@ -135,6 +142,27 @@ final class PlotSnapshotsTest {
                         "picture " + east,
                         "clear " + east,
                         "seam " + west + " " + east);
+    }
+
+    @Test
+    @DisplayName("a square of four has its crossing opened again with its seams")
+    void aSquareOfFourOpensItsCrossing() {
+        snapshots.resetKeepingAPicture(owner(), PlotId.of("square", 1, 1), SPEC);
+
+        assertThat(calls)
+                .describedAs("four seams and the one crossing they leave standing between them")
+                .filteredOn(call -> call.startsWith("seam") || call.startsWith("crossing"))
+                .hasSize(5)
+                .contains("crossing " + PlotId.of("square", 0, 0));
+    }
+
+    /** A merge of four in a square, in a world of its own so the other cases do not see it. */
+    private static Set<PlotId> four() {
+        return Set.of(
+                PlotId.of("square", 0, 0),
+                PlotId.of("square", 1, 0),
+                PlotId.of("square", 0, 1),
+                PlotId.of("square", 1, 1));
     }
 
     @Test

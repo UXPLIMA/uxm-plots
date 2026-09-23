@@ -140,6 +140,10 @@ public final class PlotSnapshots {
                 }
             }
         }
+        for (com.uxplima.plots.domain.PlotCoordinates corner : com.uxplima.plots.domain.PlotGrid.crossingsAmong(
+                squares.stream().map(PlotId::coordinates).toList())) {
+            operations.openTheCrossing(new PlotId(run.asked().world(), corner), run.world(), done -> {});
+        }
         messages.send(
                 run.player(),
                 run.clearing() ? Keys.PLOT_CLEAR_DONE : Keys.PLOT_RESET_DONE,

@@ -159,6 +159,44 @@ public final class PlotOperations {
                 whenDone));
     }
 
+    /**
+     * Take the road out of the crossing where four plots of one build meet, as a seam is taken out.
+     *
+     * @return empty when the world has gone or the grid has no roads
+     */
+    public Optional<Integer> openTheCrossing(
+            PlotId corner, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        Optional<PlotBounds> crossing = world.grid().crossingAfter(corner.coordinates());
+        if (in == null || crossing.isEmpty()) {
+            return Optional.empty();
+        }
+        com.uxplima.plots.domain.work.MergePlan plan = new com.uxplima.plots.domain.work.MergePlan(
+                new PlotTerrain(world), crossing.get(), in.getMaxHeight() - 1);
+        return Optional.of(queue.submit(corner, in, crossing.get(), new ApplyPlan(plan), whenDone));
+    }
+
+    /**
+     * Put the road back in the crossing where four plots that were one build meet, as a seam is put back.
+     *
+     * @return empty when the world has gone or the grid has no roads
+     */
+    public Optional<Integer> closeTheCrossing(
+            PlotId corner, PlotWorldSpec world, boolean claimed, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        Optional<PlotBounds> crossing = world.grid().crossingAfter(corner.coordinates());
+        if (in == null || crossing.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(queue.submit(
+                corner,
+                in,
+                crossing.get(),
+                new ApplyPlan(
+                        new com.uxplima.plots.domain.work.SeamPlan(new PlotTerrain(world), crossing.get(), claimed)),
+                whenDone));
+    }
+
     /** The road and the two walls between two plots next door to each other, and nothing of either plot. */
     private static PlotBounds seamBetween(PlotId plot, PlotId neighbour, PlotWorldSpec world) {
         return world.grid().seamBetween(plot.coordinates(), neighbour.coordinates());

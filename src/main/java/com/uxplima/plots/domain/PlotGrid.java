@@ -151,6 +151,47 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
     }
 
     /**
+     * The crossing of two roads to the south east of a plot, where four plots meet.
+     *
+     * <p>No seam covers it: each seam runs the length of the two plots either side of it and stops at their
+     * corners. So a merge of four in a square opened four seams and left a square of road standing in the
+     * middle of the build, which the protection already counts as the build's ground.
+     *
+     * @return empty on a grid with no roads, where plots meet at a point
+     */
+    public Optional<PlotBounds> crossingAfter(PlotCoordinates corner) {
+        if (roadSize == 0) {
+            return Optional.empty();
+        }
+        PlotBounds here = bounds(corner);
+        return Optional.of(
+                new PlotBounds(here.maxX() + 1, here.maxZ() + 1, here.maxX() + roadSize, here.maxZ() + roadSize));
+    }
+
+    /**
+     * The plots whose crossing to the south east is closed in on all four sides by plots in the set.
+     *
+     * <p>Those are the crossings inside a merged build, each named by the plot to its north west, which is
+     * the plot {@link #crossingAfter} takes.
+     */
+    public static List<PlotCoordinates> crossingsAmong(java.util.Collection<PlotCoordinates> squares) {
+        java.util.Set<PlotCoordinates> held = java.util.Set.copyOf(squares);
+        return held.stream()
+                .filter(square -> held.containsAll(cornersRound(square)))
+                .sorted(java.util.Comparator.comparingInt(PlotCoordinates::x).thenComparingInt(PlotCoordinates::z))
+                .toList();
+    }
+
+    /** The four plots round the crossing to the south east of a plot, that plot first. */
+    public static List<PlotCoordinates> cornersRound(PlotCoordinates corner) {
+        return List.of(
+                corner,
+                new PlotCoordinates(corner.x() + 1, corner.z()),
+                new PlotCoordinates(corner.x(), corner.z() + 1),
+                new PlotCoordinates(corner.x() + 1, corner.z() + 1));
+    }
+
+    /**
      * Where a player stands when they are sent to a plot, in block coordinates.
      *
      * <p>The middle of the square rather than a corner: a corner puts a visitor inside whatever the owner

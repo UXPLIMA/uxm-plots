@@ -280,4 +280,32 @@ final class PlotGridTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Nested
+    @DisplayName("the crossing where four plots meet")
+    final class Crossing {
+
+        @Test
+        @DisplayName("is the square of road to the south east of a plot")
+        void isTheRoadSquare() {
+            assertThat(grid.crossingAfter(new PlotCoordinates(0, 0))).contains(new PlotBounds(8, 8, 9, 9));
+            assertThat(PlotGrid.of(8, 0).crossingAfter(new PlotCoordinates(0, 0)))
+                    .describedAs("plots with no road between them meet at a point")
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("is inside a build only when all four plots round it are")
+        void onlyWhenClosedIn() {
+            PlotCoordinates a = new PlotCoordinates(0, 0);
+            PlotCoordinates b = new PlotCoordinates(1, 0);
+            PlotCoordinates c = new PlotCoordinates(0, 1);
+            PlotCoordinates d = new PlotCoordinates(1, 1);
+
+            assertThat(PlotGrid.crossingsAmong(java.util.List.of(a, b, c, d))).containsExactly(a);
+            assertThat(PlotGrid.crossingsAmong(java.util.List.of(a, b, c)))
+                    .describedAs("an L of three has a corner of road that is still somebody's way through")
+                    .isEmpty();
+        }
+    }
 }

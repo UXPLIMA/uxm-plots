@@ -43,5 +43,15 @@ final class AMergeTouchesOnlyTheSeamTest {
                 .describedAs("and the strip is the grid's, which stops at the wall facing the road")
                 .contains("privatestaticPlotBoundsseamBetween(PlotIdplot,PlotIdneighbour,PlotWorldSpecworld){"
                         + "returnworld.grid().seamBetween(plot.coordinates(),neighbour.coordinates());}");
+        assertThat(packed.split(
+                        java.util.regex.Pattern.quote(
+                                "Optional<PlotBounds>crossing=world.grid().crossingAfter(corner.coordinates());"),
+                        -1))
+                .describedAs("the crossing in the middle of a square of four is opened and closed over the grid's"
+                        + " square of road, by both plans, and nothing wider")
+                .hasSize(3);
+        assertThat(packed)
+                .contains("newMergePlan(newPlotTerrain(world),crossing.get(),")
+                .contains("newSeamPlan(newPlotTerrain(world),crossing.get(),claimed)");
     }
 }

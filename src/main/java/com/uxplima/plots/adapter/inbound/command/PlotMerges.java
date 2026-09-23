@@ -1,5 +1,6 @@
 package com.uxplima.plots.adapter.inbound.command;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -10,6 +11,8 @@ import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.application.MergePlots;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.PlotWorlds;
+import com.uxplima.plots.domain.PlotCoordinates;
+import com.uxplima.plots.domain.PlotGrid;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.merge.Merged;
 import com.uxplima.plots.domain.merge.Side;
@@ -83,8 +86,10 @@ public final class PlotMerges {
         said(owner, outcome);
         if (outcome instanceof MergePlots.Outcome.Joined joined) {
             messages.send(owner, Keys.PLOT_MERGE_WORKING);
-            worlds.find(here.world())
-                    .ifPresent(world -> operations.openTheSeam(here, joined.taken(), world, done -> {}));
+            worlds.find(here.world()).ifPresent(world -> {
+                operations.openTheSeam(here, joined.taken(), world, done -> {});
+                openTheCrossingsItCloses(joined, world);
+            });
         }
     }
 
@@ -104,6 +109,22 @@ public final class PlotMerges {
     }
 
     /**
+     * Open every crossing the plot just taken closes in, and no other.
+     *
+     * <p>Only those: opening a crossing writes air over it, and one opened by an earlier merge may have been
+     * built on since.
+     */
+    private void openTheCrossingsItCloses(MergePlots.Outcome.Joined joined, PlotWorldSpec world) {
+        List<PlotCoordinates> squares =
+                joined.merged().members().stream().map(PlotId::coordinates).toList();
+        for (PlotCoordinates corner : PlotGrid.crossingsAmong(squares)) {
+            if (PlotGrid.cornersRound(corner).contains(joined.taken().coordinates())) {
+                operations.openTheCrossing(new PlotId(joined.taken().world(), corner), world, done -> {});
+            }
+        }
+    }
+
+    /**
      * Put a road back between every pair of plots that were next door to each other.
      *
      * <p>Every pair rather than every plot, because the roads are between them. A group of four in a square
@@ -111,12 +132,19 @@ public final class PlotMerges {
      */
     private void closeEverySeam(Set<PlotId> were, PlotWorldSpec world) {
         for (PlotId one : were) {
-            for (Side side : Side.values()) {
+            // East and south only, so each pair is met once from its west or north end. Walking all four sides
+            // met every pair from both ends and wrote every seam twice.
+            for (Side side : List.of(Side.EAST, Side.SOUTH)) {
                 PlotId next = new PlotId(one.world(), side.from(one.coordinates()));
                 if (were.contains(next)) {
                     operations.closeTheSeam(one, next, world, true, done -> {});
                 }
             }
+        }
+        for (PlotCoordinates corner :
+                PlotGrid.crossingsAmong(were.stream().map(PlotId::coordinates).toList())) {
+            PlotId named = were.iterator().next();
+            operations.closeTheCrossing(new PlotId(named.world(), corner), world, true, done -> {});
         }
     }
 
