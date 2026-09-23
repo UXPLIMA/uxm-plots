@@ -9,11 +9,15 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
+
+import net.kyori.adventure.audience.Audience;
 
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.domain.contest.ContestPhase;
 import com.uxplima.plots.domain.contest.ContestSpec;
+import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +37,8 @@ import org.jspecify.annotations.Nullable;
 public final class ContestWords {
 
     /** Every field a contest placeholder may ask for, which is also what the table of placeholders documents. */
-    public static final List<String> FIELDS = List.of("name", "id", "phase", "left", "entered", "entries");
+    public static final List<String> FIELDS =
+            List.of("name", "id", "phase", "phase_word", "left", "time_left", "entered", "entries");
 
     /** The phases a contest is running in: after it has been announced and before it has closed. */
     private static final Set<ContestPhase> RUNNING =
@@ -42,11 +47,22 @@ public final class ContestWords {
     private final Supplier<List<ContestSpec>> contests;
     private final ContestEntryRepository entries;
     private final Clock clock;
+    private final Messages messages;
 
-    public ContestWords(Supplier<List<ContestSpec>> contests, ContestEntryRepository entries, Clock clock) {
+    /** Who is reading, so a word is in their language: the player when they are here, the default when not. */
+    private final Function<UUID, Audience> readers;
+
+    public ContestWords(
+            Supplier<List<ContestSpec>> contests,
+            ContestEntryRepository entries,
+            Clock clock,
+            Messages messages,
+            Function<UUID, Audience> readers) {
         this.contests = Objects.requireNonNull(contests, "contests");
         this.entries = Objects.requireNonNull(entries, "entries");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.messages = Objects.requireNonNull(messages, "messages");
+        this.readers = Objects.requireNonNull(readers, "readers");
     }
 
     /**
@@ -55,21 +71,26 @@ public final class ContestWords {
      * <p>Empty rather than null when the field is known and there is no contest to answer it, so a scoreboard
      * line about a contest reads blank between contests instead of showing its own spelling.
      *
+     * <p>A field may itself hold an underscore, {@code phase_word}, so the field is the longest one the asked
+     * name ends in rather than whatever follows its last underscore.
+     *
      * @param asked what came after {@code contest_}: a field, or an id and a field joined by an underscore
      */
     public @Nullable String answer(UUID player, String asked) {
         Objects.requireNonNull(player, "player");
         Objects.requireNonNull(asked, "asked");
-        int split = asked.lastIndexOf('_');
-        String field = split < 0 ? asked : asked.substring(split + 1);
-        if (!known(field)) {
+        Optional<String> named = FIELDS.stream()
+                .filter(one -> asked.equals(one) || asked.endsWith("_" + one))
+                .max(Comparator.comparingInt(String::length));
+        if (named.isEmpty()) {
             return null;
         }
+        String field = named.get();
         Instant now = clock.instant();
-        Optional<ContestSpec> contest = split < 0
+        Optional<ContestSpec> contest = asked.equals(field)
                 ? running(now)
                 : contests.get().stream()
-                        .filter(one -> one.id().equals(asked.substring(0, split)))
+                        .filter(one -> one.id().equals(asked.substring(0, asked.length() - field.length() - 1)))
                         .findFirst();
         return contest.map(one -> field(one, field, player, now)).orElse("");
     }
@@ -79,6 +100,9 @@ public final class ContestWords {
             case "name" -> contest.name();
             case "id" -> contest.id();
             case "phase" -> contest.phaseAt(now).id();
+            case "phase_word" -> PhaseWords.of(contest.phaseAt(now), messages, readers.apply(player));
+            case "time_left" ->
+                ReadableLengths.of(contest.schedule().phaseLeftAt(now), messages, readers.apply(player));
             case "left" ->
                 String.valueOf(Math.max(0L, contest.schedule().phaseLeftAt(now).toMinutes()));
             case "entered" ->
@@ -86,10 +110,6 @@ public final class ContestWords {
             case "entries" -> String.valueOf(entries.of(contest.id()).size());
             default -> "";
         };
-    }
-
-    private static boolean known(String field) {
-        return FIELDS.contains(field);
     }
 
     private Optional<ContestSpec> running(Instant now) {

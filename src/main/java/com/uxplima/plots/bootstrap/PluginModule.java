@@ -3012,6 +3012,17 @@ final class PluginModule {
     }
 
     /**
+     * Who a placeholder is read for, so its words are in their language.
+     *
+     * <p>A scoreboard asks for somebody who is here. A placeholder asked for somebody who is not reads in the
+     * server's own language, which is what nobody in particular reads.
+     */
+    private net.kyori.adventure.audience.Audience readerOf(java.util.UUID player) {
+        org.bukkit.entity.Player online = plugin.getServer().getPlayer(player);
+        return online == null ? net.kyori.adventure.audience.Audience.empty() : online;
+    }
+
+    /**
      * Offer what this plugin knows to PlaceholderAPI, when that plugin is there.
      *
      * <p>The library owns the expansion and only touches PlaceholderAPI when it is installed, so this is
@@ -3031,7 +3042,9 @@ final class PluginModule {
                                         new ContestWords(
                                                 contests::all,
                                                 Objects.requireNonNull(entries, "entries"),
-                                                Clock.systemUTC()))),
+                                                Clock.systemUTC(),
+                                                Objects.requireNonNull(messages, "messages"),
+                                                this::readerOf))),
                         "UXPLIMA",
                         plugin.getPluginMeta().getVersion())
                 .orElse(null);

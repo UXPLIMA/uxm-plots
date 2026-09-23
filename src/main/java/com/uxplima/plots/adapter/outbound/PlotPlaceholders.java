@@ -60,11 +60,13 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_contest_name%}</td><td>the running contest, which is the one building, locked or
  *       being judged, and of several the first by id; empty between contests</td></tr>
  *   <tr><td>{@code %uxmplots_contest_id%}</td><td>its id, as its file is called</td></tr>
- *   <tr><td>{@code %uxmplots_contest_phase%}</td><td>the phase it is in</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_phase%}</td><td>the phase it is in, as its id</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_phase_word%}</td><td>the same, in the reader's language</td></tr>
  *   <tr><td>{@code %uxmplots_contest_left%}</td><td>whole minutes until that phase ends</td></tr>
+ *   <tr><td>{@code %uxmplots_contest_time_left%}</td><td>the same, written out in the reader's language</td></tr>
  *   <tr><td>{@code %uxmplots_contest_entered%}</td><td>true when this player has entered it</td></tr>
  *   <tr><td>{@code %uxmplots_contest_entries%}</td><td>how many entries it holds</td></tr>
- *   <tr><td>{@code %uxmplots_contest_<id>_<field>%}</td><td>any of those six, for the contest of that id
+ *   <tr><td>{@code %uxmplots_contest_<id>_<field>%}</td><td>any of those eight, for the contest of that id
  *       rather than the running one</td></tr>
  *   <tr><td>{@code %uxmplots_owned%}</td><td>how many plots this player holds anywhere</td></tr>
  *   <tr><td>{@code %uxmplots_owned_here%}</td><td>how many they hold in the world they are standing in</td></tr>

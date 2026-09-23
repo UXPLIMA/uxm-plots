@@ -75,7 +75,15 @@ final class ContestWordsTest {
         }
     };
 
-    private final ContestWords words = new ContestWords(() -> contests, entries, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ContestWords words = new ContestWords(
+            () -> contests,
+            entries,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            new com.uxplima.uxmlib.text.message.Messages(
+                    com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(
+                            java.util.Map.of(), java.util.Locale.ENGLISH),
+                    com.uxplima.uxmlib.text.message.LocaleSource.ofDefault(java.util.Locale.ENGLISH)),
+            who -> net.kyori.adventure.audience.Audience.empty());
 
     /** A contest announced {@code ago} before now, building for a day, locked for twelve hours, judged for two days. */
     private static ContestSpec contest(String id, Duration ago) {
@@ -108,6 +116,39 @@ final class ContestWordsTest {
         assertThat(words.answer(player, "entered")).isEqualTo("true");
         assertThat(words.answer(UUID.randomUUID(), "entered")).isEqualTo("false");
         assertThat(words.answer(player, "entries")).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("the phase and the time left can be asked for in the reader's words, on the running contest or by id")
+    void thePhaseAndTheTimeLeftHaveWords() throws java.io.IOException {
+        java.util.Locale turkish = java.util.Locale.forLanguageTag("tr");
+        ContestWords inTurkish = new ContestWords(
+                () -> contests,
+                entries,
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new com.uxplima.uxmlib.text.message.Messages(
+                        com.uxplima.uxmlib.text.message.MessageCatalogLoader.fromNodes(
+                                java.util.Map.of(
+                                        turkish,
+                                        org.spongepowered.configurate.hocon.HoconConfigurationLoader.builder()
+                                                .path(java.nio.file.Path.of(
+                                                        "src", "main", "resources", "messages", "messages_tr.conf"))
+                                                .build()
+                                                .load()),
+                                turkish),
+                        com.uxplima.uxmlib.text.message.LocaleSource.ofDefault(turkish)),
+                who -> net.kyori.adventure.audience.Audience.empty());
+        contests.add(contest("summer-cup", Duration.ofHours(1)));
+
+        // A Turkish scoreboard said "building" over a Turkish title; the id stays for a condition to compare.
+        assertThat(inTurkish.answer(player, "phase_word")).isEqualTo("inşa ediliyor");
+        assertThat(inTurkish.answer(player, "phase")).isEqualTo("building");
+        assertThat(inTurkish.answer(player, "summer-cup_phase_word")).isEqualTo("inşa ediliyor");
+        assertThat(inTurkish.answer(player, "time_left")).isNotBlank().doesNotContain("1380");
+        assertThat(inTurkish.answer(player, "summer-cup_left"))
+                .describedAs("a field that is the tail of a longer one still reads as itself")
+                .isEqualTo("1380");
+        assertThat(inTurkish.answer(player, "summer-cup_time_left")).isEqualTo(inTurkish.answer(player, "time_left"));
     }
 
     @Test
