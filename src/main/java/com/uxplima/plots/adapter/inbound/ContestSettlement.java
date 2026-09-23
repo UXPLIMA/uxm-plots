@@ -132,19 +132,36 @@ public final class ContestSettlement {
                 // Before the announcement and before the money. Judging has just closed, so the entry is
                 // no longer frozen and the owner may start building on it the second they are told they
                 // won. This is the earliest photograph there is.
-                archiving.accept(contest, settled.places());
-                announce(contest, settled.places());
-                pay(contest, settled.places());
+                // Each step on its own. The result is already written, so a contest is never settled twice:
+                // a webhook that threw while the winner was announced stopped the sweep before anybody was
+                // paid, and nothing would ever pay them.
+                step(contest, "archive", () -> archiving.accept(contest, settled.places()));
+                step(contest, "announce", () -> announce(contest, settled.places()));
+                step(contest, "ladder", () -> pay(contest, settled.places()));
                 // Last but one. Everything above has read the entries and the plots as they were during
                 // the contest, and this is what changes them.
-                ground.accept(contest);
+                step(contest, "ground", () -> ground.accept(contest));
                 // And then the run is over. A contest that repeats is one file read again and again, so
                 // anything left behind is next week's problem: last week's standing, a capacity that is
                 // already full, everybody who entered once told they have entered again, and a pool that
                 // hands its ground back handing back plots it handed back last time. The result is what
                 // survives, which is the only stored half of a contest anyway.
-                forgetting.accept(contest);
+                step(contest, "forget", () -> forgetting.accept(contest));
             }
+        }
+    }
+
+    /**
+     * Run one step of a settlement, and say in the console when it failed rather than stopping the rest.
+     *
+     * <p>The one thing a settlement may not do is stop halfway: its result is written before it starts, so
+     * whatever it did not reach is never reached.
+     */
+    private void step(ContestSpec contest, String what, Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException failed) {
+            logger.warn("event=settlement_step_failed contest={} step={}", contest.id(), what, failed);
         }
     }
 
@@ -185,7 +202,8 @@ public final class ContestSettlement {
         for (ContestResult result : places) {
             ladder.at(result.place()).ifPresent(rung -> {
                 for (UUID who : result.paid()) {
-                    payOne(contest, result, rung, pot, who);
+                    // One payee at a time, so one that fails leaves everybody after them paid.
+                    step(contest, "pay " + result.place() + " " + who, () -> payOne(contest, result, rung, pot, who));
                 }
             });
         }

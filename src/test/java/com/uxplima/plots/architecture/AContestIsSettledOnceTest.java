@@ -109,8 +109,10 @@ final class AContestIsSettledOnceTest {
         // Everything above the forgetting reads the entries: the archive photographs them, the ladder
         // pays them, and the ground hands their plots back. Forgetting first would settle a run by
         // throwing it away.
-        int ground = sweeping.indexOf("ground.accept(contest);");
-        int forgetting = sweeping.indexOf("forgetting.accept(contest);");
+        // The call and not its semicolon: each step runs on its own, inside a lambda, so a step that fails
+        // cannot stop the ones after it.
+        int ground = sweeping.indexOf("ground.accept(contest)");
+        int forgetting = sweeping.indexOf("forgetting.accept(contest)");
 
         assertThat(forgetting)
                 .describedAs("a run that leaves its entries behind is next week's standing, next week's"
