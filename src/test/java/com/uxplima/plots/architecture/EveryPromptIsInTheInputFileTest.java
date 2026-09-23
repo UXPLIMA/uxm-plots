@@ -35,6 +35,10 @@ final class EveryPromptIsInTheInputFileTest {
     /** A window's search button: {@code list-search:<list>:<key>}, where the key is the input point. */
     private static final Pattern SEARCH = Pattern.compile("list-search:[a-z-]+:[a-z-]+:([a-z-]+)");
 
+    /** A search button in full, with its prompt key when it names one. */
+    private static final Pattern SEARCH_REF =
+            Pattern.compile("list-search:[a-z-]+:[a-z-]+:[a-z-]+(?::@([a-z0-9.-]+))?");
+
     @Test
     @DisplayName("every input point the code and the windows use has a mode in text-input.conf")
     void everyPointIsNamed() throws IOException {
@@ -53,6 +57,55 @@ final class EveryPromptIsInTheInputFileTest {
         assertThat(points)
                 .describedAs("a prompt the file does not name is one an operator cannot find to change")
                 .allMatch(point -> !modes.node(point).virtual());
+    }
+
+    @Test
+    @DisplayName("every search button names the words its prompt shows, and every language has them")
+    void everySearchSaysWhatToType() throws IOException {
+        java.util.List<String> silent = new java.util.ArrayList<>();
+        Set<String> prompts = new LinkedHashSet<>();
+        try (Stream<Path> files = Files.walk(RESOURCES.resolve("menus"))) {
+            for (Path file :
+                    files.filter(path -> path.toString().endsWith(".conf")).toList()) {
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    if (line.strip().startsWith("#")) {
+                        continue;
+                    }
+                    Matcher search = SEARCH_REF.matcher(line);
+                    while (search.find()) {
+                        if (search.group(1) == null) {
+                            silent.add(file.getFileName() + ": " + search.group());
+                        } else {
+                            prompts.add(search.group(1));
+                        }
+                    }
+                }
+            }
+        }
+        // A search that names no words opened an anvil with no title, or a chat line that said only how to cancel.
+        assertThat(silent)
+                .describedAs("write list-search:<list>:<key>:@<prompt key>")
+                .isEmpty();
+        assertThat(prompts)
+                .describedAs("the gallery and the hall each have a search")
+                .hasSizeGreaterThanOrEqualTo(2);
+
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("messages"))) {
+            for (Path language :
+                    files.filter(path -> path.toString().endsWith(".conf")).toList()) {
+                var root = HoconConfigurationLoader.builder()
+                        .path(language)
+                        .build()
+                        .load();
+                for (String key : prompts) {
+                    if (root.node((Object[]) key.split("\\.")).virtual()) {
+                        missing.add(language.getFileName() + " " + key);
+                    }
+                }
+            }
+        }
+        assertThat(missing).isEmpty();
     }
 
     private static void collect(Path root, String suffix, Pattern pattern, Set<String> into) throws IOException {
