@@ -65,7 +65,7 @@ public final class PlotSlots {
                 Text.placeholder(
                         "owned",
                         String.valueOf(plots.ownedBy(asking.getUniqueId()).size())),
-                Text.placeholder("limit", limit <= 0 ? "no limit" : String.valueOf(limit)));
+                Text.placeholder("limit", limit <= 0 ? noLimit(asking) : String.valueOf(limit)));
         Optional<Money> next = buying.nextPrice(asking.getUniqueId());
         if (next.isEmpty()) {
             messages.send(asking, Keys.PLOT_SLOT_NOT_FOR_SALE);
@@ -86,8 +86,7 @@ public final class PlotSlots {
     public void buy(Player buyer) {
         Objects.requireNonNull(buyer, "buyer");
         Optional<Money> price = buying.nextPrice(buyer.getUniqueId());
-        if (price.isEmpty()) {
-            messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+        if (refusedBeforeTheCharge(buyer, price)) {
             return;
         }
         Currency currency = currencies.find(price.get().currency()).orElse(null);
@@ -112,6 +111,31 @@ public final class PlotSlots {
             }
             said(buyer, buying.buy(buyer.getUniqueId(), asked -> true), price.get(), currency);
         });
+    }
+
+    /**
+     * Say no before any money moves, when the answer is already no.
+     *
+     * <p>A player at the limit used to be charged, told no by the buy, and paid back, on every try. The
+     * refund is a second payment and it can fail, so the one refusal known in advance is made here.
+     */
+    private boolean refusedBeforeTheCharge(Player buyer, Optional<Money> price) {
+        if (price.isEmpty()) {
+            messages.send(buyer, Keys.PLOT_SLOT_NOT_FOR_SALE);
+            return true;
+        }
+        java.util.OptionalInt full = buying.full(buyer.getUniqueId());
+        if (full.isPresent()) {
+            messages.send(buyer, Keys.PLOT_SLOT_AT_LIMIT, Text.placeholder("most", String.valueOf(full.getAsInt())));
+            return true;
+        }
+        return false;
+    }
+
+    /** The word for a player with no limit, in their own language. */
+    private String noLimit(Player reader) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(reader, Keys.PLOT_SLOT_NO_LIMIT));
     }
 
     /**

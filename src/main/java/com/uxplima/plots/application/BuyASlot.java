@@ -88,6 +88,21 @@ public final class BuyASlot {
     }
 
     /**
+     * The most anybody may buy, when this player already holds that many, or nothing.
+     *
+     * <p>Asked before any money moves. {@link #buy} refuses at the limit as well, but a caller that charges
+     * first learns that only after the charge, and handing it back is a second payment that can fail.
+     */
+    public java.util.OptionalInt full(UUID player) {
+        Objects.requireNonNull(player, "player");
+        Rules how = rules.get();
+        if (!how.forSale() || held(player) < how.most()) {
+            return java.util.OptionalInt.empty();
+        }
+        return java.util.OptionalInt.of(how.most());
+    }
+
+    /**
      * Buy one.
      *
      * <p>Every refusal happens before {@code pay} is called, so somebody told no has had nothing taken.

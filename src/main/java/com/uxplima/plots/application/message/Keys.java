@@ -916,6 +916,9 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body>You have bought <value><held><body> extra plots. You hold"
                     + " <value><owned><body> of <value><limit><body>."),
     PLOT_SLOT_NEXT("plot.slot.next", "<body>The next costs <value><price><body>."),
+    // The word written where a limit would be, for a player with none. A word in the catalogue rather than in
+    // the code, because it sits in the middle of a line that every language writes for itself.
+    PLOT_SLOT_NO_LIMIT("plot.slot.no-limit", "no limit"),
     PLOT_SLOT_NOT_FOR_SALE("plot.slot.not-for-sale", "<dim>this server does not sell them."),
     PLOT_SLOT_NOT_READY(
             "plot.slot.not-ready",
