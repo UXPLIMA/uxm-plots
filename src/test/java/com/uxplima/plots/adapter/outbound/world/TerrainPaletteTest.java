@@ -98,7 +98,8 @@ final class TerrainPaletteTest {
                 free.guardEdits(),
                 free.visitPolicy(),
                 free.patterns(),
-                free.biomes());
+                free.biomes(),
+                false);
 
         assertThatThrownBy(() -> TerrainPalette.of(new PlotTerrain(wrong)))
                 .isInstanceOf(IllegalArgumentException.class)

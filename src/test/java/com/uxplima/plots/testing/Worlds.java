@@ -75,7 +75,33 @@ public final class Worlds {
                 true,
                 VisitPolicy.OPEN,
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
+    }
+
+    /** A world whose file asks the plugin to create it. */
+    public static PlotWorldSpec asking(String name) {
+        PlotWorldSpec quiet = of(name);
+        return new PlotWorldSpec(
+                quiet.world(),
+                quiet.grid(),
+                quiet.layers(),
+                quiet.walls(),
+                quiet.roadMaterial(),
+                quiet.biome(),
+                quiet.maxPlotsPerPlayer(),
+                quiet.flagDefaults(),
+                quiet.lockedFlags(),
+                quiet.entities(),
+                quiet.price(),
+                quiet.starterTemplate(),
+                quiet.gameMode(),
+                quiet.pregen(),
+                quiet.guardEdits(),
+                quiet.visitPolicy(),
+                quiet.patterns(),
+                quiet.biomes(),
+                true);
     }
 
     /** A world that offers patterns, which is the one thing a surface test needs it to have. */
@@ -99,7 +125,8 @@ public final class Worlds {
                 plain.guardEdits(),
                 plain.visitPolicy(),
                 patterns,
-                plain.biomes());
+                plain.biomes(),
+                false);
     }
 
     /** A world that offers biomes, which is the one thing a biome test needs it to have. */
@@ -123,7 +150,8 @@ public final class Worlds {
                 plain.guardEdits(),
                 plain.visitPolicy(),
                 plain.patterns(),
-                biomes);
+                biomes,
+                false);
     }
 
     /** A world whose plots start behind a gate of its own, which is what requirement one asks for. */
@@ -147,7 +175,8 @@ public final class Worlds {
                 plain.guardEdits(),
                 policy,
                 plain.patterns(),
-                plain.biomes());
+                plain.biomes(),
+                false);
     }
 
     /** A world that puts everybody who walks in into a game mode. */
@@ -171,7 +200,8 @@ public final class Worlds {
                 true,
                 VisitPolicy.OPEN,
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
     }
 
     /** A world that generates ahead of its players. */
@@ -195,7 +225,8 @@ public final class Worlds {
                 plain.guardEdits(),
                 plain.visitPolicy(),
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
     }
 
     /** Everything a world is, for the test that needs to name all of it. */
@@ -228,6 +259,7 @@ public final class Worlds {
                 true,
                 VisitPolicy.OPEN,
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
     }
 }

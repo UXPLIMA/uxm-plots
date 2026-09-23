@@ -182,7 +182,8 @@ final class EditBoundariesTest {
                 false,
                 SPEC.visitPolicy(),
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
         EditBoundaries boundaries = new EditBoundaries(
                 new OneWorld(unguarded),
                 new These(List.of()),

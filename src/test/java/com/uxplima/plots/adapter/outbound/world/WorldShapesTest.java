@@ -119,7 +119,8 @@ final class WorldShapesTest {
                 true,
                 com.uxplima.plots.domain.VisitPolicy.OPEN,
                 java.util.Map.of(),
-                java.util.List.of());
+                java.util.List.of(),
+                false);
 
         PlotWorldSpec running = shapes.settle(edited);
 

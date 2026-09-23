@@ -41,6 +41,9 @@ import org.jspecify.annotations.NullMarked;
  * @param pregen whether this world generates ahead of its players, and how carefully
  * @param guardEdits whether a world editor's edits are held inside the plot somebody may build on
  * @param visitPolicy the gate a plot here starts with, before its owner has said anything
+ * @param patterns what each surface is made of when it is more than one block
+ * @param biomes the biomes a plot owner may pick from in this world
+ * @param createWorld whether the plugin creates this world when the server does not already have it
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -61,7 +64,8 @@ public record PlotWorldSpec(
         boolean guardEdits,
         VisitPolicy visitPolicy,
         Map<Surface, List<BlockPattern>> patterns,
-        List<BiomeChoice> biomes) {
+        List<BiomeChoice> biomes,
+        boolean createWorld) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -168,7 +172,8 @@ public record PlotWorldSpec(
                 guardEdits,
                 visitPolicy,
                 patterns,
-                biomes);
+                biomes,
+                createWorld);
     }
 
     /**

@@ -166,6 +166,7 @@ import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.PregenFiles;
 import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
+import com.uxplima.plots.adapter.outbound.world.WorldCreation;
 import com.uxplima.plots.adapter.outbound.world.WorldShapes;
 import com.uxplima.plots.adapter.outbound.world.WorldSheet;
 import com.uxplima.plots.application.AbandonPlot;
@@ -2390,6 +2391,9 @@ final class PluginModule {
         // plugin's alone and one another plugin of ours installed never reaches here. Installed before
         // the runner below exists, so no list is ever read without it.
         Operands.readingSkills(ContentHooks.skillLevels(plugin.getServer()));
+        // The worlds that ask to be created are made before anything below looks one up by name.
+        new WorldCreation(plugin.getServer(), this::generatorFor, plugin.getSLF4JLogger()::info, this::sayOnce)
+                .createMissing(worlds.all());
         Scheduler scheduler = new PaperScheduler(plugin);
         // One runner, wired once. Every seam the action engine offers is wired here, so a verb an
         // operator writes reaches the server instead of being discarded by a seam nobody filled in.

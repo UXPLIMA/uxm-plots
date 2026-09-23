@@ -67,6 +67,24 @@ final class PlotWorldFilesTest {
         assertThat(world.grid().plotSize()).isPositive();
         assertThat(world.layers().bands()).isNotEmpty();
         assertThat(world.hasOwnLimit()).isFalse();
+        assertThat(world.createWorld())
+                .describedAs("a file written before the switch existed must not start creating worlds on its own")
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("a file asks for its world to be created, and the shipped one does")
+    void aFileAsksForItsWorld(@TempDir Path folder) throws IOException {
+        write(folder, "asked.conf", "create-world = true\n");
+        Files.copy(Path.of("src", "main", "resources", "worlds", "creative.conf"), folder.resolve("creative.conf"));
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(problems).isEmpty();
+        assertThat(files.find("asked").orElseThrow().createWorld()).isTrue();
+        assertThat(files.find("creative").orElseThrow().createWorld())
+                .describedAs("a bare install has the file and nothing in bukkit.yml, so the shipped world asks")
+                .isTrue();
     }
 
     @Test

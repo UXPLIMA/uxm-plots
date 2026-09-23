@@ -67,7 +67,10 @@ final class EveryOneValueSettingHasAButtonTest {
             Map.entry("entities.per-type", "keyed by entity names the operator writes"),
             Map.entry("game-mode.on-entering", A_LIST),
             Map.entry("game-mode.on-leaving", A_LIST),
-            Map.entry("pre-generation", "a job run once over the world, not a setting of it"));
+            Map.entry("pre-generation", "a job run once over the world, not a setting of it"),
+            Map.entry(
+                    "create-world",
+                    "read once on start, before the world exists, and the editor opens on one that does"));
 
     /** What the contest editor leaves to the file, and why. */
     private static final Map<String, String> CONTEST_LEAVES = Map.of(

@@ -180,7 +180,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     root.node("guard-edits").getBoolean(true),
                     visitPolicy(root, fileName),
                     patterns(root, fileName),
-                    biomes(root, fileName)));
+                    biomes(root, fileName),
+                    root.node("create-world").getBoolean(false)));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {
