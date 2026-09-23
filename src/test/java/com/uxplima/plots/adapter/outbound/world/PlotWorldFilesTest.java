@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.uxplima.plots.domain.VisitPolicy;
+import com.uxplima.plots.domain.world.BlockPattern;
 import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
+import com.uxplima.plots.domain.world.Surface;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -215,6 +217,37 @@ final class PlotWorldFilesTest {
         assertThat(world.price().forNumber(5))
                 .describedAs("flat and the whole price, because the safe direction here is charging")
                 .isEqualByComparingTo("100");
+    }
+
+    @Test
+    @DisplayName("a pattern part naming a block the server does not have is left out and named, and the rest stays")
+    void aMisspeltBlockIsLeftOut(@TempDir Path folder) throws IOException {
+        write(folder, "creative.conf", """
+                patterns {
+                  floor {
+                    marble {
+                      materials = [
+                        { material = "quartz_blok", weight = 1 }
+                        { material = "smooth_quartz", weight = 1 }
+                      ]
+                    }
+                  }
+                }
+                """);
+
+        PlotWorldFiles files = new PlotWorldFiles(folder, problems::add);
+
+        assertThat(problems)
+                .singleElement()
+                .asString()
+                .contains("creative.conf")
+                .contains("quartz_blok")
+                .contains("marble");
+        assertThat(files.find("creative").orElseThrow().patternsFor(Surface.FLOOR))
+                .singleElement()
+                .satisfies(marble -> assertThat(marble.parts())
+                        .extracting(BlockPattern.Weighted::material)
+                        .containsExactly("smooth_quartz"));
     }
 
     private static void write(Path folder, String name, String text) throws IOException {

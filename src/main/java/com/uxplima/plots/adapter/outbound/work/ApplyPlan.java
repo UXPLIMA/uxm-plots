@@ -27,7 +27,7 @@ import org.jspecify.annotations.NullMarked;
 public final class ApplyPlan implements BlockTask {
 
     private final BlockPlan plan;
-    private final Map<String, Material> resolved = new HashMap<>();
+    private final Map<String, Optional<Material>> resolved = new HashMap<>();
 
     public ApplyPlan(BlockPlan plan) {
         this.plan = Objects.requireNonNull(plan, "plan");
@@ -49,7 +49,11 @@ public final class ApplyPlan implements BlockTask {
         if (wanted.isEmpty()) {
             return false;
         }
-        Material material = resolved.computeIfAbsent(wanted.get(), ApplyPlan::resolve);
+        Optional<Material> known = resolved.computeIfAbsent(wanted.get(), ApplyPlan::resolve);
+        if (known.isEmpty()) {
+            return false;
+        }
+        Material material = known.get();
         org.bukkit.block.Block block = world.getBlockAt(blockX, y, blockZ);
         if (block.getType() == material) {
             return false;
@@ -59,13 +63,15 @@ public final class ApplyPlan implements BlockTask {
     }
 
     /**
-     * A material name to a material.
+     * A material name to a material, or nothing for one this server cannot place.
      *
-     * <p>A name the server does not have becomes air rather than an exception. A plan is built from a file
-     * an operator wrote, and one bad name should cost that one block rather than leave a plot half written.
+     * <p>A name the server does not have leaves its blocks as they are. It used to become air, and a name
+     * covers a whole layer rather than one block: a floor pattern with a typo in it took the floor out from
+     * under a build. A plan is built from a file an operator wrote, and one bad name should cost that name's
+     * blocks their change, never the blocks already standing there.
      */
-    private static Material resolve(String name) {
+    private static Optional<Material> resolve(String name) {
         Material found = Material.matchMaterial(name.toUpperCase(Locale.ROOT));
-        return found == null || !found.isBlock() ? Material.AIR : found;
+        return found == null || !found.isBlock() ? Optional.empty() : Optional.of(found);
     }
 }

@@ -234,6 +234,13 @@ public final class PlotWorldFiles implements PlotWorlds {
                 List<BlockPattern.Weighted> parts = new ArrayList<>();
                 for (ConfigurationNode part : written.node("materials").childrenList()) {
                     String material = part.node("material").getString("");
+                    if (!material.isBlank() && org.bukkit.Material.matchMaterial(material) == null) {
+                        // Said here and left out. A name the server does not know used to be written as air
+                        // across a whole layer, and a floor with a typo in it took a build's floor away.
+                        problems.accept(fileName + " names '" + material + "' in the " + surface.id() + " called '"
+                                + named.getKey() + "', and this server has no such block, so that part is left out");
+                        continue;
+                    }
                     if (!material.isBlank()) {
                         parts.add(new BlockPattern.Weighted(
                                 material, Math.max(1, part.node("weight").getInt(1))));
