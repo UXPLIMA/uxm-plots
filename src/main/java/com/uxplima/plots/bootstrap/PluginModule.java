@@ -865,7 +865,7 @@ final class PluginModule {
     /**
      * The one way this plugin asks somebody to type a line.
      *
-     * <p>Built on demand and once, because only the editor needs it. The seam reads
+     * <p>Built once: the editors ask through it, and so does the window engine for a search button. The seam reads
      * {@code text-input.conf} for whether a prompt is an anvil, a chat line or a sign, so the operator
      * decides that and not us, and a Bedrock player gets a native form instead of any of the three
      * without anything here asking which they are.
@@ -873,7 +873,7 @@ final class PluginModule {
      * <p>Its two listeners come down in {@link #shutdown}. A reload that left them would handle every
      * chat line twice.
      */
-    private com.uxplima.uxmlib.menu.property.CatalogTextPrompt textInput(CatalogueWords words, Scheduler scheduler) {
+    private com.uxplima.uxmlib.gui.input.TextInput textInput(CatalogueWords words, Scheduler scheduler) {
         AnvilInput anvils = new AnvilInput(plugin);
         anvils.install();
         this.anvil = anvils;
@@ -887,7 +887,7 @@ final class PluginModule {
                 BedrockDetector.forServer(plugin.getServer()),
                 BedrockScreen.forServer(plugin.getServer()));
         this.closeTextInput = installed.uninstall();
-        return installed.textInput()::prompt;
+        return installed.textInput();
     }
 
     /**
@@ -1257,11 +1257,12 @@ final class PluginModule {
                 bindings.conditions());
         // The editor renderer is what draws the world and contest editors. It was null, so both commands threw
         // "wired without editor support" on a real server, and no test opened an editor through this engine.
+        EditorRenderer editors = new EditorRenderer(words, () -> styler().theme());
         Menus engine = new Menus(
                 renderer,
                 scheduler,
                 bindings.lists(),
-                new EditorRenderer(words, () -> styler().theme()),
+                editors,
                 bindings.actions(),
                 bindings.conditions(),
                 null,
@@ -1277,7 +1278,25 @@ final class PluginModule {
         bindings.condition(
                 HOLDS, (context, arguments) -> context.viewer().hasPermission(arguments.getOrDefault("value", "")));
         MenuPlaceholders.registerPaging(bindings.placeholders());
-        MenuListener clicks = new MenuListener(renderer, bindings.actions(), bindings.conditions(), scheduler, plugin);
+        // One prompt for both editors and for every search button. Each build installs an anvil listener and a chat
+        // listener and keeps one handle to take them down, so a second build would leave the first pair running.
+        com.uxplima.uxmlib.gui.input.TextInput typing = textInput(words, scheduler);
+        // The long form. The short one hands the listener no paged lists and no prompt, so every sort, filter and tab
+        // of a paged window, and every search, was a click that did nothing: the shop's shelf tabs and the hall's
+        // order among them, on a real server, while every test that handed an action a mocked control passed.
+        MenuListener clicks = new MenuListener(
+                renderer,
+                bindings.actions(),
+                bindings.conditions(),
+                scheduler,
+                plugin,
+                editors,
+                null,
+                null,
+                0L,
+                System::currentTimeMillis,
+                bindings.pagedLists(),
+                typing::promptResolved);
         clicks.install();
         this.menuClicks = clicks;
 
@@ -1356,9 +1375,7 @@ final class PluginModule {
                 new SetPersonality(repository, this::mayUse),
                 messages,
                 scheduler);
-        // One prompt for both editors. Each build installs an anvil listener and a chat listener and keeps
-        // one handle to take them down, so a second build would leave the first pair running past shutdown.
-        com.uxplima.uxmlib.menu.property.CatalogTextPrompt typed = textInput(words, scheduler);
+        com.uxplima.uxmlib.menu.property.CatalogTextPrompt typed = typing::prompt;
         this.contestEditor = new ContestEditor(
                 engine,
                 words,

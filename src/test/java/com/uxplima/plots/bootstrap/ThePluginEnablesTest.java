@@ -152,6 +152,62 @@ final class ThePluginEnablesTest {
                 .isEmpty();
     }
 
+    @Test
+    @DisplayName("a shelf tab of the shop turns the shelf to that shelf")
+    void aShopTabTurnsTheShelf() throws ReflectiveOperationException {
+        ServerMock server = MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        PluginModule module = new PluginModule(plugin);
+        module.wire();
+        // Enabled, as a server has it once onEnable returns; the scheduler drops a task for a disabled plugin.
+        Field enabled = JavaPlugin.class.getDeclaredField("isEnabled");
+        enabled.setAccessible(true);
+        enabled.setBoolean(plugin, true);
+        org.mockbukkit.mockbukkit.entity.PlayerMock shopper = server.addPlayer();
+        Field shopField = PluginModule.class.getDeclaredField("shopWindow");
+        shopField.setAccessible(true);
+        ((com.uxplima.plots.adapter.inbound.gui.ShopMenu) shopField.get(module)).open(shopper, null);
+        settle(server);
+        assertThat(shopper.getOpenInventory().getTopInventory().getItem(0))
+                .extracting(org.bukkit.inventory.ItemStack::getType)
+                .isEqualTo(org.bukkit.Material.SCULK);
+
+        // The floor tab of the shipped window, pressed the way a player presses it.
+        server.getPluginManager()
+                .callEvent(new org.bukkit.event.inventory.InventoryClickEvent(
+                        shopper.getOpenInventory(),
+                        org.bukkit.event.inventory.InventoryType.SlotType.CONTAINER,
+                        38,
+                        org.bukkit.event.inventory.ClickType.LEFT,
+                        org.bukkit.event.inventory.InventoryAction.PICKUP_ALL));
+        // The re-query goes off the region thread and comes back, which on the mock takes a varying handful of ticks.
+        for (int round = 0; round < 100 && !showing(shopper, org.bukkit.Material.GOLD_BLOCK); round++) {
+            server.getScheduler().performTicks(1);
+            server.getScheduler().waitAsyncTasksFinished();
+        }
+
+        assertThat(showing(shopper, org.bukkit.Material.GOLD_BLOCK))
+                .describedAs("the listener was built without the paged lists, so every tab, sort and search of a"
+                        + " paged window was a click that did nothing")
+                .isTrue();
+    }
+
+    /** Whether the first slot of the viewer's open window holds {@code material}. */
+    private static boolean showing(org.mockbukkit.mockbukkit.entity.PlayerMock viewer, org.bukkit.Material material) {
+        org.bukkit.inventory.Inventory top = viewer.getOpenInventory().getTopInventory();
+        org.bukkit.inventory.ItemStack first = top == null ? null : top.getItem(0);
+        return first != null && first.getType() == material;
+    }
+
+    /** Let every hop a window takes finish: the async lane, then the entity lane it hands back to. */
+    private static void settle(ServerMock server) {
+        for (int round = 0; round < 4; round++) {
+            server.getScheduler().performTicks(2);
+            server.getScheduler().waitAsyncTasksFinished();
+        }
+    }
+
     /**
      * Put the plugin back where a server has it during {@code onEnable}, when commands may still be registered.
      *
