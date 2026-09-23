@@ -16,6 +16,7 @@ import com.uxplima.plots.application.SettleContest;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
 import com.uxplima.plots.application.port.Currency;
+import com.uxplima.plots.application.port.OwedRewards;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.contest.ContestResult;
 import com.uxplima.plots.domain.contest.ContestSpec;
@@ -63,6 +64,7 @@ public final class ContestSettlement {
     private final java.util.function.Consumer<ContestSpec> forgetting;
 
     private final BiConsumer<ContestSpec, ContestResult> announcing;
+    private final OwedRewards owed;
     private final Logger logger;
 
     /**
@@ -96,7 +98,9 @@ public final class ContestSettlement {
             java.util.function.Consumer<ContestSpec> ground,
             java.util.function.Consumer<ContestSpec> forgetting,
             BiConsumer<ContestSpec, ContestResult> announcing,
+            OwedRewards owed,
             Logger logger) {
+        this.owed = Objects.requireNonNull(owed, "owed");
         this.settling = Objects.requireNonNull(settling, "settling");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.ladders = Objects.requireNonNull(ladders, "ladders");
@@ -246,9 +250,10 @@ public final class ContestSettlement {
     /**
      * Hand one amount over, and say so in the console when it could not be handed over.
      *
-     * <p>A currency that lives inside a player cannot reach one who is asleep. That is told rather than
-     * remembered: a store of who is owed what would be a second ledger, and a second ledger is the one that
-     * disagrees with the first.
+     * <p>A currency that lives inside a player cannot reach one who is asleep, and a contest closes at an hour
+     * nobody picks, so an away winner is the usual case. It was told rather than remembered, to keep a second
+     * ledger out, and the prize was gone. It is owed now, and paid when they next join; the result itself is
+     * still written once and never changes.
      */
     private void give(UUID who, Money amount, ContestSpec contest, ContestResult result) {
         Currency currency = currencies.find(amount.currency()).orElse(null);
@@ -257,8 +262,7 @@ public final class ContestSettlement {
             return;
         }
         if (server.getPlayer(who) == null && !currency.paysOffline()) {
-            // A currency that lives inside a player cannot reach one who is asleep. Said, not remembered.
-            unpayable(who, amount, contest, result, "away");
+            owed.owe(new OwedRewards.Owed(who, amount, contest.id(), result.place()));
             return;
         }
         // Through the seam that knows where money lives. An absent winner used to be paid straight from the

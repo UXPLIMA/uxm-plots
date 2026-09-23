@@ -101,6 +101,7 @@ import com.uxplima.plots.adapter.inbound.listener.EntryListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.GameModeListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
+import com.uxplima.plots.adapter.inbound.listener.OwedRewardsListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotChangeListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotChatListener;
@@ -577,6 +578,9 @@ final class PluginModule {
 
     /** How many extra plots each player has paid for, which the limit adds on top of their node. */
     private @Nullable SqlSlotRepository slots;
+
+    /** The contest prizes waiting for a winner who was away, built with the stores. */
+    private com.uxplima.plots.application.port.@Nullable OwedRewards owedRewards;
 
     /** Which plots are held as one, held so the doctor can count them and every read can resolve them. */
     private @Nullable SqlMergeRepository merges;
@@ -2464,6 +2468,7 @@ final class PluginModule {
         SqlSlotRepository slotsBought = new SqlSlotRepository(opened, plugin.getSLF4JLogger());
         slotsBought.load();
         this.slots = slotsBought;
+        this.owedRewards = new com.uxplima.plots.adapter.outbound.store.SqlOwedRewards(opened, plugin.getSLF4JLogger());
         SqlMergeRepository joined = new SqlMergeRepository(opened, plugin.getSLF4JLogger());
         joined.load();
         this.merges = joined;
@@ -2814,8 +2819,24 @@ final class PluginModule {
                                         String.format(java.util.Locale.ROOT, "%.2f", result.score())));
                     }
                 },
+                Objects.requireNonNull(owedRewards, "the owed prizes are built with the stores"),
                 plugin.getSLF4JLogger());
         this.settleSweep = scheduler.asyncTimer(SETTLE_SWEEP, SETTLE_SWEEP, handle -> settlement.sweep());
+        // A winner who was away when their contest closed is paid the next time they join.
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(
+                        new OwedRewardsListener(
+                                Objects.requireNonNull(owedRewards, "the owed prizes are built with the stores"),
+                                Objects.requireNonNull(money, "money"),
+                                new Payments(scheduler),
+                                messages,
+                                scheduler,
+                                id -> contests.find(id)
+                                        .map(com.uxplima.plots.domain.contest.ContestSpec::name)
+                                        .orElse(id),
+                                plugin.getSLF4JLogger()),
+                        plugin);
         // Requirement seventy seven. Everything it needs was written and nothing called it: the rules, the
         // three states, the query and both lines, and a player came back after three months to plots on
         // the staff's list having never been told anything.

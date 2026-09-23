@@ -53,6 +53,10 @@ final class ContestSettlementTest {
     private final UUID second = UUID.randomUUID();
     private final List<UUID> paid = new ArrayList<>();
     private final List<String> after = new ArrayList<>();
+    private final List<com.uxplima.plots.application.port.OwedRewards.Owed> owed = new ArrayList<>();
+
+    /** Whether the currency reaches a winner who is away. The item currency this plugin ships does not. */
+    private boolean paysOffline = true;
 
     private ServerMock server;
 
@@ -126,7 +130,35 @@ final class ContestSettlementTest {
                 over -> after.add("ground"),
                 over -> after.add("forgotten"),
                 announcing,
+                new com.uxplima.plots.application.port.OwedRewards() {
+                    @Override
+                    public void owe(Owed prize) {
+                        owed.add(prize);
+                    }
+
+                    @Override
+                    public List<Owed> takeAll(UUID player) {
+                        return List.of();
+                    }
+                },
                 NOPLogger.NOP_LOGGER);
+    }
+
+    @Test
+    @DisplayName("a winner who is away when the contest closes is owed their prize, not left without it")
+    void anAwayWinnerIsOwed() {
+        paysOffline = false;
+
+        settlement((contest, places) -> {}, (contest, result) -> {}).sweep();
+
+        assertThat(paid)
+                .describedAs("nobody is online, and the currency lives inside a player")
+                .isEmpty();
+        assertThat(owed)
+                .describedAs("both places were logged as unpayable and gone; they are owed until each winner joins")
+                .extracting(com.uxplima.plots.application.port.OwedRewards.Owed::player)
+                .containsExactlyInAnyOrder(first, second);
+        assertThat(owed).allSatisfy(prize -> assertThat(prize.contest()).isEqualTo("build-off"));
     }
 
     private ContestResult place(int place, UUID builder) {
@@ -137,7 +169,7 @@ final class ContestSettlementTest {
     private Currencies currencies() {
         Currency coins = Mockito.mock(Currency.class);
         Mockito.when(coins.isReady()).thenReturn(true);
-        Mockito.when(coins.paysOffline()).thenReturn(true);
+        Mockito.when(coins.paysOffline()).thenReturn(paysOffline);
         Mockito.when(coins.give(Mockito.any(), Mockito.any())).thenAnswer(asked -> paid.add(asked.getArgument(0)));
         return new Currencies() {
             @Override

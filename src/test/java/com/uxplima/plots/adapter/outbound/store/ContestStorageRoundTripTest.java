@@ -75,6 +75,31 @@ final class ContestStorageRoundTripTest {
     }
 
     @Test
+    @DisplayName("an owed prize comes back to the server its winner joins, in full, once")
+    void anOwedPrizeIsTakenOnce() {
+        UUID winner = UUID.randomUUID();
+        com.uxplima.plots.domain.Money diamonds = new com.uxplima.plots.domain.Money(
+                new com.uxplima.plots.domain.CurrencyId("diamonds"), new java.math.BigDecimal("32.50"));
+        com.uxplima.plots.domain.Money coins = new com.uxplima.plots.domain.Money(
+                new com.uxplima.plots.domain.CurrencyId("coins"), java.math.BigDecimal.TEN);
+        SqlOwedRewards writing = new SqlOwedRewards(database, NOPLogger.NOP_LOGGER);
+        writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(winner, diamonds, CONTEST, 1));
+        writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(winner, coins, CONTEST, 1));
+        writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(UUID.randomUUID(), coins, CONTEST, 2));
+
+        // A second instance, as another server of the network would be: nothing is read from a copy in memory.
+        SqlOwedRewards joiningServer = new SqlOwedRewards(database, NOPLogger.NOP_LOGGER);
+
+        assertThat(joiningServer.takeAll(winner))
+                .containsExactlyInAnyOrder(
+                        new com.uxplima.plots.application.port.OwedRewards.Owed(winner, diamonds, CONTEST, 1),
+                        new com.uxplima.plots.application.port.OwedRewards.Owed(winner, coins, CONTEST, 1));
+        assertThat(joiningServer.takeAll(winner))
+                .describedAs("taken off as it is read, so a second join pays nothing twice")
+                .isEmpty();
+    }
+
+    @Test
     @DisplayName("a jury vote comes back with every category it scored and the mark that it was the jury's")
     void theVotesSurviveARestart() {
         UUID judge = UUID.randomUUID();

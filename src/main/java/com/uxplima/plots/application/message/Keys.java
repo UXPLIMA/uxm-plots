@@ -750,8 +750,13 @@ public enum Keys implements MessageKey {
             "plot.level.earned", "<muted>earned<body>  <value><plots><body> extra plots from your best build"),
     CONTEST_RESULT_ANNOUNCED(
             "contest.result.announced", "<tag:'PLOTS'> <body><value><who><body> won <value><contest><body>."),
+    CONTEST_RESULT_PAID_LATE(
+            "contest.result.paid-late",
+            "<tag:'PLOTS'> <body>You were away when <value><contest><body> closed. Your prize for place"
+                    + " <value><place><body> is here: <value><amount><body>."),
     CONTEST_RESULT_PLACED(
-            "contest.result.placed", "<tag:'PLOTS'> <body>You came <value><place><body> in <value><contest><body>."),
+            "contest.result.placed",
+            "<tag:'PLOTS'> <body>You finished in place <value><place><body> in <value><contest><body>."),
     CONTEST_HEADER("contest.header", "<h:'Contests'>"),
     CONTEST_NONE("contest.none", "<dim>nothing is running"),
     CONTEST_LINE(
