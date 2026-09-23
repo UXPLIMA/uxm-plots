@@ -72,11 +72,12 @@ public final class Effects {
     }
 
     /**
-     * The same, with the theme's pass over each line.
+     * The same, with the theme's pass over the words of each line.
      *
-     * @param style what a line becomes for one reader before it is read: the theme's roles and labels turned into
+     * @param style what the words of a text part become for one reader: the theme's roles and labels turned into
      *     colours, the way every line of the language files is. Without it a line an operator wrote in those
-     *     roles, and the one this plugin ships for a vote, reached the player as its raw markup.
+     *     roles, and the one this plugin ships for a vote, reached the player as its raw markup. The engine hands
+     *     it the words alone, never the {@code [message]} in front of them, a sound name or a command.
      */
     public Effects(
             Logger logger,
@@ -105,12 +106,10 @@ public final class Effects {
             return false;
         }
         ActionList parsed;
-        List<String> styled =
-                lines.stream().map(line -> style.apply(player, line)).toList();
         try {
             // Read here, on whatever thread asked. Reading touches nothing, so a line that cannot be read
             // is still answered false to the caller rather than discovered a tick later on another thread.
-            parsed = ActionList.parse(styled);
+            parsed = ActionList.parse(lines);
         } catch (RuntimeException unreadable) {
             logger.warn("An effect list could not be run for {}", player.getName(), unreadable);
             return false;
@@ -125,19 +124,6 @@ public final class Effects {
         // exactly that line to pay a reporter.
         scheduler.entity(player, () -> runParsed(player, parsed));
         return true;
-    }
-
-    /**
-     * A line with the theme's roles and labels turned into colours, and nothing else touched.
-     *
-     * <p>Not the whole style pass. That pass also writes a small capitals language in small capitals, and it wrote
-     * {@code [message]} as {@code [ᴍᴇꜱꜱᴀɢᴇ]}, which the engine then refused as an action it did not know. A sound
-     * name, a command and an action's own prefix are words the engine reads and have to stay as written.
-     */
-    public static String themed(String line, com.uxplima.uxmlib.text.style.Theme theme) {
-        Objects.requireNonNull(line, "line");
-        Objects.requireNonNull(theme, "theme");
-        return com.uxplima.uxmlib.text.style.StyleTokens.expand(line, theme, false);
     }
 
     /** Run a list that has been read, on the player's own thread. */
@@ -218,6 +204,10 @@ public final class Effects {
                 // A text part may name its words by key, [title] @plot.welcome, and they are read in this
                 // player's own language. Each part names its own, so a subtitle and a bar can each have one.
                 .words(path -> wordsFor(player, path))
+                // Painted after the line is read, so the pass sees words and nothing the engine reads. Before it,
+                // the pass ran over the whole line and had to leave the label out of small capitals, because
+                // small capitals turned [message] into an action the engine did not know.
+                .style(words -> style.apply(player, words))
                 .build();
     }
 

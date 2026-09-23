@@ -2432,9 +2432,10 @@ final class PluginModule {
                 scheduler,
                 () -> Objects.requireNonNull(money, "money"),
                 () -> java.util.Optional.ofNullable(messages),
-                // The theme's roles and labels, and no small capitals: a prefix like [message] is read by
-                // the engine and has to stay as written.
-                (reader, line) -> Effects.themed(line, styler().theme()));
+                // The theme's roles and labels, in the reader's own language: a label is in small capitals
+                // where that language writes them, as it is on every line of the language files.
+                (reader, words) ->
+                        styler().tokens(words, messages == null ? reader.locale() : messages.localeOf(reader)));
         this.lanes = scheduler;
         reportLanguageProblems();
 

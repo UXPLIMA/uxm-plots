@@ -86,20 +86,20 @@ final class EffectsTest {
     }
 
     @Test
-    @DisplayName("a line written in the theme's roles reaches the player styled, not as its markup")
+    @DisplayName("a line written in the theme's roles reaches the player styled, its label in the reader's writing")
     void aLineInTheThemesRolesIsStyled() throws org.spongepowered.configurate.ConfigurateException {
         // The theme this plugin ships, which writes English in small capitals. The first version of this pass
-        // used the whole style pass, small capitals and all, and it turned [message] into [ᴍᴇꜱꜱᴀɢᴇ].
+        // ran over the whole line, small capitals and all, and it turned [message] into [ᴍᴇꜱꜱᴀɢᴇ]. The second
+        // ran over the whole line without them, so the label of an effect line was the one label not in them.
         com.uxplima.uxmlib.text.style.Theme theme = com.uxplima.uxmlib.text.style.ThemeFiles.load(
                 java.nio.file.Path.of("src", "main", "resources", "theme.conf"));
         assertThat(theme.smallCaps(java.util.Locale.ENGLISH)).isTrue();
+        List<String> painted = new java.util.ArrayList<>();
         Effects styled = new Effects(
-                logger,
-                server,
-                lanes,
-                EffectsTest::noMonies,
-                java.util.Optional::empty,
-                (reader, line) -> Effects.themed(line, theme));
+                logger, server, lanes, EffectsTest::noMonies, java.util.Optional::empty, (reader, words) -> {
+                    painted.add(words);
+                    return new com.uxplima.uxmlib.text.style.Styler(theme).tokens(words, java.util.Locale.ENGLISH);
+                });
 
         // The line config.conf ships for a vote, with its two words filled in.
         styled.run(
@@ -111,7 +111,13 @@ final class EffectsTest {
         assertThat(String.valueOf(player.nextMessage()).replaceAll("\u00a7.", ""))
                 .describedAs("the vote thanks reached a player as <tag:'PLOTS'><body>Thank you for looking.")
                 .doesNotContain("<tag", "<body>", "<value>")
-                .containsIgnoringCase("1 of 10 today");
+                .containsIgnoringCase("1 of 10 today")
+                .describedAs("the label is written the way the reader's language writes every other label")
+                .contains("ᴘʟᴏᴛꜱ");
+        assertThat(painted)
+                .describedAs("the pass is handed the words, never the prefix the engine reads")
+                .isNotEmpty()
+                .noneMatch(words -> words.contains("[message]"));
     }
 
     @Test
