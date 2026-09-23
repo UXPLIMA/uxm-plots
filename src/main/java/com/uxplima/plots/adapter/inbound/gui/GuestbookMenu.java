@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.menu.runtime.MenuContext;
+import com.uxplima.uxmlib.menu.runtime.MenuControl;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -108,7 +110,10 @@ public final class GuestbookMenu {
                         .map(note -> directory.apply(note.author()))
                         .orElse(""));
         bindings.placeholder(
-                PLACEHOLDER_WHEN, context -> noteOf(context).map(this::readable).orElse(""));
+                PLACEHOLDER_WHEN,
+                context -> noteOf(context)
+                        .map(note -> readable(note, context.viewer().locale()))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_TEXT,
                 context -> noteOf(context).map(note -> note.text().value()).orElse(""));
@@ -133,11 +138,15 @@ public final class GuestbookMenu {
     private void tend(MenuActionContext context, boolean pin) {
         GuestbookNote note = context.entry(GuestbookNote.class);
         Player viewer = context.viewer();
+        MenuControl control = context.control();
         scheduler.async(() -> {
             Guestbook.Outcome outcome = pin
                     ? guestbook.pin(viewer.getUniqueId(), note.plot(), note.author(), note.when())
                     : guestbook.remove(viewer.getUniqueId(), note.plot(), note.author(), note.when());
             replies.note(viewer, outcome);
+            // Drawn again, which is what reads the book again. Without it a pinned note stayed where it was and a
+            // removed one stayed on the page until the window was closed and opened.
+            scheduler.entity(viewer, control::refresh);
         });
     }
 
@@ -154,9 +163,15 @@ public final class GuestbookMenu {
         messages.send(viewer, Keys.PLOT_NOTE_HOW, Text.placeholder("command", replies.commandLine("sign")));
     }
 
-    /** What a note was written on, in the reader's own zone, without the time of day. */
-    private String readable(GuestbookNote note) {
+    /**
+     * What a note was written on, in the server's zone and the reader's language, without the time of day.
+     *
+     * <p>In the reader's language rather than the server's. A formatter that is given no locale takes the
+     * machine's, so a Turkish reader on an English host read "Sep 23" under every note.
+     */
+    private String readable(GuestbookNote note, Locale reader) {
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(reader)
                 .withZone(clock.getZone() == null ? ZoneId.systemDefault() : clock.getZone())
                 .format(note.when());
     }

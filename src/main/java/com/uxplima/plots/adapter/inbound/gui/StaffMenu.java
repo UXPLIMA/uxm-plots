@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -110,7 +111,9 @@ public final class StaffMenu {
                         reportOf(context).map(report -> report.reason().value()).orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_WHEN,
-                context -> reportOf(context).map(this::readable).orElse(""));
+                context -> reportOf(context)
+                        .map(report -> readable(report, context.viewer().locale()))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_COUNT, context -> String.valueOf(desk.open().size()));
     }
@@ -141,9 +144,10 @@ public final class StaffMenu {
         scheduler.async(() -> desk.decide(viewer, report, decision));
     }
 
-    /** When a report was filed, in the reader's own zone, without the time of day. */
-    private String readable(Report report) {
+    /** When a report was filed, in the server's zone and the reader's language, without the time of day. */
+    private String readable(Report report, Locale reader) {
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(reader)
                 .withZone(clock.getZone() == null ? ZoneId.systemDefault() : clock.getZone())
                 .format(report.filedAt());
     }

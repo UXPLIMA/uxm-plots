@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -142,7 +143,9 @@ public final class InactiveMenu {
                 PLACEHOLDER_AWAY, context -> dormantOf(context).map(this::days).orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_SINCE,
-                context -> dormantOf(context).map(this::readable).orElse(""));
+                context -> dormantOf(context)
+                        .map(dormant -> readable(dormant, context.viewer().locale()))
+                        .orElse(""));
         bindings.placeholder(PLACEHOLDER_COUNT, context -> String.valueOf(marked().size()));
     }
 
@@ -195,9 +198,10 @@ public final class InactiveMenu {
                 0L, Duration.between(dormant.lastSeen(), clock.instant()).toDays()));
     }
 
-    /** The day they were last seen, in the reader's own zone, without the time of day. */
-    private String readable(InactivePlots.Dormant dormant) {
+    /** The day they were last seen, in the server's zone and the reader's language, without the time of day. */
+    private String readable(InactivePlots.Dormant dormant, Locale reader) {
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                .withLocale(reader)
                 .withZone(clock.getZone() == null ? ZoneId.systemDefault() : clock.getZone())
                 .format(dormant.lastSeen());
     }
