@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.outbound.PhaseWords;
+import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.application.JudgeEntry;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.domain.contest.ContestPhase;
@@ -70,6 +71,7 @@ public final class ContestMenu {
     private static final String PLACEHOLDER_FEE = "contest_fee";
     private static final String PLACEHOLDER_ROOM = "contest_room";
     private static final String PLACEHOLDER_LEFT = "contest_left";
+    private static final String PLACEHOLDER_TIME_LEFT = "contest_time_left";
 
     /** What a player types to enter, as commands.conf names it, which the button that cannot stand anywhere tells them. */
     private final Supplier<String> enterCommand;
@@ -135,6 +137,13 @@ public final class ContestMenu {
         bindings.placeholder(
                 PLACEHOLDER_LEFT,
                 context -> contestOf(context).map(this::minutesLeft).orElse(""));
+        // The same, in the reader's units. contest_left stays whole minutes, for an operator's own line.
+        bindings.placeholder(
+                PLACEHOLDER_TIME_LEFT,
+                context -> contestOf(context)
+                        .map(contest -> ReadableLengths.of(
+                                contest.schedule().phaseLeftAt(clock.instant()), messages, context.viewer()))
+                        .orElse(""));
     }
 
     /** Show every contest. */

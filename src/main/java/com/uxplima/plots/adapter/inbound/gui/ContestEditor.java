@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import net.kyori.adventure.text.Component;
 
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
+import com.uxplima.plots.adapter.outbound.EntryModeWords;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.adapter.outbound.contest.ContestSheet;
 import com.uxplima.plots.application.message.Keys;
@@ -364,8 +365,10 @@ public final class ContestEditor {
             return values.shown(new com.uxplima.uxmlib.menu.property.ActionProperty(
                     Keys.CONTEST_EDITOR_ENTRY_MODE.path(),
                     Material.OAK_DOOR,
-                    viewer ->
-                            word(viewer, Keys.CONTEST_EDITOR_ENTRY_MODE_VALUE, Map.of("mode", EntryMode.OWN_PLOT.id())),
+                    viewer -> word(
+                            viewer,
+                            Keys.CONTEST_EDITOR_ENTRY_MODE_VALUE,
+                            Map.of("mode", EntryModeWords.of(EntryMode.OWN_PLOT, messages, viewer))),
                     (viewer, reopen) -> messages.send(viewer, Keys.CONTEST_EDITOR_ENTRY_MODE_ONE)));
         }
         List<EntryMode> offered = List.of(EntryMode.values());
@@ -374,7 +377,10 @@ public final class ContestEditor {
                 Material.OAK_DOOR,
                 offered,
                 () -> read(id, ContestSpec::mode).orElse(EntryMode.OWN_PLOT),
-                (viewer, mode) -> word(viewer, Keys.CONTEST_EDITOR_ENTRY_MODE_VALUE, Map.of("mode", mode.id())),
+                (viewer, mode) -> word(
+                        viewer,
+                        Keys.CONTEST_EDITOR_ENTRY_MODE_VALUE,
+                        Map.of("mode", EntryModeWords.of(mode, messages, viewer))),
                 mode -> write(id, List.of("entry-mode"), mode.id()),
                 scheduler));
     }

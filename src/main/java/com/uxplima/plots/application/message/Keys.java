@@ -366,8 +366,9 @@ public enum Keys implements MessageKey {
     MENU_CONTEST_ROW_TITLE("menu.contest.row.title", "<value><contest_name>"),
     MENU_CONTEST_ROW_PHASE_LABEL("menu.contest.row.phase.label", "Now"),
     MENU_CONTEST_ROW_PHASE_VALUE(
-            "menu.contest.row.phase.value",
-            "<value><contest_phase_word><body>, <value><contest_left><body> minutes left"),
+            "menu.contest.row.phase.value", "<value><contest_phase_word><body>, <value><contest_time_left><body> left"),
+    CONTEST_MODE_OWN_PLOT("contest-mode.own-plot", "their own plot"),
+    CONTEST_MODE_FRESH_PLOT("contest-mode.fresh-plot", "a fresh plot"),
     CONTEST_PHASE_ANNOUNCED("contest-phase.announced", "announced"),
     CONTEST_PHASE_BUILDING("contest-phase.building", "building"),
     CONTEST_PHASE_LOCKED("contest-phase.locked", "locked"),
@@ -745,13 +746,12 @@ public enum Keys implements MessageKey {
     CONTEST_HEADER("contest.header", "<h:'Contests'>"),
     CONTEST_NONE("contest.none", "<dim>nothing is running"),
     CONTEST_LINE(
-            "contest.line",
-            "<value><contest><dim> (<muted><id><dim>) <body><phase><dim>, <value><left><dim> minutes left"),
+            "contest.line", "<value><contest><dim> (<muted><id><dim>) <body><phase><dim>, <value><left><dim> left"),
     CONTEST_NO_SUCH("contest.no-such", "<etag:'ERROR'> <body>There is no contest called <value><input><body>."),
     CONTEST_INFO_NAME("contest.info.name", "<h:'<contest>'>"),
     CONTEST_INFO_THEME("contest.info.theme", "<muted>theme<body>  <value><theme>"),
     CONTEST_INFO_THEME_HIDDEN("contest.info.theme-hidden", "<muted>theme<body>  <dim>kept back until building opens"),
-    CONTEST_INFO_PHASE("contest.info.phase", "<muted>now<body>  <value><phase><dim>, <value><left><dim> minutes left"),
+    CONTEST_INFO_PHASE("contest.info.phase", "<muted>now<body>  <value><phase><dim>, <value><left><dim> left"),
     CONTEST_INFO_ENTRY("contest.info.entry", "<muted>entry<body>  <value><mode><dim> <muted><fee>"),
     CONTEST_INFO_JUDGING(
             "contest.info.judging",

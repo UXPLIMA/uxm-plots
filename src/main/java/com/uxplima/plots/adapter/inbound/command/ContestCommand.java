@@ -12,7 +12,9 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.PlotLocations;
 import com.uxplima.plots.adapter.inbound.VotePayouts;
+import com.uxplima.plots.adapter.outbound.EntryModeWords;
 import com.uxplima.plots.adapter.outbound.PhaseWords;
+import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.adapter.outbound.ReadableMoney;
 import com.uxplima.plots.adapter.outbound.contest.ContestFiles;
 import com.uxplima.plots.application.EnterContest;
@@ -711,7 +713,7 @@ public final class ContestCommand {
                     Text.placeholder("contest", contest.name()),
                     Text.placeholder("id", contest.id()),
                     Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
-                    Text.placeholder("left", minutesLeft(contest)));
+                    Text.placeholder("left", timeLeft(contest, sender.bukkit())));
         }
     }
 
@@ -737,11 +739,11 @@ public final class ContestCommand {
                 sender.bukkit(),
                 Keys.CONTEST_INFO_PHASE,
                 Text.placeholder("phase", phaseWord(contest, sender.bukkit())),
-                Text.placeholder("left", minutesLeft(contest)));
+                Text.placeholder("left", timeLeft(contest, sender.bukkit())));
         messages.send(
                 sender.bukkit(),
                 Keys.CONTEST_INFO_ENTRY,
-                Text.placeholder("mode", contest.mode().id()),
+                Text.placeholder("mode", EntryModeWords.of(contest.mode(), messages, sender.bukkit())),
                 Text.placeholder(
                         "fee",
                         contest.fee()
@@ -759,9 +761,9 @@ public final class ContestCommand {
         return PhaseWords.of(contest.phaseAt(clock.instant()), messages, reader);
     }
 
-    /** How many minutes are left of the phase, which is zero for a contest that is over for good. */
-    private String minutesLeft(ContestSpec contest) {
-        return String.valueOf(contest.schedule().phaseLeftAt(clock.instant()).toMinutes());
+    /** What is left of the phase in the reader's units, which is nothing left for a contest over for good. */
+    private String timeLeft(ContestSpec contest, org.bukkit.command.CommandSender reader) {
+        return ReadableLengths.of(contest.schedule().phaseLeftAt(clock.instant()), messages, reader);
     }
 
     /** A share of the score as a whole percentage, which is how an operator wrote it in their head. */
