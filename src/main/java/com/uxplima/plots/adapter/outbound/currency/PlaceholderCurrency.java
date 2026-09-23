@@ -34,6 +34,9 @@ public final class PlaceholderCurrency implements Currency {
     /** What they write where the amount goes. */
     public static final String AMOUNT = "{amount}";
 
+    /** Everything in an answer that is not part of a number: a currency sign, a word, a space. */
+    private static final java.util.regex.Pattern NOT_A_NUMBER = java.util.regex.Pattern.compile("[^0-9.,-]");
+
     private final CurrencyId id;
     private final String balancePlaceholder;
     private final String giveCommand;
@@ -94,13 +97,50 @@ public final class PlaceholderCurrency implements Currency {
         if (!isReady()) {
             return Money.zero(id);
         }
-        String answered = resolve.apply(player, balancePlaceholder).trim();
+        return new Money(id, amountIn(resolve.apply(player, balancePlaceholder)));
+    }
+
+    /**
+     * The number in an answer, read so that it is never more than the player holds.
+     *
+     * <p>An expansion answers in whatever shape its plugin formats: {@code 1,234.56} in English and
+     * {@code 1.234,56} in Turkish. Every comma used to be dropped, so a Turkish {@code 12,50} read as twelve
+     * hundred and fifty, and a player holding twelve and a half could buy what costs a thousand. Now the
+     * later of two different separators is the decimal one, a separator that repeats is grouping, and a
+     * single one that could be either is read both ways and the smaller wins: reading too little refuses a
+     * payment, reading too much spends money nobody has. A placeholder that answers the plain number is the
+     * one to point this at.
+     *
+     * <p>A debt holds nothing to spend, and reads as none. It used to reach a money that cannot be negative
+     * and throw out of the payment.
+     */
+    static BigDecimal amountIn(String answered) {
+        String kept = NOT_A_NUMBER.matcher(answered.trim()).replaceAll("");
+        if (kept.startsWith("-")) {
+            return BigDecimal.ZERO;
+        }
+        kept = kept.replace("-", "");
+        int comma = kept.lastIndexOf(',');
+        int dot = kept.lastIndexOf('.');
+        if (comma >= 0 && dot >= 0) {
+            char decimal = comma > dot ? ',' : '.';
+            char grouping = comma > dot ? '.' : ',';
+            return parsed(kept.replace(String.valueOf(grouping), "").replace(decimal, '.'));
+        }
+        char separator = comma >= 0 ? ',' : '.';
+        if ((comma < 0 && dot < 0) || kept.indexOf(separator) != kept.lastIndexOf(separator)) {
+            return parsed(kept.replace(String.valueOf(separator), ""));
+        }
+        BigDecimal grouped = parsed(kept.replace(String.valueOf(separator), ""));
+        BigDecimal decimal = parsed(kept.replace(separator, '.'));
+        return grouped.min(decimal);
+    }
+
+    private static BigDecimal parsed(String number) {
         try {
-            // A balance written with thousands separators is the usual shape an expansion answers in, and
-            // dropping them beats refusing a server their own number.
-            return new Money(id, new BigDecimal(answered.replace(",", "")));
+            return number.isEmpty() ? BigDecimal.ZERO : new BigDecimal(number);
         } catch (NumberFormatException notANumber) {
-            return Money.zero(id);
+            return BigDecimal.ZERO;
         }
     }
 
