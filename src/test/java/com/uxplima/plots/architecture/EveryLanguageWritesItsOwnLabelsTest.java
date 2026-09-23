@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,6 +31,7 @@ final class EveryLanguageWritesItsOwnLabelsTest {
 
     private static final Pattern TAG = Pattern.compile("<tag:'([^']*)'>");
     private static final Pattern ERROR_TAG = Pattern.compile("<etag:'([^']*)'>");
+    private static final Pattern TIGHT = Pattern.compile("<e?tag:'[^']*'><");
 
     @Test
     @DisplayName("each language file writes one line label and one error label, all the way through")
@@ -58,6 +60,27 @@ final class EveryLanguageWritesItsOwnLabelsTest {
                     .describedAs("%s tells its reader about an error in English", file.getFileName())
                     .doesNotContainAnyElementsOf(english);
         }
+    }
+
+    @Test
+    @DisplayName("a line label is followed by a space in every shipped file, effect lines included")
+    void aLabelIsFollowedByASpace() throws IOException {
+        List<String> tight = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(Path.of("src", "main", "resources"))) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".conf"))
+                    .sorted()
+                    .toList()) {
+                Matcher matcher = TIGHT.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                while (matcher.find()) {
+                    tight.add(file.getFileName() + ": " + matcher.group());
+                }
+            }
+        }
+
+        assertThat(tight)
+                .describedAs("the vote thanks read \"PLOTS \u25b6Thank you\", with no space after the arrow")
+                .isEmpty();
+        assertThat(TIGHT.matcher("<tag:'PLOTS'><body>Thank").find()).isTrue();
     }
 
     @Test
