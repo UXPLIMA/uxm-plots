@@ -48,6 +48,10 @@ final class EveryEffectLineIsReadableTest {
     /** The directories whose lists are written in another grammar, or in none. */
     private static final List<String> NOT_ACTION_FILES = List.of("menus", "editors", "messages");
 
+    /** A quoted action line inside a comment, such as {@code #     "[sound] NAME 0.6 0.8"}. */
+    private static final java.util.regex.Pattern COMMENTED_EXAMPLE =
+            java.util.regex.Pattern.compile("^\\s*#\\s*\"(\\[[a-z-]+\\][^\"]*)\"\\s*,?\\s*$");
+
     @Test
     @DisplayName("a shipped line that starts with a bracket is one the engine can read")
     void everyBracketedLineParses() throws IOException, ConfigurateException {
@@ -66,6 +70,35 @@ final class EveryEffectLineIsReadableTest {
         assertThat(unreadable)
                 .describedAs("a line the engine cannot read takes its whole list down, and quietly")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("an example a file shows in a comment is one the engine can read once it is uncommented")
+    void everyCommentedExampleParses() throws IOException {
+        List<String> unreadable = new ArrayList<>();
+        int seen = 0;
+        for (Path file : actionFiles()) {
+            for (String line : Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+                java.util.regex.Matcher example = COMMENTED_EXAMPLE.matcher(line);
+                if (!example.matches()) {
+                    continue;
+                }
+                seen++;
+                try {
+                    ActionParser.parse(example.group(1));
+                } catch (IllegalArgumentException refused) {
+                    unreadable.add(
+                            RESOURCES.relativize(file) + ": " + example.group(1) + " (" + refused.getMessage() + ")");
+                }
+            }
+        }
+
+        // An operator uncomments an example as it stands, and since uxmLib 0.137 a line the parser refuses fails the
+        // load of the whole file rather than quietly doing nothing.
+        assertThat(seen)
+                .describedAs("config.conf shows refusal examples; finding none is a broken scan")
+                .isPositive();
+        assertThat(unreadable).isEmpty();
     }
 
     @Test
