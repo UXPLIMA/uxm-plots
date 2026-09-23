@@ -68,6 +68,20 @@ final class ReportsTest {
         }
     });
 
+    @Test
+    @DisplayName("a merged build is reported once, whichever square the report comes from")
+    void aMergeIsReportedOnce() {
+        PlotId member = PlotId.of("creative", 2, 2);
+        plots.given(Plot.claimedBy(plot, owner, NOON));
+        plots.merge(member, plot);
+
+        reports.file(reporter, member, "There is a slur built in the roof");
+
+        assertThat(reports.file(reporter, plot, "There is a slur built in the roof"))
+                .describedAs("one report open against one build, not one per square")
+                .isInstanceOf(Reports.Outcome.AlreadyOpen.class);
+    }
+
     @Nested
     @DisplayName("filing one")
     final class Filing {

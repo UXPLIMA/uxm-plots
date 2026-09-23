@@ -128,8 +128,9 @@ public final class BuildSessions {
         if (length.isZero() || length.isNegative() || length.compareTo(current.longest()) > 0) {
             return new Outcome.TooLong(current.longest());
         }
-        BuildSession session = BuildSession.opened(id, actor, clock.instant(), length);
-        open.put(id, session);
+        // Kept on the build, so its guests build on every square of a merge and not the one it was opened from.
+        BuildSession session = BuildSession.opened(plot.id(), actor, clock.instant(), length);
+        open.put(plot.id(), session);
         return new Outcome.Opened(session);
     }
 
@@ -149,7 +150,7 @@ public final class BuildSessions {
         if (session == null) {
             return new Outcome.NotOpen(id);
         }
-        open.remove(id);
+        open.remove(session.plot());
         return new Outcome.Closed(session.endedAt(clock.instant()));
     }
 
@@ -171,7 +172,7 @@ public final class BuildSessions {
             return new Outcome.Full(current.mostGuests());
         }
         BuildSession joined = session.withGuest(player);
-        open.put(id, joined);
+        open.put(session.plot(), joined);
         return new Outcome.Joined(joined);
     }
 
@@ -185,7 +186,7 @@ public final class BuildSessions {
             return new Outcome.NotOpen(id);
         }
         BuildSession left = session.withoutGuest(player);
-        open.put(id, left);
+        open.put(session.plot(), left);
         return new Outcome.Left(left);
     }
 
@@ -201,7 +202,8 @@ public final class BuildSessions {
     /** The session running on a plot, when one is. */
     public Optional<BuildSession> running(PlotId id) {
         Objects.requireNonNull(id, "id");
-        BuildSession session = open.get(id);
+        // Asked by whichever square a block is on; kept under the build that square belongs to.
+        BuildSession session = open.get(plots.find(id).map(Plot::id).orElse(id));
         if (session == null || !live(session, clock.instant())) {
             // Read as over the moment anybody asks, whether or not the sweep has been round. A rule that
             // depended on a timer would be a rule with a window where the rights outlive the session.

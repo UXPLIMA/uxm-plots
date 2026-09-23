@@ -61,6 +61,22 @@ final class BuildSessionsTest {
         }
     });
 
+    @Test
+    @DisplayName("a session opened on a merged build lets its guests build on every square of it")
+    void aMergeIsOneSession() {
+        PlotId member = PlotId.of("creative", 2, 2);
+        plots.given(Plot.claimedBy(id, owner, NOON));
+        plots.merge(member, id);
+
+        sessions.open(owner, member, Duration.ofMinutes(30));
+        sessions.join(guest, id);
+
+        assertThat(sessions.admits(guest, id)).isTrue();
+        assertThat(sessions.admits(guest, member))
+                .describedAs("the square the session was opened from and the root are one build")
+                .isTrue();
+    }
+
     @Nested
     @DisplayName("opening one")
     final class Opening {

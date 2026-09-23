@@ -153,10 +153,12 @@ public final class TipBuilder {
                             back -> then.accept(
                                     Boolean.TRUE.equals(back)
                                             ? new Outcome.PutBack(money)
-                                            : new Outcome.Stuck(visitor, id, money)));
+                                            : new Outcome.Stuck(
+                                                    visitor, ready.plot().id(), money)));
                     return;
                 }
-                tips.add(id, money);
+                // On the build, which is what a merged build's tips are read from, whichever square paid.
+                tips.add(ready.plot().id(), money);
                 then.accept(new Outcome.Tipped(ready.plot(), money));
             });
         });

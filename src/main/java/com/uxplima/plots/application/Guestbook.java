@@ -140,12 +140,15 @@ public final class Guestbook {
             return new Outcome.NotClaimed(id);
         }
         Plot plot = held.get();
+        // The build's book, whichever square it was written from: a merged build answers every square with
+        // its root, and a book kept by square was one book per square, each with its own wait.
+        PlotId book = plot.id();
         if (plot.isOwner(author) || plot.isMember(author)) {
             return new Outcome.NotAVisitor(plot);
         }
         Rules current = rules.get();
         Instant now = clock.instant();
-        Optional<Duration> wait = waitLeft(id, author, current, now);
+        Optional<Duration> wait = waitLeft(book, author, current, now);
         if (wait.isPresent()) {
             return new Outcome.TooSoon(wait.get());
         }
@@ -168,9 +171,9 @@ public final class Guestbook {
         } catch (IllegalArgumentException refused) {
             return new Outcome.NotAllowed(Objects.requireNonNullElse(refused.getMessage(), ""));
         }
-        GuestbookNote note = GuestbookNote.left(id, author, text, now);
+        GuestbookNote note = GuestbookNote.left(book, author, text, now);
         notes.save(note);
-        makeRoom(id, current.keepPerPlot());
+        makeRoom(book, current.keepPerPlot());
         return new Outcome.Written(note);
     }
 
@@ -185,16 +188,17 @@ public final class Guestbook {
             return new Outcome.NotClaimed(id);
         }
         Plot plot = held.get();
+        PlotId book = plot.id();
         // Whoever wrote it may take it back. An owner may take anything out of their own book, and a
         // visitor who regrets a line should not have to ask the person they wrote it about.
         if (!actor.equals(author) && !plot.may(actor, TrustGrade.SETTINGS)) {
             return new Outcome.NotYours(plot);
         }
-        Optional<GuestbookNote> found = noteAt(id, author, when);
+        Optional<GuestbookNote> found = noteAt(book, author, when);
         if (found.isEmpty()) {
             return new Outcome.NoSuchNote(id);
         }
-        notes.remove(id, author, when);
+        notes.remove(book, author, when);
         return new Outcome.Removed(found.get());
     }
 
@@ -209,14 +213,15 @@ public final class Guestbook {
             return new Outcome.NotClaimed(id);
         }
         Plot plot = held.get();
+        PlotId book = plot.id();
         if (!plot.may(actor, TrustGrade.SETTINGS)) {
             return new Outcome.NotYours(plot);
         }
-        Optional<GuestbookNote> found = noteAt(id, author, when);
+        Optional<GuestbookNote> found = noteAt(book, author, when);
         if (found.isEmpty()) {
             return new Outcome.NoSuchNote(id);
         }
-        for (GuestbookNote other : notes.of(id)) {
+        for (GuestbookNote other : notes.of(book)) {
             if (other.pinned() && !other.is(author, when)) {
                 notes.save(other.pinnedTo(false));
             }
@@ -229,7 +234,7 @@ public final class Guestbook {
     /** Every line on a plot, as the window draws them. */
     public List<GuestbookNote> of(PlotId id) {
         Objects.requireNonNull(id, "id");
-        return notes.of(id);
+        return notes.of(plots.find(id).map(Plot::id).orElse(id));
     }
 
     private Optional<GuestbookNote> noteAt(PlotId id, UUID author, Instant when) {

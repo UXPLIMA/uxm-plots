@@ -125,7 +125,9 @@ public final class Reports {
         if (held.get().isOwner(reporter) || held.get().isMember(reporter)) {
             return new Outcome.TheirOwn(held.get());
         }
-        Optional<Report> already = reports.openBy(plot, reporter);
+        // The build, whichever square it was reported from, so one report stands for one build.
+        PlotId build = held.get().id();
+        Optional<Report> already = reports.openBy(build, reporter);
         if (already.isPresent()) {
             return new Outcome.AlreadyOpen(already.get());
         }
@@ -143,7 +145,7 @@ public final class Reports {
         } catch (IllegalArgumentException refused) {
             return new Outcome.NotAllowed(Objects.requireNonNullElse(refused.getMessage(), ""));
         }
-        Report filed = Report.filed(plot, reporter, reason, clock.instant());
+        Report filed = Report.filed(build, reporter, reason, clock.instant());
         reports.save(filed);
         return new Outcome.Filed(filed);
     }

@@ -86,6 +86,22 @@ final class TipBuilderTest {
         }
     }
 
+    @Test
+    @DisplayName("a tip paid on any square of a merged build is added to the build's own total")
+    void aMergeIsTippedOnItsRoot() {
+        PlotId member = PlotId.of("creative", 2, 2);
+        plots.given(Plot.claimedBy(id, owner, NOW));
+        plots.merge(member, id);
+        coins.given(visitor, "100");
+
+        tip.run(visitor, member, new BigDecimal("25"), "", true);
+
+        assertThat(tips.of(id))
+                .describedAs("read off the root, as the level and the board read it")
+                .hasSize(1);
+        assertThat(tips.of(member)).isEmpty();
+    }
+
     @Nested
     @DisplayName("a tip that goes through")
     final class Paid {

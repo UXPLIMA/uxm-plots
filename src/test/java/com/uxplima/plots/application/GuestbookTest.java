@@ -64,6 +64,24 @@ final class GuestbookTest {
         }
     });
 
+    @Test
+    @DisplayName("a merged build has one book, written from any square and read from any other")
+    void aMergeHasOneBook() {
+        PlotId member = PlotId.of("creative", 2, 2);
+        plots.given(Plot.claimedBy(id, owner, NOON));
+        plots.merge(member, id);
+
+        guestbook.sign(visitor, member, "Lovely roof.");
+
+        assertThat(guestbook.of(id)).hasSize(1);
+        assertThat(guestbook.of(member))
+                .describedAs("the same book from the other square")
+                .hasSize(1);
+        assertThat(guestbook.sign(visitor, id, "Again"))
+                .describedAs("and the same wait, so a second square is not a second note")
+                .isInstanceOf(Guestbook.Outcome.TooSoon.class);
+    }
+
     @Nested
     @DisplayName("signing")
     final class Signing {

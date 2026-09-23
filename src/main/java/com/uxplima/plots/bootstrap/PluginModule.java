@@ -2479,7 +2479,7 @@ final class PluginModule {
         // Built here rather than with the commands, because the protection layer asks it on every block
         // event and the protection layer is wired first.
         BuildSessions sessions =
-                new BuildSessions(repository, () -> settings.current().sessions(), Clock.systemUTC());
+                new BuildSessions(resolved, () -> settings.current().sessions(), Clock.systemUTC());
         this.sessions = sessions;
         // The protection layer asks this on every block event, so it reads two maps and a clock and never
         // a database: the entries are in memory, the contests are in memory, and a phase is worked out.
