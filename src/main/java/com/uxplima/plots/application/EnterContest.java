@@ -181,7 +181,11 @@ public final class EnterContest {
         if (!held.get().isOwner(player) && !held.get().may(player, TrustGrade.BUILD)) {
             return new Outcome.NotTheirs(held.get());
         }
-        Optional<ContestEntry> onThePlot = entries.entryOn(plot);
+        // The build, not the square they stand on. A merged build answers every square with its root, and
+        // an entry written on one square left the rest of the build unfrozen while people voted on it, and
+        // let somebody trusted on another square enter the same build a second time.
+        PlotId build = held.get().id();
+        Optional<ContestEntry> onThePlot = entries.entryOn(build);
         if (onThePlot.isPresent()) {
             return new Outcome.PlotAlreadyEntered(onThePlot.get());
         }
@@ -189,8 +193,8 @@ public final class EnterContest {
             return new Outcome.Full(contest.capacity());
         }
         ContestEntry entry = teamName == null
-                ? ContestEntry.alone(contest.id(), plot, player, now)
-                : ContestEntry.team(contest.id(), plot, Set.of(player), teamName, player, now);
+                ? ContestEntry.alone(contest.id(), build, player, now)
+                : ContestEntry.team(contest.id(), build, Set.of(player), teamName, player, now);
         entries.save(entry);
         return new Outcome.Entered(entry);
     }
@@ -216,7 +220,9 @@ public final class EnterContest {
         if (already.isPresent()) {
             return new Outcome.AlreadyIn(already.get());
         }
-        Optional<ContestEntry> entry = entries.entryOn(plot);
+        // Whichever square of a merged build they stand on, the entry is written on its root.
+        Optional<ContestEntry> entry =
+                entries.entryOn(plots.find(plot).map(Plot::id).orElse(plot));
         if (entry.isEmpty() || !entry.get().contest().equals(contest.id())) {
             return new Outcome.NotIn(contest.id());
         }

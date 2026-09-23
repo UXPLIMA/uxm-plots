@@ -28,9 +28,17 @@ final class FakePlotRepository implements PlotRepository {
     /** How many times something was deleted. */
     int deletes;
 
+    /** Squares merged into a root, which answer with the root's plot as the merged view does. */
+    private final Map<PlotId, PlotId> merged = new LinkedHashMap<>();
+
+    /** Hold {@code member} as part of the build whose root is {@code root}. */
+    void merge(PlotId member, PlotId root) {
+        merged.put(member, root);
+    }
+
     @Override
     public Optional<Plot> find(PlotId id) {
-        return Optional.ofNullable(rows.get(id));
+        return Optional.ofNullable(rows.get(merged.getOrDefault(id, id)));
     }
 
     @Override

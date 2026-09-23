@@ -71,12 +71,32 @@ public final class ContestFreeze {
      */
     private final java.util.function.Function<PlotId, Optional<String>> archiving;
 
+    /**
+     * The build a square belongs to.
+     *
+     * <p>An entry is written on a merged build's root, and a block event names the square it happened on. Asked
+     * by square, every square of an entered merge but the root was open to its owner while people voted.
+     */
+    private final java.util.function.UnaryOperator<PlotId> buildOf;
+
     public ContestFreeze(
             ContestEntryRepository entries,
             ContestFiles contests,
             Clock clock,
             Settlement settlement,
             java.util.function.Function<PlotId, Optional<String>> archiving) {
+        this(entries, contests, clock, settlement, archiving, java.util.function.UnaryOperator.identity());
+    }
+
+    /** The same, reading any square of a merged build as the build, which is what an entry is written on. */
+    public ContestFreeze(
+            ContestEntryRepository entries,
+            ContestFiles contests,
+            Clock clock,
+            Settlement settlement,
+            java.util.function.Function<PlotId, Optional<String>> archiving,
+            java.util.function.UnaryOperator<PlotId> buildOf) {
+        this.buildOf = Objects.requireNonNull(buildOf, "buildOf");
         this.settlement = Objects.requireNonNull(settlement, "settlement");
         this.archiving = Objects.requireNonNull(archiving, "archiving");
         this.entries = Objects.requireNonNull(entries, "entries");
@@ -101,13 +121,13 @@ public final class ContestFreeze {
      */
     public boolean unlock(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        return isFrozen(plot) && letGo.add(plot);
+        return isFrozen(plot) && letGo.add(buildOf.apply(plot));
     }
 
     /** Put the lock back, which is what somebody does when they have finished. */
     public boolean relock(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        return letGo.remove(Objects.requireNonNull(plot, "plot"));
+        return letGo.remove(buildOf.apply(Objects.requireNonNull(plot, "plot")));
     }
 
     /** How many plots are being held open by hand, which the doctor reports. */
@@ -123,14 +143,15 @@ public final class ContestFreeze {
      */
     public Optional<ContestSpec> frozenBy(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        if (letGo.contains(plot)) {
+        PlotId build = buildOf.apply(plot);
+        if (letGo.contains(build)) {
             return Optional.empty();
         }
-        Optional<ContestSpec> photographed = archiving.apply(plot).flatMap(contests::find);
+        Optional<ContestSpec> photographed = archiving.apply(build).flatMap(contests::find);
         if (photographed.isPresent()) {
             return photographed;
         }
-        Optional<ContestEntry> entry = entries.entryOn(plot);
+        Optional<ContestEntry> entry = entries.entryOn(build);
         if (entry.isEmpty()) {
             return Optional.empty();
         }

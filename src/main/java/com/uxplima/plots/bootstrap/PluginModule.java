@@ -2094,6 +2094,14 @@ final class PluginModule {
                 resolver.find(square).map(com.uxplima.plots.domain.Plot::id).orElse(square));
     }
 
+    /** The build a square belongs to: its merge's root, or the square itself. */
+    private com.uxplima.plots.domain.PlotId buildOf(com.uxplima.plots.domain.PlotId square) {
+        PlotRepository resolver = resolvedPlots;
+        return resolver == null
+                ? square
+                : resolver.find(square).map(com.uxplima.plots.domain.Plot::id).orElse(square);
+    }
+
     /** Whether two squares are held as one build, read on every block event that lands on a road. */
     private boolean sameBuild(com.uxplima.plots.domain.PlotId one, com.uxplima.plots.domain.PlotId other) {
         SqlMergeRepository joined = merges;
@@ -2471,7 +2479,8 @@ final class PluginModule {
                 plot -> {
                     ContestArchive keeping = contestArchive;
                     return keeping == null ? Optional.empty() : keeping.photographing(plot);
-                });
+                },
+                this::buildOf);
         this.freeze = frozen;
         PlotPresence standing = new PlotPresence(locations);
         this.presence = standing;
@@ -3330,7 +3339,7 @@ final class PluginModule {
                             Clock.systemUTC(),
                             new EnterContest(
                                     Objects.requireNonNull(entries, "entries"),
-                                    repository,
+                                    Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                                     Objects.requireNonNull(votes, "votes"),
                                     Clock.systemUTC()),
                             locations,

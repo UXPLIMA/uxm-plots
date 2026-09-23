@@ -130,6 +130,27 @@ final class EnterContestTest {
         }
 
         @Test
+        @DisplayName("a merged build is entered once, on its root, whichever square it was entered from")
+        void aMergeIsEnteredOnce() {
+            PlotId member = PlotId.of("creative", 2, 2);
+            plots.given(Plot.claimedBy(plot, owner, OPENS).withMember(friend, Set.of(TrustGrade.BUILD)));
+            plots.merge(member, plot);
+
+            EnterContest.Outcome entered = entering.enter(owner, contest(0), member, null);
+
+            assertThat(entered).isInstanceOf(EnterContest.Outcome.Entered.class);
+            assertThat(((EnterContest.Outcome.Entered) entered).entry().plot())
+                    .describedAs("written on the build, so the freeze holds every square of it")
+                    .isEqualTo(plot);
+            assertThat(entering.enter(friend, contest(0), plot, null))
+                    .describedAs("the same build, stood on from its other square")
+                    .isInstanceOf(EnterContest.Outcome.PlotAlreadyEntered.class);
+            assertThat(entering.join(friend, contest(0), member))
+                    .describedAs("and joining it from any square finds the entry")
+                    .isInstanceOf(EnterContest.Outcome.Joined.class);
+        }
+
+        @Test
         @DisplayName("refuses a build that is already entered by somebody else")
         void refusesADoubleEnteredBuild() {
             plots.given(Plot.claimedBy(plot, owner, OPENS).withMember(friend, Set.of(TrustGrade.BUILD)));

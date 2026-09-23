@@ -116,6 +116,27 @@ final class ContestFreezeTest {
     }
 
     @Test
+    @DisplayName("every square of an entered merge is frozen, not only the root the entry is written on")
+    void everySquareOfAMergeIsFrozen() {
+        PlotId member = PlotId.of("creative", 2, 2);
+        ContestFreeze freeze = new ContestFreeze(
+                store(),
+                contests,
+                Clock.fixed(JUDGING, ZoneOffset.UTC),
+                (contest, since) -> settled,
+                where -> Optional.empty(),
+                square -> square.equals(member) ? plot : square);
+
+        assertThat(freeze.isFrozen(member))
+                .describedAs("the owner could otherwise keep building on the rest of the entry while it is judged")
+                .isTrue();
+        assertThat(freeze.unlock(member)).isTrue();
+        assertThat(freeze.isFrozen(plot))
+                .describedAs("letting go of a square lets go of the build")
+                .isFalse();
+    }
+
+    @Test
     @DisplayName("a member of staff can still let it go by hand")
     void staffCanLetGo() {
         ContestFreeze freeze = at(CLOSED);
