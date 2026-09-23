@@ -101,14 +101,20 @@ final class ContestSettlementTest {
     private ContestSettlement settlement(
             java.util.function.BiConsumer<ContestSpec, List<ContestResult>> archiving,
             java.util.function.BiConsumer<ContestSpec, ContestResult> announcing) {
+        return settlement(archiving, announcing, List.of(place(1, first), place(2, second)));
+    }
+
+    private ContestSettlement settlement(
+            java.util.function.BiConsumer<ContestSpec, List<ContestResult>> archiving,
+            java.util.function.BiConsumer<ContestSpec, ContestResult> announcing,
+            List<ContestResult> places) {
         ContestSpec contest = Mockito.mock(ContestSpec.class);
         Mockito.when(contest.id()).thenReturn("build-off");
         Mockito.when(contest.name()).thenReturn("The Build Off");
         ContestFiles files = Mockito.mock(ContestFiles.class);
         Mockito.when(files.all()).thenReturn(List.of(contest));
         SettleContest settling = Mockito.mock(SettleContest.class);
-        Mockito.when(settling.run(contest))
-                .thenReturn(new SettleContest.Outcome.Settled(List.of(place(1, first), place(2, second))));
+        Mockito.when(settling.run(contest)).thenReturn(new SettleContest.Outcome.Settled(places));
         Money ten = new Money(COINS, BigDecimal.TEN);
         RewardLadder ladder =
                 new RewardLadder(List.of(new RewardLadder.Place(1, 2, List.of(ten), 0.0d, List.of(), List.of())));
@@ -159,6 +165,25 @@ final class ContestSettlementTest {
                 .extracting(com.uxplima.plots.application.port.OwedRewards.Owed::player)
                 .containsExactlyInAnyOrder(first, second);
         assertThat(owed).allSatisfy(prize -> assertThat(prize.contest()).isEqualTo("build-off"));
+    }
+
+    @Test
+    @DisplayName("a winner who is here is told what their place paid them, not only that they placed")
+    void anOnlineWinnerIsToldThePrize() {
+        org.mockbukkit.mockbukkit.entity.PlayerMock winner = server.addPlayer();
+
+        settlement((contest, places) -> {}, (contest, result) -> {}, List.of(place(1, winner.getUniqueId())))
+                .sweep();
+
+        List<String> said = new ArrayList<>();
+        for (String line = winner.nextMessage(); line != null; line = winner.nextMessage()) {
+            said.add(line);
+        }
+        assertThat(said)
+                .anySatisfy(line -> assertThat(line)
+                        .contains("Your prize for place")
+                        .contains("The Build Off")
+                        .contains("10.00 coins"));
     }
 
     private ContestResult place(int place, UUID builder) {

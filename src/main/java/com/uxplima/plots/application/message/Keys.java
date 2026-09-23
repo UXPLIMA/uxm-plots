@@ -771,6 +771,9 @@ public enum Keys implements MessageKey {
             "plot.level.earned", "<muted>earned<body>  <value><plots><body> extra plots from your best build"),
     CONTEST_RESULT_ANNOUNCED(
             "contest.result.announced", "<tag:'PLOTS'> <body><value><who><body> won <value><contest><body>."),
+    CONTEST_RESULT_PAID(
+            "contest.result.paid",
+            "<tag:'PLOTS'> <body>Your prize for place <value><place><body> in <value><contest><body>: <value><amount><body>."),
     CONTEST_RESULT_PAID_LATE(
             "contest.result.paid-late",
             "<tag:'PLOTS'> <body>You were away when <value><contest><body> closed. Your prize for place"

@@ -270,6 +270,20 @@ public final class ContestSettlement {
         payments.payMaybeAway(who, server, currency, amount, paid -> {
             if (!Boolean.TRUE.equals(paid)) {
                 unpayable(who, amount, contest, result, "refused");
+                return;
+            }
+            // Said, each amount as it lands. A winner read that they had placed and never what it paid them, so a
+            // prize in money looked like no prize at all.
+            Player online = server.getPlayer(who);
+            if (online != null) {
+                messages.send(
+                        online,
+                        Keys.CONTEST_RESULT_PAID,
+                        Text.placeholder("contest", contest.name()),
+                        Text.placeholder("place", String.valueOf(result.place())),
+                        Text.placeholder(
+                                "amount",
+                                com.uxplima.plots.adapter.outbound.ReadableMoney.of(amount, messages, online)));
             }
         });
     }
