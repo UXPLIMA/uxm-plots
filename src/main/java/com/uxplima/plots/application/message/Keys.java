@@ -425,6 +425,9 @@ public enum Keys implements MessageKey {
     // enum's name lowered: "trusted" is a word this plugin means something particular by, and a
     // translator needs a sentence for it rather than one word out of the English source.
     PLOT_VISIT_REFUSED("plot.visit.refused", "<etag:'ERROR'> <body>This plot is not open to visitors."),
+    PLOT_VISIT_GATE_SHUT(
+            "plot.visit.gate-shut",
+            "<etag:'ERROR'> <body>The owner is not letting anybody in right now. Try again later."),
     PLOT_VISIT_TRUSTED_ONLY(
             "plot.visit.trusted-only", "<etag:'ERROR'> <body>Only the people who build here may come in."),
     PLOT_POLICY_SET("plot.policy.set", "<tag:'PLOTS'> <body>This plot is now <value><policy><body>."),

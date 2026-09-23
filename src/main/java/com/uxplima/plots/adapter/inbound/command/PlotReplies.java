@@ -815,6 +815,11 @@ public final class PlotReplies {
                 .collect(Collectors.joining(separator));
     }
 
+    /** Whether a plot's gate is open, read the way every other flag on it is: the plot, the world, the level. */
+    public boolean entryIsOpen(Plot plot, PlotWorldSpec world) {
+        return PlotFlags.valueOf(PlotFlag.ENTRY, java.util.Optional.of(plot), world, unlockedByLevel);
+    }
+
     /** A flag's name in the reader's language, for a window that shows it rather than a command that takes it. */
     public String flagName(Player reader, PlotFlag flag) {
         return com.uxplima.plots.adapter.inbound.FlagNames.of(messages, reader, flag);

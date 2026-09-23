@@ -174,7 +174,25 @@ public final class PlotTravel {
             }
             return;
         }
+        if (held.isPresent() && gateShut(player, held.get(), world.get())) {
+            messages.send(player, Keys.PLOT_VISIT_GATE_SHUT);
+            return;
+        }
         goTo(player, world.get(), id);
+    }
+
+    /**
+     * Whether the owner has shut the gate on this visitor with the {@code entry} flag.
+     *
+     * <p>The arrival listener refuses the same step, and it refuses it silently, because a footstep refused
+     * with a line is a line several times a second. Asked here first, a visit that would be turned away at
+     * the wall is told why, instead of reading that it could not be sent there. The same people pass here as
+     * there: whoever may build on the plot, and whoever holds the bypass.
+     */
+    private boolean gateShut(Player player, Plot plot, PlotWorldSpec world) {
+        return !plot.may(player.getUniqueId(), com.uxplima.plots.domain.TrustGrade.BUILD)
+                && !player.hasPermission(PlotAccess.BYPASS)
+                && !replies.entryIsOpen(plot, world);
     }
 
     /**
