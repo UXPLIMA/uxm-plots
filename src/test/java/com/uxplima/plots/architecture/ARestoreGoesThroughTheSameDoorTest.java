@@ -121,7 +121,7 @@ final class ARestoreGoesThroughTheSameDoorTest {
     @Test
     @DisplayName("a restore is handed to the block operations, not written where the command stands")
     void arestoreIsQueuedWork() throws IOException {
-        String restoring = bodyOf(codeOf(RUNNER), "public void restore(Player player, PlotId plot");
+        String restoring = bodyOf(codeOf(RUNNER), "public void restore(");
 
         // Requirement twenty eight's first clause, at the seam where it could be lost. That every
         // operation hands its work to the queue is held next door; this is that the runner uses one

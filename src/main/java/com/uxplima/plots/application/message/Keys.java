@@ -834,6 +834,10 @@ public enum Keys implements MessageKey {
     PLOT_SNAPSHOT_LINE("plot.snapshot.line", "<value><index><dim>. <body><when><dim>, <size>, <muted><name>"),
     PLOT_SNAPSHOT_UNKNOWN(
             "plot.snapshot.unknown", "<etag:'ERROR'> <body>There is no picture called <value><name><body>."),
+    PLOT_SNAPSHOT_ASK(
+            "plot.snapshot.ask",
+            "<warn>This puts <value><name><warn>, taken <value><when><warn>, back over everything on this plot now, and"
+                    + " cannot be undone. Type <value><command><warn> again to go ahead."),
     PLOT_SNAPSHOT_RESTORING(
             "plot.snapshot.restoring", "<tag:'PLOTS'> <body>Putting <value><name><body> back. This takes a moment."),
 

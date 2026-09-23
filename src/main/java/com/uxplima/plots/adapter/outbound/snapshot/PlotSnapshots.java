@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.bukkit.entity.Player;
@@ -286,10 +287,23 @@ public final class PlotSnapshots {
      * plots put back after one was sold writes over somebody else's plot, and a picture of one put back over
      * four leaves three of them as they are while saying the build was restored.
      */
-    public void restore(Player player, PlotId plot, PlotWorldSpec world, String written) {
+    public void restore(
+            Player player,
+            PlotId plot,
+            PlotWorldSpec world,
+            String written,
+            Predicate<String> confirmedFor,
+            String again) {
         scheduler.async(() -> {
             PlotId root = buildOf.apply(plot);
-            String name = named(files.list(root), written);
+            List<SnapshotFiles.Stored> held = files.list(root);
+            String name = named(held, written);
+            java.util.Optional<SnapshotFiles.Stored> stored =
+                    held.stream().filter(one -> one.name().equals(name)).findFirst();
+            if (stored.isEmpty()) {
+                messages.send(player, Keys.PLOT_SNAPSHOT_UNKNOWN, Text.placeholder("name", written));
+                return;
+            }
             List<BlockSnapshot> pieces;
             try {
                 pieces = files.readSet(root, name).orElse(null);
@@ -308,6 +322,23 @@ public final class PlotSnapshots {
                 messages.send(player, Keys.PLOT_SNAPSHOT_OTHER_SHAPE, Text.placeholder("name", name));
                 return;
             }
+            // Asked only now, once it is known there is a picture to put back and that it fits. The answer is
+            // kept against the picture and not against what was typed, so a number that has moved on to
+            // another picture by the second time is asked about again rather than put back.
+            if (!confirmedFor.test(name)) {
+                messages.send(
+                        player,
+                        Keys.PLOT_SNAPSHOT_ASK,
+                        Text.placeholder("name", name),
+                        Text.placeholder(
+                                "when",
+                                ReadableDates.moment(
+                                        stored.get().takenAt(),
+                                        messages.localeOf(player),
+                                        java.time.ZoneId.systemDefault())),
+                        Text.placeholder("command", again));
+                return;
+            }
             messages.send(player, Keys.PLOT_SNAPSHOT_RESTORING, Text.placeholder("name", name));
             java.util.function.Consumer<PlotWorkQueue.Outcome> tally = tally(player, root, pieces.size());
             for (BlockSnapshot piece : pieces) {
@@ -323,10 +354,6 @@ public final class PlotSnapshots {
      * chat line. The number is what the list shows first, so {@code restore 1} puts back the newest. A name
      * always carries its kind after a dash, so a bare number is never one, and a number past the end is
      * handed on as written to be refused as unknown.
-     *
-     * <p>A scheduled picture taken between the question and the confirmation moves every number by one. What
-     * comes back is then the picture one step newer, which is nearer to what stands now, and nothing built is
-     * lost that a picture did not already hold.
      */
     static String named(List<SnapshotFiles.Stored> held, String written) {
         if (!written.isEmpty() && written.chars().allMatch(Character::isDigit) && written.length() < 6) {

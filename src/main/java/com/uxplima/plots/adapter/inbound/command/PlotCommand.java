@@ -1170,16 +1170,19 @@ public final class PlotCommand {
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotRestore(Sender sender, @Arg("name") String name) {
-        onTheirOwnPlot(sender, (player, id, world) -> {
-            if (!wiring.confirmations().confirmed(player.getUniqueId(), "restore:" + id + ":" + name)) {
-                messages.send(
-                        player,
-                        Keys.PLOT_RESET_ASK,
-                        Text.placeholder("command", wiring.replies().commandLine("snapshot-restore") + " " + name));
-                return;
-            }
-            wiring.snapshots().restore(player, id, world, name);
-        });
+        // The question is asked by the runner, once it knows the picture is there and fits. Asked here, it
+        // asked about pictures that did not exist, in the words of a reset.
+        onTheirOwnPlot(
+                sender,
+                (player, id, world) -> wiring.snapshots()
+                        .restore(
+                                player,
+                                id,
+                                world,
+                                name,
+                                picture -> wiring.confirmations()
+                                        .confirmed(player.getUniqueId(), "restore:" + id + ":" + picture),
+                                wiring.replies().commandLine("snapshot-restore") + " " + name));
     }
 
     /**

@@ -187,7 +187,7 @@ final class PlotSnapshotsTest {
         String name = new SnapshotFiles(folder).list(west).get(0).name();
         calls.clear();
 
-        snapshots.restore(owner(), west, SPEC, name);
+        snapshots.restore(owner(), west, SPEC, name, picture -> true, "");
 
         assertThat(calls)
                 .containsExactlyInAnyOrder(
@@ -203,7 +203,7 @@ final class PlotSnapshotsTest {
         List<SnapshotFiles.Stored> held = new SnapshotFiles(folder).list(west);
         calls.clear();
 
-        snapshots.restore(owner(), west, SPEC, "1");
+        snapshots.restore(owner(), west, SPEC, "1", picture -> true, "");
 
         assertThat(calls).isNotEmpty().allMatch(call -> call.startsWith("restore "));
         assertThat(PlotSnapshots.named(held, "1")).isEqualTo(held.get(0).name());
@@ -215,6 +215,49 @@ final class PlotSnapshotsTest {
     }
 
     @Test
+    @DisplayName("a picture that is not there is refused before anybody is asked to confirm it")
+    void anUnknownPictureIsNotAskedAbout() {
+        snapshots.take(owner(), west, SPEC);
+        List<String> asked = new ArrayList<>();
+        calls.clear();
+
+        snapshots.restore(owner(), west, SPEC, "9", picture -> asked.add(picture), "");
+        snapshots.restore(owner(), west, SPEC, "1790149277294-taken", picture -> asked.add(picture), "");
+
+        assertThat(asked)
+                .describedAs("a question about a picture that does not exist, in a reset's words, asked the"
+                        + " owner to confirm taking everything down for nothing")
+                .isEmpty();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the first time is a question about the picture it resolved to, and nothing is put back")
+    void theFirstTimeIsAQuestion() {
+        snapshots.take(owner(), west, SPEC);
+        String newest = new SnapshotFiles(folder).list(west).get(0).name();
+        List<String> asked = new ArrayList<>();
+        calls.clear();
+
+        snapshots.restore(
+                owner(),
+                west,
+                SPEC,
+                "1",
+                picture -> {
+                    asked.add(picture);
+                    return false;
+                },
+                "");
+
+        assertThat(asked)
+                .describedAs("kept against the picture and not the number, so a number that moves on is asked"
+                        + " about again")
+                .containsExactly(newest);
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
     @DisplayName("a picture of a merge is refused once the build has another shape")
     void anotherShapeIsRefused() {
         snapshots.take(owner(), east, SPEC);
@@ -222,7 +265,7 @@ final class PlotSnapshotsTest {
         calls.clear();
         merged = Set.of(west, PlotId.of("creative", 0, 1));
 
-        snapshots.restore(owner(), west, SPEC, name);
+        snapshots.restore(owner(), west, SPEC, name, picture -> true, "");
 
         assertThat(calls)
                 .describedAs("put back, it would write over the square east of it, which the build no longer holds")
