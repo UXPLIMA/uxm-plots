@@ -1176,6 +1176,7 @@ final class PluginModule {
                         holding(new PlotShowcase(
                                 Objects.requireNonNull(featuring, "the gallery rows are built with the stores"),
                                 locations,
+                                repository,
                                 Objects.requireNonNull(money, "money"),
                                 () -> settings.current().featured(),
                                 messages,

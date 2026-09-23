@@ -194,6 +194,25 @@ public final class FeaturePlots {
         return new Outcome.Showing(until);
     }
 
+    /**
+     * Until when a build is in a row now, or nothing when it is not in it.
+     *
+     * <p>Asked before money moves. {@link #put} answers the same question, but only once the caller has been
+     * paid, and handing the money back is a second payment that can fail.
+     */
+    public java.util.Optional<Instant> showingUntil(PlotId square, Showcase which) {
+        Objects.requireNonNull(square, "square");
+        Objects.requireNonNull(which, "which");
+        PlotId plot = buildOf.apply(square);
+        Instant now = clock.instant();
+        for (Featured one : featured.all()) {
+            if (one.row() == which && one.showingAt(now) && one.plot().equals(plot)) {
+                return java.util.Optional.of(one.until());
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     /** Take a build out of a row. */
     public void take(PlotId plot, Showcase which) {
         Objects.requireNonNull(plot, "plot");

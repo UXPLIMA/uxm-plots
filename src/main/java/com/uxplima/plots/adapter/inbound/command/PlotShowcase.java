@@ -25,7 +25,8 @@ import org.slf4j.Logger;
 /**
  * Putting a build in one of the gallery's two rows.
  *
- * <p>Staff pin the build they are standing in; a player pays to put their own build in the other row.
+ * <p>Staff pin the build they are standing in; a player pays to put their own build in the other row, and
+ * only their own.
  * Standing in it rather than naming it, because somebody deciding a build is worth showing is looking at
  * it, and asking them to spell a plot id is asking them to know something they can see.
  *
@@ -41,6 +42,7 @@ public final class PlotShowcase {
 
     private final FeaturePlots featuring;
     private final PlotLocations where;
+    private final com.uxplima.plots.application.port.PlotRepository plots;
     private final Currencies currencies;
     private final Messages messages;
     private final Scheduler scheduler;
@@ -50,6 +52,7 @@ public final class PlotShowcase {
     public PlotShowcase(
             FeaturePlots featuring,
             PlotLocations where,
+            com.uxplima.plots.application.port.PlotRepository plots,
             Currencies currencies,
             java.util.function.Supplier<FeaturePlots.Rules> rules,
             Messages messages,
@@ -57,6 +60,7 @@ public final class PlotShowcase {
             Logger logger) {
         this.featuring = Objects.requireNonNull(featuring, "featuring");
         this.where = Objects.requireNonNull(where, "where");
+        this.plots = Objects.requireNonNull(plots, "plots");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
         this.rules = Objects.requireNonNull(rules, "rules");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -130,15 +134,7 @@ public final class PlotShowcase {
             return;
         }
         Optional<Money> price = rules.get().forSale();
-        if (price.isEmpty()) {
-            messages.send(buyer, Keys.PLOT_SPONSOR_NOT_FOR_SALE);
-            return;
-        }
-        if (featuring.freeIn(Showcase.SPONSORED) <= 0) {
-            messages.send(
-                    buyer,
-                    Keys.PLOT_SPONSOR_ROW_FULL,
-                    Text.placeholder("slots", String.valueOf(rules.get().sponsoredSlots())));
+        if (refusedBeforeTheCharge(buyer, plot, price)) {
             return;
         }
         Currency currency = currencies.find(price.get().currency()).orElse(null);
@@ -165,7 +161,8 @@ public final class PlotShowcase {
             }
             FeaturePlots.Outcome outcome = featuring.put(plot, Showcase.SPONSORED, buyer.getUniqueId());
             if (!(outcome instanceof FeaturePlots.Outcome.Showing)) {
-                // The row filled up between the check and the money. The place is not theirs, so the
+                // The row filled up, or took this build, between the check and the money. The place is not theirs, so
+                // the
                 // money goes back: a shop that took the money and gave nothing is the complaint that gets
                 // a plugin refunded. Back through the same seam it left by, because this callback is on
                 // the async lane and a refund in diamonds is a write to the buyer's inventory.
@@ -180,6 +177,42 @@ public final class PlotShowcase {
             }
             said(buyer, outcome, Keys.PLOT_SPONSORED, plot);
         });
+    }
+
+    /**
+     * Every refusal that is known before the money moves, said and answered here.
+     *
+     * <p>The build is the buyer's own. A place bought for an unclaimed square draws nothing, because the
+     * gallery has no card for it, and a place bought for somebody else's build puts it on show without its
+     * owner asking. A build already in the row was charged for and refunded, and a refund is a second payment
+     * that can fail, so that one is asked here as well.
+     */
+    private boolean refusedBeforeTheCharge(Player buyer, PlotId plot, Optional<Money> price) {
+        Optional<com.uxplima.plots.domain.Plot> held = plots.find(plot);
+        if (held.isEmpty()) {
+            messages.send(buyer, Keys.PLOT_NOT_CLAIMED);
+            return true;
+        }
+        if (!held.get().isOwner(buyer.getUniqueId())) {
+            messages.send(buyer, Keys.PLOT_OWNER_ONLY);
+            return true;
+        }
+        if (price.isEmpty()) {
+            messages.send(buyer, Keys.PLOT_SPONSOR_NOT_FOR_SALE);
+            return true;
+        }
+        if (featuring.showingUntil(plot, Showcase.SPONSORED).isPresent()) {
+            messages.send(buyer, Keys.PLOT_SHOWCASE_ALREADY, Text.placeholder("plot", plot.toString()));
+            return true;
+        }
+        if (featuring.freeIn(Showcase.SPONSORED) <= 0) {
+            messages.send(
+                    buyer,
+                    Keys.PLOT_SPONSOR_ROW_FULL,
+                    Text.placeholder("slots", String.valueOf(rules.get().sponsoredSlots())));
+            return true;
+        }
+        return false;
     }
 
     /** What came of it, in the words of whichever row it was. */
