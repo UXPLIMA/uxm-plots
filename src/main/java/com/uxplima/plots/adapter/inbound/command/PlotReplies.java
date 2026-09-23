@@ -719,18 +719,36 @@ public final class PlotReplies {
         }
     }
 
-    /** Everything this player has bought, which is theirs on every plot they will ever hold. */
-    public void owned(Player player, List<com.uxplima.plots.domain.shop.Unlock> owned) {
+    /**
+     * Everything this player has bought, which is theirs on every plot they will ever hold.
+     *
+     * <p>Each thing by its name and the shelf it came off, in the reader's words. The list said "music cat", the two
+     * ids a command takes, under a header that read as the plots somebody owns.
+     *
+     * @param offers what is on offer by shelf and id; a thing nobody sells any more is named by its id
+     */
+    public void owned(
+            Player player,
+            List<com.uxplima.plots.domain.shop.Unlock> owned,
+            java.util.function.BiFunction<String, String, java.util.Optional<com.uxplima.plots.domain.shop.Offer>>
+                    offers) {
         messages.send(player, Keys.SHOP_OWNED_HEADER);
         if (owned.isEmpty()) {
             messages.send(player, Keys.SHOP_OWNED_NONE);
             return;
         }
         for (com.uxplima.plots.domain.shop.Unlock one : owned) {
+            String word = offers.apply(one.kind(), one.entry())
+                    .map(offer -> com.uxplima.plots.adapter.outbound.EntryWords.of(offer.word(), messages, player))
+                    .orElse(one.entry());
             messages.send(
                     player,
                     Keys.SHOP_OWNED_LINE,
-                    Text.placeholder("kind", one.kind()),
+                    Text.placeholder("word", word),
+                    Text.placeholder(
+                            "kind",
+                            com.uxplima.plots.adapter.outbound.EntryWords.of(
+                                    "@menu.shop." + one.kind() + ".title", messages, player)),
                     Text.placeholder("id", one.entry()));
         }
     }

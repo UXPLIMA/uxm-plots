@@ -120,6 +120,13 @@ public final class Shop {
         return List.copyOf(found);
     }
 
+    /** One thing on offer, by the shelf and the id it is sold under, or empty when nobody sells it any more. */
+    public java.util.Optional<Offer> offer(String kind, String id) {
+        Objects.requireNonNull(kind, "kind");
+        Objects.requireNonNull(id, "id");
+        return shelves.find(kind, id);
+    }
+
     /** Every kind this server sells anything of, which a window draws a button per. */
     public List<String> kinds() {
         return shelves.kinds();

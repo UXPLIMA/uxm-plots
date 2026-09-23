@@ -750,12 +750,13 @@ public final class PlotCommand {
     }
 
     /** Read what you own, which is everything you have bought, on every plot you hold. */
-    @FromConfig(value = "owned", fallbackName = "owned", description = "Read what you already own")
+    @FromConfig(value = "owned", fallbackName = "owned", description = "Read what you have bought from the shop")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void owned(Sender sender) {
         Player asking = player(sender);
-        scheduler.async(() -> wiring.replies().owned(asking, wiring.owning().everything(asking.getUniqueId())));
+        scheduler.async(() ->
+                wiring.replies().owned(asking, wiring.owning().everything(asking.getUniqueId()), wiring.shop()::offer));
     }
 
     /**
