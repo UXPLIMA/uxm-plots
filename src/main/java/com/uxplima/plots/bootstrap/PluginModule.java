@@ -1672,19 +1672,6 @@ final class PluginModule {
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
 
-    /**
-     * Whether WorldEdit or FastAsyncWorldEdit is on this server, asked before the library's guard is touched.
-     *
-     * <p>Requirement twenty nine: this plugin never requires either. The library's own presence check sits
-     * inside the class that extends WorldEdit's types, so reaching it at all makes the JVM load WorldEdit, and on a
-     * server without it the plugin failed to enable. Asked here first, a server with no editor never loads that
-     * class. The library should ask first itself; until it does, this is where it is asked.
-     */
-    private static boolean anEditorIsInstalled() {
-        return com.uxplima.uxmlib.hook.Hooks.isPresent("WorldEdit")
-                || com.uxplima.uxmlib.hook.Hooks.isPresent("FastAsyncWorldEdit");
-    }
-
     /** What a player types for one branch of the plot command, as commands.conf names it. */
     private String plotLine(String branch) {
         return commandLine(PlotCommand.KEY, branch);
@@ -2832,9 +2819,10 @@ final class PluginModule {
         Refusals refusals = new Refusals(
                 messages, effects(), directory::of, () -> settings.current().protection());
         // The world editors. An edit goes through no event a listener can see, so this is the only thing
-        // in the plugin that closes that hole, and a server with no editor installed gets a guard that
-        // does nothing rather than a branch here.
-        EditGuard editing = anEditorIsInstalled() ? EditGuard.forServer() : EditGuard.none();
+        // in the plugin that closes that hole. Requirement twenty nine: neither editor is required, and the
+        // library asks whether one is installed before it loads a single WorldEdit type (0.125.0), so a server
+        // with neither gets a guard that does nothing.
+        EditGuard editing = EditGuard.forServer();
         editing.install(new EditBoundaries(
                 locations,
                 worlds,
