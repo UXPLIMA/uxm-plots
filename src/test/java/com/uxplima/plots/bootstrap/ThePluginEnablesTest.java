@@ -127,8 +127,8 @@ final class ThePluginEnablesTest {
         Path folder = plugin.getDataFolder().toPath();
         Path catalogue = folder.resolve("catalogues").resolve("personality.conf");
         String written = Files.readString(catalogue);
-        assertThat(written).contains("word = \"Cat\"");
-        Files.writeString(catalogue, written.replace("word = \"Cat\"", "word = \"Kitten\""));
+        assertThat(written).contains("word = \"@catalogue.music.cat\"");
+        Files.writeString(catalogue, written.replace("word = \"@catalogue.music.cat\"", "word = \"Kitten\""));
         Files.delete(folder.resolve("menus").resolve("hall.conf"));
 
         // The way /uxmplots reload asks, and the only way: the command reloads the settings and nothing else.
