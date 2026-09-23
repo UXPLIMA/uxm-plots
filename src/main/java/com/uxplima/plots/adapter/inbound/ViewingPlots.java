@@ -125,16 +125,16 @@ public final class ViewingPlots {
             logger.warn("event=viewing_world_missing plot={}", onto);
             return;
         }
-        BlockSnapshot kept;
+        List<BlockSnapshot> pieces;
         try {
-            kept = files.read(build.plot(), build.file()).orElse(null);
+            pieces = files.readSet(build.plot(), build.file()).orElse(null);
         } catch (IOException unreadable) {
             leases.remove(onto);
             logger.warn("event=archive_unreadable contest={} place={}", build.contest(), build.place(), unreadable);
             messages.send(viewer, Keys.PLOT_VIEWING_GONE);
             return;
         }
-        if (kept == null) {
+        if (pieces == null) {
             leases.remove(onto);
             logger.warn(
                     "event=archive_file_missing contest={} place={} file={}",
@@ -145,7 +145,25 @@ public final class ViewingPlots {
             return;
         }
         messages.send(viewer, Keys.PLOT_VIEWING_BUILDING);
-        paste(viewer, build, onto, world.get(), kept);
+        if (pieces.size() > 1) {
+            // A merged winner is more ground than one viewing plot holds. The square it was entered from is
+            // shown, and the viewer is told it is a part, rather than shown a part as though it were the build.
+            messages.send(viewer, Keys.PLOT_VIEWING_PART);
+        }
+        paste(viewer, build, onto, world.get(), theEnteredSquare(build, pieces));
+    }
+
+    /**
+     * The piece of a kept build that is the square it was entered from, or its first piece when that square's
+     * world is no longer one this server runs.
+     */
+    private BlockSnapshot theEnteredSquare(ArchivedBuild build, List<BlockSnapshot> pieces) {
+        return worlds.find(build.plot().world())
+                .map(world -> world.grid().bounds(build.plot().coordinates()))
+                .flatMap(square -> pieces.stream()
+                        .filter(piece -> piece.bounds().equals(square))
+                        .findFirst())
+                .orElse(pieces.get(0));
     }
 
     /**

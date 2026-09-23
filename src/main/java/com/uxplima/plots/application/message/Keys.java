@@ -42,6 +42,9 @@ public enum Keys implements MessageKey {
     PLOT_INFO_CLAIMED("plot.info.claimed", "<muted>claimed<body>  <value><when>"),
     PLOT_INFO_MEMBERS("plot.info.members", "<muted>members<body>  <value><members>"),
     PLOT_INFO_BANNED("plot.info.banned", "<muted>banned<body>  <value><banned>"),
+    PLOT_VIEWING_PART(
+            "plot.viewing.part",
+            "<tag:'PLOTS'> <body>This build covers more than one plot. The one it was entered from is shown here."),
     PLOT_SNAPSHOT_OTHER_SHAPE(
             "plot.snapshot.other-shape",
             "<etag:'ERROR'> <body><value><name><body> was taken when this build had another shape. Putting it back"

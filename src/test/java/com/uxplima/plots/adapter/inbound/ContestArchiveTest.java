@@ -65,18 +65,65 @@ final class ContestArchiveTest {
         return new ContestArchive(
                 store(),
                 new ArchiveFiles(folder),
-                (where, world, whenTaken, whenDone) -> {
+                (where, piece, world, whenTaken, whenDone) -> {
                     if (worldGone) {
                         return Optional.empty();
                     }
+                    pieces.add(piece);
                     taken = whenTaken;
                     done = whenDone;
+                    takings.add(whenTaken);
+                    endings.add(whenDone);
                     return Optional.of(1);
                 },
                 worlds(),
                 new DirectScheduler(),
                 Clock.fixed(CLOSED, ZoneOffset.UTC),
-                NOPLogger.NOP_LOGGER);
+                NOPLogger.NOP_LOGGER,
+                square -> square.equals(plot) ? squares : Set.of(square));
+    }
+
+    /** The rectangles asked for, and each one's callbacks, in the order they were asked for. */
+    private final List<PlotBounds> pieces = new ArrayList<>();
+
+    private final List<Consumer<BlockSnapshot>> takings = new ArrayList<>();
+    private final List<Consumer<PlotWorkQueue.Outcome>> endings = new ArrayList<>();
+
+    /** The winner's squares, the one plot unless a test merges it. */
+    private Set<PlotId> squares = Set.of(plot);
+
+    @Test
+    @DisplayName("a merged winner is kept whole, and held until the last piece of it is read")
+    void aMergedWinnerIsKeptWhole() throws java.io.IOException {
+        squares = Set.of(plot, PlotId.of("creative", 2, 2));
+        ContestArchive archive = archive();
+
+        archive.keep(contest(), List.of(winner()));
+        assertThat(pieces).describedAs("both plots and the road between them").hasSize(3);
+        for (int index = 0; index < 2; index++) {
+            takings.get(index).accept(picture(pieces.get(index)));
+            endings.get(index).accept(new PlotWorkQueue.Outcome(plot, 1, 0, true));
+        }
+        assertThat(archive.photographing(plot))
+                .describedAs("a piece is still being read")
+                .contains("build-off");
+
+        takings.get(2).accept(picture(pieces.get(2)));
+        endings.get(2).accept(new PlotWorkQueue.Outcome(plot, 1, 0, true));
+
+        assertThat(archive.photographing(plot)).isEmpty();
+        assertThat(kept).hasSize(1);
+        assertThat(new ArchiveFiles(folder).readSet(plot, kept.get(0).file()))
+                .hasValueSatisfying(set -> assertThat(set).hasSize(3));
+    }
+
+    /** A picture of air over a rectangle, one block high. */
+    private static BlockSnapshot picture(PlotBounds bounds) {
+        SnapshotBuilder builder = new SnapshotBuilder(bounds, 0, 0);
+        for (long block = 0; block < builder.expected(); block++) {
+            builder.accept("AIR");
+        }
+        return builder.build();
     }
 
     @Test

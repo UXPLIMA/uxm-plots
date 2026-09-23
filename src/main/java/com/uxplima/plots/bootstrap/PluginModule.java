@@ -2702,11 +2702,12 @@ final class PluginModule {
                 keeping(new ContestArchive(
                         Objects.requireNonNull(archive, "the archive is built with the stores"),
                         new ArchiveFiles(plugin.getDataFolder().toPath().resolve(ARCHIVE)),
-                        operations(scheduler)::snapshot,
+                        operations(scheduler)::snapshotOf,
                         worlds,
                         scheduler,
                         Clock.systemUTC(),
-                        plugin.getSLF4JLogger()))::keep,
+                        plugin.getSLF4JLogger(),
+                        this::squaresOf))::keep,
                 new ContestGroundReturn(
                         Objects.requireNonNull(entries, "entries"),
                         repository,

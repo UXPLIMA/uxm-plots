@@ -49,6 +49,7 @@ public final class ContestArchive {
     public interface Camera {
         Optional<Integer> snapshot(
                 PlotId plot,
+                com.uxplima.plots.domain.PlotBounds piece,
                 PlotWorldSpec world,
                 java.util.function.Consumer<BlockSnapshot> whenTaken,
                 java.util.function.Consumer<com.uxplima.plots.adapter.outbound.work.PlotWorkQueue.Outcome> whenDone);
@@ -70,6 +71,9 @@ public final class ContestArchive {
      */
     private final java.util.Map<PlotId, String> taking = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** Every plot of the build a plot belongs to, which is the one plot when it is not merged. */
+    private final java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf;
+
     public ContestArchive(
             ArchiveRepository archive,
             ArchiveFiles files,
@@ -78,6 +82,25 @@ public final class ContestArchive {
             Scheduler scheduler,
             Clock clock,
             Logger logger) {
+        this(archive, files, operations, worlds, scheduler, clock, logger, java.util.Set::of);
+    }
+
+    /**
+     * The same, keeping a merged winner whole.
+     *
+     * <p>A winner is kept at the moment judging closes and outlives its plot. Photographed by its root alone,
+     * a merged winner was kept as one square of it, and the rest of what won was nowhere.
+     */
+    public ContestArchive(
+            ArchiveRepository archive,
+            ArchiveFiles files,
+            Camera operations,
+            PlotWorlds worlds,
+            Scheduler scheduler,
+            Clock clock,
+            Logger logger,
+            java.util.function.Function<PlotId, java.util.Set<PlotId>> squaresOf) {
+        this.squaresOf = Objects.requireNonNull(squaresOf, "squaresOf");
         this.archive = Objects.requireNonNull(archive, "archive");
         this.files = Objects.requireNonNull(files, "files");
         this.operations = Objects.requireNonNull(operations, "operations");
@@ -123,15 +146,40 @@ public final class ContestArchive {
         // Held before the picture is asked for, and let go once the blocks are read, whether or not it
         // finished: the freeze keeps the build still for exactly as long as it is being looked at.
         taking.put(result.plot(), contest.id());
-        Optional<Integer> started =
-                operations.snapshot(result.plot(), world.get(), taken -> write(contest, result, taken), outcome -> {
-                    taking.remove(result.plot(), contest.id());
-                    if (!outcome.finished()) {
-                        logger.warn("event=archive_unfinished contest={} place={}", result.contest(), result.place());
-                    }
-                });
-        if (started.isEmpty()) {
-            taking.remove(result.plot(), contest.id());
+        List<com.uxplima.plots.domain.PlotBounds> pieces = world.get()
+                .grid()
+                .piecesOf(squaresOf.apply(result.plot()).stream()
+                        .map(PlotId::coordinates)
+                        .toList());
+        java.util.concurrent.atomic.AtomicReferenceArray<BlockSnapshot> taken =
+                new java.util.concurrent.atomic.AtomicReferenceArray<>(pieces.size());
+        java.util.concurrent.atomic.AtomicInteger left = new java.util.concurrent.atomic.AtomicInteger(pieces.size());
+        java.util.concurrent.atomic.AtomicBoolean broken = new java.util.concurrent.atomic.AtomicBoolean();
+        for (int index = 0; index < pieces.size(); index++) {
+            int slot = index;
+            Optional<Integer> started = operations.snapshot(
+                    result.plot(), pieces.get(index), world.get(), snapshot -> taken.set(slot, snapshot), outcome -> {
+                        if (!outcome.finished()) {
+                            if (broken.compareAndSet(false, true)) {
+                                taking.remove(result.plot(), contest.id());
+                                logger.warn(
+                                        "event=archive_unfinished contest={} place={}",
+                                        result.contest(),
+                                        result.place());
+                            }
+                            return;
+                        }
+                        // Held until the last piece is read, which is the whole of what the freeze leans on.
+                        if (left.decrementAndGet() == 0 && !broken.get()) {
+                            taking.remove(result.plot(), contest.id());
+                            write(contest, result, taken);
+                        }
+                    });
+            if (started.isEmpty()) {
+                broken.set(true);
+                taking.remove(result.plot(), contest.id());
+                return;
+            }
         }
     }
 
@@ -141,11 +189,18 @@ public final class ContestArchive {
      * <p>That order and not the other. A row written first would point at a file that a failed write never
      * made, and the archive's one promise is that every row has a build behind it.
      */
-    private void write(ContestSpec contest, ContestResult result, BlockSnapshot taken) {
+    private void write(
+            ContestSpec contest,
+            ContestResult result,
+            java.util.concurrent.atomic.AtomicReferenceArray<BlockSnapshot> taken) {
         scheduler.async(() -> {
+            List<BlockSnapshot> pieces = new java.util.ArrayList<>(taken.length());
+            for (int index = 0; index < taken.length(); index++) {
+                pieces.add(Objects.requireNonNull(taken.get(index), "a finished piece has a picture"));
+            }
             String name;
             try {
-                name = files.keep(result.plot(), taken, clock.instant());
+                name = files.keepSet(result.plot(), pieces, clock.instant());
             } catch (IOException unwritable) {
                 logger.warn(
                         "event=archive_unwritable contest={} place={}", result.contest(), result.place(), unwritable);
