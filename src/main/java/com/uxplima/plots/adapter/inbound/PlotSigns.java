@@ -63,18 +63,16 @@ public final class PlotSigns {
     private final Supplier<Integer> radius;
 
     /** Which plots have a sign up, so one is not spawned twice and every one is taken down once. */
-    private final Map<PlotId, Up> up = new HashMap<>();
+    private final Map<PlotId, Hologram> up = new HashMap<>();
 
     /**
-     * One sign in the air, and the theme it was put up in.
+     * The look each sign in the air was put up in, empty for the operator's own.
      *
-     * <p>The theme is part of how a sign is built, not of its text, so redrawing the text never changed it. An
-     * owner who bought a theme and chose it saw the old one until everybody walked away and the sign came
-     * down, and a plot sold kept the seller's. Held here so a sign whose theme has changed is put up again.
+     * <p>The look is part of how a sign is built, not of its text, so redrawing the text never changed it. An
+     * owner who bought a hologram theme and chose it saw the old one until everybody walked away and the sign
+     * came down, and a plot sold kept the seller's. Held so a sign whose look has changed is put up again.
      */
-    private record Up(
-            Hologram sign,
-            @org.jspecify.annotations.Nullable String theme) {}
+    private final Map<PlotId, String> worn = new HashMap<>();
 
     public PlotSigns(
             Server server,
@@ -117,15 +115,17 @@ public final class PlotSigns {
             }
             // Removed rather than left standing. A hologram let go of without being removed is an entity
             // nothing owns, ticking in a chunk nobody is in, until somebody finds it a month later.
-            held.getValue().sign().remove();
+            held.getValue().remove();
+            worn.remove(held.getKey());
             return true;
         });
     }
 
     /** Take every sign down, which shutting down and turning the setting off both do. */
     public void takeEverythingDown() {
-        up.values().forEach(held -> held.sign().remove());
+        up.values().forEach(Hologram::remove);
         up.clear();
+        worn.clear();
     }
 
     /** How many signs are up, which the doctor reports. */
@@ -188,17 +188,17 @@ public final class PlotSigns {
         if (lines.isEmpty()) {
             return;
         }
-        @org.jspecify.annotations.Nullable String theme = themeOn(id);
-        Up held = up.get(id);
-        if (held != null && Objects.equals(held.theme(), theme)) {
+        String look = Objects.requireNonNullElse(themeOn(id), "");
+        Hologram held = up.get(id);
+        if (held != null && look.equals(worn.get(id))) {
             // Redrawn rather than respawned. A sign that was taken down and put back every few seconds
             // would flicker for everybody standing near it.
-            held.sign().setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
+            held.setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
             return;
         }
         if (held != null) {
-            // Its theme has changed, which only a new sign can wear. Once, when it changes, so no flicker.
-            held.sign().remove();
+            // Its look has changed, which only a new sign can wear. Once, when it changes, so no flicker.
+            held.remove();
             up.remove(id);
         }
         Location where = entranceOf(id).orElse(null);
@@ -210,8 +210,9 @@ public final class PlotSigns {
         // The theme the owner chose, or the operator's own look when they chose none. Requirement seventy
         // one sells hologram themes and requirement thirty two says the appearance is the operator's: the
         // themes are theirs to write and which one a plot wears is the owner's to pick out of them.
-        file.appearanceOf(theme).applyTo(builder);
-        up.put(id, new Up(holograms.spawn(builder, where), theme));
+        file.appearanceOf(themeOn(id)).applyTo(builder);
+        up.put(id, holograms.spawn(builder, where));
+        worn.put(id, look);
     }
 
     /**
