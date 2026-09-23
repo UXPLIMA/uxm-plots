@@ -270,20 +270,25 @@ public final class BoundaryListener implements Listener {
     }
 
     /**
-     * Sand and gravel landing on the other side, and anything else an entity turns into a block.
+     * Sand and gravel landing on the other side of a line from where they started to fall.
      *
-     * <p>The entity's own position is where it is about to land, so the question is asked against the block
-     * it is changing rather than against where it was dropped from: a falling block that drifted over a
-     * wall while it fell is the case this stops.
+     * <p>Asked of where the block started and where it lands. A falling block that drifted over a wall, or was
+     * launched over one by an explosion, is the case this stops, and only its start can tell: where it stands
+     * as it lands is the block it lands on.
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onEntityChangeBlock(EntityChangeBlockEvent event) {
         if (!settings.get().fallingBlocks()) {
             return;
         }
-        if (event.getEntity() instanceof org.bukkit.entity.FallingBlock
-                && boundaries.crosses(
-                        event.getEntity().getLocation(), event.getBlock().getLocation())) {
+        // Where it started, not where it is. It was compared with where it stood when it landed, which is the
+        // block it landed on: one place, so sand launched from next door came down inside and was never stopped.
+        // A block whose start the server has forgotten is left alone, as a projectile's is.
+        if (!(event.getEntity() instanceof org.bukkit.entity.FallingBlock falling)) {
+            return;
+        }
+        Location started = falling.getOrigin();
+        if (started != null && boundaries.crosses(started, event.getBlock().getLocation())) {
             event.setCancelled(true);
         }
     }
