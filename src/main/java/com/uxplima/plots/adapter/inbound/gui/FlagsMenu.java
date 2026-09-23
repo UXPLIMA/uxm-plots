@@ -53,6 +53,10 @@ public final class FlagsMenu {
     private static final String ACTION_CLEAR = "plots:flag-clear";
 
     private static final String PLACEHOLDER_FLAG = "flag_name";
+
+    /** The flag as a command takes it, for a file that wants to show what to type. */
+    private static final String PLACEHOLDER_KEY = "flag_key";
+
     private static final String PLACEHOLDER_STATE = "flag_state";
     private static final String PLACEHOLDER_ON = "flag_on";
 
@@ -93,7 +97,12 @@ public final class FlagsMenu {
         bindings.action(ACTION_THROW, context -> change(context, false));
         bindings.action(ACTION_CLEAR, context -> change(context, true));
         bindings.placeholder(
-                PLACEHOLDER_FLAG, context -> flagOf(context).map(PlotFlag::key).orElse(""));
+                PLACEHOLDER_FLAG,
+                context -> flagOf(context)
+                        .map(flag -> replies.flagName(context.viewer(), flag))
+                        .orElse(""));
+        bindings.placeholder(
+                PLACEHOLDER_KEY, context -> flagOf(context).map(PlotFlag::key).orElse(""));
         bindings.placeholder(PLACEHOLDER_STATE, this::state);
         bindings.placeholder(PLACEHOLDER_ON, context -> String.valueOf(STATE_ON.equals(state(context))));
     }

@@ -125,7 +125,7 @@ public final class Refusals {
         if (!dueATellingAbout(player.getUniqueId(), flag)) {
             return;
         }
-        messages.send(player, Keys.REFUSED_FLAG_OFF, Text.placeholder("flag", flag.key()));
+        messages.send(player, Keys.REFUSED_FLAG_OFF, Text.placeholder("flag", FlagNames.of(messages, player, flag)));
     }
 
     /**

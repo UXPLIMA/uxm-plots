@@ -810,6 +810,11 @@ public final class PlotReplies {
                 .collect(Collectors.joining(separator));
     }
 
+    /** A flag's name in the reader's language, for a window that shows it rather than a command that takes it. */
+    public String flagName(Player reader, PlotFlag flag) {
+        return com.uxplima.plots.adapter.inbound.FlagNames.of(messages, reader, flag);
+    }
+
     private static Keys wordFor(TrustGrade grade) {
         return switch (grade) {
             case BUILD -> Keys.PLOT_GRADE_WORD_BUILD;
