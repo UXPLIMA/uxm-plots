@@ -1,7 +1,6 @@
 package com.uxplima.plots.adapter.inbound;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,6 +18,7 @@ import org.bukkit.entity.Player;
 import net.kyori.adventure.bossbar.BossBar;
 
 import com.uxplima.plots.adapter.outbound.PluginSettings;
+import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.domain.contest.ContestPhase;
@@ -186,7 +186,7 @@ public final class ContestBossBar {
                 Keys.CONTEST_BAR,
                 Text.placeholder("contest", contest.name()),
                 Text.placeholder("phase", phase.id()),
-                Text.placeholder("left", readable(contest.schedule().phaseLeftAt(now)))));
+                Text.placeholder("left", ReadableLengths.of(contest.schedule().phaseLeftAt(now), messages, watching))));
         bar.color(how.colour());
         bar.overlay(how.overlay());
         // Worked out from the clock on every pass. Nothing is decremented, so a lag spike, a restart and a
@@ -208,28 +208,5 @@ public final class ContestBossBar {
         for (Player watching : server.getOnlinePlayers()) {
             watching.hideBossBar(bar);
         }
-    }
-
-    /**
-     * A length of time somebody can read at a glance.
-     *
-     * <p>Two parts at most, because a bar is read while walking. Three days and four hours is what somebody
-     * wants; three days, four hours, nine minutes and two seconds is a number they stop to parse.
-     */
-    static String readable(Duration left) {
-        long days = left.toDays();
-        long hours = left.toHours() % 24;
-        long minutes = left.toMinutes() % 60;
-        long seconds = left.toSeconds() % 60;
-        if (days > 0) {
-            return days + "d " + hours + "h";
-        }
-        if (hours > 0) {
-            return hours + "h " + minutes + "m";
-        }
-        if (minutes > 0) {
-            return minutes + "m " + seconds + "s";
-        }
-        return seconds + "s";
     }
 }

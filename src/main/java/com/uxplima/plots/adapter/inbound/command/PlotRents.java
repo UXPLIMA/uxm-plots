@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 
 import com.uxplima.plots.adapter.inbound.Payments;
 import com.uxplima.plots.adapter.outbound.ReadableDates;
+import com.uxplima.plots.adapter.outbound.ReadableLengths;
 import com.uxplima.plots.application.RentPlot;
 import com.uxplima.plots.application.message.Keys;
 import com.uxplima.plots.application.port.Currencies;
@@ -111,7 +112,7 @@ public final class PlotRents {
                     Text.placeholder("plot", offer.plot().toString()),
                     Text.placeholder("owner", names.of(offer.owner())),
                     Text.placeholder("price", offer.price().toString()),
-                    Text.placeholder("period", readable(offer.period())));
+                    Text.placeholder("period", ReadableLengths.of(offer.period(), messages, asking)));
         }
     }
 
@@ -128,7 +129,8 @@ public final class PlotRents {
                     asking,
                     Keys.PLOT_RENT_MINE_LINE,
                     Text.placeholder("plot", tenancy.plot().toString()),
-                    Text.placeholder("left", readable(tenancy.leftAt(java.time.Instant.now()))));
+                    Text.placeholder(
+                            "left", ReadableLengths.of(tenancy.leftAt(java.time.Instant.now()), messages, asking)));
         }
     }
 
@@ -269,16 +271,6 @@ public final class PlotRents {
         }
     }
 
-    /** A length of time somebody can read: days when there are any, hours when there are not. */
-    static String readable(Duration length) {
-        long days = length.toDays();
-        if (days > 0) {
-            return days + "d " + (length.toHours() % 24) + "h";
-        }
-        long hours = length.toHours();
-        return hours > 0 ? hours + "h " + (length.toMinutes() % 60) + "m" : length.toMinutes() + "m";
-    }
-
     /** What came of it. */
     private void said(Player player, RentPlot.Outcome outcome) {
         switch (outcome) {
@@ -287,13 +279,16 @@ public final class PlotRents {
                         player,
                         Keys.PLOT_RENT_OFFERED,
                         Text.placeholder("price", offered.offer().price().toString()),
-                        Text.placeholder("period", readable(offered.offer().period())));
+                        Text.placeholder(
+                                "period", ReadableLengths.of(offered.offer().period(), messages, player)));
             case RentPlot.Outcome.Withdrawn down -> messages.send(player, Keys.PLOT_RENT_WITHDRAWN);
             case RentPlot.Outcome.Renting taken ->
                 messages.send(
                         player,
                         taken.renewed() ? Keys.PLOT_RENT_RENEWED : Keys.PLOT_RENT_TAKEN,
-                        Text.placeholder("left", readable(taken.tenancy().leftAt(java.time.Instant.now()))));
+                        Text.placeholder(
+                                "left",
+                                ReadableLengths.of(taken.tenancy().leftAt(java.time.Instant.now()), messages, player)));
             case RentPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case RentPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
             case RentPlot.Outcome.NotForRent none -> messages.send(player, Keys.PLOT_RENT_NOT_FOR_RENT);
