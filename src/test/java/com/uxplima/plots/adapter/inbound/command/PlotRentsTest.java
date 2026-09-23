@@ -191,6 +191,26 @@ final class PlotRentsTest {
         });
     }
 
+    @Test
+    @DisplayName("a price with no currency written is in the server's own money, not in money called nothing")
+    void noCurrencyIsTheServersOwn() {
+        commands.offer(landlord, PLOT, "20", "", "7");
+
+        assertThat(rents.offerOn(PLOT))
+                .hasValueSatisfying(sign -> assertThat(sign.price()).isEqualTo(new Money(COINS, new BigDecimal("20"))));
+    }
+
+    @Test
+    @DisplayName("rent 20 7 is twenty for seven days, not twenty in a currency called 7")
+    void aNumberWhereTheCurrencyGoesIsThePeriod() {
+        commands.offer(landlord, PLOT, "20", "7", "");
+
+        assertThat(rents.offerOn(PLOT)).hasValueSatisfying(sign -> {
+            assertThat(sign.price()).isEqualTo(new Money(COINS, new BigDecimal("20")));
+            assertThat(sign.period()).isEqualTo(Duration.ofDays(7));
+        });
+    }
+
     private ForRent offer(String price) {
         return new ForRent(PLOT, owner, new Money(COINS, new BigDecimal(price)), Duration.ofDays(7), Instant.now());
     }

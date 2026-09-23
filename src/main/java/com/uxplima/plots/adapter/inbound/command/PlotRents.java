@@ -67,17 +67,28 @@ public final class PlotRents {
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
-    /** Put a sign up at a price and a period somebody typed. */
+    /**
+     * Put a sign up at a price and a period somebody typed.
+     *
+     * <p>The currency sits between the two and may be left out, so {@code rent 20 7} arrives with the seven
+     * where the currency goes. A currency is a word and a period is a number, so a number there with nothing
+     * after it is the period. It was read as a currency called 7.
+     */
     public void offer(Player owner, PlotId plot, String price, String currencyName, String days) {
-        Optional<Money> asking = priceOf(owner, price, currencyName);
+        boolean periodInTheMiddle = days.isBlank()
+                && !currencyName.isBlank()
+                && currencyName.chars().allMatch(Character::isDigit);
+        String currency = periodInTheMiddle ? "" : currencyName;
+        String period = periodInTheMiddle ? currencyName : days;
+        Optional<Money> asking = priceOf(owner, price, currency);
         if (asking.isEmpty()) {
             return;
         }
-        Optional<Duration> period = periodOf(owner, days);
-        if (period.isEmpty()) {
+        Optional<Duration> lasting = periodOf(owner, period);
+        if (lasting.isEmpty()) {
             return;
         }
-        said(owner, renting.offer(owner.getUniqueId(), plot, asking.get(), period.get()));
+        said(owner, renting.offer(owner.getUniqueId(), plot, asking.get(), lasting.get()));
     }
 
     /** Take the sign down. */
@@ -223,7 +234,15 @@ public final class PlotRents {
             messages.send(owner, Keys.PLOT_SALE_PRICE_UNREADABLE);
             return Optional.empty();
         }
-        Optional<CurrencyId> currency = CurrencyId.parse(currencyName);
+        // Nothing written means the server's own money, the first it orders, the way every price in a file
+        // reads. It said "This server has no money called ." with nothing after "called".
+        if (currencyName.isBlank() && currencies.preferred().isEmpty()) {
+            messages.send(owner, Keys.PLOT_SALE_NO_CURRENCY);
+            return Optional.empty();
+        }
+        Optional<CurrencyId> currency = currencyName.isBlank()
+                ? currencies.preferred().map(com.uxplima.plots.application.port.Currency::id)
+                : CurrencyId.parse(currencyName);
         if (currency.isEmpty() || currencies.find(currency.get()).isEmpty()) {
             messages.send(owner, Keys.PLOT_SALE_NO_SUCH_CURRENCY, Text.placeholder("input", currencyName));
             return Optional.empty();

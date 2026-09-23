@@ -251,7 +251,15 @@ public final class PlotSales {
             messages.send(seller, Keys.PLOT_SALE_PRICE_UNREADABLE);
             return Optional.empty();
         }
-        Optional<CurrencyId> currency = CurrencyId.parse(currencyName);
+        // Nothing written means the server's own money, the first it orders, the way every price in a file
+        // reads. It said "This server has no money called ." with nothing after "called".
+        if (currencyName.isBlank() && currencies.preferred().isEmpty()) {
+            messages.send(seller, Keys.PLOT_SALE_NO_CURRENCY);
+            return Optional.empty();
+        }
+        Optional<CurrencyId> currency = currencyName.isBlank()
+                ? currencies.preferred().map(com.uxplima.plots.application.port.Currency::id)
+                : CurrencyId.parse(currencyName);
         if (currency.isEmpty() || currencies.find(currency.get()).isEmpty()) {
             messages.send(seller, Keys.PLOT_SALE_NO_SUCH_CURRENCY, Text.placeholder("input", currencyName));
             return Optional.empty();

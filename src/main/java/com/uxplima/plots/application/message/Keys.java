@@ -982,6 +982,9 @@ public enum Keys implements MessageKey {
             "plot.sale.price-unreadable", "<etag:'ERROR'> <body>A price is a number, such as <value>250<body>."),
     PLOT_SALE_NO_SUCH_CURRENCY(
             "plot.sale.no-such-currency", "<etag:'ERROR'> <body>This server has no money called <value><input><body>."),
+    PLOT_SALE_NO_CURRENCY(
+            "plot.sale.no-currency",
+            "<etag:'ERROR'> <body>This server has no money to put a price in. Tell an operator."),
     PLOT_SALE_HEADER("plot.sale.header", "<h:'Plots for sale'>"),
     PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
     PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
