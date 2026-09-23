@@ -123,7 +123,9 @@ public enum Keys implements MessageKey {
     PLOT_THEY_HAVE_NONE("plot.they-have-none", "<etag:'ERROR'> <body><value><name><body> has no plot."),
     PLOT_BANNED_FROM_IT("plot.banned-from-it", "<etag:'ERROR'> <body>You are not welcome on this plot."),
 
-    PLOT_TRUSTED("plot.trusted", "<tag:'PLOTS'> <body><value><player><body> may now <value><grades><body> here."),
+    PLOT_TRUSTED(
+            "plot.trusted",
+            "<tag:'PLOTS'> <body><value><player><body> may now use this plot for: <value><grades><body>."),
     PLOT_UNTRUSTED("plot.untrusted", "<tag:'PLOTS'> <body><value><player><body> may do nothing here any more."),
     PLOT_UNTRUST_NOT_A_MEMBER(
             "plot.untrust-not-a-member", "<etag:'ERROR'> <body><value><player><body> was never trusted here."),

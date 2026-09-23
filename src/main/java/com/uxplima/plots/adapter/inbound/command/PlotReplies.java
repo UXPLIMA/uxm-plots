@@ -60,10 +60,8 @@ import com.uxplima.uxmlib.text.message.Messages;
  */
 public final class PlotReplies {
 
-    /** What goes between two grades when a member's grades are written out. */
-    private static final String GRADE_SEPARATOR = "/";
-
     private final Messages messages;
+
     private final PlayerDirectory names;
 
     /**
@@ -163,7 +161,7 @@ public final class PlotReplies {
                         player,
                         Keys.PLOT_TRUSTED,
                         Text.placeholder("player", names.of(given.player())),
-                        Text.placeholder("grades", gradesOf(given.grades())));
+                        Text.placeholder("grades", gradeWords(player, given.grades())));
             case GrantTrust.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case GrantTrust.Outcome.NotAllowed refused -> messages.send(player, Keys.PLOT_NOT_YOURS_TO_SET);
             case GrantTrust.Outcome.TheOwner owner -> messages.send(player, Keys.PLOT_TRUST_THE_OWNER);
@@ -171,7 +169,7 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TRUST_OWNER_ONLY_GRADE,
-                        Text.placeholder("grade", owned.grade().key()));
+                        Text.placeholder("grade", gradeWords(player, java.util.Set.of(owned.grade()))));
             case GrantTrust.Outcome.Banned banned ->
                 messages.send(player, Keys.PLOT_TRUST_BANNED, Text.placeholder("player", names.of(banned.player())));
         }
@@ -781,7 +779,7 @@ public final class PlotReplies {
     private Component membersOf(Player reader, Plot plot) {
         List<Component> written = new ArrayList<>();
         for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
-            written.add(Component.text(names.of(member.getKey()) + " (" + gradesOf(member.getValue()) + ")"));
+            written.add(Component.text(names.of(member.getKey()) + " (" + gradeWords(reader, member.getValue()) + ")"));
         }
         return join(reader, written);
     }
@@ -838,10 +836,6 @@ public final class PlotReplies {
             case CONTAINER -> Keys.PLOT_GRADE_WORD_CONTAINER;
             case SETTINGS -> Keys.PLOT_GRADE_WORD_SETTINGS;
         };
-    }
-
-    private static String gradesOf(Set<TrustGrade> grades) {
-        return grades.stream().map(TrustGrade::key).sorted().collect(Collectors.joining(GRADE_SEPARATOR));
     }
 
     private static String number(int value) {
