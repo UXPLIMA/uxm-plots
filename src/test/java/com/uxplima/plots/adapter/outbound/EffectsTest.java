@@ -86,6 +86,35 @@ final class EffectsTest {
     }
 
     @Test
+    @DisplayName("a line written in the theme's roles reaches the player styled, not as its markup")
+    void aLineInTheThemesRolesIsStyled() throws org.spongepowered.configurate.ConfigurateException {
+        // The theme this plugin ships, which writes English in small capitals. The first version of this pass
+        // used the whole style pass, small capitals and all, and it turned [message] into [ᴍᴇꜱꜱᴀɢᴇ].
+        com.uxplima.uxmlib.text.style.Theme theme = com.uxplima.uxmlib.text.style.ThemeFiles.load(
+                java.nio.file.Path.of("src", "main", "resources", "theme.conf"));
+        assertThat(theme.smallCaps(java.util.Locale.ENGLISH)).isTrue();
+        Effects styled = new Effects(
+                logger,
+                server,
+                lanes,
+                EffectsTest::noMonies,
+                java.util.Optional::empty,
+                (reader, line) -> Effects.themed(line, theme));
+
+        // The line config.conf ships for a vote, with its two words filled in.
+        styled.run(
+                player,
+                List.of(
+                        "[message] <tag:'PLOTS'><body>Thank you for looking. <value>1</value> of <value>10</value> today."));
+
+        // The mock hands a message back with its colours as section codes, which are not what is being read here.
+        assertThat(String.valueOf(player.nextMessage()).replaceAll("\u00a7.", ""))
+                .describedAs("the vote thanks reached a player as <tag:'PLOTS'><body>Thank you for looking.")
+                .doesNotContain("<tag", "<body>", "<value>")
+                .containsIgnoringCase("1 of 10 today");
+    }
+
+    @Test
     @DisplayName("a skill level an operator compares is read off the skill plugin, not left as the token")
     void askillLevelIsRead() {
         Operands.readingSkills(new SkillLevels() {

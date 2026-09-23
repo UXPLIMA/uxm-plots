@@ -42,6 +42,7 @@ import org.slf4j.Logger;
  */
 public final class Effects {
 
+    private final java.util.function.BiFunction<Player, String, String> style;
     private final Logger logger;
     private final Server server;
     private final Scheduler scheduler;
@@ -67,6 +68,24 @@ public final class Effects {
             Scheduler scheduler,
             Supplier<Currencies> monies,
             Supplier<java.util.Optional<com.uxplima.uxmlib.text.message.Messages>> catalogue) {
+        this(logger, server, scheduler, monies, catalogue, (reader, line) -> line);
+    }
+
+    /**
+     * The same, with the theme's pass over each line.
+     *
+     * @param style what a line becomes for one reader before it is read: the theme's roles and labels turned into
+     *     colours, the way every line of the language files is. Without it a line an operator wrote in those
+     *     roles, and the one this plugin ships for a vote, reached the player as its raw markup.
+     */
+    public Effects(
+            Logger logger,
+            Server server,
+            Scheduler scheduler,
+            Supplier<Currencies> monies,
+            Supplier<java.util.Optional<com.uxplima.uxmlib.text.message.Messages>> catalogue,
+            java.util.function.BiFunction<Player, String, String> style) {
+        this.style = Objects.requireNonNull(style, "style");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.server = Objects.requireNonNull(server, "server");
@@ -86,10 +105,12 @@ public final class Effects {
             return false;
         }
         ActionList parsed;
+        List<String> styled =
+                lines.stream().map(line -> style.apply(player, line)).toList();
         try {
             // Read here, on whatever thread asked. Reading touches nothing, so a line that cannot be read
             // is still answered false to the caller rather than discovered a tick later on another thread.
-            parsed = ActionList.parse(lines);
+            parsed = ActionList.parse(styled);
         } catch (RuntimeException unreadable) {
             logger.warn("An effect list could not be run for {}", player.getName(), unreadable);
             return false;
@@ -104,6 +125,19 @@ public final class Effects {
         // exactly that line to pay a reporter.
         scheduler.entity(player, () -> runParsed(player, parsed));
         return true;
+    }
+
+    /**
+     * A line with the theme's roles and labels turned into colours, and nothing else touched.
+     *
+     * <p>Not the whole style pass. That pass also writes a small capitals language in small capitals, and it wrote
+     * {@code [message]} as {@code [ᴍᴇꜱꜱᴀɢᴇ]}, which the engine then refused as an action it did not know. A sound
+     * name, a command and an action's own prefix are words the engine reads and have to stay as written.
+     */
+    public static String themed(String line, com.uxplima.uxmlib.text.style.Theme theme) {
+        Objects.requireNonNull(line, "line");
+        Objects.requireNonNull(theme, "theme");
+        return com.uxplima.uxmlib.text.style.StyleTokens.expand(line, theme, false);
     }
 
     /** Run a list that has been read, on the player's own thread. */

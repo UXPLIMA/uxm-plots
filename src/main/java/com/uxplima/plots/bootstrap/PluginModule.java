@@ -2427,7 +2427,10 @@ final class PluginModule {
                 plugin.getServer(),
                 scheduler,
                 () -> Objects.requireNonNull(money, "money"),
-                () -> java.util.Optional.ofNullable(messages));
+                () -> java.util.Optional.ofNullable(messages),
+                // The theme's roles and labels, and no small capitals: a prefix like [message] is read by
+                // the engine and has to stay as written.
+                (reader, line) -> Effects.themed(line, styler().theme()));
         this.lanes = scheduler;
         reportLanguageProblems();
 
