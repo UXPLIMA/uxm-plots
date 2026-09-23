@@ -83,6 +83,42 @@ final class PlotNoticesTest {
         assertThat(read(passerBy)).isEmpty();
     }
 
+    @Test
+    @DisplayName("a hold that flickers is told once a minute, however many times the work stops")
+    void aFlickeringHoldIsOneLine() {
+        java.time.Instant start = Instant.parse("2026-09-23T10:00:00Z");
+        Instant[] now = {start};
+        java.time.Clock clock = new java.time.Clock() {
+            @Override
+            public java.time.ZoneId getZone() {
+                return java.time.ZoneOffset.UTC;
+            }
+
+            @Override
+            public java.time.Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now[0];
+            }
+        };
+        WorkNotices notices =
+                new WorkNotices(only(claimed), server, messages(), effects(), new DirectScheduler(), List::of, clock);
+
+        notices.held(plot);
+        now[0] = start.plusSeconds(20);
+        notices.held(plot);
+        assertThat(read(owner))
+                .describedAs("the owner who had just claimed a plot read the same line twice for one wall")
+                .hasSize(1);
+
+        now[0] = start.plus(WorkNotices.QUIET).plusSeconds(1);
+        notices.held(plot);
+        assertThat(read(owner)).describedAs("a minute on it is news again").hasSize(1);
+    }
+
     private Messages messages() {
         return new Messages(
                 MessageCatalogLoader.fromNodes(Map.of(), Locale.ENGLISH), LocaleSource.ofDefault(Locale.ENGLISH));

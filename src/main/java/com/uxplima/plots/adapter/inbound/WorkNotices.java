@@ -1,7 +1,12 @@
 package com.uxplima.plots.adapter.inbound;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.bukkit.Server;
@@ -28,6 +33,10 @@ import org.jspecify.annotations.NullMarked;
  * <p>Once per hold and not once per try. A server under load stays under load for seconds at a time, and a
  * line a second would be this plugin adding to the noise it is holding back to stay out of.
  *
+ * <p>And once a minute per plot, not once per hold. The work stops whenever the server dips under the floor
+ * and starts again the moment it is back over it, so a server hovering at the floor holds one job several
+ * times. The owner who had just claimed a plot read the same line twice for one wall being painted.
+ *
  * <p>Called from whichever region was about to run the batch, so it hops to the global region at once:
  * finding who is online is the global region's business.
  */
@@ -40,6 +49,13 @@ public final class WorkNotices {
     private final Effects effects;
     private final Scheduler scheduler;
     private final Supplier<List<String>> onHeld;
+    private final Clock clock;
+
+    /** When each plot's owner was last told, so a hold that flickers is one line and not several. */
+    private final Map<PlotId, Instant> told = new ConcurrentHashMap<>();
+
+    /** How long after telling an owner their plot is held nothing more is said about it. */
+    static final Duration QUIET = Duration.ofMinutes(1);
 
     public WorkNotices(
             PlotRepository plots,
@@ -48,6 +64,18 @@ public final class WorkNotices {
             Effects effects,
             Scheduler scheduler,
             Supplier<List<String>> onHeld) {
+        this(plots, server, messages, effects, scheduler, onHeld, Clock.systemUTC());
+    }
+
+    public WorkNotices(
+            PlotRepository plots,
+            Server server,
+            Messages messages,
+            Effects effects,
+            Scheduler scheduler,
+            Supplier<List<String>> onHeld,
+            Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.server = Objects.requireNonNull(server, "server");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -65,6 +93,9 @@ public final class WorkNotices {
      */
     public void held(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
+        if (!firstInAWhile(plot)) {
+            return;
+        }
         scheduler.global(() -> {
             Plot claimed = plots.find(plot).orElse(null);
             if (claimed == null) {
@@ -76,6 +107,13 @@ public final class WorkNotices {
                 }
             }
         });
+    }
+
+    /** Whether this plot's owner has heard nothing about a hold for a minute, noting that they now have. */
+    private boolean firstInAWhile(PlotId plot) {
+        Instant now = clock.instant();
+        told.values().removeIf(when -> !when.plus(QUIET).isAfter(now));
+        return told.putIfAbsent(plot, now) == null;
     }
 
     /**
