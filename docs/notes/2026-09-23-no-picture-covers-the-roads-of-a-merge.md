@@ -37,6 +37,6 @@ build, kept under its root, and the list reads the root from whichever square so
 restore puts every piece back over its own rectangle, and is refused when the build no longer has the
 shape the picture was taken of. With the roads in the picture, a whole-build reset opens them again.
 
-Still one plot at a time: the quiet picture a release or a template takes before it writes, which is
-of the plot it was asked about. A picture taken before this change is a picture of one square, kept in
-that square's folder, and a merged build's list does not show it.
+The quiet picture a release or a template takes before it writes followed in the next slice, so
+every picture of a plot is its whole build. A picture taken before this change is a picture of one
+square, kept in that square's folder, and a merged build's list does not show it.
