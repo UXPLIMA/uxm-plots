@@ -1542,7 +1542,9 @@ public final class PlotCommand {
         messages.send(
                 sender.bukkit(),
                 Keys.PLOT_BOARD_HEADER,
-                Text.placeholder("board", kind.get().id()));
+                Text.placeholder(
+                        "board",
+                        com.uxplima.plots.adapter.outbound.BoardNames.of(kind.get(), messages, sender.bukkit())));
         if (board.isEmpty()) {
             messages.send(sender.bukkit(), Keys.PLOT_BOARD_EMPTY);
             return;

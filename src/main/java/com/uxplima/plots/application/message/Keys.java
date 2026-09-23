@@ -722,6 +722,12 @@ public enum Keys implements MessageKey {
     PLOT_CHAT_CLOSED(
             "plot.chat.closed",
             "<etag:'ERROR'> <body>The owner has closed this plot's channel, so you are talking to the" + " server."),
+    BOARD_NAME_RATING("board-name.rating", "Highest rated"),
+    BOARD_NAME_TRENDING("board-name.trending", "Trending now"),
+    BOARD_NAME_VISITS("board-name.visits", "Most visited"),
+    BOARD_NAME_TIPS("board-name.tips", "Most tipped"),
+    BOARD_NAME_LEVEL("board-name.level", "Highest level"),
+    BOARD_NAME_HONOURS("board-name.honours", "Contest honours"),
     PLOT_BOARD_HEADER("plot.board.header", "<accent><board>"),
     PLOT_BOARD_LINE("plot.board.line", "<value><place><dim>. <value><name><body> <value><score>"),
     PLOT_BOARD_EMPTY("plot.board.empty", "<dim>nothing on this one yet"),
