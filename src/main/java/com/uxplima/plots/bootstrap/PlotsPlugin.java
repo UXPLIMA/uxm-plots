@@ -23,7 +23,7 @@ public final class PlotsPlugin extends JavaPlugin {
      * <p>Zero while this plugin has no id of its own. Nothing is sent then: reporting under somebody else's
      * number is worse than reporting nothing.
      */
-    private static final int METRICS_ID = 0;
+    private static final int METRICS_ID = 34255;
 
     private @Nullable PluginModule module;
 

@@ -132,6 +132,9 @@ tasks.named("check") { dependsOn(verifyNoSkippedTests) }
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // The tests run bStats as it ships, unrelocated, and with an id above zero its own check refuses that. The
+    // shaded jar still relocates it and a real server still runs the check.
+    systemProperty("bstats.relocatecheck", "false")
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:" + mockitoAgent.asPath) })
     testLogging {
         events("passed", "failed", "skipped")
