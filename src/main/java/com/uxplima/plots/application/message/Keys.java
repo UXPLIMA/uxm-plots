@@ -405,6 +405,11 @@ public enum Keys implements MessageKey {
     MENU_SCORECARD_ROW_ACTION("menu.scorecard.row.action", "Click to raise it, right click to lower it"),
     MENU_SCORECARD_SEND_TITLE("menu.scorecard.send.title", "Send the card"),
     MENU_SCORECARD_SEND_CRUMB("menu.scorecard.send.crumb", "<value><card_contest>"),
+    MENU_SCORECARD_BY_CATEGORY_TITLE("menu.scorecard.by-category.title", "Scored by part"),
+    MENU_SCORECARD_BY_CATEGORY_CRUMB("menu.scorecard.by-category.crumb", "Every line counts"),
+    MENU_SCORECARD_BY_CATEGORY_DESCRIPTION(
+            "menu.scorecard.by-category.description",
+            "Score each line above, then send the card. The lines go together, as one vote."),
     MENU_SCORECARD_NEXT_TITLE("menu.scorecard.next.title", "The next build"),
     MENU_SCORECARD_NEXT_CRUMB("menu.scorecard.next.crumb", "Leave this one as it stands"),
     MENU_GUESTBOOK_NOTE_TITLE("menu.guestbook.note.title", "<value><note_author>"),
