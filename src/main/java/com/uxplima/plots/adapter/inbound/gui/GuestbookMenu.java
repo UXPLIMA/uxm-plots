@@ -64,9 +64,8 @@ public final class GuestbookMenu {
     private static final String PLACEHOLDER_COUNT = "book_notes";
 
     /** What a player types to write, which the button that cannot type tells them. */
-    private static final String SIGN_COMMAND = "/plot sign ";
-
     private final Windows windows;
+
     private final Guestbook guestbook;
     private final PlotReplies replies;
     private final Messages messages;
@@ -152,7 +151,7 @@ public final class GuestbookMenu {
     private void sign(MenuActionContext context) {
         Player viewer = context.viewer();
         viewer.closeInventory();
-        messages.send(viewer, Keys.PLOT_NOTE_HOW, Text.placeholder("command", SIGN_COMMAND.strip()));
+        messages.send(viewer, Keys.PLOT_NOTE_HOW, Text.placeholder("command", replies.commandLine("sign")));
     }
 
     /** What a note was written on, in the reader's own zone, without the time of day. */

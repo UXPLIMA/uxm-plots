@@ -889,7 +889,12 @@ final class PluginModule {
             PlayerDirectory directory,
             PlotLocations locations) {
         PlotReplies replies = new PlotReplies(
-                messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger());
+                messages,
+                directory,
+                this::levelUnlocksTheFlag,
+                this::redstonePaused,
+                plugin.getSLF4JLogger(),
+                this::plotLine);
         // One of these, shared by the sell verb, the market list and the buy verb. Two would be two
         // answers to what a plot is up for.
         SellPlot selling = new SellPlot(
@@ -1274,7 +1279,8 @@ final class PluginModule {
                                 directory,
                                 this::levelUnlocksTheFlag,
                                 this::redstonePaused,
-                                plugin.getSLF4JLogger()),
+                                plugin.getSLF4JLogger(),
+                                this::plotLine),
                         messages,
                         scheduler),
                 this::levelUnlocksTheFlag);
@@ -1380,7 +1386,12 @@ final class PluginModule {
                 worlds,
                 new SetFlag(repository, worlds, this::levelUnlocksTheFlag),
                 new PlotReplies(
-                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
+                        messages,
+                        directory,
+                        this::levelUnlocksTheFlag,
+                        this::redstonePaused,
+                        plugin.getSLF4JLogger(),
+                        this::plotLine),
                 scheduler,
                 this::levelUnlocksTheFlag);
         // The same: held by their bindings, reached from the panel and from each other.
@@ -1391,7 +1402,12 @@ final class PluginModule {
                 new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS), this::putOut),
                 new LiftBan(repository),
                 new PlotReplies(
-                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()));
+                        messages,
+                        directory,
+                        this::levelUnlocksTheFlag,
+                        this::redstonePaused,
+                        plugin.getSLF4JLogger(),
+                        this::plotLine));
         this.membersWindow = new MembersMenu(
                 bindings,
                 open,
@@ -1408,7 +1424,12 @@ final class PluginModule {
                 open,
                 Objects.requireNonNull(sessions, "the sessions are built with the stores"),
                 new PlotReplies(
-                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
+                        messages,
+                        directory,
+                        this::levelUnlocksTheFlag,
+                        this::redstonePaused,
+                        plugin.getSLF4JLogger(),
+                        this::plotLine),
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
@@ -1418,7 +1439,12 @@ final class PluginModule {
                 open,
                 Objects.requireNonNull(guestbook, "the guestbook is built while the commands are"),
                 new PlotReplies(
-                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
+                        messages,
+                        directory,
+                        this::levelUnlocksTheFlag,
+                        this::redstonePaused,
+                        plugin.getSLF4JLogger(),
+                        this::plotLine),
                 messages,
                 scheduler,
                 directory::of,
@@ -1630,6 +1656,11 @@ final class PluginModule {
 
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
+
+    /** What a player types for one branch of the plot command, as commands.conf names it. */
+    private String plotLine(String branch) {
+        return commandLine(PlotCommand.KEY, branch);
+    }
 
     /**
      * What a player types for one branch, as commands.conf names it: {@code /contest enter}.

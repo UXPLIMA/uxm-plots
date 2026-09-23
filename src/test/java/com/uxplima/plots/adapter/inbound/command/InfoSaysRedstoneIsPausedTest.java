@@ -52,7 +52,8 @@ final class InfoSaysRedstoneIsPausedTest {
                 new PlayerDirectory(server),
                 (id, flag) -> false,
                 paused::contains,
-                NOPLogger.NOP_LOGGER);
+                NOPLogger.NOP_LOGGER,
+                branch -> "/plot " + branch);
     }
 
     @AfterEach

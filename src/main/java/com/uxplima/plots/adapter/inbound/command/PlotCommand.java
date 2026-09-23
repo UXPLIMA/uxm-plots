@@ -360,7 +360,10 @@ public final class PlotCommand {
             // made it; this one hands it to whoever claims the square next, with the ratings, the
             // guestbook, the tips and the whole history going with it, and nothing brings any of it back.
             if (!wiring.confirmations().confirmed(player.getUniqueId(), "abandon:" + id)) {
-                messages.send(player, Keys.PLOT_ABANDON_ASK, Text.placeholder("command", "/plot abandon"));
+                messages.send(
+                        player,
+                        Keys.PLOT_ABANDON_ASK,
+                        Text.placeholder("command", wiring.replies().commandLine("abandon")));
                 return;
             }
             wiring.purchases().abandon(player, id, outcome -> wiring.replies().abandoned(player, outcome));
@@ -978,7 +981,10 @@ public final class PlotCommand {
     public void clear(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> {
             if (!wiring.confirmations().confirmed(player.getUniqueId(), "clear:" + id)) {
-                messages.send(player, Keys.PLOT_CLEAR_ASK, Text.placeholder("command", "/plot clear"));
+                messages.send(
+                        player,
+                        Keys.PLOT_CLEAR_ASK,
+                        Text.placeholder("command", wiring.replies().commandLine("clear")));
                 return;
             }
             messages.send(player, Keys.PLOT_CLEAR_STARTED, Text.placeholder("plot", id.toString()));
@@ -1110,7 +1116,10 @@ public final class PlotCommand {
     public void reset(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> {
             if (!wiring.confirmations().confirmed(player.getUniqueId(), "reset:" + id)) {
-                messages.send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
+                messages.send(
+                        player,
+                        Keys.PLOT_RESET_ASK,
+                        Text.placeholder("command", wiring.replies().commandLine("reset")));
                 return;
             }
             messages.send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", id.toString()));
@@ -1155,7 +1164,9 @@ public final class PlotCommand {
         onTheirOwnPlot(sender, (player, id, world) -> {
             if (!wiring.confirmations().confirmed(player.getUniqueId(), "restore:" + id + ":" + name)) {
                 messages.send(
-                        player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot snapshot restore " + name));
+                        player,
+                        Keys.PLOT_RESET_ASK,
+                        Text.placeholder("command", wiring.replies().commandLine("snapshot-restore") + " " + name));
                 return;
             }
             wiring.snapshots().restore(player, id, world, name);

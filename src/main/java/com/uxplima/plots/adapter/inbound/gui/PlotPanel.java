@@ -122,7 +122,11 @@ public final class PlotPanel {
                 context -> onTheirPlot(context, (player, plot, world) -> {
                     if (!buttons.confirmations().confirmed(player.getUniqueId(), "reset:" + plot)) {
                         buttons.messages()
-                                .send(player, Keys.PLOT_RESET_ASK, Text.placeholder("command", "/plot reset"));
+                                .send(
+                                        player,
+                                        Keys.PLOT_RESET_ASK,
+                                        Text.placeholder(
+                                                "command", buttons.replies().commandLine("reset")));
                         return;
                     }
                     buttons.messages().send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", plot.toString()));

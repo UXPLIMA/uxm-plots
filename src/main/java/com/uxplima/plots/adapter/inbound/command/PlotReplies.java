@@ -75,6 +75,9 @@ public final class PlotReplies {
     /** Where money that went missing is written, because the player it is missing from cannot repay it. */
     private final org.slf4j.Logger logger;
 
+    /** What a player types for a branch of the plot command, read from commands.conf. */
+    private final java.util.function.Function<String, String> lines;
+
     /**
      * Whether a plot's redstone is switched off for running too fast right now.
      *
@@ -88,12 +91,28 @@ public final class PlotReplies {
             PlayerDirectory names,
             java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel,
             java.util.function.Predicate<com.uxplima.plots.domain.PlotId> redstonePaused,
-            org.slf4j.Logger logger) {
+            org.slf4j.Logger logger,
+            java.util.function.Function<String, String> lines) {
+        this.lines = Objects.requireNonNull(lines, "lines");
         this.redstonePaused = Objects.requireNonNull(redstonePaused, "redstonePaused");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.names = Objects.requireNonNull(names, "names");
         this.unlockedByLevel = Objects.requireNonNull(unlockedByLevel, "unlockedByLevel");
+    }
+
+    /**
+     * What a player types for one branch of the plot command, as commands.conf names it.
+     *
+     * <p>A line that tells somebody what to type is wrong the day an operator renames the command, and every
+     * confirmation asked here spelt the root and the branch as the plugin ships them. The name is asked of
+     * the file the commands were registered from, which is the name the server answers to.
+     *
+     * @param branch the branch's key in commands.conf, such as {@code snapshot-restore}
+     */
+    public String commandLine(String branch) {
+        Objects.requireNonNull(branch, "branch");
+        return lines.apply(branch);
     }
 
     /** What a claim ended as. */
@@ -467,7 +486,7 @@ public final class PlotReplies {
                         Text.placeholder(
                                 "length",
                                 String.valueOf(opened.session().length().toMinutes())),
-                        Text.placeholder("command", "/plot session join"));
+                        Text.placeholder("command", commandLine("session-join")));
             case BuildSessions.Outcome.Closed closed -> messages.send(player, Keys.PLOT_SESSION_CLOSED);
             case BuildSessions.Outcome.Joined joined ->
                 messages.send(
