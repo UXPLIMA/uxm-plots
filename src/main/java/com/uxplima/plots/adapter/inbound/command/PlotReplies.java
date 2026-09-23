@@ -75,11 +75,21 @@ public final class PlotReplies {
     /** Where money that went missing is written, because the player it is missing from cannot repay it. */
     private final org.slf4j.Logger logger;
 
+    /**
+     * Whether a plot's redstone is switched off for running too fast right now.
+     *
+     * <p>The owner is told once, the moment it happens, and a line in chat scrolls away. A plot whose
+     * machines have gone quiet is the first thing somebody looks at, and this page is where they look.
+     */
+    private final java.util.function.Predicate<com.uxplima.plots.domain.PlotId> redstonePaused;
+
     public PlotReplies(
             Messages messages,
             PlayerDirectory names,
             java.util.function.BiPredicate<com.uxplima.plots.domain.PlotId, PlotFlag> unlockedByLevel,
+            java.util.function.Predicate<com.uxplima.plots.domain.PlotId> redstonePaused,
             org.slf4j.Logger logger) {
+        this.redstonePaused = Objects.requireNonNull(redstonePaused, "redstonePaused");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.names = Objects.requireNonNull(names, "names");
@@ -707,6 +717,9 @@ public final class PlotReplies {
                 Text.placeholder("when", plot.claimedAt().toString()));
         messages.send(player, Keys.PLOT_INFO_MEMBERS, Text.component("members", membersOf(player, plot)));
         messages.send(player, Keys.PLOT_INFO_BANNED, Text.component("banned", namesOf(player, plot.banned())));
+        if (redstonePaused.test(plot.id())) {
+            messages.send(player, Keys.PLOT_INFO_REDSTONE_PAUSED);
+        }
         sendScore(player, score);
     }
 

@@ -42,6 +42,9 @@ public enum Keys implements MessageKey {
     PLOT_INFO_CLAIMED("plot.info.claimed", "<muted>claimed<body>  <value><when>"),
     PLOT_INFO_MEMBERS("plot.info.members", "<muted>members<body>  <value><members>"),
     PLOT_INFO_BANNED("plot.info.banned", "<muted>banned<body>  <value><banned>"),
+    PLOT_INFO_REDSTONE_PAUSED(
+            "plot.info.redstone-paused",
+            "<muted>redstone<body>  <value>switched off<body> for running too fast, back on by itself soon"),
     PLOT_INFO_NOBODY("plot.info.nobody", "<dim>nobody"),
     PLOT_INFO_SEPARATOR("plot.info.separator", "<dim>, "),
     PLOT_INFO_UNCLAIMED("plot.info.unclaimed", "<tag:'PLOTS'> <body><value><plot><body> is free. Claim it."),

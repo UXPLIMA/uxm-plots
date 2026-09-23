@@ -888,7 +888,8 @@ final class PluginModule {
             PlotLimits limits,
             PlayerDirectory directory,
             PlotLocations locations) {
-        PlotReplies replies = new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger());
+        PlotReplies replies = new PlotReplies(
+                messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger());
         // One of these, shared by the sell verb, the market list and the buy verb. Two would be two
         // answers to what a plot is up for.
         SellPlot selling = new SellPlot(
@@ -1264,7 +1265,12 @@ final class PluginModule {
                         gate,
                         taking,
                         confirmations,
-                        new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()),
+                        new PlotReplies(
+                                messages,
+                                directory,
+                                this::levelUnlocksTheFlag,
+                                this::redstonePaused,
+                                plugin.getSLF4JLogger()),
                         messages,
                         scheduler),
                 this::levelUnlocksTheFlag);
@@ -1369,7 +1375,8 @@ final class PluginModule {
                 repository,
                 worlds,
                 new SetFlag(repository, worlds, this::levelUnlocksTheFlag),
-                new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()),
+                new PlotReplies(
+                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
                 scheduler,
                 this::levelUnlocksTheFlag);
         // The same: held by their bindings, reached from the panel and from each other.
@@ -1379,7 +1386,8 @@ final class PluginModule {
                 // The same staff rule the command keeps: an owner may not ban somebody who bypasses.
                 new BanFromPlot(repository, who -> holds(who, PlotAccess.BYPASS), this::putOut),
                 new LiftBan(repository),
-                new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()));
+                new PlotReplies(
+                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()));
         this.membersWindow = new MembersMenu(
                 bindings,
                 open,
@@ -1395,7 +1403,8 @@ final class PluginModule {
                 bindings,
                 open,
                 Objects.requireNonNull(sessions, "the sessions are built with the stores"),
-                new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()),
+                new PlotReplies(
+                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
@@ -1404,7 +1413,8 @@ final class PluginModule {
                 bindings,
                 open,
                 Objects.requireNonNull(guestbook, "the guestbook is built while the commands are"),
-                new PlotReplies(messages, directory, this::levelUnlocksTheFlag, plugin.getSLF4JLogger()),
+                new PlotReplies(
+                        messages, directory, this::levelUnlocksTheFlag, this::redstonePaused, plugin.getSLF4JLogger()),
                 messages,
                 scheduler,
                 directory::of,
@@ -2055,6 +2065,16 @@ final class PluginModule {
             open.read(MemberMenu.MENU, MemberMenu.ROWS);
             open.read(BenchMenu.MENU, BenchMenu.ROWS);
         }
+    }
+
+    /**
+     * Whether a plot's redstone is paused, read when somebody asks rather than when the replies are built.
+     *
+     * <p>The limiter is built with the listeners, after the commands; before it exists nothing is paused.
+     */
+    private boolean redstonePaused(com.uxplima.plots.domain.PlotId plot) {
+        RedstoneLimiter counting = redstone;
+        return counting != null && counting.isPaused(plot);
     }
 
     /** The one effect runner, which exists from the moment the scheduler does. */
