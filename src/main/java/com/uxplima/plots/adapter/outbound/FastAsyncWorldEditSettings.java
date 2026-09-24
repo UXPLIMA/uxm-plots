@@ -9,10 +9,11 @@ import org.bukkit.configuration.file.YamlConfiguration;
 /**
  * What FastAsyncWorldEdit's own configuration says about where a player may edit.
  *
- * <p>FastAsyncWorldEdit refuses every edit outside a region a protection plugin has registered with it, and this plugin
- * registers none: it holds an edit inside a plot itself. So on a server that runs it with its shipped configuration,
- * every edit a player made in a plot world was refused, the player was told nothing, and the console logged "No allowed
- * region" as an error each time. Read so the doctor can say so and name the switch.
+ * <p>FastAsyncWorldEdit refuses every edit outside a region a protection plugin has registered with it. This plugin
+ * registered none at first, so on a server that ran it with its shipped configuration every edit a player made in a
+ * plot world was refused, the player was told nothing, and the console logged "No allowed region" as an error each
+ * time. It names the plot a player may build on now. Read so the doctor can say so and name the switch on the day that
+ * registration fails.
  */
 public final class FastAsyncWorldEditSettings {
 

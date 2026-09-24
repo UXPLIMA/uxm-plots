@@ -31,7 +31,9 @@ import com.uxplima.plots.adapter.inbound.ContestSettlement;
 import com.uxplima.plots.adapter.inbound.ContestWatch;
 import com.uxplima.plots.adapter.inbound.CrossServerVisits;
 import com.uxplima.plots.adapter.inbound.EditBoundaries;
+import com.uxplima.plots.adapter.inbound.EditRegions;
 import com.uxplima.plots.adapter.inbound.ExpiryNotices;
+import com.uxplima.plots.adapter.inbound.FastAsyncWorldEditRegions;
 import com.uxplima.plots.adapter.inbound.FollowNotices;
 import com.uxplima.plots.adapter.inbound.GameModes;
 import com.uxplima.plots.adapter.inbound.HeardFromTheEstate;
@@ -660,6 +662,9 @@ final class PluginModule {
 
     /** The boundary over whatever world editor is installed, held so the shutdown can take it off again. */
     private @Nullable EditGuard editGuard;
+
+    /** The plots named to FastAsyncWorldEdit as the regions its players may edit, when it is running. */
+    private @Nullable AutoCloseable faweRegions;
 
     /** Generating the worlds ahead of their players, held so the shutdown can write down where it got to. */
     private @Nullable GenerateAhead ahead;
@@ -2916,12 +2921,24 @@ final class PluginModule {
                 Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen,
                 () -> settings.current().protection().forbiddenBlocks()));
         this.editGuard = editing;
+        // FastAsyncWorldEdit, as it ships, refuses an edit outside a region some plugin named. The boundary above
+        // is the exact rule and this is the region around it: the build a player stands in, when they may build.
+        this.faweRegions = FastAsyncWorldEditRegions.install(
+                        new EditRegions(
+                                locations,
+                                worlds,
+                                Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
+                                Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen,
+                                this::squaresOf),
+                        plugin.getServer().getPluginManager(),
+                        plugin.getSLF4JLogger())
+                .orElse(null);
         if (fastAsyncWorldEditRefusesEveryEdit()) {
             // Said once, where an operator reads first. The doctor says it too, for the one who runs it.
             plugin.getSLF4JLogger()
                     .warn("FastAsyncWorldEdit refuses every edit outside a region registered with it, and plots"
-                            + " registers none, so no player can edit in a plot world. Set region-restrictions to false"
-                            + " in its config.yml: this plugin holds an edit inside the plot itself.");
+                            + " could not register one, so no player can edit in a plot world. Set region-restrictions"
+                            + " to false in its config.yml: this plugin holds an edit inside the plot itself.");
         }
         PlotFlagLookup flagLookup = new PlotFlagLookup(
                 locations,
@@ -3307,6 +3324,15 @@ final class PluginModule {
         if (menus != null) {
             menus.shutdown();
             menus = null;
+        }
+        if (faweRegions != null) {
+            // Before the store closes, for the same reason as the boundary below.
+            try {
+                faweRegions.close();
+            } catch (Exception failure) {
+                plugin.getSLF4JLogger().warn("Could not take the plots off FastAsyncWorldEdit", failure);
+            }
+            faweRegions = null;
         }
         if (editGuard != null) {
             // Taken off the editor's event bus before the plugin goes. A rule left on it would be a rule
@@ -3768,6 +3794,7 @@ final class PluginModule {
     private boolean fastAsyncWorldEditRefusesEveryEdit() {
         EditGuard guard = editGuard;
         return guard != null
+                && faweRegions == null
                 && guard.isAvailable()
                 && "FastAsyncWorldEdit".equals(guard.pluginName())
                 && FastAsyncWorldEditSettings.restrictsToRegions(

@@ -53,6 +53,55 @@ dependencies {
     testImplementation(libs.archunit.junit)
 }
 
+// FastAsyncWorldEdit ships its own copy of every com.sk89q class, and with its shipped region-restrictions it refuses
+// an edit outside a region some plugin named. The half that names the plots to it compiles against FAWE in a source
+// set of its own, as uxmLib's does, and it is built by name only when FAWE is running: a server without it never
+// links a class of it. It ships in the same jar.
+val fawe: SourceSet =
+    sourceSets.create("fawe") {
+        compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+    }
+val faweTest: SourceSet =
+    sourceSets.create("faweTest") {
+        compileClasspath += fawe.output + sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+        runtimeClasspath += fawe.output + sourceSets.main.get().output + sourceSets.main.get().runtimeClasspath
+    }
+
+// FAWE's graph pins the libraries the server brings, and nothing here compiles against them.
+fun ExternalModuleDependency.withoutServerProvidedLibraries() {
+    exclude(group = "com.google.guava")
+    exclude(group = "com.google.code.gson")
+    exclude(group = "it.unimi.dsi")
+    exclude(group = "org.apache.logging.log4j")
+}
+
+dependencies {
+    "faweCompileOnly"(libs.jspecify)
+    "faweCompileOnly"(libs.fawe.core) { withoutServerProvidedLibraries() }
+    "faweTestCompileOnly"(libs.jspecify)
+    "faweTestCompileOnly"(libs.guava)
+    // Two of FAWE's libraries live only on EngineHub's repository. Neither is reached by a region or a mask, so the
+    // tests go without them rather than the build taking a repository for two jars it never loads.
+    "faweTestImplementation"(libs.fawe.core) {
+        exclude(group = "com.sk89q", module = "jchronic")
+        exclude(group = "com.sk89q.lib", module = "jlibnoise")
+    }
+    "faweTestImplementation"(platform(libs.junit.bom))
+    "faweTestImplementation"(libs.bundles.testing)
+    "faweTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+}
+
+val faweTests =
+    tasks.register<Test>("faweTest") {
+        description = "Runs the tests of the FastAsyncWorldEdit half, on FAWE's classpath."
+        group = "verification"
+        testClassesDirs = faweTest.output.classesDirs
+        classpath = faweTest.runtimeClasspath
+        useJUnitPlatform()
+    }
+
+tasks.check { dependsOn(faweTests) }
+
 tasks.processResources {
     filteringCharset = "UTF-8"
     val pluginVersion = version.toString()
@@ -66,6 +115,7 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    from(fawe.output)
 
     // Configurate finds its type serializers through the ServiceLoader, and a JDBC driver
     // registers itself the same way. Without this, the several META-INF/services files of

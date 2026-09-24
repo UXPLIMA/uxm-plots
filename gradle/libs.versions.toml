@@ -17,6 +17,10 @@ bstats         = "3.0.2"
 
 # soft dependencies, compileOnly, reached only past a plugin-present guard
 placeholderapi = "2.11.6"                  # me.clip:placeholderapi (extendedclip repo, not Maven Central)
+fawe           = "2.15.3"                  # com.fastasyncworldedit:FastAsyncWorldEdit-Core, Maven Central, the one
+                                           # uxmLib compiles its own FAWE half against (verified 2026-09-24)
+guava          = "33.3.1-jre"              # Only to compile the FAWE half's tests. FAWE's API names Guava types and
+                                           # publishes Guava as runtime-only, because the server brings it
 
 # tests
 junit          = "5.12.1"
@@ -57,6 +61,8 @@ jspecify          = { module = "org.jspecify:jspecify",                         
 # Metrics, so the template does not take it: an unused library is weight in every jar.
 bstats-bukkit     = { module = "org.bstats:bstats-bukkit",                       version.ref = "bstats" }
 placeholderapi    = { module = "me.clip:placeholderapi",                         version.ref = "placeholderapi" }
+fawe-core         = { module = "com.fastasyncworldedit:FastAsyncWorldEdit-Core", version.ref = "fawe" }
+guava             = { module = "com.google.guava:guava",                         version.ref = "guava" }
 
 junit-bom         = { module = "org.junit:junit-bom",                            version.ref = "junit" }
 junit-jupiter     = { module = "org.junit.jupiter:junit-jupiter" }
