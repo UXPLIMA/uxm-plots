@@ -101,6 +101,7 @@ import com.uxplima.plots.adapter.inbound.listener.EntryListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
 import com.uxplima.plots.adapter.inbound.listener.GameModeListener;
 import com.uxplima.plots.adapter.inbound.listener.LanguageListener;
+import com.uxplima.plots.adapter.inbound.listener.LastSeenListener;
 import com.uxplima.plots.adapter.inbound.listener.OwedRewardsListener;
 import com.uxplima.plots.adapter.inbound.listener.PlayerFlagListener;
 import com.uxplima.plots.adapter.inbound.listener.PlotChangeListener;
@@ -149,6 +150,7 @@ import com.uxplima.plots.adapter.outbound.store.SqlContestVoteRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlFeaturedRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlFollowRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlGuestbookRepository;
+import com.uxplima.plots.adapter.outbound.store.SqlLastSeen;
 import com.uxplima.plots.adapter.outbound.store.SqlMergeRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlPlotRepository;
 import com.uxplima.plots.adapter.outbound.store.SqlRatingRepository;
@@ -616,6 +618,12 @@ final class PluginModule {
     /** The timer that takes back what the operator asked to have taken back. */
     private @Nullable TaskHandle releaseSweep;
 
+    /** When each player was last on any server of the network. */
+    private @Nullable SqlLastSeen seenAnywhere;
+
+    /** Reads the other servers' joins and quits again. */
+    private @Nullable TaskHandle lastSeenRefresh;
+
     /** Held so the doctor can say how many contest votes are loaded. */
     private @Nullable SqlContestVoteRepository votes;
 
@@ -751,6 +759,9 @@ final class PluginModule {
      * three months can wait another hour, and a server that expires nothing does one map walk and stops.
      */
     private static final Duration RELEASE_SWEEP = Duration.ofHours(1L);
+
+    /** How often the network's last-seen table is read again. An absence is counted in days. */
+    private static final Duration LAST_SEEN_REFRESH = Duration.ofMinutes(1L);
 
     private @Nullable Styler styler;
 
@@ -2511,6 +2522,13 @@ final class PluginModule {
         SqlVisitRepository seen = new SqlVisitRepository(opened, scheduler, plugin.getSLF4JLogger());
         seen.load();
         this.visits = seen;
+        SqlLastSeen anywhere = new SqlLastSeen(opened, plugin.getSLF4JLogger());
+        anywhere.load();
+        this.seenAnywhere = anywhere;
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvents(new LastSeenListener(anywhere, scheduler, Clock.systemUTC()), plugin);
+        this.lastSeenRefresh = scheduler.asyncTimer(LAST_SEEN_REFRESH, LAST_SEEN_REFRESH, handle -> anywhere.load());
         SqlGuestbookRepository written = new SqlGuestbookRepository(opened, plugin.getSLF4JLogger());
         written.load();
         this.notes = written;
@@ -2553,11 +2571,7 @@ final class PluginModule {
         // When somebody was last seen is the server's own record, so nothing here stores it and nothing
         // has to be swept: a plot expires because of a date the server already keeps.
         InactivePlots away = new InactivePlots(
-                repository,
-                player -> java.time.Instant.ofEpochMilli(
-                        plugin.getServer().getOfflinePlayer(player).getLastSeen()),
-                () -> settings.current().expiry(),
-                Clock.systemUTC());
+                repository, this::lastSeenAnywhere, () -> settings.current().expiry(), Clock.systemUTC());
         this.inactive = away;
         PlotLevels levelling = new PlotLevels(
                 Objects.requireNonNull(ratings, "ratings"),
@@ -2873,8 +2887,7 @@ final class PluginModule {
                 () -> settings.current().expiry(),
                 scheduler,
                 Clock.systemUTC(),
-                player -> java.time.Instant.ofEpochMilli(
-                        plugin.getServer().getOfflinePlayer(player).getLastSeen()));
+                this::lastSeenAnywhere);
         plugin.getServer().getPluginManager().registerEvents(warning, plugin);
         Duration warningEvery = settings.current().expiry().tellEvery();
         this.expiryTell = scheduler.asyncTimer(warningEvery, warningEvery, handle -> warning.sweep());
@@ -3083,10 +3096,10 @@ final class PluginModule {
     private java.util.List<com.uxplima.uxmlib.health.HealthCheck> healthChecks() {
         return java.util.List.of(
                 PluginHealth.configuration(() -> settings.current().plots().nameMaxLength()),
-                PluginHealth.worlds(worlds::count),
+                PluginHealth.worlds(worlds::count, this::worldsReachable),
                 PluginHealth.worldShapes(worlds::refusedShapes),
                 PluginHealth.noteFilter(noteFilters()::filteredBy),
-                PluginHealth.shopOffers(this::offersNoWorldWears),
+                PluginHealth.shopOffers(this::offersNoWorldWears, () -> worlds.count() == 0 && worldsReachable() > 0),
                 PluginHealth.whatIsHeld(
                         () -> changedPlots == null ? 0 : changedPlots.waiting(),
                         () -> freeze == null ? 0 : freeze.letGo(),
@@ -3131,10 +3144,7 @@ final class PluginModule {
                 }),
                 PluginHealth.contests(contests::count),
                 PluginHealth.levels(levels::levels),
-                PluginHealth.estateWorlds(() -> {
-                    SqlAcrossServers known = whereEverythingIs;
-                    return known == null ? 0 : known.worldsKnown();
-                }),
+                PluginHealth.estateWorlds(this::worldsReachable),
                 PluginHealth.estate(
                         () -> {
                             Estate others = estate;
@@ -3390,6 +3400,10 @@ final class PluginModule {
         if (boardRefresh != null) {
             boardRefresh.cancel();
             boardRefresh = null;
+        }
+        if (lastSeenRefresh != null) {
+            lastSeenRefresh.cancel();
+            lastSeenRefresh = null;
         }
         if (releaseSweep != null) {
             releaseSweep.cancel();
@@ -3719,6 +3733,30 @@ final class PluginModule {
         if (typing != null) {
             typing.reload();
         }
+    }
+
+    /**
+     * When a player was last on any server: the later of this server's own record and the network's.
+     *
+     * <p>A server knows only when a player was last on it, and a player it has never seen reads as away since the
+     * start of time. On a network that told a player who played every day on another server that their plots had been
+     * marked, and a server releasing on its own would have taken them.
+     */
+    private java.time.Instant lastSeenAnywhere(UUID player) {
+        java.time.Instant here = java.time.Instant.ofEpochMilli(
+                plugin.getServer().getOfflinePlayer(player).getLastSeen());
+        SqlLastSeen network = seenAnywhere;
+        return network == null
+                ? here
+                : network.of(player)
+                        .map(there -> SqlLastSeen.later(here, there))
+                        .orElse(here);
+    }
+
+    /** How many plot worlds the network knows of, this server's own among them; none on a server on its own. */
+    private int worldsReachable() {
+        SqlAcrossServers known = whereEverythingIs;
+        return known == null ? 0 : known.worldsKnown();
     }
 
     /**

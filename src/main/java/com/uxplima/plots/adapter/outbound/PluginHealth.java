@@ -49,11 +49,27 @@ public final class PluginHealth {
      * refuses, and the usual cause is one line in one file rather than anything an operator would look for.
      */
     public static HealthCheck worlds(IntSupplier read) {
+        return worlds(read, () -> 0);
+    }
+
+    /**
+     * The same, on a server in a network, where a plot world may live on another server.
+     *
+     * <p>A server that holds no plot world and reaches one elsewhere is a lobby or a hub, and it is well: a plot
+     * command sends the player to the server the world is on. It read as a failure on every such server.
+     *
+     * @param reachable how many plot worlds the network knows of, this server's own among them
+     */
+    public static HealthCheck worlds(IntSupplier read, IntSupplier reachable) {
         return check("worlds", () -> {
             int count = read.getAsInt();
-            return count == 0
-                    ? HealthResult.fail("no plot world was read, so every plot command has nowhere to answer about")
-                    : HealthResult.ok(count + " read");
+            if (count > 0) {
+                return HealthResult.ok(count + " read");
+            }
+            int elsewhere = reachable.getAsInt();
+            return elsewhere > 0
+                    ? HealthResult.ok("none on this server, " + elsewhere + " on the rest of the network")
+                    : HealthResult.fail("no plot world was read, so every plot command has nowhere to answer about");
         });
     }
 
@@ -88,7 +104,19 @@ public final class PluginHealth {
      * the purchase failed and it did not.
      */
     public static HealthCheck shopOffers(Supplier<List<String>> soldButUnknown) {
+        return shopOffers(soldButUnknown, () -> false);
+    }
+
+    /**
+     * The same, on a server that holds no plot world of its own: the worlds that offer what is sold are on other
+     * servers, and a shop here is selling for them.
+     */
+    public static HealthCheck shopOffers(
+            Supplier<List<String>> soldButUnknown, java.util.function.BooleanSupplier worldsAreElsewhere) {
         return check("shop offers", () -> {
+            if (worldsAreElsewhere.getAsBoolean()) {
+                return HealthResult.ok("the worlds that offer what is sold here are on other servers");
+            }
             List<String> named = soldButUnknown.get();
             return named.isEmpty()
                     ? HealthResult.ok("everything on sale is something a plot can wear")
