@@ -46,10 +46,11 @@ final class EveryLineShippedIsReadTest {
      * The blocks uxmLib reads by path rather than through a constant of ours.
      *
      * <p>The same two {@code EveryKeyIsReadTest} allows, for the same reason: the command layer looks its
-     * own paths up by name, and so does the library's tile renderer. Everything else in the file has to be
-     * a key this plugin holds or a name a window writes.
+     * own paths up by name, and so does the library's tile renderer. The third is the window engine's words on a
+     * Bedrock form, read by the names in its {@code MenuKeys}, which {@code EveryFormWordIsWrittenTest} holds to.
+     * Everything else in the file has to be a key this plugin holds or a name a window writes.
      */
-    private static final List<String> LIBRARY_BLOCKS = List.of("command.", "menu.lore.");
+    private static final List<String> LIBRARY_BLOCKS = List.of("command.", "menu.lore.", "gui.");
 
     @Test
     @DisplayName("every line the English catalogue ships is a key we hold or a name a window writes")

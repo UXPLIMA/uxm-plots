@@ -524,7 +524,7 @@ public final class PlotCommand {
         if (written.isBlank()) {
             // The window, carrying the plot they are standing on so its use button has somewhere to put
             // things. Standing anywhere else is fine: the shop is a catalogue, not a plot.
-            wiring.shopWindow().open(asking, plotUnder(asking).orElse(null));
+            wiring.shopWindow().open(asking, plotStoodIn(asking).orElse(null));
             return;
         }
         // Whatever the shop says it sells, which is no longer this plugin's list: an operator who adds a
@@ -1916,6 +1916,22 @@ public final class PlotCommand {
         return java.util.Arrays.stream(TrustGrade.values())
                 .map(TrustGrade::key)
                 .collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /**
+     * The plot they are standing in, or nothing, said to nobody.
+     *
+     * <p>For a window that works anywhere and uses a plot only when there is one. The shop opened with "there are no
+     * plots in this world" above it for anybody not standing on a plot, which is everybody in a lobby.
+     */
+    private Optional<PlotId> plotStoodIn(Player player) {
+        @Nullable Location standing = player.getLocation();
+        if (standing == null) {
+            return Optional.empty();
+        }
+        return wiring.where().at(standing) instanceof PlotLocations.Where.InAPlot inside
+                ? Optional.of(inside.plot())
+                : Optional.empty();
     }
 
     /**
