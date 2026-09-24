@@ -53,6 +53,49 @@ final class SnapshotFormatTest {
     }
 
     @Test
+    @DisplayName("a picture over two chunks is written in one section each, a run across the line is cut, and every"
+            + " block reads back where it was")
+    void aPictureIsCutAtChunkLines() throws IOException {
+        // x 8 to 23 is two chunks, eight columns in each. One run of stone crosses the line at x 16.
+        PlotBounds across = new PlotBounds(8, 0, 23, 1);
+        BlockSnapshot written =
+                new BlockSnapshot(across, 0, 0, List.of("STONE", "AIR"), new int[] {0, 1}, new int[] {20, 12});
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        SnapshotFormat.write(new DataOutputStream(bytes), PLOT, written, TAKEN);
+        BlockSnapshot read = SnapshotFormat.read(in(bytes.toByteArray()));
+
+        assertThat(new DataInputStream(new ByteArrayInputStream(bytes.toByteArray())).readInt())
+                .describedAs("the format written now")
+                .isEqualTo(3);
+        assertThat(read.runs())
+                .describedAs("the stone run is cut at the chunk line")
+                .isEqualTo(3);
+        for (int x = 8; x <= 23; x++) {
+            for (int z = 0; z <= 1; z++) {
+                assertThat(read.materialAt(x, 0, z)).isEqualTo(written.materialAt(x, 0, z));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("one damaged byte in a section is refused, and the chunk it is in is named")
+    void aDamagedSectionIsNamed() throws IOException {
+        BlockSnapshot written = new BlockSnapshot(
+                new PlotBounds(8, 0, 23, 1), 0, 0, List.of("STONE", "AIR"), new int[] {0, 1}, new int[] {20, 12});
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        SnapshotFormat.write(new DataOutputStream(bytes), PLOT, written, TAKEN);
+        byte[] damaged = bytes.toByteArray();
+        // The material of the second chunk's last run, air turned into stone: the counts all still add up, so only the
+        // section's checksum can tell.
+        damaged[damaged.length - 5] ^= 0x01;
+
+        assertThatThrownBy(() -> SnapshotFormat.read(in(damaged)))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("chunk 1,0");
+    }
+
+    @Test
     @DisplayName("a count claiming two billion runs ends at the end of the file, not in running out of memory")
     void aHugeCountIsNotBelieved() {
         byte[] damaged = pieceWith(List.of("STONE"), Integer.MAX_VALUE);

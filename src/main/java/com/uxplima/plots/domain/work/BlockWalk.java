@@ -44,6 +44,29 @@ public final class BlockWalk {
         return Math.min(highest, chunk * CHUNK + CHUNK - 1);
     }
 
+    /** One chunk's part of a plot: which chunk, and how many of the plot's blocks it holds. */
+    public record ChunkPart(int chunkX, int chunkZ, long blocks) {}
+
+    /**
+     * Every chunk a plot touches, in the order the walk visits them, each with how many blocks of the plot it holds.
+     *
+     * <p>What a snapshot file is cut into: a section per chunk, so a chunk can be told apart, checked and put back on
+     * its own, and a damaged one is named rather than taking the whole picture with it.
+     */
+    public static java.util.List<ChunkPart> chunks(PlotBounds bounds, int lowestY, int highestY) {
+        Objects.requireNonNull(bounds, "bounds");
+        long height = highestY - lowestY + 1L;
+        java.util.List<ChunkPart> parts = new java.util.ArrayList<>();
+        for (int chunkX = chunkOf(bounds.minX()); chunkX <= chunkOf(bounds.maxX()); chunkX++) {
+            long width = lastIn(chunkX, bounds.maxX()) - firstIn(chunkX, bounds.minX()) + 1L;
+            for (int chunkZ = chunkOf(bounds.minZ()); chunkZ <= chunkOf(bounds.maxZ()); chunkZ++) {
+                long depth = lastIn(chunkZ, bounds.maxZ()) - firstIn(chunkZ, bounds.minZ()) + 1L;
+                parts.add(new ChunkPart(chunkX, chunkZ, width * depth * height));
+            }
+        }
+        return java.util.List.copyOf(parts);
+    }
+
     /**
      * Where a position sits in the walk, counted from the first block.
      *

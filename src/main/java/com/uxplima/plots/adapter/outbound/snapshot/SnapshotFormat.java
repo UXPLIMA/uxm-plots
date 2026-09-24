@@ -6,10 +6,12 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.CRC32;
 
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.snapshot.BlockSnapshot;
+import com.uxplima.plots.domain.work.BlockWalk;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -27,7 +29,10 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 final class SnapshotFormat {
 
-    /** What is written first, so a file from a later release is refused rather than misread. */
+    /**
+     * The first format, one piece in one list, which is still read. Every format's number is written first, so a file
+     * from a later release is refused rather than misread.
+     */
     private static final int FORMAT = 1;
 
     /**
@@ -39,6 +44,16 @@ final class SnapshotFormat {
      * format still reads, as a set of one.
      */
     private static final int SET = 2;
+
+    /**
+     * The format written now: a set, each piece cut into one section per chunk, each section checked.
+     *
+     * <p>Requirement twenty five asks for a file split at chunk boundaries. The runs were already cut where the world
+     * is and restored a chunk at a time, but the file was one list, so a chunk could not be found, checked or put back
+     * without reading every run before it, and one damaged byte anywhere cost the whole picture without saying where.
+     * A section carries its chunk, its runs and a checksum over them, and the reader holds each to all three.
+     */
+    private static final int CHUNKED = 3;
 
     /**
      * How many entries a list starts with room for, whatever the file claims.
@@ -53,9 +68,7 @@ final class SnapshotFormat {
     private SnapshotFormat() {}
 
     static void write(DataOutputStream data, PlotId plot, BlockSnapshot snapshot, Instant takenAt) throws IOException {
-        data.writeInt(FORMAT);
-        header(data, plot, takenAt);
-        piece(data, snapshot);
+        writeSet(data, plot, List.of(snapshot), takenAt);
     }
 
     /** Several pieces under one header, which is a picture of a merged build. */
@@ -64,11 +77,11 @@ final class SnapshotFormat {
         if (pieces.isEmpty()) {
             throw new IllegalArgumentException("a set of no pieces is a picture of nothing");
         }
-        data.writeInt(SET);
+        data.writeInt(CHUNKED);
         header(data, plot, takenAt);
         data.writeInt(pieces.size());
         for (BlockSnapshot snapshot : pieces) {
-            piece(data, snapshot);
+            chunkedPiece(data, snapshot);
         }
     }
 
@@ -90,9 +103,9 @@ final class SnapshotFormat {
     /** Every piece a file holds, one for a file of the first format. */
     static List<BlockSnapshot> readSet(DataInputStream data) throws IOException {
         int format = data.readInt();
-        if (format != FORMAT && format != SET) {
+        if (format != FORMAT && format != SET && format != CHUNKED) {
             throw new IOException("this snapshot was written in format " + format + " and this release reads " + FORMAT
-                    + " and " + SET);
+                    + ", " + SET + " and " + CHUNKED);
         }
         data.readUTF();
         data.readInt();
@@ -104,7 +117,7 @@ final class SnapshotFormat {
         }
         List<BlockSnapshot> pieces = new ArrayList<>(Math.min(count, FIRST));
         for (int index = 0; index < count; index++) {
-            pieces.add(piece(data));
+            pieces.add(format == CHUNKED ? chunkedPiece(data) : piece(data));
         }
         return List.copyOf(pieces);
     }
@@ -116,7 +129,14 @@ final class SnapshotFormat {
         data.writeLong(takenAt.toEpochMilli());
     }
 
-    private static void piece(DataOutputStream data, BlockSnapshot snapshot) throws IOException {
+    /**
+     * One piece in sections: its area, its heights and its palette, then for each chunk in the order the walk visits
+     * them, the chunk, its runs and a checksum over them.
+     *
+     * <p>A run that reaches across a chunk line, which a picture from before the runs were cut at chunk lines can hold,
+     * is cut in two here, so every section holds its own chunk's blocks and nothing else.
+     */
+    private static void chunkedPiece(DataOutputStream data, BlockSnapshot snapshot) throws IOException {
         PlotBounds bounds = snapshot.bounds();
         data.writeInt(bounds.minX());
         data.writeInt(bounds.minZ());
@@ -128,13 +148,105 @@ final class SnapshotFormat {
         for (String material : snapshot.palette()) {
             data.writeUTF(material);
         }
+        List<BlockWalk.ChunkPart> parts = BlockWalk.chunks(bounds, snapshot.lowestY(), snapshot.highestY());
+        data.writeInt(parts.size());
         int[] materials = snapshot.runMaterials();
         int[] lengths = snapshot.runLengths();
-        data.writeInt(materials.length);
-        for (int index = 0; index < materials.length; index++) {
-            data.writeInt(materials[index]);
-            data.writeInt(lengths[index]);
+        int run = 0;
+        long leftInRun = lengths.length == 0 ? 0 : lengths[0];
+        for (BlockWalk.ChunkPart part : parts) {
+            List<int[]> section = new ArrayList<>();
+            long needed = part.blocks();
+            while (needed > 0) {
+                int taken = (int) Math.min(needed, leftInRun);
+                section.add(new int[] {materials[run], taken});
+                needed -= taken;
+                leftInRun -= taken;
+                if (leftInRun == 0 && run + 1 < lengths.length) {
+                    run++;
+                    leftInRun = lengths[run];
+                }
+            }
+            data.writeInt(part.chunkX());
+            data.writeInt(part.chunkZ());
+            data.writeInt(section.size());
+            data.writeLong(checksum(section));
+            for (int[] one : section) {
+                data.writeInt(one[0]);
+                data.writeInt(one[1]);
+            }
         }
+    }
+
+    /**
+     * One piece in sections, each held to the chunk the walk expects next, to that chunk's number of blocks and to its
+     * checksum. A section that fails one is named, so a damaged picture says which chunk it lost.
+     */
+    private static BlockSnapshot chunkedPiece(DataInputStream data) throws IOException {
+        try {
+            PlotBounds bounds = new PlotBounds(data.readInt(), data.readInt(), data.readInt(), data.readInt());
+            int lowestY = data.readInt();
+            int highestY = data.readInt();
+            int paletteSize = counted(data.readInt(), "palette entries");
+            List<String> palette = new ArrayList<>(Math.min(paletteSize, FIRST));
+            for (int index = 0; index < paletteSize; index++) {
+                palette.add(data.readUTF());
+            }
+            List<BlockWalk.ChunkPart> parts = BlockWalk.chunks(bounds, lowestY, highestY);
+            int sections = data.readInt();
+            if (sections != parts.size()) {
+                throw new IOException(
+                        "this snapshot holds " + sections + " chunk sections where its area has " + parts.size());
+            }
+            List<int[]> runs = new ArrayList<>();
+            for (BlockWalk.ChunkPart part : parts) {
+                runs.addAll(section(data, part));
+            }
+            int[] materials = new int[runs.size()];
+            int[] lengths = new int[runs.size()];
+            for (int index = 0; index < runs.size(); index++) {
+                materials[index] = runs.get(index)[0];
+                lengths[index] = runs.get(index)[1];
+            }
+            return new BlockSnapshot(bounds, lowestY, highestY, palette, materials, lengths);
+        } catch (IllegalArgumentException damaged) {
+            throw new IOException("this snapshot is damaged: " + damaged.getMessage(), damaged);
+        }
+    }
+
+    /** One chunk's section, read and held to its place, its size and its checksum. */
+    private static List<int[]> section(DataInputStream data, BlockWalk.ChunkPart part) throws IOException {
+        int chunkX = data.readInt();
+        int chunkZ = data.readInt();
+        if (chunkX != part.chunkX() || chunkZ != part.chunkZ()) {
+            throw new IOException("this snapshot has chunk " + chunkX + "," + chunkZ + " where chunk " + part.chunkX()
+                    + "," + part.chunkZ() + " belongs");
+        }
+        int count = counted(data.readInt(), "runs in chunk " + chunkX + "," + chunkZ);
+        long written = data.readLong();
+        List<int[]> section = new ArrayList<>(Math.min(count, FIRST));
+        long blocks = 0;
+        for (int index = 0; index < count; index++) {
+            int[] run = {data.readInt(), data.readInt()};
+            blocks += run[1];
+            section.add(run);
+        }
+        if (blocks != part.blocks() || checksum(section) != written) {
+            throw new IOException("this snapshot is damaged in chunk " + chunkX + "," + chunkZ);
+        }
+        return section;
+    }
+
+    /** A checksum over a section's runs, as they are written. */
+    private static long checksum(List<int[]> section) {
+        CRC32 crc = new CRC32();
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(8);
+        for (int[] run : section) {
+            buffer.clear();
+            buffer.putInt(run[0]).putInt(run[1]);
+            crc.update(buffer.array(), 0, 8);
+        }
+        return crc.getValue();
     }
 
     /**
