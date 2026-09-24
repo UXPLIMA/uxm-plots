@@ -3758,19 +3758,18 @@ final class PluginModule {
         saveIfAbsent(dataFolder, SignFile.FILE);
         saveIfAbsent(dataFolder, Announcements.FILE);
         saveSharedTheme(dataFolder);
-        // One shipped world, so that a first install has something to generate rather than a folder an
-        // operator has to guess the grammar of.
-        for (String world : ClasspathFiles.list(getClass().getClassLoader(), WORLDS)) {
-            saveIfAbsent(dataFolder, WORLDS + "/" + world);
+        // The examples: one world, so that a first install has something to generate, the catalogues, and one
+        // contest, so there is something to read rather than a folder an operator has to guess the grammar of.
+        // Each is written once: one the operator deletes stays deleted, where every start used to put it back.
+        WrittenOnce examples = new WrittenOnce(dataFolder);
+        for (String folder : List.of(WORLDS, CATALOGUES, ContestFiles.FOLDER)) {
+            for (String file : ClasspathFiles.list(getClass().getClassLoader(), folder)) {
+                if (examples.shouldWrite(folder + "/" + file)) {
+                    plugin.saveResource(folder + "/" + file, false);
+                }
+            }
         }
-        for (String catalogue : ClasspathFiles.list(getClass().getClassLoader(), CATALOGUES)) {
-            saveIfAbsent(dataFolder, CATALOGUES + "/" + catalogue);
-        }
-        // One shipped contest, so a first install has something to read rather than a folder an operator
-        // has to guess the grammar of.
-        for (String contest : ClasspathFiles.list(getClass().getClassLoader(), ContestFiles.FOLDER)) {
-            saveIfAbsent(dataFolder, ContestFiles.FOLDER + "/" + contest);
-        }
+        examples.save();
         // The windows. None was ever written out, and a window is read only from the data folder, so on a real
         // server every window answered that it had no file: /plot, the gallery, the shop and the rest. The
         // tests registered their windows by hand and never noticed.

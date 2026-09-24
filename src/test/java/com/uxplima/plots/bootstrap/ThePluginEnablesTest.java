@@ -78,6 +78,35 @@ final class ThePluginEnablesTest {
     }
 
     @Test
+    @DisplayName("an example the operator deleted stays deleted on the next start, and a deleted window comes back")
+    void aDeletedExampleStaysDeleted() throws ReflectiveOperationException, IOException {
+        MockBukkit.mock(new WithWorlds(worlds.toFile()));
+        JavaPlugin plugin = MockBukkit.createMockPlugin("uxmPlots");
+        stillEnabling(plugin);
+        new PluginModule(plugin);
+        Path folder = plugin.getDataFolder().toPath();
+        Path contest = folder.resolve("contests").resolve("example.conf");
+        Path catalogue = folder.resolve("catalogues").resolve("personality.conf");
+        Path window = folder.resolve("menus").resolve("hall.conf");
+        assertThat(contest)
+                .describedAs("a first install has an example to read")
+                .isRegularFile();
+        Files.delete(contest);
+        Files.delete(catalogue);
+        Files.delete(window);
+
+        new PluginModule(plugin);
+
+        // Every start put the examples back, so a deleted example contest returned, a catalogue deleted to offer
+        // nothing was offered again, and a network server that holds no plot world was handed one.
+        assertThat(contest).doesNotExist();
+        assertThat(catalogue).doesNotExist();
+        assertThat(window)
+                .describedAs("a window is only ever read from the folder, so a missing one is written back")
+                .isRegularFile();
+    }
+
+    @Test
     @DisplayName("every name a shipped window writes is answered, and no button is buried by a page turn")
     void everyWindowNameIsAnswered() throws ReflectiveOperationException {
         MockBukkit.mock(new WithWorlds(worlds.toFile()));
