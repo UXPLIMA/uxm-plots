@@ -38,8 +38,19 @@ final class NoInlineTextTest {
      * text a player sees. The rule names a shape no message has, and not a file that may break the rule.
      */
     private static boolean isMarkup(String literal) {
-        return literal.contains("<?xml") || literal.contains("xmlns") || literal.contains("/>");
+        return literal.contains("<?xml")
+                || literal.contains("xmlns")
+                || literal.contains("/>")
+                || literal.equals(DISCORD_TIMESTAMP);
     }
+
+    /**
+     * The opening of a Discord timestamp, {@code <t:seconds:style>}, which Discord draws in each reader's own time.
+     *
+     * <p>Discord's markup and not a message: MiniMessage has no tag called {@code t}, and the webhook text around it
+     * is the operator's, in discord.conf. The rule is this one literal, exactly, so nothing else passes by it.
+     */
+    private static final String DISCORD_TIMESTAMP = "\"<t:\"";
 
     /** Where a template literal legitimately lives: the key enum carries every default. */
     private static final String KEY_ENUM = "application/message/Keys.java";

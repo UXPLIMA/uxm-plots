@@ -93,6 +93,18 @@ public final class Announcements {
     }
 
     /**
+     * A moment as Discord writes one: {@code <t:1790241375:f>}, which every reader sees in their own time zone and
+     * their own language.
+     *
+     * <p>A contest's dates went out as {@code 2026-09-24T10:20:00Z}, UTC in a format no player reads, in a channel
+     * whose readers live in several zones.
+     */
+    public static String when(java.time.Instant moment) {
+        Objects.requireNonNull(moment, "moment");
+        return "<t:" + moment.getEpochSecond() + ":f>";
+    }
+
+    /**
      * Say something, if this event has an address.
      *
      * <p>The words come from the file with the caller's own written into them. Nothing here is a message

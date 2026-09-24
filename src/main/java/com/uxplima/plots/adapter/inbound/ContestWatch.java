@@ -145,8 +145,8 @@ public final class ContestWatch {
                         Map.of(
                                 "contest", contest.name(),
                                 "theme", contest.themeAt(now),
-                                "opens", contest.schedule().buildingFrom().toString(),
-                                "closes", contest.schedule().lockedFrom().toString()));
+                                "opens", Announcements.when(contest.schedule().buildingFrom()),
+                                "closes", Announcements.when(contest.schedule().lockedFrom())));
             case JUDGING ->
                 announcements.say(
                         Announcement.JUDGING_OPENED,
@@ -154,7 +154,7 @@ public final class ContestWatch {
                                 "contest", contest.name(),
                                 "entries",
                                         String.valueOf(entries.of(contest.id()).size()),
-                                "closes", contest.schedule().closedFrom().toString()));
+                                "closes", Announcements.when(contest.schedule().closedFrom())));
             // A contest closing is announced by whatever settles it, because that is the pass that knows
             // who won. Announced and locked are moments nobody asked to hear about.
             default -> {
