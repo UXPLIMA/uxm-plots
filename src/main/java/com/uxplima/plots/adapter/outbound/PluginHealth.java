@@ -236,7 +236,25 @@ public final class PluginHealth {
      * produce, and the first thing to ask is whether anything was ever guarding it.
      */
     public static HealthCheck worldEdits(Supplier<String> said) {
-        return check("world edits", () -> HealthResult.ok(said.get()));
+        return worldEdits(said, () -> false);
+    }
+
+    /**
+     * The same, warning when FastAsyncWorldEdit's own rule refuses every edit a player makes in a plot world.
+     *
+     * <p>Its {@code region-restrictions} switch allows an edit only inside a region a protection plugin registered with
+     * it, and this plugin registers none: it holds an edit inside a plot itself. With the switch on, as it ships, a
+     * player's every edit was refused without a word to them.
+     */
+    public static HealthCheck worldEdits(Supplier<String> said, java.util.function.BooleanSupplier refusedEverywhere) {
+        return check(
+                "world edits",
+                () -> refusedEverywhere.getAsBoolean()
+                        ? HealthResult.warn(
+                                "FastAsyncWorldEdit refuses every edit outside a region registered with it, and"
+                                        + " plots registers none, so no player can edit in a plot world. Set region-restrictions to"
+                                        + " false in its config.yml: this plugin holds an edit inside the plot itself")
+                        : HealthResult.ok(said.get()));
     }
 
     /**

@@ -115,6 +115,7 @@ import com.uxplima.plots.adapter.outbound.BoardPosts;
 import com.uxplima.plots.adapter.outbound.ContestWords;
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
+import com.uxplima.plots.adapter.outbound.FastAsyncWorldEditSettings;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.NoteFilters;
@@ -2914,6 +2915,13 @@ final class PluginModule {
                 Objects.requireNonNull(freeze, "the freeze is built with the stores")::isFrozen,
                 () -> settings.current().protection().forbiddenBlocks()));
         this.editGuard = editing;
+        if (fastAsyncWorldEditRefusesEveryEdit()) {
+            // Said once, where an operator reads first. The doctor says it too, for the one who runs it.
+            plugin.getSLF4JLogger()
+                    .warn("FastAsyncWorldEdit refuses every edit outside a region registered with it, and plots"
+                            + " registers none, so no player can edit in a plot world. Set region-restrictions to false"
+                            + " in its config.yml: this plugin holds an edit inside the plot itself.");
+        }
         PlotFlagLookup flagLookup = new PlotFlagLookup(
                 locations,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
@@ -3111,16 +3119,18 @@ final class PluginModule {
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
                 PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
                 PluginHealth.galleryRows(() -> featuring == null ? "the rows are not built yet" : featuring.said()),
-                PluginHealth.worldEdits(() -> {
-                    EditGuard guard = editGuard;
-                    if (guard == null || !guard.isAvailable()) {
-                        return "no world editor is installed, so there is nothing to hold";
-                    }
-                    long guarded = worlds.all().stream()
-                            .filter(com.uxplima.plots.domain.world.PlotWorldSpec::guardEdits)
-                            .count();
-                    return PluginHealth.worldEditSaying(guard.pluginName(), guarded, worlds.count());
-                }),
+                PluginHealth.worldEdits(
+                        () -> {
+                            EditGuard guard = editGuard;
+                            if (guard == null || !guard.isAvailable()) {
+                                return "no world editor is installed, so there is nothing to hold";
+                            }
+                            long guarded = worlds.all().stream()
+                                    .filter(com.uxplima.plots.domain.world.PlotWorldSpec::guardEdits)
+                                    .count();
+                            return PluginHealth.worldEditSaying(guard.pluginName(), guarded, worlds.count());
+                        },
+                        this::fastAsyncWorldEditRefusesEveryEdit),
                 PluginHealth.boardPosts(
                         () -> boardPosts == null ? 0 : boardPosts.count(),
                         () -> boardSigns == null ? 0 : boardSigns.standing()),
@@ -3751,6 +3761,16 @@ final class PluginModule {
                 : network.of(player)
                         .map(there -> SqlLastSeen.later(here, there))
                         .orElse(here);
+    }
+
+    /** Whether FastAsyncWorldEdit is the editor here and its own rule refuses every edit a player makes. */
+    private boolean fastAsyncWorldEditRefusesEveryEdit() {
+        EditGuard guard = editGuard;
+        return guard != null
+                && guard.isAvailable()
+                && "FastAsyncWorldEdit".equals(guard.pluginName())
+                && FastAsyncWorldEditSettings.restrictsToRegions(
+                        plugin.getDataFolder().toPath().resolveSibling("FastAsyncWorldEdit"));
     }
 
     /** How many plot worlds the network knows of, this server's own among them; none on a server on its own. */
