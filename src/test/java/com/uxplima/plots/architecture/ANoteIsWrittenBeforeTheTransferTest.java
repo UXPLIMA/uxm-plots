@@ -88,7 +88,7 @@ final class ANoteIsWrittenBeforeTheTransferTest {
     @Test
     @DisplayName("a note that has gone stale is not acted on")
     void astaleNoteIsDropped() throws IOException {
-        String arrived = methodOf(VISITS, "public void arrived(");
+        String arrived = methodOf(VISITS, "java.util.function.Predicate<String> worldIsHere,");
         int asked = arrived.indexOf("stillMeantAt(");
         int stops = arrived.indexOf("return;", asked);
         int acts = arrived.indexOf("takeThemThere.accept(");

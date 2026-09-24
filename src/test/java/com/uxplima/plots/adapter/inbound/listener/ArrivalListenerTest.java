@@ -32,12 +32,13 @@ final class ArrivalListenerTest {
         PlayerJoinEvent join = Mockito.mock(PlayerJoinEvent.class);
         Mockito.when(join.getPlayer()).thenReturn(arriving);
 
-        new ArrivalListener(across, scheduler, takeThemThere).onJoin(join);
+        java.util.function.Predicate<String> worldIsHere = world -> true;
+        new ArrivalListener(across, scheduler, worldIsHere, takeThemThere).onJoin(join);
 
         ArgumentCaptor<Runnable> queued = ArgumentCaptor.forClass(Runnable.class);
         Mockito.verify(scheduler).async(queued.capture());
         Mockito.verifyNoInteractions(across);
         queued.getValue().run();
-        Mockito.verify(across).arrived(arriving, takeThemThere);
+        Mockito.verify(across).arrived(arriving, worldIsHere, takeThemThere);
     }
 }

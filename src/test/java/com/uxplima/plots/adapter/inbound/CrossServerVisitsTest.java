@@ -111,6 +111,28 @@ final class CrossServerVisitsTest {
                 .containsExactly(plot);
     }
 
+    @Test
+    @DisplayName("the proxy is asked on the channel a player's connection registers behind it")
+    void theProxyIsAskedOnItsOwnChannel() {
+        visits.send(traveller, plot);
+
+        // A server drops a plugin message on a channel the connection has not registered, and behind Velocity the
+        // connection registers BungeeCord: sent on bungeecord:main, the visit said "taking you" and nobody moved.
+        Mockito.verify(traveller).sendPluginMessage(Mockito.eq(plugin), Mockito.eq("BungeeCord"), Mockito.any());
+    }
+
+    @Test
+    @DisplayName("a note is followed only on the server that holds the plot's world")
+    void aNoteElsewhereIsDropped() {
+        List<PlotId> taken = new ArrayList<>();
+        waiting = Optional.of(new Handoff(travellerId, plot, NOW.minusSeconds(10)));
+
+        visits.arrived(traveller, world -> false, (who, where) -> taken.add(where));
+
+        // Somebody sent from the hub who came back to the hub was sent off again on a login they made to stay.
+        assertThat(taken).isEmpty();
+    }
+
     private AcrossServers estate() {
         return new AcrossServers() {
             @Override

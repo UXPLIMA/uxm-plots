@@ -2700,6 +2700,7 @@ final class PluginModule {
                         new ArrivalListener(
                                 Objects.requireNonNull(across, "the estate is built with the stores"),
                                 scheduler,
+                                world -> worlds.find(world).isPresent(),
                                 (arriving, plot) -> Objects.requireNonNull(travel, "travel is built with the commands")
                                         .goToPlot(arriving, plot)),
                         plugin);

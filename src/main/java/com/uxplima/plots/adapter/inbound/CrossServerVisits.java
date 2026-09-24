@@ -42,8 +42,15 @@ import org.slf4j.Logger;
 @NullMarked
 public final class CrossServerVisits {
 
-    /** The channel a proxy listens on. The same one for Velocity and for the older proxies. */
-    private static final String CHANNEL = "bungeecord:main";
+    /**
+     * The channel a proxy listens on, by the name the proxy registers it under.
+     *
+     * <p>A server sends a plugin message only on a channel the player's connection has registered, and drops any other
+     * without a word. Behind Velocity a player's connection registers {@code BungeeCord}, and this sent on
+     * {@code bungeecord:main}: the visit said it was taking the player to the other server and nobody moved. Found
+     * through a proxy on a scratch network, with a probe listing the channels the player listened on.
+     */
+    private static final String CHANNEL = "BungeeCord";
 
     private final Plugin plugin;
     private final AcrossServers estate;
@@ -102,7 +109,22 @@ public final class CrossServerVisits {
      * note is somebody who just logged in, which is almost everybody.
      */
     public void arrived(Player traveller, java.util.function.BiConsumer<Player, PlotId> takeThemThere) {
+        arrived(traveller, world -> true, takeThemThere);
+    }
+
+    /**
+     * The same, following a note only on the server that holds the plot's world.
+     *
+     * <p>A note found anywhere else is a transfer that did not happen: somebody sent from the hub who came back to the
+     * hub. It was followed there, which sent them off again with "taking you to the other server" on a login they
+     * made to stay. Taken and dropped instead.
+     */
+    public void arrived(
+            Player traveller,
+            java.util.function.Predicate<String> worldIsHere,
+            java.util.function.BiConsumer<Player, PlotId> takeThemThere) {
         Objects.requireNonNull(traveller, "traveller");
+        Objects.requireNonNull(worldIsHere, "worldIsHere");
         Objects.requireNonNull(takeThemThere, "takeThemThere");
 
         Optional<Handoff> note = estate.arriving(traveller.getUniqueId());
@@ -115,6 +137,13 @@ public final class CrossServerVisits {
         if (!note.get().stillMeantAt(clock.instant(), within.get())) {
             logger.debug(
                     "event=handoff_stale player={} plot={}",
+                    traveller.getName(),
+                    note.get().plot());
+            return;
+        }
+        if (!worldIsHere.test(note.get().plot().world())) {
+            logger.debug(
+                    "event=handoff_elsewhere player={} plot={}",
                     traveller.getName(),
                     note.get().plot());
             return;

@@ -32,7 +32,15 @@ public final class ArrivalListener implements Listener {
     private final Scheduler scheduler;
     private final BiConsumer<Player, PlotId> takeThemThere;
 
-    public ArrivalListener(CrossServerVisits across, Scheduler scheduler, BiConsumer<Player, PlotId> takeThemThere) {
+    /** Whether this server holds a world, so a note for a world held elsewhere is not followed here. */
+    private final java.util.function.Predicate<String> worldIsHere;
+
+    public ArrivalListener(
+            CrossServerVisits across,
+            Scheduler scheduler,
+            java.util.function.Predicate<String> worldIsHere,
+            BiConsumer<Player, PlotId> takeThemThere) {
+        this.worldIsHere = Objects.requireNonNull(worldIsHere, "worldIsHere");
         this.across = Objects.requireNonNull(across, "across");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.takeThemThere = Objects.requireNonNull(takeThemThere, "takeThemThere");
@@ -41,6 +49,6 @@ public final class ArrivalListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         Player arriving = event.getPlayer();
-        scheduler.async(() -> across.arrived(arriving, takeThemThere));
+        scheduler.async(() -> across.arrived(arriving, worldIsHere, takeThemThere));
     }
 }
