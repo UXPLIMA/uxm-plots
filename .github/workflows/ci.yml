@@ -29,6 +29,36 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The architecture guards do not read the brief from this repository. They read it from
+      # a sibling checkout -- Path.of("..", "..", "uxm-briefs", "uxm-plots.md"), resolved from
+      # Gradle's project directory, which is this checkout's root -- so the brief has to land
+      # two levels up, beside the owner directory rather than inside the checkout. That is the
+      # clone path below, and it is not a guess: the job's workspace is /workspace/uxplima/
+      # uxm-plots, so ../.. is /workspace.
+      #
+      # Nothing checked it out until now, so every guard that reads the brief has been failing
+      # here since this workflow was written -- eight of them, across five files -- while their
+      # siblings that read only the enum passed. EveryRequirementCanBePointedAtTest names the
+      # shape of it: "the brief is read, so the count is not a walk over an empty file". That
+      # test exists because a guard which quietly stops reading its evidence is worse than one
+      # that fails, which is why this step refuses a missing token and an empty file instead of
+      # skipping past either.
+      #
+      # uxm-briefs is private and a job's own token is scoped to the repository it runs in, so
+      # it cannot read another one. The read token is an org secret rather than a repo secret
+      # because the same brief repository feeds every uxm-* plugin.
+      - name: Brief
+        env:
+          BRIEFS_TOKEN: ${{ secrets.UXPLIMA_BRIEFS_TOKEN }}
+        run: |
+          if [ -z "$BRIEFS_TOKEN" ]; then
+            echo "UXPLIMA_BRIEFS_TOKEN is unset, so the brief cannot be read." >&2
+            exit 1
+          fi
+          git -c http.extraheader="Authorization: token $BRIEFS_TOKEN" \
+            clone --depth 1 --quiet https://git.uxplima.com/uxplima/uxm-briefs.git ../../uxm-briefs
+          test -s ../../uxm-briefs/uxm-plots.md
+
       - name: Writing style
         run: scripts/check-style.sh
 
