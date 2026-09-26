@@ -37,7 +37,7 @@ jobs:
       # uxm-plots, so ../.. is /workspace.
       #
       # Nothing checked it out until now, so every guard that reads the brief has been failing
-      # here since this workflow was written -- eight of them, across five files -- while their
+      # here since this workflow was written -- eight tests across four files -- while their
       # siblings that read only the enum passed. EveryRequirementCanBePointedAtTest names the
       # shape of it: "the brief is read, so the count is not a walk over an empty file". That
       # test exists because a guard which quietly stops reading its evidence is worse than one
@@ -45,8 +45,11 @@ jobs:
       # skipping past either.
       #
       # uxm-briefs is private and a job's own token is scoped to the repository it runs in, so
-      # it cannot read another one. The read token is an org secret rather than a repo secret
-      # because the same brief repository feeds every uxm-* plugin.
+      # it cannot read another one. The token is an org secret because the brief repository is
+      # shared reference material, not because other jobs clone it: this is the only repository
+      # whose tests read a brief from disk. The other twenty-six that mention uxm-briefs cite it
+      # in javadoc and prose -- uxm-essentials says so in as many words, that the brief "belongs
+      # to another checkout and is left alone" -- so none of them needs a step like this one.
       - name: Brief
         env:
           BRIEFS_TOKEN: ${{ secrets.UXPLIMA_BRIEFS_TOKEN }}
