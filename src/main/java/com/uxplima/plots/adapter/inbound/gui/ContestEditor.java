@@ -28,7 +28,6 @@ import com.uxplima.plots.domain.contest.EntryMode;
 import com.uxplima.plots.domain.contest.Judging;
 import com.uxplima.plots.domain.contest.Repeat;
 import com.uxplima.uxmlib.gui.GuiText;
-import com.uxplima.uxmlib.gui.style.MenuTitles;
 import com.uxplima.uxmlib.menu.EntityEditorLayout;
 import com.uxplima.uxmlib.menu.EntityEditorView;
 import com.uxplima.uxmlib.menu.Menus;
@@ -148,10 +147,11 @@ public final class ContestEditor {
                 .menus(menus)
                 .guiText(guiText)
                 .layout(editor.layout())
-                // Centred, like every chest title of ours: the client draws a title from a fixed origin
-                // and offers no alignment, so the arithmetic is the only way it reads from the middle.
-                .title((viewer, id) ->
-                        MenuTitles.centre(drawn(viewer, Keys.CONTEST_EDITOR_TITLE, Map.of("contest", id))))
+                // Handed over as written. The engine lays an editor's title out the way the theme's menu-titles
+                // says, on every open, and a Bedrock form reads the same title as plain words: padding put in
+                // here would keep a title centred that the operator asked to sit left, and show up as spaces
+                // at the start of the form.
+                .title((viewer, id) -> drawn(viewer, Keys.CONTEST_EDITOR_TITLE, Map.of("contest", id)))
                 .valueLore(Keys.CONTEST_EDITOR_VALUE.path())
                 .backName(Keys.CONTEST_EDITOR_BACK.path())
                 .properties(this::buttonsOf)

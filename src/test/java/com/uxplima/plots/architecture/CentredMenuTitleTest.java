@@ -26,6 +26,11 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>A screen title is a different thing. {@code Title.title(...)} builds the text the client draws over the
  * world, and the client centres that itself, so this guard leaves it alone.
+ *
+ * <p>An editor's title is the other way round. Since uxmLib 0.148.0 the engine lays it out the way the theme's
+ * {@code menu-titles} says, on every open, and a Bedrock form reads the same title as plain words. A title the
+ * plugin centred stayed centred when the operator asked for left, and its padding opened the form's title with
+ * spaces. So an editor's title must reach the engine as written, and the guard holds that too.
  */
 final class CentredMenuTitleTest {
 
@@ -35,8 +40,17 @@ final class CentredMenuTitleTest {
 
     private static final String CENTRE = "MenuTitles.centre(";
 
+    /** Laid out the way the theme says, which is centred unless the operator chose left. */
+    private static final String LAY = "MenuTitles.lay(";
+
+    /** Anything the helper does, which an editor's title must not have had done to it. */
+    private static final String HELPER = "MenuTitles.";
+
+    /** An editor's title: a function of the viewer and the thing being edited. */
+    private static final Pattern EDITOR_TITLE = Pattern.compile("^\\s*\\(\\s*\\w+\\s*,\\s*\\w+\\s*\\)\\s*->");
+
     @Test
-    @DisplayName("every menu window is titled through MenuTitles.centre")
+    @DisplayName("every menu window is titled through MenuTitles, and every editor leaves its title to the engine")
     void everyMenuTitleIsCentred() throws IOException {
         List<String> offenders = new ArrayList<>();
 
@@ -48,7 +62,8 @@ final class CentredMenuTitleTest {
         }
 
         assertThat(offenders)
-                .describedAs("Wrap each menu title in MenuTitles.centre, so the window reads from the middle.")
+                .describedAs("Wrap each menu title in MenuTitles.lay or MenuTitles.centre, so the window reads from the"
+                        + " middle; hand an editor's title over as written, because the engine lays it out")
                 .isEmpty();
     }
 
@@ -69,9 +84,15 @@ final class CentredMenuTitleTest {
         assertThat(rawTitles(centred))
                 .describedAs("a title that is centred is not an offender")
                 .isEmpty();
+        Path laid = Files.writeString(
+                folder.resolve("Laid.java"),
+                "spec.title(MenuTitles.lay(words.of(MenuKeys.TITLE), theme.titleAlignment()));");
+        assertThat(rawTitles(laid))
+                .describedAs("nor is one laid out the way the theme says")
+                .isEmpty();
 
-        // The editor's shape: a title is a function of the viewer, so the helper is inside a lambda and
-        // never the first thing after the bracket. Both spellings have to be read the same way.
+        // The editor's shape: a title is a function of the viewer and the thing being edited. The engine
+        // lays that out itself, so here the rule turns over: written as it is passes, centred does not.
         Path rawLambda = Files.writeString(
                 folder.resolve("RawLambda.java"), ".title((viewer, thing) -> words.of(viewer, MenuKeys.TITLE));");
         Path centredLambda = Files.writeString(
@@ -79,12 +100,12 @@ final class CentredMenuTitleTest {
                 ".title((viewer, thing) -> MenuTitles.centre(words.of(viewer, MenuKeys.TITLE)));");
 
         assertThat(rawTitles(rawLambda))
-                .describedAs("a title built in a lambda and never centred is the same defect written"
-                        + " another way, and the guard was blind to it until an editor was written")
-                .isNotEmpty();
-        assertThat(rawTitles(centredLambda))
-                .describedAs("and one that is centred inside its lambda is not an offender")
+                .describedAs("an editor's title handed over as written is what the engine lays out")
                 .isEmpty();
+        assertThat(rawTitles(centredLambda))
+                .describedAs("one the plugin centred stays centred when the operator chose left, and its"
+                        + " padding opens a Bedrock form's title with spaces")
+                .isNotEmpty();
     }
 
     private static List<String> rawTitles(Path file) throws IOException {
@@ -95,7 +116,11 @@ final class CentredMenuTitleTest {
             if (isAccessor(text, call.end()) || isScreenTitle(text, call.start()) || isEmbedTitle(text, call.start())) {
                 continue;
             }
-            if (!argumentOf(text, call.start()).contains(CENTRE)) {
+            String argument = argumentOf(text, call.start());
+            boolean wrong = EDITOR_TITLE.matcher(argument).find()
+                    ? argument.contains(HELPER)
+                    : !argument.contains(CENTRE) && !argument.contains(LAY);
+            if (wrong) {
                 offenders.add(file.getFileName() + ", line " + lineOf(text, call.start()));
             }
         }
@@ -111,9 +136,9 @@ final class CentredMenuTitleTest {
      * first thing after the bracket is the lambda's own parameters. The guard read that as a title nobody
      * centred, which it was not, and would have read an uncentred one the same way.
      *
-     * <p>So the whole argument is searched rather than its first characters. A title that names the
-     * helper anywhere inside its own brackets is centred; one that does not is not, whatever shape it is
-     * written in.
+     * <p>So the whole argument is searched rather than its first characters, whatever shape it is written in.
+     * The editor's lambda is also how an editor's title is told apart, and since 0.148.0 the engine lays that one
+     * out itself.
      */
     private static String argumentOf(String text, int dot) {
         int open = text.indexOf('(', dot);
