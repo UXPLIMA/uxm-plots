@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, uxplima]
     steps:
       - uses: actions/checkout@v4
 
@@ -33,33 +33,37 @@ jobs:
       # a sibling checkout -- Path.of("..", "..", "uxm-briefs", "uxm-plots.md"), resolved from
       # Gradle's project directory, which is this checkout's root -- so the brief has to land
       # two levels up, beside the owner directory rather than inside the checkout. That is the
-      # clone path below, and it is not a guess: the job's workspace is /workspace/uxplima/
-      # uxm-plots, so ../.. is /workspace.
+      # clone path below, and it is not a guess: the job's workspace is
+      # /actions-runner/_work/uxm-plots/uxm-plots, so ../.. is /actions-runner/_work.
+      # actions/checkout refuses a path outside the workspace, hence a plain git clone.
       #
       # Nothing checked it out until now, so every guard that reads the brief has been failing
       # here since this workflow was written -- eight tests across four files -- while their
       # siblings that read only the enum passed. EveryRequirementCanBePointedAtTest names the
       # shape of it: "the brief is read, so the count is not a walk over an empty file". That
       # test exists because a guard which quietly stops reading its evidence is worse than one
-      # that fails, which is why this step refuses a missing token and an empty file instead of
+      # that fails, which is why this step refuses a missing key and an empty file instead of
       # skipping past either.
       #
       # uxm-briefs is private and a job's own token is scoped to the repository it runs in, so
-      # it cannot read another one. The token is an org secret because the brief repository is
-      # shared reference material, not because other jobs clone it: this is the only repository
-      # whose tests read a brief from disk. The other twenty-six that mention uxm-briefs cite it
+      # it cannot read another one. The key is a read-only deploy key on uxm-briefs, held as a
+      # secret of this repository alone: it opens that one repository and nothing else, and this
+      # is the only repository whose tests read a brief from disk. The other twenty-six that mention uxm-briefs cite it
       # in javadoc and prose -- uxm-essentials says so in as many words, that the brief "belongs
       # to another checkout and is left alone" -- so none of them needs a step like this one.
       - name: Brief
         env:
-          BRIEFS_TOKEN: ${{ secrets.UXPLIMA_BRIEFS_TOKEN }}
+          BRIEFS_KEY: ${{ secrets.UXPLIMA_BRIEFS_DEPLOY_KEY }}
         run: |
-          if [ -z "$BRIEFS_TOKEN" ]; then
-            echo "UXPLIMA_BRIEFS_TOKEN is unset, so the brief cannot be read." >&2
+          if [ -z "$BRIEFS_KEY" ]; then
+            echo "UXPLIMA_BRIEFS_DEPLOY_KEY is unset, so the brief cannot be read." >&2
             exit 1
           fi
-          git -c http.extraheader="Authorization: token $BRIEFS_TOKEN" \
-            clone --depth 1 --quiet https://git.uxplima.com/uxplima/uxm-briefs.git ../../uxm-briefs
+          key="$RUNNER_TEMP/briefs-key"
+          (umask 077 && printf '%s\n' "$BRIEFS_KEY" > "$key")
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            git clone --depth 1 --quiet git@github.com:UXPLIMA/uxm-briefs.git ../../uxm-briefs
+          rm -f "$key"
           test -s ../../uxm-briefs/uxm-plots.md
 
       - name: Writing style
@@ -94,8 +98,7 @@ jobs:
 
       - name: Upload the test reports
         if: failure()
-        # Forgejo: upstream upload-artifact refuses this instance from v4 on (@actions/artifact v2 reports it as GHES). The fork takes the same inputs.
-        uses: forgejo/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: build/reports/tests/
