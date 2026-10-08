@@ -43,18 +43,18 @@ paper-api         = { module = "io.papermc.paper:paper-api",                    
 # Individual modules, never uxmlib-all. That artifact is the shaded standalone plugin jar:
 # it relocates Configurate into com.uxplima.uxmlib.libs.configurate, and those internal types
 # then appear in the signatures a consumer has to name. The per-module artifacts are clean.
-uxmlib-common     = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-common",       version.ref = "uxmlib" }
-uxmlib-command    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-command",      version.ref = "uxmlib" }
-uxmlib-item       = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-item",         version.ref = "uxmlib" }
-uxmlib-gui        = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-gui",          version.ref = "uxmlib" }
-uxmlib-menu       = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-menu",         version.ref = "uxmlib" }
-uxmlib-storage    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-storage",      version.ref = "uxmlib" }
-uxmlib-condition  = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-condition",    version.ref = "uxmlib" }
-uxmlib-integration = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-integration", version.ref = "uxmlib" }
-uxmlib-packet     = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-packet",       version.ref = "uxmlib" }
-uxmlib-hud        = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-hud",          version.ref = "uxmlib" }
-uxmlib-bedrock    = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-bedrock",      version.ref = "uxmlib" }
-uxmlib-redis      = { module = "com.github.UXPLIMA.uxm-lib:uxmlib-redis",        version.ref = "uxmlib" }
+uxmlib-common     = { module = "com.uxplima.uxmlib:uxmlib-common",               version.ref = "uxmlib" }
+uxmlib-command    = { module = "com.uxplima.uxmlib:uxmlib-command",              version.ref = "uxmlib" }
+uxmlib-item       = { module = "com.uxplima.uxmlib:uxmlib-item",                 version.ref = "uxmlib" }
+uxmlib-gui        = { module = "com.uxplima.uxmlib:uxmlib-gui",                  version.ref = "uxmlib" }
+uxmlib-menu       = { module = "com.uxplima.uxmlib:uxmlib-menu",                 version.ref = "uxmlib" }
+uxmlib-storage    = { module = "com.uxplima.uxmlib:uxmlib-storage",              version.ref = "uxmlib" }
+uxmlib-condition  = { module = "com.uxplima.uxmlib:uxmlib-condition",            version.ref = "uxmlib" }
+uxmlib-integration = { module = "com.uxplima.uxmlib:uxmlib-integration",         version.ref = "uxmlib" }
+uxmlib-packet     = { module = "com.uxplima.uxmlib:uxmlib-packet",               version.ref = "uxmlib" }
+uxmlib-hud        = { module = "com.uxplima.uxmlib:uxmlib-hud",                  version.ref = "uxmlib" }
+uxmlib-bedrock    = { module = "com.uxplima.uxmlib:uxmlib-bedrock",              version.ref = "uxmlib" }
+uxmlib-redis      = { module = "com.uxplima.uxmlib:uxmlib-redis",                version.ref = "uxmlib" }
 configurate-hocon = { module = "org.spongepowered:configurate-hocon",            version.ref = "configurate" }
 jspecify          = { module = "org.jspecify:jspecify",                          version.ref = "jspecify" }
 # bstats is here for the plugin that wants metrics. Nothing in the template builds a
