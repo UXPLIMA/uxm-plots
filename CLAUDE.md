@@ -89,6 +89,10 @@ Each item names the guard that fails the build. The guards are in
   carries `@FromConfig`, **never** `@Command`: uxmLib keeps a declared annotation over a
   produced one, so a handler with both would read the file and then ignore it.
   `CommandRenameTest` proves the value reaches the built node. Keep that test.
+- Every command and every subcommand takes words for the readers of one language,
+  `localized-aliases { tr = ["arsa"] }`, in `commands.conf`, and the shipped file says so.
+  uxmLib does the work; the plugin hands `ParamResolvers.locales(...)` the language a
+  player chose. `LocalizedCommandWordsTest` proves both halves. Keep that test.
 - Every configuration file is read into a typed record and swapped in as one snapshot.
 - Every map keyed by player is a `ConcurrentHashMap` holding an immutable value, and
   it is mutated only through `compute` or `computeIfAbsent`.
