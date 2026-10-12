@@ -2475,9 +2475,13 @@ final class PluginModule {
                 () -> Objects.requireNonNull(money, "money"),
                 () -> java.util.Optional.ofNullable(messages),
                 // The theme's roles and labels, in the reader's own language: a label is in small capitals
-                // where that language writes them, as it is on every line of the language files.
-                (reader, words) ->
-                        styler().tokens(words, messages == null ? reader.locale() : messages.localeOf(reader)));
+                // where that language writes them, as it is on every line of the language files. Before the
+                // catalogue is built nothing resolves a reader, so the server's default answers.
+                (reader, words) -> styler().tokens(
+                                words,
+                                messages == null
+                                        ? settings.current().language().defaultLocale()
+                                        : messages.localeOf(reader)));
         this.lanes = scheduler;
         reportLanguageProblems();
 

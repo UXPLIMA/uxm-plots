@@ -144,7 +144,7 @@ public final class InactiveMenu {
         bindings.placeholder(
                 PLACEHOLDER_SINCE,
                 context -> dormantOf(context)
-                        .map(dormant -> readable(dormant, context.viewer().locale()))
+                        .map(dormant -> readable(dormant, messages.localeOf(context.viewer())))
                         .orElse(""));
         bindings.placeholder(PLACEHOLDER_COUNT, context -> String.valueOf(marked().size()));
     }

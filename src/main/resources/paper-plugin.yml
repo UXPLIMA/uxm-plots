@@ -81,6 +81,9 @@ permissions:
   uxmplots.language:
     description: Choose the language you read this plugin in
     default: true
+  uxmplots.admin.language:
+    description: Set or clear the language another player reads
+    default: op
   uxmplots.claim:
     description: Take the plot you are standing on
     default: true

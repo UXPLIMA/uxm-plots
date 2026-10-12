@@ -93,6 +93,11 @@ Each item names the guard that fails the build. The guards are in
   `localized-aliases { tr = ["arsa"] }`, in `commands.conf`, and the shipped file says so.
   uxmLib does the work; the plugin hands `ParamResolvers.locales(...)` the language a
   player chose. `LocalizedCommandWordsTest` proves both halves. Keep that test.
+- A player's language is asked of the resolver, never of `player.locale()`. Only
+  `LanguageListener` reads the client, and it hands a joining player a language that waited for
+  them. uxmLib keeps a choice on the player's own data, so every plugin of ours reads one answer.
+  An operator sets another player's with `lang set-player` and `lang reset-player`.
+  `NoClientLanguageIsReadTest` and `LanguageOfAnotherPlayerTest` prove it. Keep them.
 - Every configuration file is read into a typed record and swapped in as one snapshot.
 - Every map keyed by player is a `ConcurrentHashMap` holding an immutable value, and
   it is mutated only through `compute` or `computeIfAbsent`.

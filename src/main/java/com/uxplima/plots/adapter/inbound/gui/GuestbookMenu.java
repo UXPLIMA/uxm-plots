@@ -112,7 +112,7 @@ public final class GuestbookMenu {
         bindings.placeholder(
                 PLACEHOLDER_WHEN,
                 context -> noteOf(context)
-                        .map(note -> readable(note, context.viewer().locale()))
+                        .map(note -> readable(note, messages.localeOf(context.viewer())))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_TEXT,

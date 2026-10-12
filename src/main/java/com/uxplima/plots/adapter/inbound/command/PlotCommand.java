@@ -2020,6 +2020,34 @@ public final class PlotCommand {
         messages.send(player, Keys.LANGUAGE_RESET);
     }
 
+    /** Set the language another player reads, for an operator. A player who is away reads it when they join. */
+    @FromConfig(
+            value = "lang-set-player",
+            fallbackName = "lang set-player",
+            description = "Set the language another player reads")
+    @Permission("uxmplots.admin.language")
+    public void setLanguageOf(
+            Sender sender,
+            @Arg("player") @SuggestUsing(PlayerNames.KEY) String name,
+            @Arg("language") @SuggestUsing(LanguageSuggestions.KEY) String language) {
+        anotherPlayer().set(sender.bukkit(), name, language);
+    }
+
+    /** Clear the language another player chose, for an operator. A player who is away has it cleared on join. */
+    @FromConfig(
+            value = "lang-reset-player",
+            fallbackName = "lang reset-player",
+            description = "Clear the language another player chose")
+    @Permission("uxmplots.admin.language")
+    public void resetLanguageOf(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String name) {
+        anotherPlayer().reset(sender.bukkit(), name);
+    }
+
+    private LanguageOfAnotherPlayer anotherPlayer() {
+        return new LanguageOfAnotherPlayer(
+                messages, choices, () -> settings.current().language().forcedLocale());
+    }
+
     /**
      * Every language this plugin found, in one line.
      *

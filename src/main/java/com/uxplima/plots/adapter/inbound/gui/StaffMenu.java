@@ -135,7 +135,7 @@ public final class StaffMenu {
         bindings.placeholder(
                 PLACEHOLDER_WHEN,
                 context -> reportOf(context)
-                        .map(report -> readable(report, context.viewer().locale()))
+                        .map(report -> readable(report, messages.localeOf(context.viewer())))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_COUNT, context -> String.valueOf(desk.open().size()));
