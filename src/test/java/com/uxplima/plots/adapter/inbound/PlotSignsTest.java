@@ -66,17 +66,31 @@ final class PlotSignsTest {
         Mockito.when(file.enabled()).thenReturn(true);
         Mockito.when(file.height()).thenReturn(2.0d);
         Mockito.when(file.linesFor(Mockito.any())).thenReturn(List.of(Component.text("a build")));
+        Mockito.when(file.linesFor(Mockito.any(), Mockito.any())).thenReturn(List.of(Component.text("a build")));
         Mockito.when(file.appearanceOf(Mockito.any())).thenReturn(Mockito.mock(SignFile.Look.class));
         PlotWords words = Mockito.mock(PlotWords.class);
         Mockito.when(words.all(Mockito.any())).thenReturn(Map.of());
         Mockito.when(holograms.spawn(Mockito.any(com.uxplima.uxmlib.hologram.Holograms.Builder.class), Mockito.any()))
                 .thenAnswer(asked -> {
                     Hologram made = Mockito.mock(Hologram.class);
+                    org.bukkit.entity.TextDisplay shown = Mockito.mock(org.bukkit.entity.TextDisplay.class);
+                    Mockito.when(shown.getTrackedBy()).thenReturn(java.util.Set.of());
+                    Mockito.when(made.entity()).thenReturn(shown);
                     spawned.add(made);
                     return made;
                 });
 
-        signs = new PlotSigns(server, holograms, plots(), worlds(), words, file, () -> 1);
+        signs = new PlotSigns(
+                server,
+                holograms,
+                plots(),
+                worlds(),
+                words,
+                file,
+                () -> 1,
+                (viewer, line) -> line,
+                com.uxplima.uxmlib.packet.display.ViewerText.live(
+                        Mockito.mock(com.uxplima.uxmlib.scheduler.Scheduler.class)));
     }
 
     @AfterEach

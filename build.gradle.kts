@@ -114,6 +114,11 @@ tasks.processResources {
 }
 
 tasks.shadowJar {
+    // uxmlib-packet is compiled against the Mojang mapped server. This attribute tells Paper's runtime
+    // remapper the jar is already in those mappings, so it leaves the display packets alone; without it the
+    // per-viewer copy of a plot sign misses at runtime rather than failing at load.
+    manifest { attributes("paperweight-mappings-namespace" to "mojang") }
+
     archiveClassifier.set("")
     from(fawe.output)
 

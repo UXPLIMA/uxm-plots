@@ -46,6 +46,21 @@ final class SignFileTest {
     @DisplayName("the lines")
     final class Lines {
 
+        /** A line naming a catalogue line is read for the viewer first, and the plot's words land in it after. */
+        @Test
+        @DisplayName("a line naming a catalogue line is read for the viewer, then filled")
+        void aKeyedLineIsReadThenFilled(@TempDir Path folder) throws IOException {
+            SignFile file = fileOf(folder, "lines = [\"@plot.sign.votes\"]\n");
+            Map<String, String> turkish = Map.of("@plot.sign.votes", "%plot_votes% oy");
+
+            List<String> read = new ArrayList<>();
+            for (Component line : file.linesFor(Map.of("plot_votes", "3"), line -> turkish.getOrDefault(line, line))) {
+                read.add(PlainTextComponentSerializer.plainText().serialize(line));
+            }
+
+            assertThat(read).containsExactly("3 oy");
+        }
+
         @Test
         @DisplayName("are the operator's words with this plugin's own words written into them")
         void filled(@TempDir Path folder) throws IOException {

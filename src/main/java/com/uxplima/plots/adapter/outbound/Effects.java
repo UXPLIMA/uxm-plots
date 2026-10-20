@@ -42,7 +42,7 @@ import org.slf4j.Logger;
  */
 public final class Effects {
 
-    private final java.util.function.BiFunction<Player, String, String> style;
+    private final java.util.function.BiFunction<net.kyori.adventure.audience.Audience, String, String> style;
     private final Logger logger;
     private final Server server;
     private final Scheduler scheduler;
@@ -85,7 +85,7 @@ public final class Effects {
             Scheduler scheduler,
             Supplier<Currencies> monies,
             Supplier<java.util.Optional<com.uxplima.uxmlib.text.message.Messages>> catalogue,
-            java.util.function.BiFunction<Player, String, String> style) {
+            java.util.function.BiFunction<net.kyori.adventure.audience.Audience, String, String> style) {
         this.style = Objects.requireNonNull(style, "style");
         this.catalogue = Objects.requireNonNull(catalogue, "catalogue");
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -216,11 +216,17 @@ public final class Effects {
                 // the pass ran over the whole line and had to leave the label out of small capitals, because
                 // small capitals turned [message] into an action the engine did not know.
                 .style(text -> style.apply(player, text))
+                // A broadcast reaches players other than this one, and each reads it in their own language.
+                .perReader((reader, path) -> wordsFor(reader, path, words), style)
+                // 0.174.0 hands a bar to whoever built the context, so a wait that ends early can take it down.
+                // Nothing here takes one down yet, so a bar runs its seconds, as it did before.
+                .barShown((shownTo, shownBar) -> {})
                 .build();
     }
 
     /** A key's words for one reader, as MiniMessage, or its path when there is no catalogue yet. */
-    private @org.jspecify.annotations.Nullable String wordsFor(Player reader, String path, Map<String, String> words) {
+    private @org.jspecify.annotations.Nullable String wordsFor(
+            net.kyori.adventure.audience.Audience reader, String path, Map<String, String> words) {
         net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[] filled = words.entrySet().stream()
                 .map(word -> com.uxplima.uxmlib.text.Text.placeholder(word.getKey(), word.getValue()))
                 .toArray(net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[]::new);

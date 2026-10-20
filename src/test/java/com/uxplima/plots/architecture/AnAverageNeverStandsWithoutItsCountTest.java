@@ -184,7 +184,9 @@ final class AnAverageNeverStandsWithoutItsCountTest {
                         + " sweep that finds one has stopped reading")
                 .hasSizeGreaterThan(3);
         assertThat(averages.stream().map(Line::file).distinct())
+                // The sign over a plot names its rating line from the catalogue, @plot.sign.rating, so the line
+                // the sign draws is the one both catalogues carry and this sweep reads there.
                 .describedAs("and every language answers this, not just the one somebody reads")
-                .contains("messages_en.conf", "messages_tr.conf", "hologram.conf");
+                .contains("messages_en.conf", "messages_tr.conf");
     }
 }

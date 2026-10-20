@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import org.bukkit.Location;
@@ -14,6 +15,7 @@ import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
+import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 
 import com.uxplima.plots.adapter.outbound.PlotWords;
@@ -28,6 +30,7 @@ import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.uxmlib.hologram.Hologram;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hologram.Holograms;
+import com.uxplima.uxmlib.packet.display.ViewerText;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -61,6 +64,8 @@ public final class PlotSigns {
     private final PlotWords words;
     private final SignFile file;
     private final Supplier<Integer> radius;
+    private final BiFunction<Audience, String, String> read;
+    private final ViewerText viewerText;
 
     /** Which plots have a sign up, so one is not spawned twice and every one is taken down once. */
     private final Map<PlotId, Hologram> up = new HashMap<>();
@@ -81,7 +86,9 @@ public final class PlotSigns {
             PlotWorlds worlds,
             PlotWords words,
             SignFile file,
-            Supplier<Integer> radius) {
+            Supplier<Integer> radius,
+            BiFunction<Audience, String, String> read,
+            ViewerText viewerText) {
         this.server = Objects.requireNonNull(server, "server");
         this.holograms = Objects.requireNonNull(holograms, "holograms");
         this.plots = Objects.requireNonNull(plots, "plots");
@@ -89,6 +96,8 @@ public final class PlotSigns {
         this.words = Objects.requireNonNull(words, "words");
         this.file = Objects.requireNonNull(file, "file");
         this.radius = Objects.requireNonNull(radius, "radius");
+        this.read = Objects.requireNonNull(read, "read");
+        this.viewerText = Objects.requireNonNull(viewerText, "viewerText");
     }
 
     /**
@@ -115,6 +124,7 @@ public final class PlotSigns {
             }
             // Removed rather than left standing. A hologram let go of without being removed is an entity
             // nothing owns, ticking in a chunk nobody is in, until somebody finds it a month later.
+            viewerText.unbind(held.getValue().entity());
             held.getValue().remove();
             worn.remove(held.getKey());
             return true;
@@ -123,6 +133,7 @@ public final class PlotSigns {
 
     /** Take every sign down, which shutting down and turning the setting off both do. */
     public void takeEverythingDown() {
+        up.values().forEach(sign -> viewerText.unbind(sign.entity()));
         up.values().forEach(Hologram::remove);
         up.clear();
         worn.clear();
@@ -184,7 +195,9 @@ public final class PlotSigns {
 
     /** Put one up, or redraw the one that is already there. */
     private void draw(PlotId id) {
-        List<Component> lines = file.linesFor(words.all(id));
+        Map<String, String> filled = words.all(id);
+        // The entity's own text is read in the server's language; each viewer is sent theirs on top of it.
+        List<Component> lines = file.linesFor(filled, line -> read.apply(Audience.empty(), line));
         if (lines.isEmpty()) {
             return;
         }
@@ -194,11 +207,12 @@ public final class PlotSigns {
             // Redrawn rather than respawned. A sign that was taken down and put back every few seconds
             // would flicker for everybody standing near it.
             held.setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
+            readEach(held, filled);
             return;
         }
         if (held != null) {
             // Its look has changed, which only a new sign can wear. Once, when it changes, so no flicker.
-            held.remove();
+            takeDown(held);
             up.remove(id);
         }
         Location where = entranceOf(id).orElse(null);
@@ -211,8 +225,27 @@ public final class PlotSigns {
         // one sells hologram themes and requirement thirty two says the appearance is the operator's: the
         // themes are theirs to write and which one a plot wears is the owner's to pick out of them.
         file.appearanceOf(themeOn(id)).applyTo(builder);
-        up.put(id, holograms.spawn(builder, where));
+        Hologram spawned = holograms.spawn(builder, where);
+        up.put(id, spawned);
         worn.put(id, look);
+        readEach(spawned, filled);
+    }
+
+    /**
+     * Send each player who sees the sign their own copy: a line written as {@code @key} read in their language.
+     * The entity's own text is the server's language, which a viewer sees only until their copy arrives.
+     */
+    private void readEach(Hologram sign, Map<String, String> filled) {
+        viewerText.bind(
+                sign.entity(),
+                viewer -> Component.join(
+                        net.kyori.adventure.text.JoinConfiguration.newlines(),
+                        file.linesFor(filled, line -> read.apply(viewer, line))));
+    }
+
+    private void takeDown(Hologram sign) {
+        viewerText.unbind(sign.entity());
+        sign.remove();
     }
 
     /**

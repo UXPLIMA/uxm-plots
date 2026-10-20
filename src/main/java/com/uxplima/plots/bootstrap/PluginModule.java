@@ -263,6 +263,7 @@ import com.uxplima.uxmlib.menu.render.EditorRenderer;
 import com.uxplima.uxmlib.menu.render.ItemRenderer;
 import com.uxplima.uxmlib.menu.render.MenuRenderer;
 import com.uxplima.uxmlib.menu.runtime.MenuListener;
+import com.uxplima.uxmlib.packet.display.ViewerText;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
@@ -3027,6 +3028,9 @@ final class PluginModule {
         // Built after the commands, because each of these takes something the commands build: the words a
         // sign says, the boards a planted board draws, and the picture taker and wall marker a release uses.
         // Built before them, they read those as null, and the plugin failed to enable on a real server.
+        // Each viewer of a sign is sent their own copy as they start to see it, so the listener goes up with it.
+        ViewerText signViewers = ViewerText.live(scheduler);
+        plugin.getServer().getPluginManager().registerEvents(signViewers, plugin);
         PlotSigns wearing = new PlotSigns(
                 plugin.getServer(),
                 tracking,
@@ -3034,7 +3038,10 @@ final class PluginModule {
                 worlds,
                 Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
                 signs(),
-                () -> settings.current().signRadius());
+                () -> settings.current().signRadius(),
+                // A sign line written as @key reads in each viewer's own language.
+                (viewer, line) -> messages.expandLine(viewer, line),
+                signViewers);
         this.signs = wearing;
         this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
         // The boards standing in the world, which is the second of the three places a board reaches and

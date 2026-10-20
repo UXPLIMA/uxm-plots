@@ -251,9 +251,20 @@ public final class SignFile {
      * string would have drawn every one of them.
      */
     public List<Component> linesFor(java.util.Map<String, String> words) {
+        return linesFor(words, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * The lines as one reader sees them: a line written as {@code @key} is first read through {@code read}, the
+     * catalogue line in that reader's language, and the plot's words are written into it after.
+     */
+    public List<Component> linesFor(
+            java.util.Map<String, String> words, java.util.function.UnaryOperator<String> read) {
         Objects.requireNonNull(words, "words");
+        Objects.requireNonNull(read, "read");
         List<Component> drawn = new ArrayList<>();
-        for (String line : lines) {
+        for (String written : lines) {
+            String line = read.apply(written);
             if (namesOnlyEmptyWords(line, words)) {
                 continue;
             }

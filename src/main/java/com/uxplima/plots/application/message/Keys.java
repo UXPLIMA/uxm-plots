@@ -10,6 +10,17 @@ import com.uxplima.uxmlib.text.message.MessageKey;
  * {@code NoInlineTextTest} fails the build over one.
  */
 public enum Keys implements MessageKey {
+    // The shipped lines of the sign over a plot. hologram.conf names them as @plot.sign.*, and each player near a plot
+    // reads them in their own language. The words between percent signs are the sign's own, filled where it is drawn.
+    PLOT_SIGN_RATING(
+            "plot.sign.rating",
+            "<body><plain>%plot_rating%</plain> <dim>out of five, <body><plain>%plot_votes%</plain> <dim>votes"),
+    PLOT_SIGN_VISITS(
+            "plot.sign.visits", "<dim><plain>%plot_visits%</plain> visitors, level <plain>%plot_level%</plain>"),
+    PLOT_SIGN_HONOURS(
+            "plot.sign.honours",
+            "<dim>won <plain>%plot_honours%</plain> <dim>times, best <plain>%plot_honours_best%</plain>"),
+    PLOT_SIGN_TIPS("plot.sign.tips", "<dim>tipped <plain>%plot_tips%</plain>"),
     USAGE("admin.usage", "<tag:'PLOTS'> <body>Add <value>help<body> after this command to see everything it does."),
     VERSION("admin.version", "<tag:'PLOTS'> <body>uxmPlots <value><version>"),
     RELOADED("admin.reloaded", "<tag:'PLOTS'> <body>The configuration is loaded again, in <value><ms><body> ms."),
