@@ -2679,8 +2679,11 @@ final class PluginModule {
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
         // Signs go up around the people online rather than over every plot, so the number of entities in
         // the air is bounded by how many players are on and not by how big the estate is.
-        HologramManager tracking = new HologramManager();
+        // Each sign carries this plugin's name, so one a crash left standing is taken down as its chunk loads
+        // rather than gathering company over every restart. Another plugin's displays are never touched.
+        HologramManager tracking = new HologramManager(plugin.getName());
         tracking.installLifecycleListener(plugin);
+        tracking.sweepLeftoversAsTheyLoad(plugin);
         this.hologramManager = tracking;
         // Everything a plot's personality does is sent to a player, so it follows people rather than
         // plots: the tick asks where everybody is and brings what they are being sent into line.
