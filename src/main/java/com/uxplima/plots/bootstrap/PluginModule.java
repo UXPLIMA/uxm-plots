@@ -698,6 +698,9 @@ final class PluginModule {
     /** The timer that puts them up and takes them down. */
     private @Nullable TaskHandle signSweep;
 
+    /** The watch on each player's language, so a sign they already see follows a language they choose. */
+    private @Nullable TaskHandle signLanguages;
+
     /** The library's own hologram bookkeeping, held so shutdown can let go of what it is tracking. */
     private @Nullable HologramManager hologramManager;
 
@@ -3031,6 +3034,10 @@ final class PluginModule {
         // Each viewer of a sign is sent their own copy as they start to see it, so the listener goes up with it.
         ViewerText signViewers = ViewerText.live(scheduler);
         plugin.getServer().getPluginManager().registerEvents(signViewers, plugin);
+        this.signLanguages = signViewers.followLanguage(
+                messages::localeOf,
+                Duration.ofSeconds(1),
+                () -> plugin.getServer().getOnlinePlayers());
         PlotSigns wearing = new PlotSigns(
                 plugin.getServer(),
                 tracking,
@@ -3395,6 +3402,10 @@ final class PluginModule {
         }
         contestWatch = null;
         announcements = null;
+        if (signLanguages != null) {
+            signLanguages.cancel();
+            signLanguages = null;
+        }
         if (signSweep != null) {
             signSweep.cancel();
             signSweep = null;
