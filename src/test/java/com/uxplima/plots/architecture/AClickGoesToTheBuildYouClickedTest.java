@@ -114,7 +114,8 @@ final class AClickGoesToTheBuildYouClickedTest {
         assertThat(code)
                 .describedAs("if this went, every test above would pass by there being no board in the"
                         + " world to click at all")
-                .contains("interactions.clickable(")
+                .contains("setClickBox(")
+                .contains("clicks.register(")
                 .contains("boards.top(post.board())");
     }
 }

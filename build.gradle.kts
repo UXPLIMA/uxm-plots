@@ -50,6 +50,10 @@ dependencies {
     // signatures it has to write out.
     testImplementation(libs.paper.api)
     testImplementation(libs.mockbukkit)
+    // The packet hologram's test kit: a recording packet sink and a probe that reads back what a client holds.
+    testImplementation(testFixtures(libs.uxmlib.packet)) {
+        exclude(group = "org.spongepowered")
+    }
     testImplementation(libs.archunit.junit)
 }
 

@@ -239,8 +239,8 @@ final class EveryBoardReachesEveryPlaceTest {
         // they never saw.
         assertThat(signs)
                 .describedAs("a line has to answer a click and the click has to go somewhere")
-                .contains("interactions.clickable(")
-                .contains("line.clicked(click.player())");
+                .contains("setClickBox(")
+                .contains("line.clicked(player)");
         for (String kind : everyBoard()) {
             assertThat(signs)
                     .describedAs(

@@ -16,24 +16,27 @@ import org.junit.jupiter.api.Test;
 /**
  * A sign exists only where somebody can see it.
  *
- * <p>A hologram is an entity. A plugin that put one over every claimed plot would put fifty thousand
- * entities into a server with fifty thousand plots: spawned at boot, ticked for ever, and read by nobody.
- * It is the obvious way to write this, it is one line, and it works beautifully on the test server with
- * nine plots on it.
+ * <p>A sign is sent rather than spawned, but each one still runs a loop that asks who is near it. A plugin
+ * that hung one over every claimed plot would run fifty thousand of those loops on a server with fifty
+ * thousand plots, from boot, for nobody. It is the obvious way to write this, it is one line, and it works
+ * beautifully on the test server with nine plots on it.
  *
  * <p>So the sweep walks the people online and puts a sign over the plots near each of them. The number in
  * the air is bounded by how many players are on and how far they can see, which is a number an operator can
  * reason about and a number that does not grow when the estate does.
  *
- * <p>The other half is taking them down. An entity let go of without being removed is an entity nothing
- * owns, ticking in a chunk nobody is in, until somebody finds it a month later and has no idea what put it
- * there. There is no garbage collector for that.
+ * <p>The other half is taking them down. A sign let go of without being removed keeps its loop running for
+ * ever, held by nothing that can stop it, and stays in the clients that were sent it. There is no garbage
+ * collector for that.
  */
 final class NoSignStandsWhereNobodyIsTest {
 
     private static final Path MAIN = Path.of("src", "main", "java", "com", "uxplima", "plots");
 
     private static final Path SIGNS = MAIN.resolve(Path.of("adapter", "inbound", "PlotSigns.java"));
+
+    /** The board posts, the one other class that hangs a hologram, and takes every one of its own down. */
+    private static final Path BOARDS = MAIN.resolve(Path.of("adapter", "inbound", "BoardSigns.java"));
 
     private static String codeOf(Path file) throws IOException {
         return Files.readString(file, StandardCharsets.UTF_8)
@@ -57,7 +60,7 @@ final class NoSignStandsWhereNobodyIsTest {
         String sweep = methodOf("public void sweep()");
 
         assertThat(sweep)
-                .describedAs("one sign per claimed plot is fifty thousand entities on a server with fifty"
+                .describedAs("one sign per claimed plot is fifty thousand loops on a server with fifty"
                         + " thousand plots, and it works beautifully on the one with nine")
                 .contains("server.getOnlinePlayers()")
                 .doesNotContain("plots.all()");
@@ -78,13 +81,13 @@ final class NoSignStandsWhereNobodyIsTest {
         String sweep = methodOf("public void sweep()");
 
         assertThat(sweep)
-                .describedAs("an entity let go of without being removed is an entity nothing owns, ticking"
-                        + " in a chunk nobody is in, until somebody finds it a month later")
-                .contains("held.getValue().remove()");
+                .describedAs("a sign let go of without being removed keeps its loop for ever and stays in"
+                        + " the clients that were sent it")
+                .contains("held.getValue().hologram().remove()");
         assertThat(codeOf(SIGNS))
                 .describedAs("and the same at shutdown, where otherwise every sign on the server is left"
                         + " standing by a reload")
-                .contains("up.values().forEach(Hologram::remove)");
+                .contains("up.values().forEach(sign -> sign.hologram().remove())");
     }
 
     @Test
@@ -93,30 +96,33 @@ final class NoSignStandsWhereNobodyIsTest {
         assertThat(methodOf("private void draw(PlotId id)"))
                 .describedAs("taking one down and putting it back every few seconds makes it flicker for"
                         + " everybody standing near it")
-                .contains("held.setText(");
+                .contains("held.words().set(");
     }
 
     @Test
-    @DisplayName("nothing else in the plugin spawns a hologram")
+    @DisplayName("nothing else in the plugin hangs a hologram")
     void onlyOneClassSpawnsThem() throws IOException {
         List<String> elsewhere = new ArrayList<>();
 
         try (Stream<Path> files = Files.walk(MAIN)) {
             for (Path file :
                     files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (file.equals(SIGNS)) {
+                if (file.equals(SIGNS) || file.equals(BOARDS)) {
                     continue;
                 }
-                if (codeOf(file).contains("Holograms.builder()") || codeOf(file).contains("Holograms.spawn")) {
+                String code = codeOf(file);
+                if (code.contains("PacketHologram.show")
+                        || code.contains("Holograms.builder()")
+                        || code.contains("Holograms.spawn")) {
                     elsewhere.add(file.getFileName().toString());
                 }
             }
         }
 
         assertThat(elsewhere)
-                .describedAs("one class spawns them and one class removes them. A second place that spawned"
-                        + " one would be a sign nothing takes down, because taking them down is the half"
-                        + " everybody forgets.")
+                .describedAs("the signs hang them and take them down, and so do the board posts. A third"
+                        + " place that hung one would be a hologram nothing takes down, because taking them"
+                        + " down is the half everybody forgets.")
                 .isEmpty();
     }
 }

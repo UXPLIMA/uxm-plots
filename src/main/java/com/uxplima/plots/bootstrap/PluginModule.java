@@ -246,7 +246,6 @@ import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
 import com.uxplima.uxmlib.gui.anvil.AnvilInput;
 import com.uxplima.uxmlib.gui.input.TextInputInstaller;
-import com.uxplima.uxmlib.hologram.HologramInteractions;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
@@ -263,7 +262,9 @@ import com.uxplima.uxmlib.menu.render.EditorRenderer;
 import com.uxplima.uxmlib.menu.render.ItemRenderer;
 import com.uxplima.uxmlib.menu.render.MenuRenderer;
 import com.uxplima.uxmlib.menu.runtime.MenuListener;
-import com.uxplima.uxmlib.packet.display.ViewerText;
+import com.uxplima.uxmlib.packet.display.HologramPackets;
+import com.uxplima.uxmlib.packet.display.PacketHologramClicks;
+import com.uxplima.uxmlib.packet.display.ServerHologramPackets;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
@@ -697,12 +698,6 @@ final class PluginModule {
 
     /** The timer that puts them up and takes them down. */
     private @Nullable TaskHandle signSweep;
-
-    /** The watch on each player's language, so a sign they already see follows a language they choose. */
-    private @Nullable TaskHandle signLanguages;
-
-    /** The library's own hologram bookkeeping, held so shutdown can let go of what it is tracking. */
-    private @Nullable HologramManager hologramManager;
 
     /** What every plot sounds and looks like, held so shutdown can put everybody's hour and sky back. */
     private @Nullable PlotFeeling feeling;
@@ -1286,17 +1281,12 @@ final class PluginModule {
         // The editor renderer is what draws the world and contest editors. It was null, so both commands threw
         // "wired without editor support" on a real server, and no test opened an editor through this engine.
         EditorRenderer editors = new EditorRenderer(words, () -> styler().theme());
-        Menus engine = new Menus(
-                renderer,
-                scheduler,
-                bindings.lists(),
-                editors,
-                bindings.actions(),
-                bindings.conditions(),
-                null,
-                BedrockDetector.forServer(plugin.getServer()),
-                BedrockScreen.forServer(plugin.getServer()),
-                bindings.pagedLists());
+        Menus engine = Menus.builder(renderer, scheduler, bindings.lists())
+                .editorRenderer(editors)
+                .openRegistries(bindings.actions(), bindings.conditions())
+                .bedrock(BedrockDetector.forServer(plugin.getServer()), BedrockScreen.forServer(plugin.getServer()))
+                .pagedLists(bindings.pagedLists())
+                .build();
         this.menus = engine;
         MenuBasics.register(bindings, engine);
         // Whether the viewer holds a node, written plots:holds:<node>. A button that opens another window has
@@ -1312,19 +1302,12 @@ final class PluginModule {
         // The long form. The short one hands the listener no paged lists and no prompt, so every sort, filter and tab
         // of a paged window, and every search, was a click that did nothing: the shop's shelf tabs and the hall's
         // order among them, on a real server, while every test that handed an action a mocked control passed.
-        MenuListener clicks = new MenuListener(
-                renderer,
-                bindings.actions(),
-                bindings.conditions(),
-                scheduler,
-                plugin,
-                editors,
-                null,
-                null,
-                0L,
-                System::currentTimeMillis,
-                bindings.pagedLists(),
-                typing::promptResolved);
+        MenuListener clicks = MenuListener.builder(
+                        renderer, bindings.actions(), bindings.conditions(), scheduler, plugin)
+                .editorRenderer(editors)
+                .pagedLists(bindings.pagedLists())
+                .textPrompt(typing::promptResolved)
+                .build();
         clicks.install();
         this.menuClicks = clicks;
 
@@ -2677,14 +2660,10 @@ final class PluginModule {
         // the moment anybody asks. This exists to tell the people who were building.
         this.sessionSweep = scheduler.asyncTimer(
                 SESSION_SWEEP, SESSION_SWEEP, handle -> tellWhoseSessionEnded(messages, sessions.sweep()));
-        // Signs go up around the people online rather than over every plot, so the number of entities in
-        // the air is bounded by how many players are on and not by how big the estate is.
-        // Each sign carries this plugin's name, so one a crash left standing is taken down as its chunk loads
-        // rather than gathering company over every restart. Another plugin's displays are never touched.
-        HologramManager tracking = new HologramManager(plugin.getName());
-        tracking.installLifecycleListener(plugin);
-        tracking.sweepLeftoversAsTheyLoad(plugin);
-        this.hologramManager = tracking;
+        // A sign is sent now, never spawned, but an older build spawned them as entities saved with the
+        // world. Each carried this plugin's name, so one a crash left standing is taken down as its chunk
+        // loads. Another plugin's displays are never touched.
+        new HologramManager(plugin.getName()).sweepLeftoversAsTheyLoad(plugin);
         // Everything a plot's personality does is sent to a player, so it follows people rather than
         // plots: the tick asks where everybody is and brings what they are being sent into line.
         PlotFeeling felt = new PlotFeeling(
@@ -3034,36 +3013,34 @@ final class PluginModule {
         // Built after the commands, because each of these takes something the commands build: the words a
         // sign says, the boards a planted board draws, and the picture taker and wall marker a release uses.
         // Built before them, they read those as null, and the plugin failed to enable on a real server.
-        // Each viewer of a sign is sent their own copy as they start to see it, so the listener goes up with it.
-        ViewerText signViewers = ViewerText.live(scheduler);
-        plugin.getServer().getPluginManager().registerEvents(signViewers, plugin);
-        this.signLanguages = signViewers.followLanguage(
-                messages::localeOf,
-                Duration.ofSeconds(1),
-                () -> plugin.getServer().getOnlinePlayers());
+        // A sign and a board line are sent to each player near them, never spawned, and asked for that player's
+        // words on every frame, so a language they choose reaches a sign they already see on its own.
+        HologramPackets hologramPackets = ServerHologramPackets.orNone(plugin);
         PlotSigns wearing = new PlotSigns(
                 plugin.getServer(),
-                tracking,
+                scheduler,
+                hologramPackets,
                 Objects.requireNonNull(resolvedPlots, "the resolver is built with the stores"),
                 worlds,
                 Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
                 signs(),
                 () -> settings.current().signRadius(),
                 // A sign line written as @key reads in each viewer's own language.
-                (viewer, line) -> messages.expandLine(viewer, line),
-                signViewers);
+                (viewer, line) -> messages.expandLine(viewer, line));
         this.signs = wearing;
         this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
         // The boards standing in the world, which is the second of the three places a board reaches and
         // the only one a player meets without asking for it.
-        // The listener that routes a click on a board line. Installed once; the plugin manager takes it
+        // The listener that routes a click on a board line. Registered once; the plugin manager takes it
         // down with everything else this plugin registered when it disables.
-        HologramInteractions clicks = new HologramInteractions(plugin);
-        clicks.install();
+        PacketHologramClicks clicks = new PacketHologramClicks(scheduler);
+        plugin.getServer().getPluginManager().registerEvents(clicks, plugin);
         BoardPosts planted = new BoardPosts(plugin.getDataFolder().toPath().resolve(BoardPosts.FILE), this::sayOnce);
         this.boardPosts = planted;
         BoardSigns standingBoards = new BoardSigns(
                 plugin.getServer(),
+                scheduler,
+                hologramPackets,
                 clicks,
                 planted,
                 Objects.requireNonNull(boards, "the boards are built with the commands"),
@@ -3241,16 +3218,10 @@ final class PluginModule {
                     SqlUnlockRepository bought = unlocks;
                     return bought == null ? 0 : bought.size();
                 }),
-                PluginHealth.signs(
-                        () -> signs().lineCount(),
-                        () -> {
-                            PlotSigns wearing = signs;
-                            return wearing == null ? 0 : wearing.standing();
-                        },
-                        () -> {
-                            HologramManager tracking = hologramManager;
-                            return tracking == null ? 0 : tracking.count();
-                        }),
+                PluginHealth.signs(() -> signs().lineCount(), () -> {
+                    PlotSigns wearing = signs;
+                    return wearing == null ? 0 : wearing.standing();
+                }),
                 PluginHealth.personality(feelings::size, () -> {
                     PlotFeeling felt = feeling;
                     return felt == null ? 0 : felt.feeling();
@@ -3405,10 +3376,6 @@ final class PluginModule {
         }
         contestWatch = null;
         announcements = null;
-        if (signLanguages != null) {
-            signLanguages.cancel();
-            signLanguages = null;
-        }
         if (signSweep != null) {
             signSweep.cancel();
             signSweep = null;
@@ -3430,7 +3397,6 @@ final class PluginModule {
             signs.takeEverythingDown();
             signs = null;
         }
-        hologramManager = null;
         if (feelingTick != null) {
             feelingTick.cancel();
             feelingTick = null;

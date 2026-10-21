@@ -18,9 +18,11 @@ import com.uxplima.plots.adapter.outbound.BoardPosts;
 import com.uxplima.plots.application.Leaderboards;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.board.BoardRow;
-import com.uxplima.uxmlib.hologram.ClickableHologram;
-import com.uxplima.uxmlib.hologram.HologramInteractions;
-import com.uxplima.uxmlib.hologram.HologramSpec;
+import com.uxplima.uxmlib.packet.display.HologramAppearance;
+import com.uxplima.uxmlib.packet.display.HologramPackets;
+import com.uxplima.uxmlib.packet.display.PacketHologram;
+import com.uxplima.uxmlib.packet.display.PacketHologramClicks;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
 import org.jspecify.annotations.NullMarked;
 
@@ -40,6 +42,10 @@ import org.jspecify.annotations.NullMarked;
  * only mean one thing and a board is ten different things stacked up.
  *
  * <p>Every line is redrawn rather than respawned, so a post does not flicker for whoever is reading it.
+ *
+ * <p>Each line is sent, never spawned: a packet hologram with a click box, so the world holds no entity for a
+ * board and a click reaches the server as a click on an entity it does not know, which the library's click
+ * router answers for the player whose client holds that box.
  */
 @NullMarked
 public final class BoardSigns {
@@ -50,7 +56,9 @@ public final class BoardSigns {
     private static final float BOX_HEIGHT = 0.3f;
 
     private final Server server;
-    private final HologramInteractions interactions;
+    private final Scheduler scheduler;
+    private final HologramPackets packets;
+    private final PacketHologramClicks clicks;
     private final BoardPosts posts;
     private final Leaderboards boards;
     private final BiConsumer<Player, PlotId> takeThemThere;
@@ -60,12 +68,16 @@ public final class BoardSigns {
 
     public BoardSigns(
             Server server,
-            HologramInteractions interactions,
+            Scheduler scheduler,
+            HologramPackets packets,
+            PacketHologramClicks clicks,
             BoardPosts posts,
             Leaderboards boards,
             BiConsumer<Player, PlotId> takeThemThere) {
         this.server = Objects.requireNonNull(server, "server");
-        this.interactions = Objects.requireNonNull(interactions, "interactions");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.packets = Objects.requireNonNull(packets, "packets");
+        this.clicks = Objects.requireNonNull(clicks, "clicks");
         this.posts = Objects.requireNonNull(posts, "posts");
         this.boards = Objects.requireNonNull(boards, "boards");
         this.takeThemThere = Objects.requireNonNull(takeThemThere, "takeThemThere");
@@ -146,9 +158,12 @@ public final class BoardSigns {
 
     /** Hang one line, with a box over it that answers a click. */
     private Line hang(Component words, Location where, @org.jspecify.annotations.Nullable PlotId plot) {
-        Line line = new Line(plot);
-        line.hologram = interactions.clickable(
-                HologramSpec.of(List.of(words)), where, BOX_WIDTH, BOX_HEIGHT, click -> line.clicked(click.player()));
+        Line line = new Line(words, plot);
+        PacketHologram hologram = PacketHologram.show(
+                packets, scheduler, where, HologramAppearance.defaults(), viewer -> List.of(line.words));
+        hologram.setClickBox(BOX_WIDTH, BOX_HEIGHT);
+        clicks.register(hologram, (player, attack) -> line.clicked(player));
+        line.hologram = hologram;
         return line;
     }
 
@@ -160,9 +175,9 @@ public final class BoardSigns {
     }
 
     private void remove(Line line) {
-        ClickableHologram hologram = line.hologram;
+        PacketHologram hologram = line.hologram;
         if (hologram != null) {
-            interactions.forget(hologram);
+            clicks.unregister(hologram);
             hologram.remove();
         }
     }
@@ -176,20 +191,21 @@ public final class BoardSigns {
      */
     private final class Line {
 
-        private @org.jspecify.annotations.Nullable ClickableHologram hologram;
+        private @org.jspecify.annotations.Nullable PacketHologram hologram;
 
-        private @org.jspecify.annotations.Nullable PlotId drawnFrom;
+        /** Written by the redraw on the global region and read by every frame on the line's own region. */
+        private volatile Component words;
 
-        private Line(@org.jspecify.annotations.Nullable PlotId drawnFrom) {
+        private volatile @org.jspecify.annotations.Nullable PlotId drawnFrom;
+
+        private Line(Component words, @org.jspecify.annotations.Nullable PlotId drawnFrom) {
+            this.words = words;
             this.drawnFrom = drawnFrom;
         }
 
         private void show(Component words, @org.jspecify.annotations.Nullable PlotId plot) {
             this.drawnFrom = plot;
-            ClickableHologram held = hologram;
-            if (held != null) {
-                held.text().setText(words);
-            }
+            this.words = words;
         }
 
         private void clicked(Player who) {

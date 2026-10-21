@@ -15,7 +15,8 @@ import org.bukkit.entity.TextDisplay.TextAlignment;
 
 import net.kyori.adventure.text.Component;
 
-import com.uxplima.uxmlib.hologram.Holograms;
+import com.uxplima.uxmlib.packet.display.HologramAppearance;
+import org.joml.Vector3f;
 import org.jspecify.annotations.NullMarked;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
@@ -79,44 +80,46 @@ public final class SignFile {
             Objects.requireNonNull(billboard, "billboard");
         }
 
-        /** Put this on a builder, which is the one place the library's appearance block is set. */
         private float axis(@org.jspecify.annotations.Nullable Float written) {
             return written == null ? scale : written;
         }
 
-        public void applyTo(Holograms.Builder builder) {
-            Objects.requireNonNull(builder, "builder");
-            builder.billboard(billboard)
+        /**
+         * This look in the library's terms. Only what the operator wrote is set: the library's own answer is the
+         * right one for everything else, and sending a value of ours would be choosing it for them twice. The
+         * yaw and pitch are not here, because a sign faces the way its anchor does.
+         */
+        public HologramAppearance appearance() {
+            HologramAppearance.Builder built = HologramAppearance.defaults().toBuilder()
+                    .billboard(billboard)
                     .seeThrough(seeThrough)
                     .textShadow(textShadow)
                     .lineWidth(lineWidth)
                     .viewRange(viewRange)
-                    .scale(axis(scaleX), axis(scaleY), axis(scaleZ))
-                    .translation(translateX, translateY, translateZ)
-                    .rotation(yaw, pitch);
-            // Only what the operator wrote. The library's own answer is the right one for everything
-            // else, and sending a value of ours would be choosing it for them twice.
+                    .scale(new Vector3f(axis(scaleX), axis(scaleY), axis(scaleZ)))
+                    .translation(new Vector3f(translateX, translateY, translateZ));
             if (glow != null) {
-                builder.glow(glow);
+                built.glowArgb(glow.asARGB());
             }
             if (background != null) {
-                builder.background(background);
+                built.background(background);
             }
             if (textOpacity != null) {
-                builder.textOpacity(textOpacity);
+                built.textOpacity(Byte.toUnsignedInt(textOpacity));
             }
             if (brightness != null) {
-                builder.brightness(brightness);
+                built.brightnessBlock(brightness.getBlockLight()).brightnessSky(brightness.getSkyLight());
             }
             if (alignment != null) {
-                builder.alignment(alignment);
+                built.alignment(alignment);
             }
             if (shadowRadius != null) {
-                builder.shadowRadius(shadowRadius);
+                built.shadowRadius(shadowRadius);
             }
             if (shadowStrength != null) {
-                builder.shadowStrength(shadowStrength);
+                built.shadowStrength(shadowStrength);
             }
+            return built.build();
         }
     }
 

@@ -625,26 +625,18 @@ public final class PluginHealth {
      * by how many players are online rather than by how many plots exist. An operator who sees it climb
      * with the estate has found a defect this plugin exists to not have.
      *
-     * <p>The third is the library's own count of what it is tracking, and it is here to disagree. The two
-     * are the same thing counted from two sides, so they match or something has been let go of without
-     * being removed, which is an entity nothing owns ticking in a chunk nobody is in.
+     * <p>A sign is sent rather than spawned, so there is no entity to count from the other side and none
+     * that can be let go of without being removed.
      *
      * @param lines how many lines the operator wrote
-     * @param standing how many signs this plugin thinks are up
-     * @param tracked how many the library is tracking
+     * @param standing how many signs are up
      */
-    public static HealthCheck signs(IntSupplier lines, IntSupplier standing, IntSupplier tracked) {
+    public static HealthCheck signs(IntSupplier lines, IntSupplier standing) {
         return check("signs", () -> {
             if (lines.getAsInt() == 0) {
                 return HealthResult.ok("none written, so no plot wears one");
             }
-            int up = standing.getAsInt();
-            int held = tracked.getAsInt();
-            String said = lines.getAsInt() + " lines, " + up + " in the air";
-            return up == held
-                    ? HealthResult.ok(said)
-                    : HealthResult.warn(said + ", and the library is tracking " + held + ": one of them has"
-                            + " been let go of without being removed");
+            return HealthResult.ok(lines.getAsInt() + " lines, " + standing.getAsInt() + " in the air");
         });
     }
 

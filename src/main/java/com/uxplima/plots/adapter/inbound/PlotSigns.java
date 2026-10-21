@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
@@ -27,26 +28,23 @@ import com.uxplima.plots.domain.PlotCoordinates;
 import com.uxplima.plots.domain.PlotFlag;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
-import com.uxplima.uxmlib.hologram.Hologram;
-import com.uxplima.uxmlib.hologram.HologramManager;
-import com.uxplima.uxmlib.hologram.Holograms;
-import com.uxplima.uxmlib.packet.display.ViewerText;
+import com.uxplima.uxmlib.packet.display.HologramPackets;
+import com.uxplima.uxmlib.packet.display.PacketHologram;
+import com.uxplima.uxmlib.scheduler.Scheduler;
 import org.jspecify.annotations.NullMarked;
 
 /**
  * The sign floating over a plot's entrance: who built it, what it is called, what people think of it.
  *
- * <p><b>One exists only where somebody can see it.</b> A hologram is an entity, and a plugin that put one
- * over every claimed plot would put fifty thousand entities into a server with fifty thousand plots: they
- * would be spawned at boot, ticked for ever, and seen by nobody. So the sweep walks the people online
- * rather than the plots, puts a sign over the plots near each of them, and takes down the ones nobody is
- * near. The count is bounded by how many players are on and how far they can see, which is a number an
- * operator can reason about.
+ * <p><b>One exists only where somebody can see it.</b> A sign is sent, never spawned, but each one still runs a
+ * loop that asks who is near it, and a plugin that hung one over every claimed plot would run fifty thousand of
+ * them on a server with fifty thousand plots, for nobody. So the sweep walks the people online rather than the
+ * plots, hangs a sign over the plots near each of them, and takes down the ones nobody is near. The count is
+ * bounded by how many players are on and how far they can see, which is a number an operator can reason about.
  *
  * <p>The lines are the operator's, written in one file, with the same words a window and a placeholder use.
- * They are not message keys and there is no per-language question here, deliberately: a hologram carries
- * one text for everybody standing near it, and what goes over the plots on a server is a thing the operator
- * writes once rather than a sentence this plugin translates.
+ * What goes over the plots is a thing the operator writes once rather than a sentence this plugin translates,
+ * and a line they write as {@code @key} is read in each viewer's own language.
  *
  * <p>The owner turns it off with the {@code hologram} flag, like any other flag. A sign nobody asked for
  * floating over somebody's gate is a sign they will ask staff to remove one at a time.
@@ -58,53 +56,55 @@ public final class PlotSigns {
     private static final double HALF = 0.5d;
 
     private final Server server;
-    private final HologramManager holograms;
+    private final Scheduler scheduler;
+    private final HologramPackets packets;
     private final PlotRepository plots;
     private final PlotWorlds worlds;
     private final PlotWords words;
     private final SignFile file;
     private final Supplier<Integer> radius;
     private final BiFunction<Audience, String, String> read;
-    private final ViewerText viewerText;
 
-    /** Which plots have a sign up, so one is not spawned twice and every one is taken down once. */
-    private final Map<PlotId, Hologram> up = new HashMap<>();
+    /** Which plots have a sign up, so one is not hung twice and every one is taken down once. */
+    private final Map<PlotId, Sign> up = new HashMap<>();
 
     /**
-     * The look each sign in the air was put up in, empty for the operator's own.
+     * One sign in the air: the hologram, the look it was hung in, and the words it reads from.
      *
      * <p>The look is part of how a sign is built, not of its text, so redrawing the text never changed it. An
      * owner who bought a hologram theme and chose it saw the old one until everybody walked away and the sign
-     * came down, and a plot sold kept the seller's. Held so a sign whose look has changed is put up again.
+     * came down, and a plot sold kept the seller's. Held so a sign whose look has changed is hung again.
+     *
+     * <p>The words are swapped by the sweep and read on every frame, which is how a sign is redrawn in place.
      */
-    private final Map<PlotId, String> worn = new HashMap<>();
+    private record Sign(PacketHologram hologram, String look, AtomicReference<Map<String, String>> words) {}
 
     public PlotSigns(
             Server server,
-            HologramManager holograms,
+            Scheduler scheduler,
+            HologramPackets packets,
             PlotRepository plots,
             PlotWorlds worlds,
             PlotWords words,
             SignFile file,
             Supplier<Integer> radius,
-            BiFunction<Audience, String, String> read,
-            ViewerText viewerText) {
+            BiFunction<Audience, String, String> read) {
         this.server = Objects.requireNonNull(server, "server");
-        this.holograms = Objects.requireNonNull(holograms, "holograms");
+        this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.packets = Objects.requireNonNull(packets, "packets");
         this.plots = Objects.requireNonNull(plots, "plots");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.words = Objects.requireNonNull(words, "words");
         this.file = Objects.requireNonNull(file, "file");
         this.radius = Objects.requireNonNull(radius, "radius");
         this.read = Objects.requireNonNull(read, "read");
-        this.viewerText = Objects.requireNonNull(viewerText, "viewerText");
     }
 
     /**
      * Put a sign over every plot somebody is near, take down the rest, and redraw what is up.
      *
-     * <p>Runs on the global region: it spawns and removes entities and reads the roster. Cheap, because it
-     * walks the people online and not the plots.
+     * <p>Runs on the global region: it reads the roster. Cheap, because it walks the people online and not the
+     * plots.
      */
     public void sweep() {
         if (!file.enabled()) {
@@ -122,21 +122,17 @@ public final class PlotSigns {
             if (wanted.contains(held.getKey())) {
                 return false;
             }
-            // Removed rather than left standing. A hologram let go of without being removed is an entity
-            // nothing owns, ticking in a chunk nobody is in, until somebody finds it a month later.
-            viewerText.unbind(held.getValue().entity());
-            held.getValue().remove();
-            worn.remove(held.getKey());
+            // Removed rather than let go of. A sign forgotten without being removed keeps its loop and stays in
+            // the clients that were sent it, until they walk away.
+            held.getValue().hologram().remove();
             return true;
         });
     }
 
     /** Take every sign down, which shutting down and turning the setting off both do. */
     public void takeEverythingDown() {
-        up.values().forEach(sign -> viewerText.unbind(sign.entity()));
-        up.values().forEach(Hologram::remove);
+        up.values().forEach(sign -> sign.hologram().remove());
         up.clear();
-        worn.clear();
     }
 
     /** How many signs are up, which the doctor reports. */
@@ -196,66 +192,56 @@ public final class PlotSigns {
     /** Put one up, or redraw the one that is already there. */
     private void draw(PlotId id) {
         Map<String, String> filled = words.all(id);
-        // The entity's own text is read in the server's language; each viewer is sent theirs on top of it.
-        List<Component> lines = file.linesFor(filled, line -> read.apply(Audience.empty(), line));
-        if (lines.isEmpty()) {
+        if (file.linesFor(filled, line -> read.apply(Audience.empty(), line)).isEmpty()) {
             return;
         }
         String look = Objects.requireNonNullElse(themeOn(id), "");
-        Hologram held = up.get(id);
-        if (held != null && look.equals(worn.get(id))) {
+        Sign held = up.get(id);
+        if (held != null && look.equals(held.look())) {
             // Redrawn rather than respawned. A sign that was taken down and put back every few seconds
             // would flicker for everybody standing near it.
-            held.setText(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lines));
-            readEach(held, filled);
+            held.words().set(filled);
             return;
         }
         if (held != null) {
             // Its look has changed, which only a new sign can wear. Once, when it changes, so no flicker.
-            takeDown(held);
+            held.hologram().remove();
             up.remove(id);
         }
-        Location where = entranceOf(id).orElse(null);
-        if (where == null) {
-            return;
-        }
-        Holograms.Builder builder = Holograms.builder();
-        lines.forEach(builder::line);
         // The theme the owner chose, or the operator's own look when they chose none. Requirement seventy
         // one sells hologram themes and requirement thirty two says the appearance is the operator's: the
         // themes are theirs to write and which one a plot wears is the owner's to pick out of them.
-        file.appearanceOf(themeOn(id)).applyTo(builder);
-        Hologram spawned = holograms.spawn(builder, where);
-        up.put(id, spawned);
-        worn.put(id, look);
-        readEach(spawned, filled);
+        SignFile.Look worn = file.appearanceOf(themeOn(id));
+        Location where = entranceOf(id, worn).orElse(null);
+        if (where == null) {
+            return;
+        }
+        AtomicReference<Map<String, String>> reading = new AtomicReference<>(filled);
+        PacketHologram hung = PacketHologram.show(
+                packets,
+                scheduler,
+                where,
+                worn.appearance(),
+                viewer -> List.of(signFor(Objects.requireNonNull(reading.get(), "words"), viewer)));
+        up.put(id, new Sign(hung, look, reading));
+    }
+
+    /** The sign as {@code viewer} reads it: a line written as {@code @key} in their language. */
+    private Component signFor(Map<String, String> filled, Player viewer) {
+        return Component.join(
+                net.kyori.adventure.text.JoinConfiguration.newlines(),
+                file.linesFor(filled, line -> read.apply(viewer, line)));
     }
 
     /**
-     * Send each player who sees the sign their own copy: a line written as {@code @key} read in their language.
-     * The entity's own text is the server's language, which a viewer sees only until their copy arrives.
-     */
-    private void readEach(Hologram sign, Map<String, String> filled) {
-        viewerText.bind(
-                sign.entity(),
-                viewer -> Component.join(
-                        net.kyori.adventure.text.JoinConfiguration.newlines(),
-                        file.linesFor(filled, line -> read.apply(viewer, line))));
-    }
-
-    private void takeDown(Hologram sign) {
-        viewerText.unbind(sign.entity());
-        sign.remove();
-    }
-
-    /**
-     * Where a plot's sign hangs: over the middle of its low-z edge, at the height the operator set.
+     * Where a plot's sign hangs: over the middle of its low-z edge, at the height the operator set, facing the
+     * way the look turns it.
      *
      * <p>One predictable place rather than a guess at which side the road is on. A plot in the middle of a
      * grid has road on all four sides, so there is no entrance to find, and a rule somebody can walk to and
      * check beats a rule that is right more often.
      */
-    private Optional<Location> entranceOf(PlotId id) {
+    private Optional<Location> entranceOf(PlotId id, SignFile.Look look) {
         PlotWorldSpec spec = worlds.find(id.world()).orElse(null);
         World in = server.getWorld(id.world());
         if (spec == null || in == null) {
@@ -264,6 +250,6 @@ public final class PlotSigns {
         PlotBounds bounds = spec.grid().bounds(id.coordinates());
         double x = (bounds.minX() + bounds.maxX() + 1) / 2.0d;
         double y = spec.layers().walkableY() + file.height();
-        return Optional.of(new Location(in, x, y, bounds.minZ() + HALF));
+        return Optional.of(new Location(in, x, y, bounds.minZ() + HALF, look.yaw(), look.pitch()));
     }
 }
