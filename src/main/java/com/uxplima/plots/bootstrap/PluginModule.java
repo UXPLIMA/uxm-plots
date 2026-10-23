@@ -3652,11 +3652,16 @@ final class PluginModule {
      *
      * <p>A plugin gains a language by gaining a file. Nothing here names {@code en} or {@code tr}, so an
      * operator who writes {@code messages_de.conf} has German and needs no new build.
+     *
+     * <p>Read over the files the jar ships, so a key a release adds reaches a server whose files an older release
+     * wrote in that server's own language rather than in English.
      */
     private Languages readLanguages() {
         return Languages.load(
                 plugin.getDataFolder().toPath().resolve(MESSAGES),
-                settings.current().defaultLocale());
+                settings.current().defaultLocale(),
+                getClass().getClassLoader(),
+                MESSAGES);
     }
 
     /**
