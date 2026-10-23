@@ -35,4 +35,4 @@ CREATE TABLE IF NOT EXISTS uxmplots_ban (
 );
 
 -- What a player's plot list and a limit check both ask for.
-CREATE INDEX IF NOT EXISTS uxmplots_plot_owner ON uxmplots_plot (owner_id);
+CREATE INDEX uxmplots_plot_owner ON uxmplots_plot (owner_id);
