@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.bukkit.plugin.java.JavaPlugin;
@@ -269,6 +270,7 @@ import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageCopy;
 import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import com.uxplima.uxmlib.text.language.FilePlayerLanguages;
 import com.uxplima.uxmlib.text.language.LanguageChoices;
@@ -3527,7 +3529,11 @@ final class PluginModule {
     private Database openDatabase() {
         StorageSettings storage = settings.current().storage();
         Database opened = storage.open(plugin.getDataFolder().toPath(), plugin.getName());
-        SchemaMigrations.apply(storage, opened, getClass().getClassLoader());
+        Consumer<Database> migrate =
+                into -> SchemaMigrations.apply(storage, into, getClass().getClassLoader());
+        migrate.accept(opened);
+        // A move off the SQLite file brings its rows along when the storage block asks with copy-from-file.
+        StorageCopy.atStart(storage, plugin.getDataFolder().toPath(), migrate, opened);
         return opened;
     }
 

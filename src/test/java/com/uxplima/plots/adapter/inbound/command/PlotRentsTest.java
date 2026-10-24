@@ -55,7 +55,7 @@ final class PlotRentsTest {
 
     /** The store as the shipped file names it: a SQLite file and this plugin\'s own prefix. */
     private static final StorageSettings SHIPPED = new StorageSettings(
-            Backend.SQLITE, "plots.db", "localhost", 0, "minecraft", "minecraft", "", "uxmplots_", 1);
+            Backend.SQLITE, "plots.db", "localhost", 0, "minecraft", "minecraft", "", "uxmplots_", 1, false);
 
     private static final PlotId PLOT = PlotId.of("creative", 3, 3);
     private static final CurrencyId COINS = new CurrencyId("coins");

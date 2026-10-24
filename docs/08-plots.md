@@ -48,6 +48,11 @@ Flags are stored as disagreements only. A plot holds the flags whose value its o
 changed, so an operator who changes a world default reaches every plot that never
 disagreed with it.
 
+Moving a server from its SQLite file to a network database takes its rows along. Set
+`storage.type` to the network database and `storage.copy-from-file = true`, and restart once: the
+plugin copies the rows of the file into the empty tables, and the log says how many. Tables that
+already hold rows are left alone, so a later start copies nothing twice.
+
 ## 4. The level ladder is ours alone
 
 A plot climbs on votes, visits, tips and places taken in contests. **Nothing an owner does
