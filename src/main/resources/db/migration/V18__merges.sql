@@ -11,7 +11,7 @@
 -- The root never changes while the group exists. Something has to be the root, the choice is arbitrary,
 -- and an arbitrary choice that moves is worse than one that does not: the root's id is what every
 -- snapshot, contest record and vote was written against.
-CREATE TABLE IF NOT EXISTS uxmplots_merge (
+CREATE TABLE IF NOT EXISTS {prefix}merge (
     world      VARCHAR(64) NOT NULL,
     x          INT         NOT NULL,
     z          INT         NOT NULL,

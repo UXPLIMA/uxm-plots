@@ -18,6 +18,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.report.Report;
 import com.uxplima.plots.domain.report.ReportState;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -37,16 +38,10 @@ import org.slf4j.Logger;
  */
 public final class SqlReportRepository implements ReportRepository {
 
-    private static final String TABLE = "uxmplots_report";
-
-    private static final String SELECT_ALL =
-            "SELECT world, x, z, reporter_id, filed_at, reason, state," + " decided_by, decided_at FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ? AND reporter_id = ? AND filed_at = ?";
-    private static final String DELETE_PLOT = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT = "INSERT INTO " + TABLE
-            + " (world, x, z, reporter_id, filed_at, reason, state, decided_by, decided_at)"
-            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String deletePlotSql;
+    private final String insertSql;
 
     /** How long the column is, which is what a reason longer than it is cut to on the way in. */
     private static final int REASON_COLUMN = 256;
@@ -59,7 +54,16 @@ public final class SqlReportRepository implements ReportRepository {
 
     private final List<Report> loaded = new CopyOnWriteArrayList<>();
 
-    public SqlReportRepository(Database database, Logger logger) {
+    public SqlReportRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT world, x, z, reporter_id, filed_at, reason, state,"
+                + " decided_by, decided_at FROM " + storage.table("report");
+        this.deleteOneSql = "DELETE FROM " + storage.table("report")
+                + " WHERE world = ? AND x = ? AND z = ? AND reporter_id = ? AND filed_at = ?";
+        this.deletePlotSql = "DELETE FROM " + storage.table("report") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertSql = "INSERT INTO " + storage.table("report")
+                + " (world, x, z, reporter_id, filed_at, reason, state, decided_by, decided_at)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -67,7 +71,7 @@ public final class SqlReportRepository implements ReportRepository {
     /** Read every report into memory. Called once, at boot, off the main thread. */
     public void load() {
         List<Report> found = new ArrayList<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             reportOf(row).ifPresent(found::add);
             return row.getString("world");
         }));
@@ -127,8 +131,8 @@ public final class SqlReportRepository implements ReportRepository {
     public void save(Report report) {
         Objects.requireNonNull(report, "report");
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> bindOne(statement, report));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteOneSql, statement -> bindOne(statement, report));
+            sql.update(insertSql, statement -> {
                 bindOne(statement, report);
                 statement.setString(6, cut(report.reason().value()));
                 statement.setString(7, report.state().id());
@@ -148,7 +152,7 @@ public final class SqlReportRepository implements ReportRepository {
     @Override
     public void forget(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE_PLOT, statement -> {
+        database.inTransaction(sql -> sql.update(deletePlotSql, statement -> {
             statement.setString(1, plot.world());
             statement.setInt(2, plot.x());
             statement.setInt(3, plot.z());

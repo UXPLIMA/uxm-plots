@@ -8,7 +8,7 @@ paper          = "26.2.build.112-stable"   # io.papermc.paper:paper-api (verifie
 
 # our foundation
 lettuce        = "7.6.0.RELEASE"            # io.lettuce:lettuce-core, a soft dependency for the redis transport
-uxmlib         = "0.198.5"                 # com.uxplima.uxmlib (repo.uxplima.com)
+uxmlib         = "0.200.1"                 # com.uxplima.uxmlib (repo.uxplima.com)
 
 # runtime libraries
 configurate    = "4.1.2"
@@ -49,6 +49,7 @@ uxmlib-item       = { module = "com.uxplima.uxmlib:uxmlib-item",                
 uxmlib-gui        = { module = "com.uxplima.uxmlib:uxmlib-gui",                  version.ref = "uxmlib" }
 uxmlib-menu       = { module = "com.uxplima.uxmlib:uxmlib-menu",                 version.ref = "uxmlib" }
 uxmlib-storage    = { module = "com.uxplima.uxmlib:uxmlib-storage",              version.ref = "uxmlib" }
+uxmlib-storage-testing = { module = "com.uxplima.uxmlib:uxmlib-storage-testing", version.ref = "uxmlib" }
 uxmlib-condition  = { module = "com.uxplima.uxmlib:uxmlib-condition",            version.ref = "uxmlib" }
 uxmlib-integration = { module = "com.uxplima.uxmlib:uxmlib-integration",         version.ref = "uxmlib" }
 uxmlib-packet     = { module = "com.uxplima.uxmlib:uxmlib-packet",               version.ref = "uxmlib" }

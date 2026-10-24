@@ -19,6 +19,7 @@ import com.uxplima.plots.application.port.ArchiveRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.contest.ArchivedBuild;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -33,17 +34,10 @@ import org.slf4j.Logger;
  */
 public final class SqlArchiveRepository implements ArchiveRepository {
 
-    private static final String ARCHIVE = "uxmplots_archive";
-    private static final String BUILDER = "uxmplots_archive_builder";
-
-    private static final String SELECT_ARCHIVE = "SELECT contest, place, contest_name, world, x, z, team_name,"
-            + " score, archived_at, file FROM " + ARCHIVE;
-    private static final String SELECT_BUILDERS = "SELECT contest, place, player_id FROM " + BUILDER;
-    private static final String INSERT_ARCHIVE = "INSERT INTO " + ARCHIVE
-            + " (contest, place, contest_name, world, x, z, team_name, score, archived_at, file)"
-            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    private static final String INSERT_BUILDER =
-            "INSERT INTO " + BUILDER + " (contest, place, player_id) VALUES (?, ?, ?)";
+    private final String selectArchiveSql;
+    private final String selectBuildersSql;
+    private final String insertArchiveSql;
+    private final String insertBuilderSql;
 
     private final Database database;
     private final Logger logger;
@@ -51,7 +45,16 @@ public final class SqlArchiveRepository implements ArchiveRepository {
     /** Everything kept, by contest, in place order. */
     private final Map<String, List<ArchivedBuild>> loaded = new ConcurrentHashMap<>();
 
-    public SqlArchiveRepository(Database database, Logger logger) {
+    public SqlArchiveRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectArchiveSql = "SELECT contest, place, contest_name, world, x, z, team_name,"
+                + " score, archived_at, file FROM " + storage.table("archive");
+        this.selectBuildersSql = "SELECT contest, place, player_id FROM " + storage.table("archive_builder");
+        this.insertArchiveSql = "INSERT INTO " + storage.table("archive")
+                + " (contest, place, contest_name, world, x, z, team_name, score, archived_at, file)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        this.insertBuilderSql =
+                "INSERT INTO " + storage.table("archive_builder") + " (contest, place, player_id) VALUES (?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -62,13 +65,13 @@ public final class SqlArchiveRepository implements ArchiveRepository {
         Map<String, List<ArchivedBuild>> found = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
-            sql.query(SELECT_BUILDERS, statement -> {}, row -> {
+            sql.query(selectBuildersSql, statement -> {}, row -> {
                 builders.computeIfAbsent(row.getString("contest"), key -> new LinkedHashMap<>())
                         .computeIfAbsent(row.getInt("place"), key -> new LinkedHashSet<>())
                         .add(UUID.fromString(row.getString("player_id")));
                 return row.getString("contest");
             });
-            sql.query(SELECT_ARCHIVE, statement -> {}, row -> {
+            sql.query(selectArchiveSql, statement -> {}, row -> {
                 String contest = row.getString("contest");
                 int place = row.getInt("place");
                 Set<UUID> behind = builders.getOrDefault(contest, Map.of()).getOrDefault(place, Set.of());
@@ -86,7 +89,7 @@ public final class SqlArchiveRepository implements ArchiveRepository {
                                 PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z")),
                                 behind,
                                 row.getString("team_name"),
-                                scoreOf(row.getString("score")),
+                                row.getDouble("score"),
                                 Instant.ofEpochMilli(row.getLong("archived_at")),
                                 row.getString("file")));
                 return contest;
@@ -140,7 +143,7 @@ public final class SqlArchiveRepository implements ArchiveRepository {
             return;
         }
         database.inTransaction(sql -> {
-            sql.update(INSERT_ARCHIVE, statement -> {
+            sql.update(insertArchiveSql, statement -> {
                 statement.setString(1, build.contest());
                 statement.setInt(2, build.place());
                 statement.setString(3, build.contestName());
@@ -148,12 +151,12 @@ public final class SqlArchiveRepository implements ArchiveRepository {
                 statement.setInt(5, build.plot().x());
                 statement.setInt(6, build.plot().z());
                 statement.setString(7, build.teamName());
-                statement.setString(8, String.valueOf(build.score()));
+                statement.setDouble(8, build.score());
                 statement.setLong(9, build.archivedAt().toEpochMilli());
                 statement.setString(10, build.file());
             });
             for (UUID builder : build.builders()) {
-                sql.update(INSERT_BUILDER, statement -> bind(statement, build, builder));
+                sql.update(insertBuilderSql, statement -> bind(statement, build, builder));
             }
         });
         List<ArchivedBuild> places = new ArrayList<>(of(build.contest()));
@@ -166,15 +169,5 @@ public final class SqlArchiveRepository implements ArchiveRepository {
         statement.setString(1, build.contest());
         statement.setInt(2, build.place());
         statement.setString(3, builder.toString());
-    }
-
-    /** A score off a row, or nothing when the text is not a number. */
-    private double scoreOf(String written) {
-        try {
-            return Double.parseDouble(written);
-        } catch (NumberFormatException notANumber) {
-            logger.warn("event=archive_score_unreadable value={}", written);
-            return 0.0d;
-        }
     }
 }

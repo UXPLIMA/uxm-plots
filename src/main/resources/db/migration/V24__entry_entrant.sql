@@ -10,4 +10,4 @@
 -- Null on every row written before this column existed, and on nothing since. A row with no entrant
 -- falls back to the old rule rather than to nobody: the contest it belongs to is one that was already
 -- running, and the end of it is not the moment to refuse to hand a plot over.
-ALTER TABLE uxmplots_entry ADD COLUMN entrant_id VARCHAR(36) NULL;
+ALTER TABLE {prefix}entry ADD COLUMN entrant_id VARCHAR(36) NULL;

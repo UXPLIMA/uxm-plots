@@ -8,4 +8,4 @@
 -- appearance it overrides; this column says which of them the owner picked. A name that is not a
 -- theme any more is the plot quietly going back to the server's own look, which is what happens to
 -- every other choice when the operator takes an entry out of the catalogue.
-ALTER TABLE uxmplots_personality ADD COLUMN hologram VARCHAR(64) NULL;
+ALTER TABLE {prefix}personality ADD COLUMN hologram VARCHAR(64) NULL;

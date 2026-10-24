@@ -14,6 +14,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.gallery.Featured;
 import com.uxplima.plots.domain.gallery.Showcase;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -28,13 +29,9 @@ import org.slf4j.Logger;
  */
 public final class SqlFeaturedRepository implements FeaturedRepository {
 
-    private static final String TABLE = "uxmplots_featured";
-
-    private static final String SELECT = "SELECT world, x, z, row_kind, put_by, from_at, until_at FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ? AND row_kind = ?";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (world, x, z, row_kind, put_by, from_at, until_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private final String selectSql;
+    private final String deleteOneSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
@@ -42,7 +39,13 @@ public final class SqlFeaturedRepository implements FeaturedRepository {
     /** Keyed by the pair, because a build may be in both rows and the two are different claims. */
     private final Map<String, Featured> loaded = new ConcurrentHashMap<>();
 
-    public SqlFeaturedRepository(Database database, Logger logger) {
+    public SqlFeaturedRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectSql = "SELECT world, x, z, row_kind, put_by, from_at, until_at FROM " + storage.table("featured");
+        this.deleteOneSql =
+                "DELETE FROM " + storage.table("featured") + " WHERE world = ? AND x = ? AND z = ? AND row_kind = ?";
+        this.insertSql = "INSERT INTO " + storage.table("featured")
+                + " (world, x, z, row_kind, put_by, from_at, until_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -50,7 +53,7 @@ public final class SqlFeaturedRepository implements FeaturedRepository {
     /** Read them all into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<String, Featured> found = new ConcurrentHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectSql, statement -> {}, row -> {
             PlotId plot = new PlotId(row.getString("world"), new PlotCoordinates(row.getInt("x"), row.getInt("z")));
             String kind = row.getString("row_kind");
             Showcase which = Showcase.parse(kind).orElse(null);
@@ -84,8 +87,8 @@ public final class SqlFeaturedRepository implements FeaturedRepository {
         Objects.requireNonNull(featured, "featured");
         loaded.put(keyOf(featured.plot(), featured.row()), featured);
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> where(statement, featured.plot(), featured.row()));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteOneSql, statement -> where(statement, featured.plot(), featured.row()));
+            sql.update(insertSql, statement -> {
                 where(statement, featured.plot(), featured.row());
                 statement.setString(5, featured.by().toString());
                 statement.setLong(6, featured.from().toEpochMilli());
@@ -99,7 +102,7 @@ public final class SqlFeaturedRepository implements FeaturedRepository {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(row, "row");
         loaded.remove(keyOf(plot, row));
-        database.inTransaction(sql -> sql.update(DELETE_ONE, statement -> where(statement, plot, row)));
+        database.inTransaction(sql -> sql.update(deleteOneSql, statement -> where(statement, plot, row)));
     }
 
     /** How many rows are held, which the doctor reports. */

@@ -269,6 +269,7 @@ import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import com.uxplima.uxmlib.text.language.FilePlayerLanguages;
 import com.uxplima.uxmlib.text.language.LanguageChoices;
 import com.uxplima.uxmlib.text.language.LanguageFiles;
@@ -813,7 +814,7 @@ final class PluginModule {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         Path dataFolder = plugin.getDataFolder().toPath();
         extractDefaults(dataFolder);
-        this.settings = new PluginSettings(dataFolder.resolve("config.conf"), dataFolder);
+        this.settings = new PluginSettings(dataFolder.resolve("config.conf"));
         this.languages = readLanguages();
         // The ground has the last word on a world's shape. The record lives in the world's own folder, so
         // it travels with the world: a database row would be right on this server and wrong the moment
@@ -2496,64 +2497,80 @@ final class PluginModule {
 
         Database opened = openDatabase();
         this.database = opened;
-        SqlPlotRepository repository = new SqlPlotRepository(opened, plugin.getSLF4JLogger());
+        SqlPlotRepository repository =
+                new SqlPlotRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         repository.load();
         this.plots = repository;
-        SqlSlotRepository slotsBought = new SqlSlotRepository(opened, plugin.getSLF4JLogger());
+        SqlSlotRepository slotsBought =
+                new SqlSlotRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         slotsBought.load();
         this.slots = slotsBought;
-        this.owedRewards = new com.uxplima.plots.adapter.outbound.store.SqlOwedRewards(opened, plugin.getSLF4JLogger());
-        SqlMergeRepository joined = new SqlMergeRepository(opened, plugin.getSLF4JLogger());
+        this.owedRewards = new com.uxplima.plots.adapter.outbound.store.SqlOwedRewards(
+                opened, settings.current().storage(), plugin.getSLF4JLogger());
+        SqlMergeRepository joined =
+                new SqlMergeRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         joined.load();
         this.merges = joined;
-        SqlFeaturedRepository shown = new SqlFeaturedRepository(opened, plugin.getSLF4JLogger());
+        SqlFeaturedRepository shown =
+                new SqlFeaturedRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         shown.load();
         this.featuredStore = shown;
         // Everything above this line reads the store directly; everything below reads through here, so a
         // merged plot answers with its root and nothing else in the plugin has to know merges exist.
         PlotRepository resolved = new MergedPlots(repository, joined);
         this.resolvedPlots = resolved;
-        SqlRatingRepository rated = new SqlRatingRepository(opened, plugin.getSLF4JLogger());
+        SqlRatingRepository rated =
+                new SqlRatingRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         rated.load();
         this.ratings = rated;
-        SqlVisitRepository seen = new SqlVisitRepository(opened, scheduler, plugin.getSLF4JLogger());
+        SqlVisitRepository seen =
+                new SqlVisitRepository(opened, settings.current().storage(), scheduler, plugin.getSLF4JLogger());
         seen.load();
         this.visits = seen;
-        SqlLastSeen anywhere = new SqlLastSeen(opened, plugin.getSLF4JLogger());
+        SqlLastSeen anywhere = new SqlLastSeen(opened, settings.current().storage(), plugin.getSLF4JLogger());
         anywhere.load();
         this.seenAnywhere = anywhere;
         plugin.getServer()
                 .getPluginManager()
                 .registerEvents(new LastSeenListener(anywhere, scheduler, Clock.systemUTC()), plugin);
         this.lastSeenRefresh = scheduler.asyncTimer(LAST_SEEN_REFRESH, LAST_SEEN_REFRESH, handle -> anywhere.load());
-        SqlGuestbookRepository written = new SqlGuestbookRepository(opened, plugin.getSLF4JLogger());
+        SqlGuestbookRepository written =
+                new SqlGuestbookRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         written.load();
         this.notes = written;
-        SqlTipRepository paid = new SqlTipRepository(opened, plugin.getSLF4JLogger());
+        SqlTipRepository paid = new SqlTipRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         paid.load();
         this.tips = paid;
-        SqlContestEntryRepository entered = new SqlContestEntryRepository(opened, plugin.getSLF4JLogger());
+        SqlContestEntryRepository entered =
+                new SqlContestEntryRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         entered.load();
         this.entries = entered;
-        SqlContestVoteRepository judged = new SqlContestVoteRepository(opened, plugin.getSLF4JLogger());
+        SqlContestVoteRepository judged =
+                new SqlContestVoteRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         judged.load();
         this.votes = judged;
-        SqlContestResultRepository placed = new SqlContestResultRepository(opened, plugin.getSLF4JLogger());
+        SqlContestResultRepository placed =
+                new SqlContestResultRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         placed.load();
         this.results = placed;
-        SqlReportRepository filed = new SqlReportRepository(opened, plugin.getSLF4JLogger());
+        SqlReportRepository filed =
+                new SqlReportRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         filed.load();
         this.reportsHeld = filed;
-        SqlFollowRepository listening = new SqlFollowRepository(opened, plugin.getSLF4JLogger());
+        SqlFollowRepository listening =
+                new SqlFollowRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         listening.load();
         this.followsHeld = listening;
-        SqlUnlockRepository bought = new SqlUnlockRepository(opened, plugin.getSLF4JLogger());
+        SqlUnlockRepository bought =
+                new SqlUnlockRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         bought.load();
         this.unlocks = bought;
-        SqlSaleRepository market = new SqlSaleRepository(opened, plugin.getSLF4JLogger());
+        SqlSaleRepository market =
+                new SqlSaleRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         market.load();
         this.saleRows = market;
-        SqlRentRepository letting = new SqlRentRepository(opened, plugin.getSLF4JLogger());
+        SqlRentRepository letting =
+                new SqlRentRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         letting.load();
         this.rentRows = letting;
         // One of these, shared by the rent verbs and by the protection layer. The protection layer asks it
@@ -2562,7 +2579,8 @@ final class PluginModule {
         // One of these, shared by the shop's till, the shop's list and every gate that asks whether
         // somebody may use a thing. Two would be two answers to one question.
         this.owning = new WhatTheyOwn(bought, this::holds, this::levelGrantsTheEntry, Clock.systemUTC());
-        SqlArchiveRepository kept = new SqlArchiveRepository(opened, plugin.getSLF4JLogger());
+        SqlArchiveRepository kept =
+                new SqlArchiveRepository(opened, settings.current().storage(), plugin.getSLF4JLogger());
         kept.load();
         this.archive = kept;
         // When somebody was last seen is the server's own record, so nothing here stores it and nothing
@@ -2677,7 +2695,10 @@ final class PluginModule {
         this.feeling = felt;
         this.feelingTick = scheduler.globalTimer(FEELING_TICK, FEELING_TICK, handle -> felt.tick());
         SqlAcrossServers estateWorlds = new SqlAcrossServers(
-                opened, Clock.systemUTC(), settings.current().network().stale());
+                opened,
+                settings.current().storage(),
+                Clock.systemUTC(),
+                settings.current().network().stale());
         estateWorlds.load();
         this.whereEverythingIs = estateWorlds;
         this.across = new CrossServerVisits(
@@ -2734,7 +2755,12 @@ final class PluginModule {
             others = new AloneEstate();
         } else {
             TableEstate table = new TableEstate(
-                    opened, nameOnTheWire(network), Clock.systemUTC(), network.keepFor(), plugin.getSLF4JLogger());
+                    opened,
+                    settings.current().storage(),
+                    nameOnTheWire(network),
+                    Clock.systemUTC(),
+                    network.keepFor(),
+                    plugin.getSLF4JLogger());
             table.start();
             this.estatePoll = scheduler.asyncTimer(network.every(), network.every(), handle -> table.poll());
             // Held so the doctor can read the mark. A network that has stopped talking looks exactly like
@@ -3499,15 +3525,9 @@ final class PluginModule {
      * table and fails at the first player. The guard turns that into a start that says why.
      */
     private Database openDatabase() {
-        PluginSettings.Storage storage = settings.current().storage();
-        Database opened = Database.builder()
-                .poolName(plugin.getName())
-                .jdbcUrl(storage.jdbcUrl())
-                .username(storage.username())
-                .password(storage.password())
-                .maxPoolSize(storage.poolSize())
-                .build();
-        SchemaMigrations.apply(opened, getClass().getClassLoader());
+        StorageSettings storage = settings.current().storage();
+        Database opened = storage.open(plugin.getDataFolder().toPath(), plugin.getName());
+        SchemaMigrations.apply(storage, opened, getClass().getClassLoader());
         return opened;
     }
 

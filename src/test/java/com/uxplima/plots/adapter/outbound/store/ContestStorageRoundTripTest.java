@@ -2,7 +2,6 @@ package com.uxplima.plots.adapter.outbound.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,11 +15,11 @@ import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.plots.domain.contest.ContestResult;
 import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
+import com.uxplima.uxmlib.storage.testing.EveryBackend;
+import com.uxplima.uxmlib.storage.testing.RealDatabase;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.helpers.NOPLogger;
 
 /**
@@ -31,24 +30,19 @@ import org.slf4j.helpers.NOPLogger;
  * nobody would see it happen: the standing would simply read differently after the restart. Each store is written
  * through one instance and read through a second that shares nothing with it but the file.
  */
+@SuppressWarnings("NullAway.Init") // every field is set by open(), which every test calls first
 final class ContestStorageRoundTripTest {
 
     private static final String CONTEST = "spring-build-off";
     private static final Instant WHEN = Instant.ofEpochMilli(1_758_000_000_000L);
 
-    @TempDir
-    Path folder;
-
     private Database database;
+    private StorageSettings storage;
 
-    @BeforeEach
-    void setUp() {
-        database = Database.builder()
-                .poolName("plots-contest-test")
-                .jdbcUrl("jdbc:sqlite:" + folder.resolve("plots.db"))
-                .maxPoolSize(1)
-                .build();
-        SchemaMigrations.apply(database, getClass().getClassLoader());
+    private void open(RealDatabase real) {
+        storage = real.settings();
+        database = real.open();
+        SchemaMigrations.apply(storage, database, getClass().getClassLoader());
     }
 
     @AfterEach
@@ -56,39 +50,41 @@ final class ContestStorageRoundTripTest {
         database.close();
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a team entry and a lone entry come back with their builders, their name and who entered them")
-    void theEntriesSurviveARestart() {
+    void theEntriesSurviveARestart(RealDatabase real) {
+        open(real);
         UUID entrant = UUID.randomUUID();
         ContestEntry team = ContestEntry.team(
                 CONTEST, PlotId.of("contest", 0, 0), Set.of(entrant, UUID.randomUUID()), "Harbour Crew", entrant, WHEN);
         ContestEntry alone = ContestEntry.alone(CONTEST, PlotId.of("contest", 1, 0), UUID.randomUUID(), WHEN);
-        SqlContestEntryRepository writing = new SqlContestEntryRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestEntryRepository writing = new SqlContestEntryRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(team);
         writing.save(alone);
-        SqlContestEntryRepository reading = new SqlContestEntryRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestEntryRepository reading = new SqlContestEntryRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.of(CONTEST)).containsExactlyInAnyOrder(team, alone);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("an owed prize comes back to the server its winner joins, in full, once")
-    void anOwedPrizeIsTakenOnce() {
+    void anOwedPrizeIsTakenOnce(RealDatabase real) {
+        open(real);
         UUID winner = UUID.randomUUID();
         com.uxplima.plots.domain.Money diamonds = new com.uxplima.plots.domain.Money(
                 new com.uxplima.plots.domain.CurrencyId("diamonds"), new java.math.BigDecimal("32.50"));
         com.uxplima.plots.domain.Money coins = new com.uxplima.plots.domain.Money(
                 new com.uxplima.plots.domain.CurrencyId("coins"), java.math.BigDecimal.TEN);
-        SqlOwedRewards writing = new SqlOwedRewards(database, NOPLogger.NOP_LOGGER);
+        SqlOwedRewards writing = new SqlOwedRewards(database, storage, NOPLogger.NOP_LOGGER);
         writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(winner, diamonds, CONTEST, 1));
         writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(winner, coins, CONTEST, 1));
         writing.owe(new com.uxplima.plots.application.port.OwedRewards.Owed(UUID.randomUUID(), coins, CONTEST, 2));
 
         // A second instance, as another server of the network would be: nothing is read from a copy in memory.
-        SqlOwedRewards joiningServer = new SqlOwedRewards(database, NOPLogger.NOP_LOGGER);
+        SqlOwedRewards joiningServer = new SqlOwedRewards(database, storage, NOPLogger.NOP_LOGGER);
 
         assertThat(joiningServer.takeAll(winner))
                 .containsExactlyInAnyOrder(
@@ -99,26 +95,28 @@ final class ContestStorageRoundTripTest {
                 .isEmpty();
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a jury vote comes back with every category it scored and the mark that it was the jury's")
-    void theVotesSurviveARestart() {
+    void theVotesSurviveARestart(RealDatabase real) {
+        open(real);
         UUID judge = UUID.randomUUID();
         PlotId plot = PlotId.of("contest", 0, 0);
         ContestVote vote = new ContestVote(
                 CONTEST, plot, judge, Map.of("theme", new Stars(4), "detail", new Stars(2)), WHEN, true);
-        SqlContestVoteRepository writing = new SqlContestVoteRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestVoteRepository writing = new SqlContestVoteRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(vote);
-        SqlContestVoteRepository reading = new SqlContestVoteRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestVoteRepository reading = new SqlContestVoteRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.by(CONTEST, plot, judge)).contains(vote);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("the places come back in order, with the team, the score to its fraction and the vote count")
-    void theResultsSurviveARestart() {
+    void theResultsSurviveARestart(RealDatabase real) {
+        open(real);
         UUID first = UUID.randomUUID();
         List<ContestResult> places = List.of(
                 new ContestResult(
@@ -132,19 +130,20 @@ final class ContestStorageRoundTripTest {
                         WHEN),
                 new ContestResult(
                         CONTEST, 2, PlotId.of("contest", 1, 0), Set.of(UUID.randomUUID()), null, 3.5d, 9, WHEN));
-        SqlContestResultRepository writing = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestResultRepository writing = new SqlContestResultRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(places);
-        SqlContestResultRepository reading = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestResultRepository reading = new SqlContestResultRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.of(CONTEST)).containsExactlyElementsOf(places);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a contest that repeats keeps every run, each with its own first place and its own builders")
-    void everyRunIsKept() {
+    void everyRunIsKept(RealDatabase real) {
+        open(real);
         UUID lastWeek = UUID.randomUUID();
         UUID thisWeek = UUID.randomUUID();
         ContestResult earlier =
@@ -158,7 +157,7 @@ final class ContestStorageRoundTripTest {
                 4.5d,
                 5,
                 WHEN.plus(java.time.Duration.ofDays(7)));
-        SqlContestResultRepository writing = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestResultRepository writing = new SqlContestResultRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(List.of(earlier));
@@ -169,7 +168,7 @@ final class ContestStorageRoundTripTest {
                 .describedAs("held in memory, the first run is not replaced by the second")
                 .containsExactly(earlier, later);
 
-        SqlContestResultRepository reading = new SqlContestResultRepository(database, NOPLogger.NOP_LOGGER);
+        SqlContestResultRepository reading = new SqlContestResultRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
         assertThat(reading.of(CONTEST)).containsExactly(earlier, later);
         assertThat(reading.settled(CONTEST, WHEN.plus(java.time.Duration.ofDays(6))))

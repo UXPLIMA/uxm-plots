@@ -21,6 +21,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.sale.ForRent;
 import com.uxplima.plots.domain.sale.Tenancy;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -35,20 +36,13 @@ import org.slf4j.Logger;
  */
 public final class SqlRentRepository implements RentRepository {
 
-    private static final String OFFERS = "uxmplots_rent";
-    private static final String TENANCIES = "uxmplots_tenancy";
+    private final String selectOffersSql;
+    private final String deleteOfferSql;
+    private final String insertOfferSql;
 
-    private static final String SELECT_OFFERS =
-            "SELECT world, x, z, owner_id, currency, amount, period_seconds, listed_at FROM " + OFFERS;
-    private static final String DELETE_OFFER = "DELETE FROM " + OFFERS + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_OFFER = "INSERT INTO " + OFFERS
-            + " (world, x, z, owner_id, currency, amount, period_seconds, listed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-
-    private static final String SELECT_TENANCIES =
-            "SELECT world, x, z, tenant_id, owner_id, from_at, until_at FROM " + TENANCIES;
-    private static final String DELETE_TENANCY = "DELETE FROM " + TENANCIES + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_TENANCY = "INSERT INTO " + TENANCIES
-            + " (world, x, z, tenant_id, owner_id, from_at, until_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private final String selectTenanciesSql;
+    private final String deleteTenancySql;
+    private final String insertTenancySql;
 
     private final Database database;
     private final Logger logger;
@@ -56,7 +50,18 @@ public final class SqlRentRepository implements RentRepository {
     private final Map<PlotId, ForRent> offers = new ConcurrentHashMap<>();
     private final Map<PlotId, Tenancy> tenancies = new ConcurrentHashMap<>();
 
-    public SqlRentRepository(Database database, Logger logger) {
+    public SqlRentRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectOffersSql = "SELECT world, x, z, owner_id, currency, amount, period_seconds, listed_at FROM "
+                + storage.table("rent");
+        this.deleteOfferSql = "DELETE FROM " + storage.table("rent") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertOfferSql = "INSERT INTO " + storage.table("rent")
+                + " (world, x, z, owner_id, currency, amount, period_seconds, listed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        this.selectTenanciesSql =
+                "SELECT world, x, z, tenant_id, owner_id, from_at, until_at FROM " + storage.table("tenancy");
+        this.deleteTenancySql = "DELETE FROM " + storage.table("tenancy") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertTenancySql = "INSERT INTO " + storage.table("tenancy")
+                + " (world, x, z, tenant_id, owner_id, from_at, until_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -67,7 +72,7 @@ public final class SqlRentRepository implements RentRepository {
         Map<PlotId, Tenancy> readTenancies = new ConcurrentHashMap<>();
 
         database.inTransaction(sql -> {
-            sql.query(SELECT_OFFERS, statement -> {}, row -> {
+            sql.query(selectOffersSql, statement -> {}, row -> {
                 PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
                 CurrencyId currency =
                         CurrencyId.parse(row.getString("currency")).orElse(null);
@@ -88,7 +93,7 @@ public final class SqlRentRepository implements RentRepository {
                                 Instant.ofEpochMilli(row.getLong("listed_at"))));
                 return plot;
             });
-            sql.query(SELECT_TENANCIES, statement -> {}, row -> {
+            sql.query(selectTenanciesSql, statement -> {}, row -> {
                 PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
                 readTenancies.put(
                         plot,
@@ -137,8 +142,8 @@ public final class SqlRentRepository implements RentRepository {
     public void saveOffer(ForRent offer) {
         Objects.requireNonNull(offer, "offer");
         database.inTransaction(sql -> {
-            sql.update(DELETE_OFFER, statement -> bind(statement, offer.plot()));
-            sql.update(INSERT_OFFER, statement -> {
+            sql.update(deleteOfferSql, statement -> bind(statement, offer.plot()));
+            sql.update(insertOfferSql, statement -> {
                 bind(statement, offer.plot());
                 statement.setString(4, offer.owner().toString());
                 statement.setString(5, offer.price().currency().id());
@@ -153,7 +158,7 @@ public final class SqlRentRepository implements RentRepository {
     @Override
     public void removeOffer(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE_OFFER, statement -> bind(statement, plot)));
+        database.inTransaction(sql -> sql.update(deleteOfferSql, statement -> bind(statement, plot)));
         offers.remove(plot);
     }
 
@@ -182,8 +187,8 @@ public final class SqlRentRepository implements RentRepository {
         database.inTransaction(sql -> {
             // A plot has one tenancy at a time, so writing one is replacing the row rather than working
             // out what moved. The delete here is the row being rewritten and never a tenancy being ended.
-            sql.update(DELETE_TENANCY, statement -> bind(statement, tenancy.plot()));
-            sql.update(INSERT_TENANCY, statement -> {
+            sql.update(deleteTenancySql, statement -> bind(statement, tenancy.plot()));
+            sql.update(insertTenancySql, statement -> {
                 bind(statement, tenancy.plot());
                 statement.setString(4, tenancy.tenant().toString());
                 statement.setString(5, tenancy.owner().toString());

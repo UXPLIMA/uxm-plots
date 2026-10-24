@@ -19,6 +19,7 @@ import com.uxplima.plots.application.port.ContestResultRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.contest.ContestResult;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -35,17 +36,11 @@ import org.slf4j.Logger;
 public final class SqlContestResultRepository implements ContestResultRepository {
 
     /** One row per place per run: a contest that repeats closes once a run under the same id. */
-    private static final String RESULT = "uxmplots_contest_result";
+    private final String selectResultsSql;
 
-    private static final String BUILDER = "uxmplots_contest_result_builder";
-
-    private static final String SELECT_RESULTS =
-            "SELECT contest, place, world, x, z, team_name, score, votes, closed_at FROM " + RESULT;
-    private static final String SELECT_BUILDERS = "SELECT contest, closed_at, place, player_id FROM " + BUILDER;
-    private static final String INSERT_RESULT = "INSERT INTO " + RESULT
-            + " (contest, place, world, x, z, team_name, score, votes, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    private static final String INSERT_BUILDER =
-            "INSERT INTO " + BUILDER + " (contest, closed_at, place, player_id) VALUES (?, ?, ?, ?)";
+    private final String selectBuildersSql;
+    private final String insertResultSql;
+    private final String insertBuilderSql;
 
     private final Database database;
     private final Logger logger;
@@ -53,7 +48,16 @@ public final class SqlContestResultRepository implements ContestResultRepository
     /** Every result, by contest, oldest run first and each run in place order. */
     private final Map<String, List<ContestResult>> loaded = new ConcurrentHashMap<>();
 
-    public SqlContestResultRepository(Database database, Logger logger) {
+    public SqlContestResultRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectResultsSql = "SELECT contest, place, world, x, z, team_name, score, votes, closed_at FROM "
+                + storage.table("contest_result");
+        this.selectBuildersSql =
+                "SELECT contest, closed_at, place, player_id FROM " + storage.table("contest_result_builder");
+        this.insertResultSql = "INSERT INTO " + storage.table("contest_result")
+                + " (contest, place, world, x, z, team_name, score, votes, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        this.insertBuilderSql = "INSERT INTO " + storage.table("contest_result_builder")
+                + " (contest, closed_at, place, player_id) VALUES (?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -64,14 +68,14 @@ public final class SqlContestResultRepository implements ContestResultRepository
         Map<String, List<ContestResult>> found = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
-            sql.query(SELECT_BUILDERS, statement -> {}, row -> {
+            sql.query(selectBuildersSql, statement -> {}, row -> {
                 builders.computeIfAbsent(
                                 placeOf(row.getString("contest"), row.getLong("closed_at"), row.getInt("place")),
                                 key -> new LinkedHashSet<>())
                         .add(UUID.fromString(row.getString("player_id")));
                 return row.getString("contest");
             });
-            sql.query(SELECT_RESULTS, statement -> {}, row -> {
+            sql.query(selectResultsSql, statement -> {}, row -> {
                 String contest = row.getString("contest");
                 int place = row.getInt("place");
                 Set<UUID> behind = builders.getOrDefault(placeOf(contest, row.getLong("closed_at"), place), Set.of());
@@ -188,7 +192,7 @@ public final class SqlContestResultRepository implements ContestResultRepository
         String contest = places.get(0).contest();
         database.inTransaction(sql -> {
             for (ContestResult result : places) {
-                sql.update(INSERT_RESULT, statement -> {
+                sql.update(insertResultSql, statement -> {
                     statement.setString(1, result.contest());
                     statement.setInt(2, result.place());
                     statement.setString(3, result.plot().world());
@@ -200,7 +204,7 @@ public final class SqlContestResultRepository implements ContestResultRepository
                     statement.setLong(9, result.closedAt().toEpochMilli());
                 });
                 for (UUID builder : result.builders()) {
-                    sql.update(INSERT_BUILDER, statement -> bind(statement, result, builder));
+                    sql.update(insertBuilderSql, statement -> bind(statement, result, builder));
                 }
             }
         });

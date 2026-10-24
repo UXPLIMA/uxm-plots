@@ -4,7 +4,7 @@
 -- contest and the place alone, so the second run's first place collided with the first run's: the insert failed,
 -- the sweep threw every minute from then on, and nobody was announced or paid. The run is the moment it closed,
 -- which is already on every row, so it joins the key here and on the builders.
-CREATE TABLE IF NOT EXISTS uxmplots_contest_result (
+CREATE TABLE IF NOT EXISTS {prefix}contest_result (
     contest     VARCHAR(64)  NOT NULL,
     closed_at   BIGINT       NOT NULL,
     place       INT          NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_contest_result (
     PRIMARY KEY (contest, closed_at, place)
 );
 
-CREATE TABLE IF NOT EXISTS uxmplots_contest_result_builder (
+CREATE TABLE IF NOT EXISTS {prefix}contest_result_builder (
     contest     VARCHAR(64)  NOT NULL,
     closed_at   BIGINT       NOT NULL,
     place       INT          NOT NULL,
@@ -25,13 +25,13 @@ CREATE TABLE IF NOT EXISTS uxmplots_contest_result_builder (
     PRIMARY KEY (contest, closed_at, place, player_id)
 );
 
-INSERT INTO uxmplots_contest_result (contest, closed_at, place, world, x, z, team_name, score, votes)
-    SELECT contest, closed_at, place, world, x, z, team_name, score, votes FROM uxmplots_result;
+INSERT INTO {prefix}contest_result (contest, closed_at, place, world, x, z, team_name, score, votes)
+    SELECT contest, closed_at, place, world, x, z, team_name, score, votes FROM {prefix}result;
 
-INSERT INTO uxmplots_contest_result_builder (contest, closed_at, place, player_id)
+INSERT INTO {prefix}contest_result_builder (contest, closed_at, place, player_id)
     SELECT b.contest, r.closed_at, b.place, b.player_id
-    FROM uxmplots_result_builder b
-    JOIN uxmplots_result r ON r.contest = b.contest AND r.place = b.place;
+    FROM {prefix}result_builder b
+    JOIN {prefix}result r ON r.contest = b.contest AND r.place = b.place;
 
-DROP TABLE uxmplots_result_builder;
-DROP TABLE uxmplots_result;
+DROP TABLE {prefix}result_builder;
+DROP TABLE {prefix}result;

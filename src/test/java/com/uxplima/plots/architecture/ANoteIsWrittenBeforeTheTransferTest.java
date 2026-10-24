@@ -114,8 +114,8 @@ final class ANoteIsWrittenBeforeTheTransferTest {
     @DisplayName("a note is taken rather than read, so it cannot be acted on twice")
     void thenoteIsTaken() throws IOException {
         String store = codeOf(MAIN.resolve(Path.of("adapter", "outbound", "store", "SqlAcrossServers.java")));
-        int read = store.indexOf("sql.query(SELECT_TRAVEL");
-        int taken = store.indexOf("sql.update(DELETE_TRAVEL, statement -> statement.setString(1, player");
+        int read = store.indexOf("sql.query(selectTravelSql");
+        int taken = store.indexOf("sql.update(deleteTravelSql, statement -> statement.setString(1, player");
 
         assertThat(read).isNotNegative();
         assertThat(taken)

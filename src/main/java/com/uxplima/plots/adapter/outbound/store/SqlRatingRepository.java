@@ -16,6 +16,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.Rating;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -32,24 +33,17 @@ import org.slf4j.Logger;
  */
 public final class SqlRatingRepository implements RatingRepository {
 
-    private static final String TABLE = "uxmplots_rating";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String deletePlotSql;
+    private final String insertSql;
 
     /** What a voter said part by part, when the operator asked for parts. */
-    private static final String PARTS = "uxmplots_rating_category";
+    private final String selectPartsSql;
 
-    private static final String SELECT_ALL = "SELECT world, x, z, player_id, stars, rated_at FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ? AND player_id = ?";
-    private static final String DELETE_PLOT = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (world, x, z, player_id, stars, rated_at) VALUES (?, ?, ?, ?, ?, ?)";
-
-    private static final String SELECT_PARTS = "SELECT world, x, z, player_id, category, stars FROM " + PARTS;
-    private static final String DELETE_PARTS =
-            "DELETE FROM " + PARTS + " WHERE world = ? AND x = ? AND z = ? AND player_id = ?";
-    private static final String DELETE_PLOT_PARTS = "DELETE FROM " + PARTS + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_PART =
-            "INSERT INTO " + PARTS + " (world, x, z, player_id, category, stars) VALUES (?, ?, ?, ?, ?, ?)";
+    private final String deletePartsSql;
+    private final String deletePlotPartsSql;
+    private final String insertPartSql;
 
     private final Database database;
     private final Logger logger;
@@ -57,7 +51,22 @@ public final class SqlRatingRepository implements RatingRepository {
     /** Every rating, by plot and then by voter, so both questions are a map lookup. */
     private final Map<PlotId, Map<UUID, Rating>> loaded = new ConcurrentHashMap<>();
 
-    public SqlRatingRepository(Database database, Logger logger) {
+    public SqlRatingRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT world, x, z, player_id, stars, rated_at FROM " + storage.table("rating");
+        this.deleteOneSql =
+                "DELETE FROM " + storage.table("rating") + " WHERE world = ? AND x = ? AND z = ? AND player_id = ?";
+        this.deletePlotSql = "DELETE FROM " + storage.table("rating") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertSql = "INSERT INTO " + storage.table("rating")
+                + " (world, x, z, player_id, stars, rated_at) VALUES (?, ?, ?, ?, ?, ?)";
+        this.selectPartsSql = "SELECT world, x, z, player_id, category, stars FROM " + storage.table("rating_category")
+                + " ORDER BY world, x, z, player_id, position, category";
+        this.deletePartsSql = "DELETE FROM " + storage.table("rating_category")
+                + " WHERE world = ? AND x = ? AND z = ? AND player_id = ?";
+        this.deletePlotPartsSql =
+                "DELETE FROM " + storage.table("rating_category") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertPartSql = "INSERT INTO " + storage.table("rating_category")
+                + " (world, x, z, player_id, category, stars, position) VALUES (?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -68,7 +77,7 @@ public final class SqlRatingRepository implements RatingRepository {
         // would be a rating whose overall number disagreed with them for however long that took, and the
         // record refuses to exist in that state at all.
         Map<PlotId, Map<UUID, Map<String, Stars>>> parts = new LinkedHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_PARTS, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectPartsSql, statement -> {}, row -> {
             Optional<Stars> given = Stars.parse(row.getInt("stars"));
             if (given.isPresent()) {
                 parts.computeIfAbsent(
@@ -80,7 +89,7 @@ public final class SqlRatingRepository implements RatingRepository {
             return row.getString("world");
         }));
         Map<PlotId, Map<UUID, Rating>> found = new LinkedHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             Optional<Rating> rating = ratingOf(row, parts);
             rating.ifPresent(one -> found.computeIfAbsent(one.plot(), key -> new LinkedHashMap<>())
                     .put(one.voter(), one));
@@ -116,11 +125,11 @@ public final class SqlRatingRepository implements RatingRepository {
     public void save(Rating rating) {
         Objects.requireNonNull(rating, "rating");
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> {
+            sql.update(deleteOneSql, statement -> {
                 bindId(statement, rating.plot());
                 statement.setString(4, rating.voter().toString());
             });
-            sql.update(INSERT, statement -> {
+            sql.update(insertSql, statement -> {
                 bindId(statement, rating.plot());
                 statement.setString(4, rating.voter().toString());
                 statement.setInt(5, rating.stars().value());
@@ -129,17 +138,21 @@ public final class SqlRatingRepository implements RatingRepository {
             // Their parts are rewritten whole. A voter who scored three categories and then re-scored two
             // has two, and an update that left the third behind would keep counting a number they took
             // back.
-            sql.update(DELETE_PARTS, statement -> {
+            sql.update(deletePartsSql, statement -> {
                 bindId(statement, rating.plot());
                 statement.setString(4, rating.voter().toString());
             });
-            rating.byCategory()
-                    .forEach((category, given) -> sql.update(INSERT_PART, statement -> {
-                        bindId(statement, rating.plot());
-                        statement.setString(4, rating.voter().toString());
-                        statement.setString(5, category);
-                        statement.setInt(6, given.value());
-                    }));
+            int position = 0;
+            for (Map.Entry<String, Stars> part : rating.byCategory().entrySet()) {
+                int at = position++;
+                sql.update(insertPartSql, statement -> {
+                    bindId(statement, rating.plot());
+                    statement.setString(4, rating.voter().toString());
+                    statement.setString(5, part.getKey());
+                    statement.setInt(6, part.getValue().value());
+                    statement.setInt(7, at);
+                });
+            }
         });
         loaded.computeIfAbsent(rating.plot(), key -> new ConcurrentHashMap<>()).put(rating.voter(), rating);
     }
@@ -148,8 +161,8 @@ public final class SqlRatingRepository implements RatingRepository {
     public void forget(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
         database.inTransaction(sql -> {
-            sql.update(DELETE_PLOT, statement -> bindId(statement, plot));
-            sql.update(DELETE_PLOT_PARTS, statement -> bindId(statement, plot));
+            sql.update(deletePlotSql, statement -> bindId(statement, plot));
+            sql.update(deletePlotPartsSql, statement -> bindId(statement, plot));
         });
         loaded.remove(plot);
     }

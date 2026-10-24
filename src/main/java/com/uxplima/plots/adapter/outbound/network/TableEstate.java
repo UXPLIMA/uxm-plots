@@ -14,6 +14,7 @@ import com.uxplima.plots.domain.network.Change;
 import com.uxplima.plots.domain.network.Heard;
 import com.uxplima.plots.domain.network.Inbox;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 
@@ -35,13 +36,10 @@ import org.slf4j.Logger;
 @NullMarked
 public final class TableEstate implements Estate {
 
-    private static final String TABLE = "uxmplots_change";
-
-    private static final String NEWEST = "SELECT MAX(id) AS newest FROM " + TABLE;
-    private static final String SINCE = "SELECT id, sender, kind, about FROM " + TABLE + " WHERE id > ? ORDER BY id";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (id, sent_at, sender, kind, about) VALUES (?, ?, ?, ?, ?)";
-    private static final String SWEEP = "DELETE FROM " + TABLE + " WHERE sent_at < ?";
+    private final String newestSql;
+    private final String sinceSql;
+    private final String insertSql;
+    private final String sweepSql;
 
     private final Database database;
     private final String me;
@@ -60,7 +58,14 @@ public final class TableEstate implements Estate {
 
     private final List<BiConsumer<Change, String>> listeners = new ArrayList<>();
 
-    public TableEstate(Database database, String me, Clock clock, Duration keepFor, Logger logger) {
+    public TableEstate(
+            Database database, StorageSettings storage, String me, Clock clock, Duration keepFor, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.newestSql = "SELECT MAX(id) AS newest FROM " + storage.table("change");
+        this.sinceSql = "SELECT id, sender, kind, about FROM " + storage.table("change") + " WHERE id > ? ORDER BY id";
+        this.insertSql =
+                "INSERT INTO " + storage.table("change") + " (id, sent_at, sender, kind, about) VALUES (?, ?, ?, ?, ?)";
+        this.sweepSql = "DELETE FROM " + storage.table("change") + " WHERE sent_at < ?";
         this.database = Objects.requireNonNull(database, "database");
         this.me = Objects.requireNonNull(me, "me");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -79,7 +84,7 @@ public final class TableEstate implements Estate {
      */
     public void start() {
         long[] newest = {-1L};
-        database.inTransaction(sql -> sql.query(NEWEST, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(newestSql, statement -> {}, row -> {
             newest[0] = row.getLong("newest");
             return newest[0];
         }));
@@ -93,7 +98,7 @@ public final class TableEstate implements Estate {
         Objects.requireNonNull(about, "about");
         long id = nextId.getAndIncrement();
         long now = clock.instant().toEpochMilli();
-        database.inTransaction(sql -> sql.update(INSERT, statement -> {
+        database.inTransaction(sql -> sql.update(insertSql, statement -> {
             statement.setLong(1, id);
             statement.setLong(2, now);
             statement.setString(3, me);
@@ -118,7 +123,7 @@ public final class TableEstate implements Estate {
         List<Heard> arrived = new ArrayList<>();
         long from = backlog.seen();
         database.inTransaction(sql -> {
-            sql.query(SINCE, statement -> statement.setLong(1, from), row -> {
+            sql.query(sinceSql, statement -> statement.setLong(1, from), row -> {
                 long id = row.getLong("id");
                 // A kind this release does not know is dropped here rather than carried as a string. An
                 // older jar reading a newer estate's message skips it rather than throwing over it.
@@ -128,7 +133,7 @@ public final class TableEstate implements Estate {
                 return id;
             });
             sql.update(
-                    SWEEP,
+                    sweepSql,
                     statement ->
                             statement.setLong(1, clock.instant().minus(keepFor).toEpochMilli()));
         });

@@ -1,6 +1,8 @@
 name: uxmPlots
 version: '${version}'
 main: com.uxplima.plots.bootstrap.PlotsPlugin
+# Fetches the MariaDB and PostgreSQL drivers, which a server does not carry.
+loader: com.uxplima.plots.bootstrap.PlotsLoader
 api-version: '26.2'
 authors: ['UXPLIMA']
 description: 'Creative plot worlds with contests, voting and a gallery.'

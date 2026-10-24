@@ -19,8 +19,9 @@ renameable by the operator.
 ## Install
 
 Drop the jar into `plugins/`. Nothing else is needed: uxmLib is shaded in, and the
-default storage is a SQLite file the plugin creates itself. Point `storage.jdbc-url` in
-`config.conf` at one MySQL or MariaDB database and several servers share one set of plots.
+default storage is a SQLite file the plugin creates itself. Set `storage.type` in
+`config.conf` to mysql, mariadb or postgresql, name the server, and several servers share one
+set of plots.
 
 Every integration is optional: PlaceholderAPI, WorldEdit or FastAsyncWorldEdit (the plot
 boundary is guarded when one is present), Vault, VaultUnlocked or Treasury for money, and

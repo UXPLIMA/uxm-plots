@@ -11,7 +11,7 @@
 -- pinned is 1 for the one note the owner put at the top. One per plot, which the plugin keeps: SQL
 -- cannot say "at most one row per plot has this" without a trigger, and a trigger is a rule living
 -- somewhere nobody reading the plugin would look.
-CREATE TABLE IF NOT EXISTS uxmplots_note (
+CREATE TABLE IF NOT EXISTS {prefix}note (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

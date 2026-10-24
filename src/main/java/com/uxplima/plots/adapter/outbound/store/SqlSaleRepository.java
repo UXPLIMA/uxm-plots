@@ -19,6 +19,7 @@ import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.sale.ForSale;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -33,12 +34,9 @@ import org.slf4j.Logger;
  */
 public final class SqlSaleRepository implements SaleRepository {
 
-    private static final String TABLE = "uxmplots_sale";
-
-    private static final String SELECT = "SELECT world, x, z, seller_id, currency, amount, listed_at FROM " + TABLE;
-    private static final String DELETE = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT = "INSERT INTO " + TABLE
-            + " (world, x, z, seller_id, currency, amount, listed_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private final String selectSql;
+    private final String deleteSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
@@ -46,7 +44,12 @@ public final class SqlSaleRepository implements SaleRepository {
     /** Every sign up right now, by plot. */
     private final Map<PlotId, ForSale> loaded = new ConcurrentHashMap<>();
 
-    public SqlSaleRepository(Database database, Logger logger) {
+    public SqlSaleRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectSql = "SELECT world, x, z, seller_id, currency, amount, listed_at FROM " + storage.table("sale");
+        this.deleteSql = "DELETE FROM " + storage.table("sale") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertSql = "INSERT INTO " + storage.table("sale")
+                + " (world, x, z, seller_id, currency, amount, listed_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -54,7 +57,7 @@ public final class SqlSaleRepository implements SaleRepository {
     /** Read the market into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<PlotId, ForSale> found = new ConcurrentHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectSql, statement -> {}, row -> {
             PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
             CurrencyId currency = CurrencyId.parse(row.getString("currency")).orElse(null);
             BigDecimal amount = amountOf(row.getString("amount"));
@@ -104,8 +107,8 @@ public final class SqlSaleRepository implements SaleRepository {
         database.inTransaction(sql -> {
             // Written as a delete and an insert rather than worked out. A sign is one row and changing a
             // price is putting a new sign up, which is one shape that cannot disagree with itself.
-            sql.update(DELETE, statement -> bind(statement, sale.plot()));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteSql, statement -> bind(statement, sale.plot()));
+            sql.update(insertSql, statement -> {
                 bind(statement, sale.plot());
                 statement.setString(4, sale.seller().toString());
                 statement.setString(5, sale.price().currency().id());
@@ -119,7 +122,7 @@ public final class SqlSaleRepository implements SaleRepository {
     @Override
     public void remove(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE, statement -> bind(statement, plot)));
+        database.inTransaction(sql -> sql.update(deleteSql, statement -> bind(statement, plot)));
         loaded.remove(plot);
     }
 

@@ -55,7 +55,28 @@ dependencies {
         exclude(group = "org.spongepowered")
     }
     testImplementation(libs.archunit.junit)
+    // A storage test runs on SQLite and on MySQL, MariaDB and PostgreSQL servers it starts in containers.
+    testImplementation(libs.uxmlib.storage.testing)
 }
+
+// The storage tests need a container runtime and take seconds, so they run in a task of their own. It is
+// part of check: a store that only ever ran on SQLite is a store nobody has seen work on the others.
+tasks.test { useJUnitPlatform { excludeTags("real-database") } }
+
+val databaseTest =
+    tasks.register<Test>("databaseTest") {
+        description = "Runs the storage tests on SQLite, MySQL, MariaDB and PostgreSQL."
+        group = "verification"
+        testClassesDirs =
+            sourceSets.test
+                .get()
+                .output.classesDirs
+        classpath = sourceSets.test.get().runtimeClasspath
+        useJUnitPlatform { includeTags("real-database") }
+        shouldRunAfter(tasks.test)
+    }
+
+tasks.check { dependsOn(databaseTest) }
 
 // FastAsyncWorldEdit ships its own copy of every com.sk89q class, and with its shipped region-restrictions it refuses
 // an edit outside a region some plugin named. The half that names the plots to it compiles against FAWE in a source

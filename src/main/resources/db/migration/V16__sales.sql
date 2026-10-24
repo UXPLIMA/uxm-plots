@@ -9,7 +9,7 @@
 --
 -- This is the one table in this plugin whose rows are deleted in the ordinary course of things, and it
 -- is right: a sign is not part of a plot's history, it is a thing its owner said this week.
-CREATE TABLE IF NOT EXISTS uxmplots_sale (
+CREATE TABLE IF NOT EXISTS {prefix}sale (
     world     VARCHAR(64) NOT NULL,
     x         INT         NOT NULL,
     z         INT         NOT NULL,

@@ -4,7 +4,7 @@
 -- stars    one to five
 -- rated_at when they said it, which the trending score reads: a vote halves in weight with age, so
 --          a plot built this week can be found at all.
-CREATE TABLE IF NOT EXISTS uxmplots_rating (
+CREATE TABLE IF NOT EXISTS {prefix}rating (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

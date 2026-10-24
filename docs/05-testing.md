@@ -62,7 +62,23 @@ skip comment lines, match the signal, and report the file and the line.
 Keep the allowed list explicit and small. `NoInlineTextTest` exempts exactly one file, the
 key enum, and it names it in a constant.
 
-## 5.6 The gate before a commit
+## 5.6 Storage on every backend
+
+A test that touches the database is written once and marked `@EveryBackend`, from
+`uxmlib-storage-testing`. It runs on a SQLite file and on MySQL 8.4, MariaDB 11.4 and
+PostgreSQL 18 servers that the test starts in containers, each time on an empty database of
+its own. SQLite ignores type names, lengths and most syntax rules, so a store tested on it
+alone can be broken on every other backend while the build stays green. `StorageRoundTripTest` is the
+one here.
+
+These tests carry the tag `real-database` and run in the `databaseTest` task, which `check`
+depends on. They need Docker. `./gradlew databaseTest` runs them alone.
+
+`StoreRunsOnEveryBackendTest` covers what they cannot see: `paper-plugin.yml` names a loader
+that fetches the drivers, the shipped `storage` block is the named form with no URL, and every
+table and index a migration names starts with `{prefix}`.
+
+## 5.7 The gate before a commit
 
 ```bash
 ./gradlew spotlessApply

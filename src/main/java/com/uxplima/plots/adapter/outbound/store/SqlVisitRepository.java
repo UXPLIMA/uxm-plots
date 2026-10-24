@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.uxplima.plots.application.port.VisitRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -27,10 +28,10 @@ import org.slf4j.Logger;
  */
 public final class SqlVisitRepository implements VisitRepository {
 
-    private static final String TABLE = "uxmplots_visit";
+    private final StorageSettings storage;
 
-    private static final String SELECT_ALL = "SELECT world, x, z, player_id, visits, last_at FROM " + TABLE;
-    private static final String DELETE_PLOT = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
+    private final String selectAllSql;
+    private final String deletePlotSql;
     private static final java.util.List<String> COLUMNS =
             java.util.List.of("world", "x", "z", "player_id", "visits", "last_at");
 
@@ -52,7 +53,14 @@ public final class SqlVisitRepository implements VisitRepository {
 
     private final Map<PlotId, Map<UUID, Seen>> loaded = new ConcurrentHashMap<>();
 
-    public SqlVisitRepository(Database database, com.uxplima.uxmlib.scheduler.Scheduler scheduler, Logger logger) {
+    public SqlVisitRepository(
+            Database database,
+            StorageSettings storage,
+            com.uxplima.uxmlib.scheduler.Scheduler scheduler,
+            Logger logger) {
+        this.storage = Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT world, x, z, player_id, visits, last_at FROM " + storage.table("visit");
+        this.deletePlotSql = "DELETE FROM " + storage.table("visit") + " WHERE world = ? AND x = ? AND z = ?";
         this.database = Objects.requireNonNull(database, "database");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.logger = Objects.requireNonNull(logger, "logger");
@@ -61,7 +69,7 @@ public final class SqlVisitRepository implements VisitRepository {
     /** Read every visit into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<PlotId, Map<UUID, Seen>> found = new LinkedHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
             found.computeIfAbsent(plot, key -> new LinkedHashMap<>())
                     .put(
@@ -121,7 +129,7 @@ public final class SqlVisitRepository implements VisitRepository {
         loaded.remove(plot);
         scheduler.async(() -> {
             try {
-                database.inTransaction(sql -> sql.update(DELETE_PLOT, statement -> {
+                database.inTransaction(sql -> sql.update(deletePlotSql, statement -> {
                     statement.setString(1, plot.world());
                     statement.setInt(2, plot.x());
                     statement.setInt(3, plot.z());
@@ -136,7 +144,7 @@ public final class SqlVisitRepository implements VisitRepository {
         try {
             // Built inside the try: a backend with no upsert refuses here, and a refusal thrown out of the
             // worker task reaches the log only as the scheduler's line about a task that threw.
-            String upsert = database.dialect().upsert(TABLE, KEY, COLUMNS);
+            String upsert = database.dialect().upsert(storage.table("visit"), KEY, COLUMNS);
             database.inTransaction(sql -> sql.update(upsert, statement -> {
                 statement.setString(1, plot.world());
                 statement.setInt(2, plot.x());

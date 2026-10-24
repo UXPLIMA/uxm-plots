@@ -4,7 +4,7 @@
 --
 -- visits  how many separate times this player came back, each one past the cooldown
 -- last_at when they were last there, which is what the cooldown is measured from
-CREATE TABLE IF NOT EXISTS uxmplots_visit (
+CREATE TABLE IF NOT EXISTS {prefix}visit (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

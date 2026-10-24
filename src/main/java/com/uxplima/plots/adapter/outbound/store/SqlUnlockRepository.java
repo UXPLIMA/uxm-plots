@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.uxplima.plots.application.port.UnlockRepository;
 import com.uxplima.plots.domain.shop.Unlock;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -26,11 +27,8 @@ import org.slf4j.Logger;
  */
 public final class SqlUnlockRepository implements UnlockRepository {
 
-    private static final String TABLE = "uxmplots_unlock";
-
-    private static final String SELECT = "SELECT player_id, kind, entry, bought_at FROM " + TABLE;
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (player_id, kind, entry, bought_at) VALUES (?, ?, ?, ?)";
+    private final String selectSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
@@ -38,7 +36,11 @@ public final class SqlUnlockRepository implements UnlockRepository {
     /** What each player owns. Copy on write per player, because a read happens far more often. */
     private final Map<UUID, List<Unlock>> loaded = new ConcurrentHashMap<>();
 
-    public SqlUnlockRepository(Database database, Logger logger) {
+    public SqlUnlockRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectSql = "SELECT player_id, kind, entry, bought_at FROM " + storage.table("unlock");
+        this.insertSql =
+                "INSERT INTO " + storage.table("unlock") + " (player_id, kind, entry, bought_at) VALUES (?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -46,7 +48,7 @@ public final class SqlUnlockRepository implements UnlockRepository {
     /** Read everything into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<UUID, List<Unlock>> found = new ConcurrentHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectSql, statement -> {}, row -> {
             UUID player = UUID.fromString(row.getString("player_id"));
             found.computeIfAbsent(player, key -> new ArrayList<>())
                     .add(new Unlock(
@@ -100,7 +102,7 @@ public final class SqlUnlockRepository implements UnlockRepository {
             // somebody pressing a button twice, and the shop's whole promise is that it is bought once.
             return;
         }
-        database.inTransaction(sql -> sql.update(INSERT, statement -> {
+        database.inTransaction(sql -> sql.update(insertSql, statement -> {
             statement.setString(1, unlock.player().toString());
             statement.setString(2, unlock.kind());
             statement.setString(3, unlock.entry());

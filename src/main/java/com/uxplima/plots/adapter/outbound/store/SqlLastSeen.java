@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -21,9 +22,10 @@ import org.slf4j.Logger;
  */
 public final class SqlLastSeen {
 
-    private static final String TABLE = "uxmplots_last_seen";
-    private static final String SELECT_ALL = "SELECT player_id, seen_at FROM " + TABLE;
-    private static final String SELECT_ONE = "SELECT seen_at FROM " + TABLE + " WHERE player_id = ?";
+    private final StorageSettings storage;
+
+    private final String selectAllSql;
+    private final String selectOneSql;
     private static final List<String> KEY = List.of("player_id");
     private static final List<String> COLUMNS = List.of("player_id", "seen_at");
 
@@ -31,7 +33,10 @@ public final class SqlLastSeen {
     private final Logger logger;
     private final Map<UUID, Instant> loaded = new ConcurrentHashMap<>();
 
-    public SqlLastSeen(Database database, Logger logger) {
+    public SqlLastSeen(Database database, StorageSettings storage, Logger logger) {
+        this.storage = Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT player_id, seen_at FROM " + storage.table("last_seen");
+        this.selectOneSql = "SELECT seen_at FROM " + storage.table("last_seen") + " WHERE player_id = ?";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -39,7 +44,7 @@ public final class SqlLastSeen {
     /** Read the table again, keeping the later of what is held and what is read. Off the main thread. */
     public void load() {
         Map<UUID, Instant> read = new HashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             read.put(UUID.fromString(row.getString("player_id")), Instant.ofEpochMilli(row.getLong("seen_at")));
             return row.getString("player_id");
         }));
@@ -56,7 +61,7 @@ public final class SqlLastSeen {
         Objects.requireNonNull(player, "player");
         try {
             database.inTransaction(sql -> sql.query(
-                    SELECT_ONE,
+                    selectOneSql,
                     statement -> statement.setString(1, player.toString()),
                     row -> loaded.merge(player, Instant.ofEpochMilli(row.getLong("seen_at")), SqlLastSeen::later)));
         } catch (RuntimeException unreadable) {
@@ -71,7 +76,7 @@ public final class SqlLastSeen {
         // The later of what is held and what is new, so a moment that arrives late never writes over a newer one.
         Instant kept = loaded.merge(player, when, SqlLastSeen::later);
         try {
-            String upsert = database.dialect().upsert(TABLE, KEY, COLUMNS);
+            String upsert = database.dialect().upsert(storage.table("last_seen"), KEY, COLUMNS);
             database.inTransaction(sql -> sql.update(upsert, statement -> {
                 statement.setString(1, player.toString());
                 statement.setLong(2, Objects.requireNonNull(kept, "kept").toEpochMilli());

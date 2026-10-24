@@ -16,6 +16,7 @@ import com.uxplima.plots.application.port.AcrossServers;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.across.Handoff;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 
 /**
  * Where the estate's worlds are, and who is walking between them, in the shared database.
@@ -31,17 +32,13 @@ import com.uxplima.uxmlib.storage.sql.Database;
  */
 public final class SqlAcrossServers implements AcrossServers {
 
-    private static final String WORLDS = "uxmplots_server_world";
-    private static final String TRAVEL = "uxmplots_travel";
+    private final String selectWorldsSql;
+    private final String deleteWorldSql;
+    private final String insertWorldSql;
 
-    private static final String SELECT_WORLDS = "SELECT world, server, seen_at FROM " + WORLDS;
-    private static final String DELETE_WORLD = "DELETE FROM " + WORLDS + " WHERE world = ?";
-    private static final String INSERT_WORLD = "INSERT INTO " + WORLDS + " (world, server, seen_at) VALUES (?, ?, ?)";
-
-    private static final String SELECT_TRAVEL = "SELECT world, x, z, made_at FROM " + TRAVEL + " WHERE player_id = ?";
-    private static final String DELETE_TRAVEL = "DELETE FROM " + TRAVEL + " WHERE player_id = ?";
-    private static final String INSERT_TRAVEL =
-            "INSERT INTO " + TRAVEL + " (player_id, world, x, z, made_at) VALUES (?, ?, ?, ?, ?)";
+    private final String selectTravelSql;
+    private final String deleteTravelSql;
+    private final String insertTravelSql;
 
     private final Database database;
     private final Clock clock;
@@ -52,7 +49,16 @@ public final class SqlAcrossServers implements AcrossServers {
 
     private record Seen(String server, Instant at) {}
 
-    public SqlAcrossServers(Database database, Clock clock, Duration stale) {
+    public SqlAcrossServers(Database database, StorageSettings storage, Clock clock, Duration stale) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectWorldsSql = "SELECT world, server, seen_at FROM " + storage.table("server_world");
+        this.deleteWorldSql = "DELETE FROM " + storage.table("server_world") + " WHERE world = ?";
+        this.insertWorldSql =
+                "INSERT INTO " + storage.table("server_world") + " (world, server, seen_at) VALUES (?, ?, ?)";
+        this.selectTravelSql = "SELECT world, x, z, made_at FROM " + storage.table("travel") + " WHERE player_id = ?";
+        this.deleteTravelSql = "DELETE FROM " + storage.table("travel") + " WHERE player_id = ?";
+        this.insertTravelSql =
+                "INSERT INTO " + storage.table("travel") + " (player_id, world, x, z, made_at) VALUES (?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.stale = Objects.requireNonNull(stale, "stale");
@@ -61,7 +67,7 @@ public final class SqlAcrossServers implements AcrossServers {
     /** Read where everything is. Called at boot and again whenever this server says where it is. */
     public void load() {
         Map<String, Seen> found = new ConcurrentHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_WORLDS, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectWorldsSql, statement -> {}, row -> {
             String world = row.getString("world");
             found.put(world, new Seen(row.getString("server"), Instant.ofEpochMilli(row.getLong("seen_at"))));
             return world;
@@ -80,8 +86,8 @@ public final class SqlAcrossServers implements AcrossServers {
                 // Written as a delete and an insert rather than worked out. A world moving from one
                 // server to another is an operator editing two files, and the last server to say so is
                 // the one that has it.
-                sql.update(DELETE_WORLD, statement -> statement.setString(1, world));
-                sql.update(INSERT_WORLD, statement -> {
+                sql.update(deleteWorldSql, statement -> statement.setString(1, world));
+                sql.update(insertWorldSql, statement -> {
                     statement.setString(1, world);
                     statement.setString(2, server);
                     statement.setLong(3, now);
@@ -108,9 +114,9 @@ public final class SqlAcrossServers implements AcrossServers {
         Objects.requireNonNull(handoff, "handoff");
         database.inTransaction(sql -> {
             sql.update(
-                    DELETE_TRAVEL,
+                    deleteTravelSql,
                     statement -> statement.setString(1, handoff.player().toString()));
-            sql.update(INSERT_TRAVEL, statement -> {
+            sql.update(insertTravelSql, statement -> {
                 statement.setString(1, handoff.player().toString());
                 bind(statement, handoff.plot());
                 statement.setLong(5, handoff.madeAt().toEpochMilli());
@@ -123,7 +129,7 @@ public final class SqlAcrossServers implements AcrossServers {
         Objects.requireNonNull(player, "player");
         Handoff[] found = {null};
         database.inTransaction(sql -> {
-            sql.query(SELECT_TRAVEL, statement -> statement.setString(1, player.toString()), row -> {
+            sql.query(selectTravelSql, statement -> statement.setString(1, player.toString()), row -> {
                 found[0] = new Handoff(
                         player,
                         PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z")),
@@ -132,7 +138,7 @@ public final class SqlAcrossServers implements AcrossServers {
             });
             // Taken rather than read, and deleted whether or not the caller uses it. A note left behind
             // by a server that decided against it is a note that acts a week later.
-            sql.update(DELETE_TRAVEL, statement -> statement.setString(1, player.toString()));
+            sql.update(deleteTravelSql, statement -> statement.setString(1, player.toString()));
         });
         return Optional.ofNullable(found[0]);
     }

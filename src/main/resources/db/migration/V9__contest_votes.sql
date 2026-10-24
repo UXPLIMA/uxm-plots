@@ -11,7 +11,7 @@
 -- for the reason a contest phase is never stored: a stored score is wrong the moment somebody
 -- changes their vote, and fixing it needs a routine that runs on the morning it is needed and has
 -- therefore never been tested.
-CREATE TABLE IF NOT EXISTS uxmplots_vote (
+CREATE TABLE IF NOT EXISTS {prefix}vote (
     contest     VARCHAR(64)  NOT NULL,
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,

@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.uxplima.plots.application.port.SlotRepository;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -20,18 +21,20 @@ import org.slf4j.Logger;
  */
 public final class SqlSlotRepository implements SlotRepository {
 
-    private static final String TABLE = "uxmplots_slot";
-
-    private static final String SELECT = "SELECT player_id, slots FROM " + TABLE;
-    private static final String DELETE_ONE = "DELETE FROM " + TABLE + " WHERE player_id = ?";
-    private static final String INSERT = "INSERT INTO " + TABLE + " (player_id, slots) VALUES (?, ?)";
+    private final String selectSql;
+    private final String deleteOneSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
 
     private final Map<UUID, Integer> loaded = new ConcurrentHashMap<>();
 
-    public SqlSlotRepository(Database database, Logger logger) {
+    public SqlSlotRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectSql = "SELECT player_id, slots FROM " + storage.table("slot");
+        this.deleteOneSql = "DELETE FROM " + storage.table("slot") + " WHERE player_id = ?";
+        this.insertSql = "INSERT INTO " + storage.table("slot") + " (player_id, slots) VALUES (?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -39,7 +42,7 @@ public final class SqlSlotRepository implements SlotRepository {
     /** Read them all into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<UUID, Integer> found = new ConcurrentHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectSql, statement -> {}, row -> {
             UUID player = UUID.fromString(row.getString("player_id"));
             found.put(player, row.getInt("slots"));
             return player;
@@ -66,8 +69,8 @@ public final class SqlSlotRepository implements SlotRepository {
         database.inTransaction(sql -> {
             // The row is rewritten rather than incremented in SQL, because the count in memory is the one
             // every claim reads and the two have to be written from the same number.
-            sql.update(DELETE_ONE, statement -> statement.setString(1, player.toString()));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteOneSql, statement -> statement.setString(1, player.toString()));
+            sql.update(insertSql, statement -> {
                 statement.setString(1, player.toString());
                 statement.setInt(2, held);
             });

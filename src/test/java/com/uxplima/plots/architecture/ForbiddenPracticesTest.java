@@ -100,8 +100,11 @@ final class ForbiddenPracticesTest {
     /**
      * A name this file gives a table.
      *
-     * <p>Three ways a table name arrives, and every store here uses one of them: assigned from anything
-     * that names a table, walked out of a constant list of them, or written as a literal. A table name
+     * <p>Four ways a table name arrives, and every store here uses one of them: assigned from anything
+     * that names a table, walked out of a constant list of them, written as a literal, or handed to a
+     * constructor as a {@code String} parameter named for a table, which the storage settings built from
+     * the operator's prefix and checked is a bare identifier. A name asked of those settings,
+     * {@code storage.table("rows")}, is the same name by the same road. A table name
      * cannot be bound with a question mark, so it is the one thing that has to be added to a query, and
      * these are the shapes in which it is. The first shape reads {@code table} as well as {@code tables},
      * because a dump quotes one name at a time: {@code String quoted = quoteName(table, engine)}.
@@ -110,7 +113,9 @@ final class ForbiddenPracticesTest {
             Pattern.compile("(?:this\\.)?(\\w+)\\s*=\\s*[^;]*\\btables?\\b[^;]*;"),
             Pattern.compile("for\\s*\\(\\s*(?:final\\s+)?String\\s+(\\w+)\\s*:\\s*[A-Z][A-Z0-9_]*\\s*\\)"),
             Pattern.compile("for\\s*\\(\\s*(?:final\\s+)?String\\s+(\\w+)\\s*:\\s*[^)]*\\btables?\\b[^)]*\\)"),
-            Pattern.compile("(?:private|static|final)[\\w .]*\\s(\\w+)\\s*=\\s*\""));
+            Pattern.compile("(?:private|static|final)[\\w .]*\\s(\\w+)\\s*=\\s*\""),
+            Pattern.compile("\\bString\\s+(\\w*[tT]able)\\s*[,)]"),
+            Pattern.compile("\\bStorageSettings\\s+(\\w+)\\s*[,);]"));
 
     /**
      * A name assigned from a choice between string literals.

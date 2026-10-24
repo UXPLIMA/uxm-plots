@@ -22,6 +22,7 @@ import com.uxplima.plots.domain.safety.ItemLimits;
 import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
 import com.uxplima.uxmlib.config.HoconConfig;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
 import org.jspecify.annotations.Nullable;
 
@@ -57,7 +58,7 @@ public final class PluginSettings {
             LanguageSettings language,
             Plots plots,
             Limits limits,
-            Storage storage,
+            StorageSettings storage,
             Protection protection,
             Work work,
             SnapshotRules snapshots,
@@ -158,31 +159,6 @@ public final class PluginSettings {
             Objects.requireNonNull(totalNode, "totalNode");
             if (defaultTotal < 0) {
                 throw new IllegalArgumentException("limits.default-total cannot be negative, got: " + defaultTotal);
-            }
-        }
-    }
-
-    /**
-     * Where the plots are kept.
-     *
-     * <p>The URL is handed to the builder exactly as it is written, because the builder reads it and
-     * decides what kind of database it is. A SQLite file opened with the settings of a network backend
-     * takes several connections against a database that allows one writer, with no write ahead journal
-     * and no busy timeout, and it passes every test and then loses data on a server with players on it.
-     *
-     * @param jdbcUrl the URL, or the SQLite file in this plugin's folder when it is left empty
-     * @param username the user, for a database that wants one
-     * @param password the password, for a database that wants one
-     * @param poolSize how many connections the pool may open
-     */
-    public record Storage(String jdbcUrl, String username, String password, int poolSize) {
-
-        public Storage {
-            Objects.requireNonNull(jdbcUrl, "jdbcUrl");
-            Objects.requireNonNull(username, "username");
-            Objects.requireNonNull(password, "password");
-            if (poolSize < 1) {
-                throw new IllegalArgumentException("storage.pool-size must be at least 1, got: " + poolSize);
             }
         }
     }
@@ -464,16 +440,13 @@ public final class PluginSettings {
     private final Path file;
 
     /** Where a SQLite file goes when the operator names no URL. */
-    private final Path dataFolder;
-
     // A volatile reference, not an AtomicReference. A reference assignment is already atomic, and volatile
     // gives the visibility that a reader on another region thread needs. AtomicReference would only add a
     // compare-and-set that nothing here uses, and its get() is nullable, which this field never is.
     private volatile Snapshot current;
 
-    public PluginSettings(Path file, Path dataFolder) {
+    public PluginSettings(Path file) {
         this.file = Objects.requireNonNull(file, "file");
-        this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
         this.current = read();
     }
 
@@ -542,14 +515,8 @@ public final class PluginSettings {
                 config.getList("contests.vote-reward.when-capped", String.class));
     }
 
-    private Storage storage(HoconConfig config) {
-        String written = config.getString("storage.jdbc-url", "");
-        String fallback = "jdbc:sqlite:" + dataFolder.resolve("plots.db");
-        return new Storage(
-                written.isBlank() ? fallback : written,
-                config.getString("storage.username", ""),
-                config.getString("storage.password", ""),
-                config.getInt("storage.pool-size", 4));
+    private static StorageSettings storage(HoconConfig config) {
+        return StorageSettings.read(config, "storage", "plots.db", "uxmplots_");
     }
 
     private static Protection protection(HoconConfig config) {

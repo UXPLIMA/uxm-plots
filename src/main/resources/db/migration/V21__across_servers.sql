@@ -4,7 +4,7 @@
 -- again on a timer rather than once at boot: a server that goes away stops writing, its rows age out,
 -- and nothing has to notice it left. A "server left" message would be a message a crashed server never
 -- gets to send.
-CREATE TABLE IF NOT EXISTS uxmplots_server_world (
+CREATE TABLE IF NOT EXISTS {prefix}server_world (
     world   VARCHAR(64) NOT NULL,
     server  VARCHAR(64) NOT NULL,
     seen_at BIGINT      NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_server_world (
 -- the game on the way, leaves a row, and a row with no age would teleport them to somebody else's plot
 -- next week when they happened to log in. The destination reads it, checks it is fresh, and deletes it
 -- whether or not it used it.
-CREATE TABLE IF NOT EXISTS uxmplots_travel (
+CREATE TABLE IF NOT EXISTS {prefix}travel (
     player_id VARCHAR(36) NOT NULL,
     world     VARCHAR(64) NOT NULL,
     x         INT         NOT NULL,

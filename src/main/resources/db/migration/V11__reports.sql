@@ -9,7 +9,7 @@
 --
 -- decided_by and decided_at are null while a report is open and both filled once it is decided. Never
 -- one of the two: a decided report has to say who decided it.
-CREATE TABLE IF NOT EXISTS uxmplots_report (
+CREATE TABLE IF NOT EXISTS {prefix}report (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

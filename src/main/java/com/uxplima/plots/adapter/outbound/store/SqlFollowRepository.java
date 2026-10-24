@@ -16,6 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import com.uxplima.plots.application.port.FollowRepository;
 import com.uxplima.plots.domain.social.Follow;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -30,19 +31,21 @@ import org.slf4j.Logger;
  */
 public final class SqlFollowRepository implements FollowRepository {
 
-    private static final String TABLE = "uxmplots_follow";
-
-    private static final String SELECT_ALL = "SELECT follower_id, builder_id, since, muted FROM " + TABLE;
-    private static final String DELETE_ONE = "DELETE FROM " + TABLE + " WHERE follower_id = ? AND builder_id = ?";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (follower_id, builder_id, since, muted) VALUES (?, ?, ?, ?)";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
 
     private final List<Follow> loaded = new CopyOnWriteArrayList<>();
 
-    public SqlFollowRepository(Database database, Logger logger) {
+    public SqlFollowRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT follower_id, builder_id, since, muted FROM " + storage.table("follow");
+        this.deleteOneSql = "DELETE FROM " + storage.table("follow") + " WHERE follower_id = ? AND builder_id = ?";
+        this.insertSql = "INSERT INTO " + storage.table("follow")
+                + " (follower_id, builder_id, since, muted) VALUES (?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -50,7 +53,7 @@ public final class SqlFollowRepository implements FollowRepository {
     /** Read every follow into memory. Called once, at boot, off the main thread. */
     public void load() {
         List<Follow> found = new ArrayList<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             try {
                 found.add(new Follow(
                         UUID.fromString(row.getString("follower_id")),
@@ -114,8 +117,8 @@ public final class SqlFollowRepository implements FollowRepository {
     public void save(Follow follow) {
         Objects.requireNonNull(follow, "follow");
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> bind(statement, follow.follower(), follow.builder()));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteOneSql, statement -> bind(statement, follow.follower(), follow.builder()));
+            sql.update(insertSql, statement -> {
                 bind(statement, follow.follower(), follow.builder());
                 statement.setLong(3, follow.since().toEpochMilli());
                 statement.setInt(4, follow.muted() ? 1 : 0);
@@ -130,7 +133,7 @@ public final class SqlFollowRepository implements FollowRepository {
     public void remove(UUID follower, UUID builder) {
         Objects.requireNonNull(follower, "follower");
         Objects.requireNonNull(builder, "builder");
-        database.inTransaction(sql -> sql.update(DELETE_ONE, statement -> bind(statement, follower, builder)));
+        database.inTransaction(sql -> sql.update(deleteOneSql, statement -> bind(statement, follower, builder)));
         loaded.removeIf(
                 follow -> follow.follower().equals(follower) && follow.builder().equals(builder));
     }

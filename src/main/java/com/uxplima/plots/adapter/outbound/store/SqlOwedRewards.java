@@ -10,6 +10,7 @@ import com.uxplima.plots.application.port.OwedRewards;
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -21,18 +22,20 @@ import org.slf4j.Logger;
  */
 public final class SqlOwedRewards implements OwedRewards {
 
-    private static final String TABLE = "uxmplots_owed_reward";
-
-    private static final String INSERT = "INSERT INTO " + TABLE
-            + " (player_id, contest, place, currency, amount, owed_at) VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String SELECT_ONE =
-            "SELECT contest, place, currency, amount FROM " + TABLE + " WHERE player_id = ?";
-    private static final String DELETE_ONE = "DELETE FROM " + TABLE + " WHERE player_id = ?";
+    private final String insertSql;
+    private final String selectOneSql;
+    private final String deleteOneSql;
 
     private final Database database;
     private final Logger logger;
 
-    public SqlOwedRewards(Database database, Logger logger) {
+    public SqlOwedRewards(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.insertSql = "INSERT INTO " + storage.table("owed_reward")
+                + " (player_id, contest, place, currency, amount, owed_at) VALUES (?, ?, ?, ?, ?, ?)";
+        this.selectOneSql =
+                "SELECT contest, place, currency, amount FROM " + storage.table("owed_reward") + " WHERE player_id = ?";
+        this.deleteOneSql = "DELETE FROM " + storage.table("owed_reward") + " WHERE player_id = ?";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -40,7 +43,7 @@ public final class SqlOwedRewards implements OwedRewards {
     @Override
     public void owe(Owed owed) {
         Objects.requireNonNull(owed, "owed");
-        database.inTransaction(sql -> sql.update(INSERT, statement -> {
+        database.inTransaction(sql -> sql.update(insertSql, statement -> {
             statement.setString(1, owed.player().toString());
             statement.setString(2, owed.contest());
             statement.setInt(3, owed.place());
@@ -62,7 +65,7 @@ public final class SqlOwedRewards implements OwedRewards {
         List<Owed> taken = new ArrayList<>();
         // Read and removed in one transaction, so two joins racing on two servers cannot both pay one row.
         database.inTransaction(sql -> {
-            sql.query(SELECT_ONE, statement -> statement.setString(1, player.toString()), row -> {
+            sql.query(selectOneSql, statement -> statement.setString(1, player.toString()), row -> {
                 java.util.Optional<CurrencyId> currency = CurrencyId.parse(row.getString("currency"));
                 BigDecimal amount = amountOf(row.getString("amount"));
                 if (currency.isEmpty() || amount == null) {
@@ -73,7 +76,7 @@ public final class SqlOwedRewards implements OwedRewards {
                         player, new Money(currency.get(), amount), row.getString("contest"), row.getInt("place")));
                 return player;
             });
-            sql.update(DELETE_ONE, statement -> statement.setString(1, player.toString()));
+            sql.update(deleteOneSql, statement -> statement.setString(1, player.toString()));
         });
         return List.copyOf(taken);
     }

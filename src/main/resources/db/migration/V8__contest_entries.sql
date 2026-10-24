@@ -9,7 +9,7 @@
 --
 -- Nothing here touches ownership. A team entering one plot leaves that plot exactly as owned as it
 -- was, and when the contest closes nothing about the plot has changed.
-CREATE TABLE IF NOT EXISTS uxmplots_entry (
+CREATE TABLE IF NOT EXISTS {prefix}entry (
     contest     VARCHAR(64)  NOT NULL,
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_entry (
 -- The team lives for this contest only, which is why they are here rather than anywhere a team could
 -- be looked up on its own: a team that outlived its contest would be a second membership list beside
 -- the plot's, with its own way of going stale.
-CREATE TABLE IF NOT EXISTS uxmplots_entry_builder (
+CREATE TABLE IF NOT EXISTS {prefix}entry_builder (
     contest     VARCHAR(64)  NOT NULL,
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,

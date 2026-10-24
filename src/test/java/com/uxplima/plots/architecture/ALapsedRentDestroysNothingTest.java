@@ -132,10 +132,10 @@ final class ALapsedRentDestroysNothingTest {
 
         // There is one delete, and it is the row being rewritten when a tenancy is renewed. A plot has one
         // tenancy at a time, so writing one replaces it.
-        assertThat(code.split("DELETE_TENANCY", -1).length - 1)
+        assertThat(code.split("sql\\.update\\(deleteTenancySql", -1).length - 1)
                 .describedAs("the only place a tenancy row is removed is the line above the insert that"
                         + " replaces it. A second one would be a tenancy ended by deletion.")
-                .isEqualTo(2);
+                .isEqualTo(1);
         assertThat(code)
                 .describedAs("a tenancy that has run out is kept, so a tenant who comes back next month is"
                         + " offered a renewal rather than a fresh start")

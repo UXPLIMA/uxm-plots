@@ -9,7 +9,7 @@
 --
 -- A build can be in both rows at once. Staff may pin something a player has also paid for, and the two
 -- claims are different claims: the primary key is the pair.
-CREATE TABLE IF NOT EXISTS uxmplots_featured (
+CREATE TABLE IF NOT EXISTS {prefix}featured (
     world    VARCHAR(64) NOT NULL,
     x        INT         NOT NULL,
     z        INT         NOT NULL,

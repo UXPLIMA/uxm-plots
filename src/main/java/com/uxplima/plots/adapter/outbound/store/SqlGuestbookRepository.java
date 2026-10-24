@@ -20,6 +20,7 @@ import com.uxplima.plots.domain.GuestbookNote;
 import com.uxplima.plots.domain.NoteText;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -43,14 +44,10 @@ import org.slf4j.Logger;
  */
 public final class SqlGuestbookRepository implements GuestbookRepository {
 
-    private static final String TABLE = "uxmplots_note";
-
-    private static final String SELECT_ALL = "SELECT world, x, z, author_id, written_at, note, pinned FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ? AND author_id = ? AND written_at = ?";
-    private static final String DELETE_PLOT = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (world, x, z, author_id, written_at, note, pinned) VALUES (?, ?, ?, ?, ?, ?, ?)";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String deletePlotSql;
+    private final String insertSql;
 
     /** How long the column is, which is what a row longer than it is cut to on the way in. */
     private static final int NOTE_COLUMN = 256;
@@ -71,7 +68,14 @@ public final class SqlGuestbookRepository implements GuestbookRepository {
     /** Every note, by plot, in the order the rows came back. Sorted on the way out. */
     private final Map<PlotId, List<GuestbookNote>> loaded = new ConcurrentHashMap<>();
 
-    public SqlGuestbookRepository(Database database, Logger logger) {
+    public SqlGuestbookRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT world, x, z, author_id, written_at, note, pinned FROM " + storage.table("note");
+        this.deleteOneSql = "DELETE FROM " + storage.table("note")
+                + " WHERE world = ? AND x = ? AND z = ? AND author_id = ? AND written_at = ?";
+        this.deletePlotSql = "DELETE FROM " + storage.table("note") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertSql = "INSERT INTO " + storage.table("note")
+                + " (world, x, z, author_id, written_at, note, pinned) VALUES (?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -79,7 +83,7 @@ public final class SqlGuestbookRepository implements GuestbookRepository {
     /** Read every note into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<PlotId, List<GuestbookNote>> found = new LinkedHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             noteOf(row)
                     .ifPresent(note -> found.computeIfAbsent(note.plot(), key -> new ArrayList<>())
                             .add(note));
@@ -125,8 +129,8 @@ public final class SqlGuestbookRepository implements GuestbookRepository {
             // Written as a delete and an insert rather than an upsert. Pinning rewrites a row that is
             // already there and signing writes one that is not, and one shape that covers both is one less
             // place for a dialect to behave differently.
-            sql.update(DELETE_ONE, statement -> bindOne(statement, note.plot(), note.author(), note.when()));
-            sql.update(INSERT, statement -> {
+            sql.update(deleteOneSql, statement -> bindOne(statement, note.plot(), note.author(), note.when()));
+            sql.update(insertSql, statement -> {
                 bindId(statement, note.plot());
                 statement.setString(4, note.author().toString());
                 statement.setLong(5, note.when().toEpochMilli());
@@ -147,7 +151,7 @@ public final class SqlGuestbookRepository implements GuestbookRepository {
         Objects.requireNonNull(plot, "plot");
         Objects.requireNonNull(author, "author");
         Objects.requireNonNull(when, "when");
-        database.inTransaction(sql -> sql.update(DELETE_ONE, statement -> bindOne(statement, plot, author, when)));
+        database.inTransaction(sql -> sql.update(deleteOneSql, statement -> bindOne(statement, plot, author, when)));
         List<GuestbookNote> held = loaded.get(plot);
         if (held != null) {
             held.removeIf(note -> note.is(author, when));
@@ -157,7 +161,7 @@ public final class SqlGuestbookRepository implements GuestbookRepository {
     @Override
     public void forget(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE_PLOT, statement -> bindId(statement, plot)));
+        database.inTransaction(sql -> sql.update(deletePlotSql, statement -> bindId(statement, plot)));
         loaded.remove(plot);
     }
 

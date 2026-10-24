@@ -18,6 +18,7 @@ import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -36,14 +37,10 @@ import org.slf4j.Logger;
  */
 public final class SqlTipRepository implements TipRepository {
 
-    private static final String TABLE = "uxmplots_tip";
-
-    private static final String SELECT_ALL = "SELECT world, x, z, currency, total FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ? AND currency = ?";
-    private static final String DELETE_PLOT = "DELETE FROM " + TABLE + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT =
-            "INSERT INTO " + TABLE + " (world, x, z, currency, total) VALUES (?, ?, ?, ?, ?)";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String deletePlotSql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
@@ -51,7 +48,14 @@ public final class SqlTipRepository implements TipRepository {
     /** Every total, by plot and then by currency, so both questions are a map lookup. */
     private final Map<PlotId, Map<CurrencyId, Money>> loaded = new ConcurrentHashMap<>();
 
-    public SqlTipRepository(Database database, Logger logger) {
+    public SqlTipRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT world, x, z, currency, total FROM " + storage.table("tip");
+        this.deleteOneSql =
+                "DELETE FROM " + storage.table("tip") + " WHERE world = ? AND x = ? AND z = ? AND currency = ?";
+        this.deletePlotSql = "DELETE FROM " + storage.table("tip") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertSql =
+                "INSERT INTO " + storage.table("tip") + " (world, x, z, currency, total) VALUES (?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -59,7 +63,7 @@ public final class SqlTipRepository implements TipRepository {
     /** Read every total into memory. Called once, at boot, off the main thread. */
     public void load() {
         Map<PlotId, Map<CurrencyId, Money>> found = new LinkedHashMap<>();
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
             totalOf(row)
                     .ifPresent(money -> found.computeIfAbsent(plot, key -> new LinkedHashMap<>())
@@ -94,11 +98,11 @@ public final class SqlTipRepository implements TipRepository {
         Money before = loaded.getOrDefault(plot, Map.of()).get(amount.currency());
         Money after = before == null ? amount : before.plus(amount);
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> {
+            sql.update(deleteOneSql, statement -> {
                 bindId(statement, plot);
                 statement.setString(4, amount.currency().id());
             });
-            sql.update(INSERT, statement -> {
+            sql.update(insertSql, statement -> {
                 bindId(statement, plot);
                 statement.setString(4, amount.currency().id());
                 statement.setString(5, after.amount().toPlainString());
@@ -110,7 +114,7 @@ public final class SqlTipRepository implements TipRepository {
     @Override
     public void forget(PlotId plot) {
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE_PLOT, statement -> bindId(statement, plot)));
+        database.inTransaction(sql -> sql.update(deletePlotSql, statement -> bindId(statement, plot)));
         loaded.remove(plot);
     }
 

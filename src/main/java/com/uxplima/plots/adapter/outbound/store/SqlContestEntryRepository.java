@@ -19,6 +19,7 @@ import com.uxplima.plots.application.port.ContestEntryRepository;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.contest.ContestEntry;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -37,22 +38,14 @@ import org.slf4j.Logger;
  */
 public final class SqlContestEntryRepository implements ContestEntryRepository {
 
-    private static final String ENTRY = "uxmplots_entry";
-    private static final String BUILDER = "uxmplots_entry_builder";
-
-    private static final String SELECT_ENTRIES =
-            "SELECT contest, world, x, z, team_name, entrant_id, entered_at FROM " + ENTRY;
-    private static final String SELECT_BUILDERS = "SELECT contest, world, x, z, player_id FROM " + BUILDER;
-    private static final String DELETE_ENTRY =
-            "DELETE FROM " + ENTRY + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
-    private static final String DELETE_BUILDERS =
-            "DELETE FROM " + BUILDER + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
-    private static final String DELETE_CONTEST_ENTRIES = "DELETE FROM " + ENTRY + " WHERE contest = ?";
-    private static final String DELETE_CONTEST_BUILDERS = "DELETE FROM " + BUILDER + " WHERE contest = ?";
-    private static final String INSERT_ENTRY = "INSERT INTO " + ENTRY
-            + " (contest, world, x, z, team_name, entrant_id, entered_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
-    private static final String INSERT_BUILDER =
-            "INSERT INTO " + BUILDER + " (contest, world, x, z, player_id) VALUES (?, ?, ?, ?, ?)";
+    private final String selectEntriesSql;
+    private final String selectBuildersSql;
+    private final String deleteEntrySql;
+    private final String deleteBuildersSql;
+    private final String deleteContestEntriesSql;
+    private final String deleteContestBuildersSql;
+    private final String insertEntrySql;
+    private final String insertBuilderSql;
 
     private final Database database;
     private final Logger logger;
@@ -60,7 +53,21 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
     /** Every entry, by contest and then by plot, so both questions are a map lookup. */
     private final Map<String, Map<PlotId, ContestEntry>> loaded = new ConcurrentHashMap<>();
 
-    public SqlContestEntryRepository(Database database, Logger logger) {
+    public SqlContestEntryRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectEntriesSql =
+                "SELECT contest, world, x, z, team_name, entrant_id, entered_at FROM " + storage.table("entry");
+        this.selectBuildersSql = "SELECT contest, world, x, z, player_id FROM " + storage.table("entry_builder");
+        this.deleteEntrySql =
+                "DELETE FROM " + storage.table("entry") + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
+        this.deleteBuildersSql = "DELETE FROM " + storage.table("entry_builder")
+                + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
+        this.deleteContestEntriesSql = "DELETE FROM " + storage.table("entry") + " WHERE contest = ?";
+        this.deleteContestBuildersSql = "DELETE FROM " + storage.table("entry_builder") + " WHERE contest = ?";
+        this.insertEntrySql = "INSERT INTO " + storage.table("entry")
+                + " (contest, world, x, z, team_name, entrant_id, entered_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        this.insertBuilderSql = "INSERT INTO " + storage.table("entry_builder")
+                + " (contest, world, x, z, player_id) VALUES (?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -73,7 +80,7 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
         Map<String, Map<PlotId, Set<UUID>>> builders = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
-            sql.query(SELECT_ENTRIES, statement -> {}, row -> {
+            sql.query(selectEntriesSql, statement -> {}, row -> {
                 String contest = row.getString("contest");
                 PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
                 when.computeIfAbsent(contest, key -> new LinkedHashMap<>())
@@ -91,7 +98,7 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
                 }
                 return contest;
             });
-            sql.query(SELECT_BUILDERS, statement -> {}, row -> {
+            sql.query(selectBuildersSql, statement -> {}, row -> {
                 String contest = row.getString("contest");
                 PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
                 builders.computeIfAbsent(contest, key -> new LinkedHashMap<>())
@@ -167,9 +174,9 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
     public void save(ContestEntry entry) {
         Objects.requireNonNull(entry, "entry");
         database.inTransaction(sql -> {
-            sql.update(DELETE_BUILDERS, statement -> bind(statement, entry.contest(), entry.plot()));
-            sql.update(DELETE_ENTRY, statement -> bind(statement, entry.contest(), entry.plot()));
-            sql.update(INSERT_ENTRY, statement -> {
+            sql.update(deleteBuildersSql, statement -> bind(statement, entry.contest(), entry.plot()));
+            sql.update(deleteEntrySql, statement -> bind(statement, entry.contest(), entry.plot()));
+            sql.update(insertEntrySql, statement -> {
                 bind(statement, entry.contest(), entry.plot());
                 statement.setString(5, entry.team().orElse(null));
                 statement.setString(
@@ -177,7 +184,7 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
                 statement.setLong(7, entry.enteredAt().toEpochMilli());
             });
             for (UUID builder : entry.builders()) {
-                sql.update(INSERT_BUILDER, statement -> {
+                sql.update(insertBuilderSql, statement -> {
                     bind(statement, entry.contest(), entry.plot());
                     statement.setString(5, builder.toString());
                 });
@@ -191,8 +198,8 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
     public void forget(String contest) {
         Objects.requireNonNull(contest, "contest");
         database.inTransaction(sql -> {
-            sql.update(DELETE_CONTEST_BUILDERS, statement -> statement.setString(1, contest));
-            sql.update(DELETE_CONTEST_ENTRIES, statement -> statement.setString(1, contest));
+            sql.update(deleteContestBuildersSql, statement -> statement.setString(1, contest));
+            sql.update(deleteContestEntriesSql, statement -> statement.setString(1, contest));
         });
         loaded.remove(contest);
     }
@@ -202,8 +209,8 @@ public final class SqlContestEntryRepository implements ContestEntryRepository {
         Objects.requireNonNull(contest, "contest");
         Objects.requireNonNull(plot, "plot");
         database.inTransaction(sql -> {
-            sql.update(DELETE_BUILDERS, statement -> bind(statement, contest, plot));
-            sql.update(DELETE_ENTRY, statement -> bind(statement, contest, plot));
+            sql.update(deleteBuildersSql, statement -> bind(statement, contest, plot));
+            sql.update(deleteEntrySql, statement -> bind(statement, contest, plot));
         });
         Map<PlotId, ContestEntry> entries = loaded.get(contest);
         if (entries != null) {

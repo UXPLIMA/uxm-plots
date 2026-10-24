@@ -17,6 +17,7 @@ import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.Stars;
 import com.uxplima.plots.domain.contest.ContestVote;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.slf4j.Logger;
 
 /**
@@ -31,16 +32,10 @@ import org.slf4j.Logger;
  */
 public final class SqlContestVoteRepository implements ContestVoteRepository {
 
-    private static final String TABLE = "uxmplots_vote";
-
-    private static final String SELECT_ALL =
-            "SELECT contest, world, x, z, voter_id, category, stars, voted_at, is_jury FROM " + TABLE;
-    private static final String DELETE_ONE =
-            "DELETE FROM " + TABLE + " WHERE contest = ? AND world = ? AND x = ? AND z = ? AND voter_id = ?";
-    private static final String DELETE_ENTRY =
-            "DELETE FROM " + TABLE + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
-    private static final String INSERT = "INSERT INTO " + TABLE
-            + " (contest, world, x, z, voter_id, category, stars, voted_at, is_jury) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private final String selectAllSql;
+    private final String deleteOneSql;
+    private final String deleteEntrySql;
+    private final String insertSql;
 
     private final Database database;
     private final Logger logger;
@@ -48,7 +43,16 @@ public final class SqlContestVoteRepository implements ContestVoteRepository {
     /** Every vote, by contest and entry, then by voter, so all three questions are a map lookup. */
     private final Map<String, Map<PlotId, Map<UUID, ContestVote>>> loaded = new ConcurrentHashMap<>();
 
-    public SqlContestVoteRepository(Database database, Logger logger) {
+    public SqlContestVoteRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectAllSql = "SELECT contest, world, x, z, voter_id, category, stars, voted_at, is_jury FROM "
+                + storage.table("vote");
+        this.deleteOneSql = "DELETE FROM " + storage.table("vote")
+                + " WHERE contest = ? AND world = ? AND x = ? AND z = ? AND voter_id = ?";
+        this.deleteEntrySql =
+                "DELETE FROM " + storage.table("vote") + " WHERE contest = ? AND world = ? AND x = ? AND z = ?";
+        this.insertSql = "INSERT INTO " + storage.table("vote")
+                + " (contest, world, x, z, voter_id, category, stars, voted_at, is_jury) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -59,7 +63,7 @@ public final class SqlContestVoteRepository implements ContestVoteRepository {
         Map<String, Map<PlotId, Map<UUID, Instant>>> when = new LinkedHashMap<>();
         Map<String, Map<PlotId, Map<UUID, Boolean>>> jury = new LinkedHashMap<>();
 
-        database.inTransaction(sql -> sql.query(SELECT_ALL, statement -> {}, row -> {
+        database.inTransaction(sql -> sql.query(selectAllSql, statement -> {}, row -> {
             String contest = row.getString("contest");
             PlotId plot = PlotId.of(row.getString("world"), row.getInt("x"), row.getInt("z"));
             UUID voter = UUID.fromString(row.getString("voter_id"));
@@ -162,12 +166,12 @@ public final class SqlContestVoteRepository implements ContestVoteRepository {
     public void save(ContestVote vote) {
         Objects.requireNonNull(vote, "vote");
         database.inTransaction(sql -> {
-            sql.update(DELETE_ONE, statement -> {
+            sql.update(deleteOneSql, statement -> {
                 bind(statement, vote.contest(), vote.plot());
                 statement.setString(5, vote.voter().toString());
             });
             vote.scores()
-                    .forEach((category, stars) -> sql.update(INSERT, statement -> {
+                    .forEach((category, stars) -> sql.update(insertSql, statement -> {
                         bind(statement, vote.contest(), vote.plot());
                         statement.setString(5, vote.voter().toString());
                         statement.setString(6, category);
@@ -185,7 +189,7 @@ public final class SqlContestVoteRepository implements ContestVoteRepository {
     public void forget(String contest, PlotId plot) {
         Objects.requireNonNull(contest, "contest");
         Objects.requireNonNull(plot, "plot");
-        database.inTransaction(sql -> sql.update(DELETE_ENTRY, statement -> bind(statement, contest, plot)));
+        database.inTransaction(sql -> sql.update(deleteEntrySql, statement -> bind(statement, contest, plot)));
         Map<PlotId, Map<UUID, ContestVote>> plots = loaded.get(contest);
         if (plots != null) {
             plots.remove(plot);

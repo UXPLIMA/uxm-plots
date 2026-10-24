@@ -10,7 +10,7 @@
 --
 -- A row whose name is no longer in the catalogue is not an error. The operator took the entry off the
 -- list, and the plot quietly stops playing it.
-CREATE TABLE IF NOT EXISTS uxmplots_personality (
+CREATE TABLE IF NOT EXISTS {prefix}personality (
     world    VARCHAR(64) NOT NULL,
     x        INT         NOT NULL,
     z        INT         NOT NULL,

@@ -5,8 +5,8 @@ import java.util.Objects;
 
 import com.uxplima.uxmlib.storage.migration.Migration;
 import com.uxplima.uxmlib.storage.migration.MigrationResources;
-import com.uxplima.uxmlib.storage.migration.MigrationRunner;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 
 /**
  * Brings the schema up to date, and refuses to start when it cannot find one.
@@ -25,11 +25,12 @@ public final class SchemaMigrations {
     private SchemaMigrations() {}
 
     /**
-     * Apply every migration, and throw when the jar carries none.
+     * Apply every migration under the prefix {@code storage} names, and throw when the jar carries none.
      *
      * @return how many were applied
      */
-    public static int apply(Database database, ClassLoader loader) {
+    public static int apply(StorageSettings storage, Database database, ClassLoader loader) {
+        Objects.requireNonNull(storage, "storage");
         Objects.requireNonNull(database, "database");
         Objects.requireNonNull(loader, "loader");
         List<Migration> migrations = MigrationResources.load(loader, FOLDER);
@@ -37,6 +38,6 @@ public final class SchemaMigrations {
             throw new IllegalStateException("This jar carries no schema under " + FOLDER
                     + ". It was built or shaded wrongly, and it must not run: the first write would fail.");
         }
-        return new MigrationRunner(database).apply(migrations);
+        return storage.migrate(database, migrations, "plot");
     }
 }

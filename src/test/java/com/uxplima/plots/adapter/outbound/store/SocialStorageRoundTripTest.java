@@ -2,7 +2,6 @@ package com.uxplima.plots.adapter.outbound.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -18,11 +17,11 @@ import com.uxplima.plots.domain.report.ReportState;
 import com.uxplima.plots.domain.social.Follow;
 import com.uxplima.plots.testing.DirectScheduler;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
+import com.uxplima.uxmlib.storage.testing.EveryBackend;
+import com.uxplima.uxmlib.storage.testing.RealDatabase;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.helpers.NOPLogger;
 
 /**
@@ -34,24 +33,19 @@ import org.slf4j.helpers.NOPLogger;
  * something a person did on purpose. Each store is written through one instance and read through a second that
  * shares nothing with it but the file.
  */
+@SuppressWarnings("NullAway.Init") // every field is set by open(), which every test calls first
 final class SocialStorageRoundTripTest {
 
     private static final PlotId PLOT = PlotId.of("creative", -1, 8);
     private static final Instant WHEN = Instant.ofEpochMilli(1_758_000_000_000L);
 
-    @TempDir
-    Path folder;
-
     private Database database;
+    private StorageSettings storage;
 
-    @BeforeEach
-    void setUp() {
-        database = Database.builder()
-                .poolName("plots-social-test")
-                .jdbcUrl("jdbc:sqlite:" + folder.resolve("plots.db"))
-                .maxPoolSize(1)
-                .build();
-        SchemaMigrations.apply(database, getClass().getClassLoader());
+    private void open(RealDatabase real) {
+        storage = real.settings();
+        database = real.open();
+        SchemaMigrations.apply(storage, database, getClass().getClassLoader());
     }
 
     @AfterEach
@@ -59,39 +53,44 @@ final class SocialStorageRoundTripTest {
         database.close();
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a muted follow comes back muted, with when it started")
-    void aFollowSurvivesARestart() {
+    void aFollowSurvivesARestart(RealDatabase real) {
+        open(real);
         Follow muted = new Follow(UUID.randomUUID(), UUID.randomUUID(), WHEN, true);
-        SqlFollowRepository writing = new SqlFollowRepository(database, NOPLogger.NOP_LOGGER);
+        SqlFollowRepository writing = new SqlFollowRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(muted);
-        SqlFollowRepository reading = new SqlFollowRepository(database, NOPLogger.NOP_LOGGER);
+        SqlFollowRepository reading = new SqlFollowRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.find(muted.follower(), muted.builder())).contains(muted);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a visitor who came twice comes back as one visitor, last seen the second time")
-    void aVisitSurvivesARestart() {
+    void aVisitSurvivesARestart(RealDatabase real) {
+        open(real);
         UUID visitor = UUID.randomUUID();
-        SqlVisitRepository writing = new SqlVisitRepository(database, new DirectScheduler(), NOPLogger.NOP_LOGGER);
+        SqlVisitRepository writing =
+                new SqlVisitRepository(database, storage, new DirectScheduler(), NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.record(PLOT, visitor, WHEN);
         writing.record(PLOT, visitor, WHEN.plus(Duration.ofHours(3)));
-        SqlVisitRepository reading = new SqlVisitRepository(database, new DirectScheduler(), NOPLogger.NOP_LOGGER);
+        SqlVisitRepository reading =
+                new SqlVisitRepository(database, storage, new DirectScheduler(), NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.visitorsOf(PLOT)).isOne();
         assertThat(reading.lastVisit(PLOT, visitor)).contains(WHEN.plus(Duration.ofHours(3)));
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("a build pinned for good and a build sponsored for a week are both still on the wall")
-    void theWallSurvivesARestart() {
+    void theWallSurvivesARestart(RealDatabase real) {
+        open(real);
         Featured pinned = new Featured(PLOT, Showcase.PINNED, UUID.randomUUID(), WHEN, Featured.FOREVER);
         Featured sponsored = new Featured(
                 PlotId.of("creative", 2, 2),
@@ -99,29 +98,30 @@ final class SocialStorageRoundTripTest {
                 UUID.randomUUID(),
                 WHEN,
                 WHEN.plus(Duration.ofDays(7)));
-        SqlFeaturedRepository writing = new SqlFeaturedRepository(database, NOPLogger.NOP_LOGGER);
+        SqlFeaturedRepository writing = new SqlFeaturedRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.put(pinned);
         writing.put(sponsored);
-        SqlFeaturedRepository reading = new SqlFeaturedRepository(database, NOPLogger.NOP_LOGGER);
+        SqlFeaturedRepository reading = new SqlFeaturedRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.all()).containsExactlyInAnyOrder(pinned, sponsored);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("an open report comes back open, and a decided one comes back decided, by whom and when")
-    void theReportsSurviveARestart() {
+    void theReportsSurviveARestart(RealDatabase real) {
+        open(real);
         Report open = Report.filed(PLOT, UUID.randomUUID(), reason("Griefed the lighthouse"), WHEN);
         Report decided = Report.filed(PLOT, UUID.randomUUID(), reason("Lava on the road"), WHEN.plusSeconds(30))
                 .decided(ReportState.VALID, UUID.randomUUID(), WHEN.plus(Duration.ofHours(1)));
-        SqlReportRepository writing = new SqlReportRepository(database, NOPLogger.NOP_LOGGER);
+        SqlReportRepository writing = new SqlReportRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.save(open);
         writing.save(decided);
-        SqlReportRepository reading = new SqlReportRepository(database, NOPLogger.NOP_LOGGER);
+        SqlReportRepository reading = new SqlReportRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.find(PLOT, open.reporter(), open.filedAt())).contains(open);
@@ -130,16 +130,17 @@ final class SocialStorageRoundTripTest {
                 .contains(decided);
     }
 
-    @Test
+    @EveryBackend
     @DisplayName("slots bought on two occasions come back as their sum")
-    void theSlotsSurviveARestart() {
+    void theSlotsSurviveARestart(RealDatabase real) {
+        open(real);
         UUID player = UUID.randomUUID();
-        SqlSlotRepository writing = new SqlSlotRepository(database, NOPLogger.NOP_LOGGER);
+        SqlSlotRepository writing = new SqlSlotRepository(database, storage, NOPLogger.NOP_LOGGER);
         writing.load();
 
         writing.add(player, 2);
         writing.add(player, 3);
-        SqlSlotRepository reading = new SqlSlotRepository(database, NOPLogger.NOP_LOGGER);
+        SqlSlotRepository reading = new SqlSlotRepository(database, storage, NOPLogger.NOP_LOGGER);
         reading.load();
 
         assertThat(reading.of(player)).isEqualTo(5);

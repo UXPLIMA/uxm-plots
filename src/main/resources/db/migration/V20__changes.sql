@@ -10,7 +10,7 @@
 --
 -- The rows are swept by age rather than by having been read, because there is no "read by everybody":
 -- a server that was off for a week should not hold the whole estate's rows open.
-CREATE TABLE IF NOT EXISTS uxmplots_change (
+CREATE TABLE IF NOT EXISTS {prefix}change (
     id      BIGINT      NOT NULL,
     sent_at BIGINT      NOT NULL,
     sender  VARCHAR(64) NOT NULL,

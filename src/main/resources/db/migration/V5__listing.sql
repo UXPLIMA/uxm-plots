@@ -9,7 +9,7 @@
 -- hidden is 1 when the owner asked the gallery to leave it out. Closed and hidden are separate on
 -- purpose: locking a gate and hiding a build are two decisions, and a product that ties them
 -- together makes an owner choose between privacy and credit.
-CREATE TABLE IF NOT EXISTS uxmplots_listing (
+CREATE TABLE IF NOT EXISTS {prefix}listing (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_listing (
 --
 -- No index on tag. The gallery filters in memory over the plots the repository already holds, so
 -- an index here would be a write cost paid for a read nobody makes.
-CREATE TABLE IF NOT EXISTS uxmplots_tag (
+CREATE TABLE IF NOT EXISTS {prefix}tag (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

@@ -10,7 +10,7 @@
 -- file names the block data on disk, under a folder this plugin never deletes from. There is no way
 -- to take a row out of here and there is no way to delete the file: an archive with a delete is
 -- something an argument can be won by editing.
-CREATE TABLE IF NOT EXISTS uxmplots_archive (
+CREATE TABLE IF NOT EXISTS {prefix}archive (
     contest      VARCHAR(64)  NOT NULL,
     place        INT          NOT NULL,
     contest_name VARCHAR(128) NOT NULL,
@@ -18,14 +18,14 @@ CREATE TABLE IF NOT EXISTS uxmplots_archive (
     x            INT          NOT NULL,
     z            INT          NOT NULL,
     team_name    VARCHAR(128),
-    score        DOUBLE       NOT NULL,
+    score        DOUBLE PRECISION NOT NULL,
     archived_at  BIGINT       NOT NULL,
     file         VARCHAR(128) NOT NULL,
     PRIMARY KEY (contest, place)
 );
 
 -- Who built it. A build with nobody behind it is not worth keeping, so there is always at least one.
-CREATE TABLE IF NOT EXISTS uxmplots_archive_builder (
+CREATE TABLE IF NOT EXISTS {prefix}archive_builder (
     contest   VARCHAR(64) NOT NULL,
     place     INT         NOT NULL,
     player_id VARCHAR(36) NOT NULL,

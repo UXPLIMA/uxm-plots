@@ -7,7 +7,7 @@
 -- total is the plain text of a decimal rather than a floating point column. A double cannot hold
 -- 0.1, and a total that drifts by a penny every thousand tips is the one defect an operator will
 -- never be able to explain to a player.
-CREATE TABLE IF NOT EXISTS uxmplots_tip (
+CREATE TABLE IF NOT EXISTS {prefix}tip (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

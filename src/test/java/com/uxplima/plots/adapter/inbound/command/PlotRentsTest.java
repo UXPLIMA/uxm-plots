@@ -28,7 +28,9 @@ import com.uxplima.plots.domain.Plot;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.sale.ForRent;
 import com.uxplima.plots.testing.DirectScheduler;
+import com.uxplima.uxmlib.storage.sql.Backend;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import com.uxplima.uxmlib.text.message.LocaleSource;
 import com.uxplima.uxmlib.text.message.MessageCatalogLoader;
 import com.uxplima.uxmlib.text.message.Messages;
@@ -51,6 +53,10 @@ import org.slf4j.helpers.NOPLogger;
  */
 final class PlotRentsTest {
 
+    /** The store as the shipped file names it: a SQLite file and this plugin\'s own prefix. */
+    private static final StorageSettings SHIPPED = new StorageSettings(
+            Backend.SQLITE, "plots.db", "localhost", 0, "minecraft", "minecraft", "", "uxmplots_", 1);
+
     private static final PlotId PLOT = PlotId.of("creative", 3, 3);
     private static final CurrencyId COINS = new CurrencyId("coins");
 
@@ -70,13 +76,9 @@ final class PlotRentsTest {
 
     @BeforeEach
     void setUp() {
-        database = Database.builder()
-                .poolName("plots-rents-test")
-                .jdbcUrl("jdbc:sqlite:" + folder.resolve("plots.db"))
-                .maxPoolSize(1)
-                .build();
-        SchemaMigrations.apply(database, getClass().getClassLoader());
-        rents = new SqlRentRepository(database, NOPLogger.NOP_LOGGER);
+        database = SHIPPED.open(folder, "plots-test");
+        SchemaMigrations.apply(SHIPPED, database, getClass().getClassLoader());
+        rents = new SqlRentRepository(database, SHIPPED, NOPLogger.NOP_LOGGER);
         rents.load();
         PlotRepository plots = Mockito.mock(PlotRepository.class);
         Mockito.when(plots.find(Mockito.any())).thenReturn(Optional.empty());

@@ -10,7 +10,7 @@
 --
 -- These rows outlive the contest file and the plot. An operator who deletes last month's contest has
 -- not deleted who won it, and a winner who sells their plot has not sold the honour.
-CREATE TABLE IF NOT EXISTS uxmplots_result (
+CREATE TABLE IF NOT EXISTS {prefix}result (
     contest     VARCHAR(64)  NOT NULL,
     place       INT          NOT NULL,
     world       VARCHAR(64)  NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_result (
 );
 
 -- Everybody who was behind a placed entry. A team is paid member by member.
-CREATE TABLE IF NOT EXISTS uxmplots_result_builder (
+CREATE TABLE IF NOT EXISTS {prefix}result_builder (
     contest     VARCHAR(64)  NOT NULL,
     place       INT          NOT NULL,
     player_id   VARCHAR(36)  NOT NULL,

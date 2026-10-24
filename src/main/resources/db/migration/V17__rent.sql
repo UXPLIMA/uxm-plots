@@ -5,7 +5,7 @@
 --
 -- period_seconds is a length rather than an end date, because a sign is an offer and not a booking:
 -- two people renting the same plot a month apart each get their own period from the day they paid.
-CREATE TABLE IF NOT EXISTS uxmplots_rent (
+CREATE TABLE IF NOT EXISTS {prefix}rent (
     world          VARCHAR(64) NOT NULL,
     x              INT         NOT NULL,
     z              INT         NOT NULL,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS uxmplots_rent (
 --
 -- A tenancy that has run out is kept. It is how a tenant who comes back next month is offered a
 -- renewal rather than a fresh start, and how an owner can see who has been building here.
-CREATE TABLE IF NOT EXISTS uxmplots_tenancy (
+CREATE TABLE IF NOT EXISTS {prefix}tenancy (
     world     VARCHAR(64) NOT NULL,
     x         INT         NOT NULL,
     z         INT         NOT NULL,

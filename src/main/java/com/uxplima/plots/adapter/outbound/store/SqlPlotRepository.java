@@ -26,6 +26,7 @@ import com.uxplima.plots.domain.TrustGrade;
 import com.uxplima.plots.domain.VisitPolicy;
 import com.uxplima.plots.domain.personality.Personality;
 import com.uxplima.uxmlib.storage.sql.Database;
+import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -46,45 +47,29 @@ import org.slf4j.Logger;
  */
 public final class SqlPlotRepository implements PlotRepository {
 
-    private static final String PLOT = "uxmplots_plot";
-    private static final String MEMBER = "uxmplots_member";
-    private static final String BAN = "uxmplots_ban";
-    private static final String FLAG = "uxmplots_flag";
-    private static final String LISTING = "uxmplots_listing";
-    private static final String PERSONALITY = "uxmplots_personality";
-    private static final String TAG = "uxmplots_tag";
+    private final String selectPlotsSql;
+    private final String selectMembersSql;
+    private final String selectBansSql;
+    private final String selectFlagsSql;
+    private final String selectListingsSql;
+    private final String selectPersonalitiesSql;
+    private final String deletePersonalitySql;
+    private final String insertPersonalitySql;
+    private final String selectTagsSql;
 
-    private static final String SELECT_PLOTS = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + PLOT;
-    private static final String SELECT_MEMBERS = "SELECT world, x, z, player_id, grade FROM " + MEMBER;
-    private static final String SELECT_BANS = "SELECT world, x, z, player_id FROM " + BAN;
-    private static final String SELECT_FLAGS = "SELECT world, x, z, flag, value FROM " + FLAG;
-    private static final String SELECT_LISTINGS = "SELECT world, x, z, policy, hidden FROM " + LISTING;
-    private static final String SELECT_PERSONALITIES =
-            "SELECT world, x, z, music, ambience, time_of, weather, hologram FROM " + PERSONALITY;
-    private static final String DELETE_PERSONALITY =
-            "DELETE FROM " + PERSONALITY + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_PERSONALITY = "INSERT INTO " + PERSONALITY
-            + " (world, x, z, music, ambience, time_of, weather, hologram) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-    private static final String SELECT_TAGS = "SELECT world, x, z, tag FROM " + TAG;
-
-    private static final String INSERT_PLOT =
-            "INSERT INTO " + PLOT + " (world, x, z, owner_id, plot_name, claimed_at) VALUES (?, ?, ?, ?, ?, ?)";
-    private static final String UPDATE_PLOT =
-            "UPDATE " + PLOT + " SET owner_id = ?, plot_name = ?, claimed_at = ? WHERE world = ? AND x = ? AND z = ?";
-    private static final String DELETE_PLOT = "DELETE FROM " + PLOT + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String DELETE_MEMBERS = "DELETE FROM " + MEMBER + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String DELETE_BANS = "DELETE FROM " + BAN + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_MEMBER =
-            "INSERT INTO " + MEMBER + " (world, x, z, player_id, grade) VALUES (?, ?, ?, ?, ?)";
-    private static final String INSERT_BAN = "INSERT INTO " + BAN + " (world, x, z, player_id) VALUES (?, ?, ?, ?)";
-    private static final String DELETE_FLAGS = "DELETE FROM " + FLAG + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_FLAG =
-            "INSERT INTO " + FLAG + " (world, x, z, flag, value) VALUES (?, ?, ?, ?, ?)";
-    private static final String DELETE_LISTING = "DELETE FROM " + LISTING + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_LISTING =
-            "INSERT INTO " + LISTING + " (world, x, z, policy, hidden) VALUES (?, ?, ?, ?, ?)";
-    private static final String DELETE_TAGS = "DELETE FROM " + TAG + " WHERE world = ? AND x = ? AND z = ?";
-    private static final String INSERT_TAG = "INSERT INTO " + TAG + " (world, x, z, tag) VALUES (?, ?, ?, ?)";
+    private final String insertPlotSql;
+    private final String updatePlotSql;
+    private final String deletePlotSql;
+    private final String deleteMembersSql;
+    private final String deleteBansSql;
+    private final String insertMemberSql;
+    private final String insertBanSql;
+    private final String deleteFlagsSql;
+    private final String insertFlagSql;
+    private final String deleteListingSql;
+    private final String insertListingSql;
+    private final String deleteTagsSql;
+    private final String insertTagSql;
 
     /** How long a plot name may be in the column, which is what a row that is too long is cut to. */
     private static final int NAME_COLUMN = 255;
@@ -93,7 +78,38 @@ public final class SqlPlotRepository implements PlotRepository {
     private final Logger logger;
     private final Map<PlotId, Plot> loaded = new ConcurrentHashMap<>();
 
-    public SqlPlotRepository(Database database, Logger logger) {
+    public SqlPlotRepository(Database database, StorageSettings storage, Logger logger) {
+        Objects.requireNonNull(storage, "storage");
+        this.selectPlotsSql = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + storage.table("plot");
+        this.selectMembersSql = "SELECT world, x, z, player_id, grade FROM " + storage.table("member");
+        this.selectBansSql = "SELECT world, x, z, player_id FROM " + storage.table("ban");
+        this.selectFlagsSql = "SELECT world, x, z, flag, value FROM " + storage.table("flag");
+        this.selectListingsSql = "SELECT world, x, z, policy, hidden FROM " + storage.table("listing");
+        this.selectPersonalitiesSql =
+                "SELECT world, x, z, music, ambience, time_of, weather, hologram FROM " + storage.table("personality");
+        this.deletePersonalitySql =
+                "DELETE FROM " + storage.table("personality") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertPersonalitySql = "INSERT INTO " + storage.table("personality")
+                + " (world, x, z, music, ambience, time_of, weather, hologram) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        this.selectTagsSql = "SELECT world, x, z, tag FROM " + storage.table("tag");
+        this.insertPlotSql = "INSERT INTO " + storage.table("plot")
+                + " (world, x, z, owner_id, plot_name, claimed_at) VALUES (?, ?, ?, ?, ?, ?)";
+        this.updatePlotSql = "UPDATE " + storage.table("plot")
+                + " SET owner_id = ?, plot_name = ?, claimed_at = ? WHERE world = ? AND x = ? AND z = ?";
+        this.deletePlotSql = "DELETE FROM " + storage.table("plot") + " WHERE world = ? AND x = ? AND z = ?";
+        this.deleteMembersSql = "DELETE FROM " + storage.table("member") + " WHERE world = ? AND x = ? AND z = ?";
+        this.deleteBansSql = "DELETE FROM " + storage.table("ban") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertMemberSql =
+                "INSERT INTO " + storage.table("member") + " (world, x, z, player_id, grade) VALUES (?, ?, ?, ?, ?)";
+        this.insertBanSql = "INSERT INTO " + storage.table("ban") + " (world, x, z, player_id) VALUES (?, ?, ?, ?)";
+        this.deleteFlagsSql = "DELETE FROM " + storage.table("flag") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertFlagSql =
+                "INSERT INTO " + storage.table("flag") + " (world, x, z, flag, value) VALUES (?, ?, ?, ?, ?)";
+        this.deleteListingSql = "DELETE FROM " + storage.table("listing") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertListingSql =
+                "INSERT INTO " + storage.table("listing") + " (world, x, z, policy, hidden) VALUES (?, ?, ?, ?, ?)";
+        this.deleteTagsSql = "DELETE FROM " + storage.table("tag") + " WHERE world = ? AND x = ? AND z = ?";
+        this.insertTagSql = "INSERT INTO " + storage.table("tag") + " (world, x, z, tag) VALUES (?, ?, ?, ?)";
         this.database = Objects.requireNonNull(database, "database");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
@@ -118,7 +134,7 @@ public final class SqlPlotRepository implements PlotRepository {
         Map<PlotId, Personality> personalities = new LinkedHashMap<>();
 
         database.inTransaction(sql -> {
-            sql.query(SELECT_PLOTS, statement -> {}, row -> {
+            sql.query(selectPlotsSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 owners.put(id, UUID.fromString(row.getString("owner_id")));
                 String name = row.getString("plot_name");
@@ -128,7 +144,7 @@ public final class SqlPlotRepository implements PlotRepository {
                 claimed.put(id, Instant.ofEpochMilli(row.getLong("claimed_at")));
                 return id;
             });
-            sql.query(SELECT_MEMBERS, statement -> {}, row -> {
+            sql.query(selectMembersSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 UUID player = UUID.fromString(row.getString("player_id"));
                 // A grade this version does not have is dropped rather than thrown over: a row written by
@@ -139,12 +155,12 @@ public final class SqlPlotRepository implements PlotRepository {
                                 .add(grade));
                 return id;
             });
-            sql.query(SELECT_BANS, statement -> {}, row -> {
+            sql.query(selectBansSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 bans.computeIfAbsent(id, key -> new LinkedHashSet<>()).add(UUID.fromString(row.getString("player_id")));
                 return id;
             });
-            sql.query(SELECT_FLAGS, statement -> {}, row -> {
+            sql.query(selectFlagsSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 boolean value = row.getInt("value") != 0;
                 // A flag this version does not have is dropped rather than thrown over: a row written by
@@ -154,7 +170,7 @@ public final class SqlPlotRepository implements PlotRepository {
                                 .put(flag, value));
                 return id;
             });
-            sql.query(SELECT_LISTINGS, statement -> {}, row -> {
+            sql.query(selectListingsSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 // A policy this version does not know reads as the default, for the same reason a flag it
                 // does not know is dropped: an older jar must still start against a newer database.
@@ -164,7 +180,7 @@ public final class SqlPlotRepository implements PlotRepository {
                 }
                 return id;
             });
-            sql.query(SELECT_PERSONALITIES, statement -> {}, row -> {
+            sql.query(selectPersonalitiesSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 // Read as written, whatever the catalogue holds today. A name the operator has since taken
                 // off the list is not an error here: it is a choice that is no longer on offer, and what to
@@ -179,7 +195,7 @@ public final class SqlPlotRepository implements PlotRepository {
                                 row.getString("hologram")));
                 return id;
             });
-            sql.query(SELECT_TAGS, statement -> {}, row -> {
+            sql.query(selectTagsSql, statement -> {}, row -> {
                 PlotId id = idOf(row);
                 PlotTag.parse(row.getString("tag"))
                         .ifPresent(tag -> tags.computeIfAbsent(id, key -> new LinkedHashSet<>())
@@ -287,7 +303,7 @@ public final class SqlPlotRepository implements PlotRepository {
         boolean existed = loaded.containsKey(plot.id());
         database.inTransaction(sql -> {
             if (existed) {
-                sql.update(UPDATE_PLOT, statement -> {
+                sql.update(updatePlotSql, statement -> {
                     statement.setString(1, plot.owner().toString());
                     statement.setString(2, writtenName(plot));
                     statement.setLong(3, plot.claimedAt().toEpochMilli());
@@ -296,7 +312,7 @@ public final class SqlPlotRepository implements PlotRepository {
                     statement.setInt(6, plot.id().z());
                 });
             } else {
-                sql.update(INSERT_PLOT, statement -> {
+                sql.update(insertPlotSql, statement -> {
                     statement.setString(1, plot.id().world());
                     statement.setInt(2, plot.id().x());
                     statement.setInt(3, plot.id().z());
@@ -308,15 +324,15 @@ public final class SqlPlotRepository implements PlotRepository {
             // The member and ban lists are written whole rather than changed row by row. A plot has a
             // handful of each, and rewriting them is one shape that cannot disagree with the value it came
             // from; working out which rows moved is three shapes that can.
-            sql.update(DELETE_MEMBERS, statement -> bindId(statement, plot.id()));
-            sql.update(DELETE_BANS, statement -> bindId(statement, plot.id()));
-            sql.update(DELETE_FLAGS, statement -> bindId(statement, plot.id()));
-            sql.update(DELETE_LISTING, statement -> bindId(statement, plot.id()));
-            sql.update(DELETE_PERSONALITY, statement -> bindId(statement, plot.id()));
-            sql.update(DELETE_TAGS, statement -> bindId(statement, plot.id()));
+            sql.update(deleteMembersSql, statement -> bindId(statement, plot.id()));
+            sql.update(deleteBansSql, statement -> bindId(statement, plot.id()));
+            sql.update(deleteFlagsSql, statement -> bindId(statement, plot.id()));
+            sql.update(deleteListingSql, statement -> bindId(statement, plot.id()));
+            sql.update(deletePersonalitySql, statement -> bindId(statement, plot.id()));
+            sql.update(deleteTagsSql, statement -> bindId(statement, plot.id()));
             for (Map.Entry<UUID, Set<TrustGrade>> member : plot.members().entrySet()) {
                 for (TrustGrade grade : member.getValue()) {
-                    sql.update(INSERT_MEMBER, statement -> {
+                    sql.update(insertMemberSql, statement -> {
                         bindId(statement, plot.id());
                         statement.setString(4, member.getKey().toString());
                         statement.setString(5, grade.key());
@@ -324,13 +340,13 @@ public final class SqlPlotRepository implements PlotRepository {
                 }
             }
             for (UUID banned : plot.banned()) {
-                sql.update(INSERT_BAN, statement -> {
+                sql.update(insertBanSql, statement -> {
                     bindId(statement, plot.id());
                     statement.setString(4, banned.toString());
                 });
             }
             for (Map.Entry<PlotFlag, Boolean> flag : plot.flags().entrySet()) {
-                sql.update(INSERT_FLAG, statement -> {
+                sql.update(insertFlagSql, statement -> {
                     bindId(statement, plot.id());
                     statement.setString(4, flag.getKey().key());
                     statement.setInt(5, Boolean.TRUE.equals(flag.getValue()) ? 1 : 0);
@@ -341,7 +357,7 @@ public final class SqlPlotRepository implements PlotRepository {
             // the estate holding no information.
             PlotListing listing = plot.listing();
             if (listing.policy() != VisitPolicy.DEFAULT || listing.hidden()) {
-                sql.update(INSERT_LISTING, statement -> {
+                sql.update(insertListingSql, statement -> {
                     bindId(statement, plot.id());
                     statement.setString(4, listing.policy().id());
                     statement.setInt(5, listing.hidden() ? 1 : 0);
@@ -352,7 +368,7 @@ public final class SqlPlotRepository implements PlotRepository {
             // estate holding no information.
             Personality personality = plot.personality();
             if (!personality.isPlain()) {
-                sql.update(INSERT_PERSONALITY, statement -> {
+                sql.update(insertPersonalitySql, statement -> {
                     bindId(statement, plot.id());
                     statement.setString(4, personality.music());
                     statement.setString(5, personality.ambience());
@@ -362,7 +378,7 @@ public final class SqlPlotRepository implements PlotRepository {
                 });
             }
             for (PlotTag tag : listing.tags()) {
-                sql.update(INSERT_TAG, statement -> {
+                sql.update(insertTagSql, statement -> {
                     bindId(statement, plot.id());
                     statement.setString(4, tag.id());
                 });
@@ -375,13 +391,13 @@ public final class SqlPlotRepository implements PlotRepository {
     public void delete(PlotId id) {
         Objects.requireNonNull(id, "id");
         database.inTransaction(sql -> {
-            sql.update(DELETE_MEMBERS, statement -> bindId(statement, id));
-            sql.update(DELETE_BANS, statement -> bindId(statement, id));
-            sql.update(DELETE_FLAGS, statement -> bindId(statement, id));
-            sql.update(DELETE_LISTING, statement -> bindId(statement, id));
-            sql.update(DELETE_PERSONALITY, statement -> bindId(statement, id));
-            sql.update(DELETE_TAGS, statement -> bindId(statement, id));
-            sql.update(DELETE_PLOT, statement -> bindId(statement, id));
+            sql.update(deleteMembersSql, statement -> bindId(statement, id));
+            sql.update(deleteBansSql, statement -> bindId(statement, id));
+            sql.update(deleteFlagsSql, statement -> bindId(statement, id));
+            sql.update(deleteListingSql, statement -> bindId(statement, id));
+            sql.update(deletePersonalitySql, statement -> bindId(statement, id));
+            sql.update(deleteTagsSql, statement -> bindId(statement, id));
+            sql.update(deletePlotSql, statement -> bindId(statement, id));
         });
         loaded.remove(id);
     }

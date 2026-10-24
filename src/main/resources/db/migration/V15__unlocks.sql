@@ -14,7 +14,7 @@
 --
 -- There is no delete. An operator who stops offering something takes it out of the catalogue, and the
 -- rows stay, so putting it back finds everybody who paid.
-CREATE TABLE IF NOT EXISTS uxmplots_unlock (
+CREATE TABLE IF NOT EXISTS {prefix}unlock (
     player_id VARCHAR(36) NOT NULL,
     kind      VARCHAR(32) NOT NULL,
     entry     VARCHAR(64) NOT NULL,

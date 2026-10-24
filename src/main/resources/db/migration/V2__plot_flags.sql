@@ -4,7 +4,7 @@
 --
 -- value is 1 for on and 0 for off. A flag this version does not have is read and dropped rather
 -- than thrown over, so a row written by a newer release cannot stop an older one from starting.
-CREATE TABLE IF NOT EXISTS uxmplots_flag (
+CREATE TABLE IF NOT EXISTS {prefix}flag (
     world       VARCHAR(64)  NOT NULL,
     x           INT          NOT NULL,
     z           INT          NOT NULL,

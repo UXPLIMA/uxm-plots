@@ -96,7 +96,7 @@ final class WhatIsBoughtAddsToTheNodeTest {
         assertThat(codeOf(STORE))
                 .describedAs("the one delete is the row being rewritten on the line above the insert that"
                         + " replaces it, which is how the count is kept in step with memory")
-                .contains("DELETE_ONE, statement -> statement.setString(1, player.toString())");
+                .contains("deleteOneSql, statement -> statement.setString(1, player.toString())");
         assertThat(Files.readString(MIGRATION, StandardCharsets.UTF_8).replaceAll("(?m)^\\s*--[^\\n]*$", ""))
                 .describedAs("and the column is a count rather than a row per slot, so ten purchases are"
                         + " one number and not ten rows saying the same word")

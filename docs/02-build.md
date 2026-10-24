@@ -60,6 +60,11 @@ relocate("com.uxplima.uxmlib", "com.uxplima.plots.libs.uxmlib")
 Never relocate Adventure or Kyori. Paper bundles them, and relocating breaks the server's
 own serializers. The jar is checked for this: it must carry no `net/kyori` entry.
 
+The MariaDB and PostgreSQL drivers are not in the jar. A server carries SQLite and MySQL's
+driver and nothing else, so `PlotsLoader`, named as `loader` in `paper-plugin.yml`, hands the
+coordinates uxmLib keeps in `StorageDrivers` to Paper's `MavenLibraryResolver`. The server
+fetches them once into its `libraries` folder, and every plugin that asks shares that copy.
+
 `minimize()` is off on purpose. uxmLib reaches Brigadier, the registries and MiniMessage
 reflectively, and Configurate finds its codecs through the `ServiceLoader`. The minimizer
 sees neither, and it strips what it cannot see.

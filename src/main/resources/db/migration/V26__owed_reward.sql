@@ -3,7 +3,7 @@
 --
 -- One row per prize, per currency: a place pays each currency of its rung separately. The amount is text,
 -- as every amount in this plugin is, so no database rounds it.
-CREATE TABLE IF NOT EXISTS uxmplots_owed_reward (
+CREATE TABLE IF NOT EXISTS {prefix}owed_reward (
     player_id VARCHAR(36) NOT NULL,
     contest   VARCHAR(64) NOT NULL,
     place     INT         NOT NULL,
