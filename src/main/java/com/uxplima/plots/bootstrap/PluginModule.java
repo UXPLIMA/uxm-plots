@@ -401,6 +401,8 @@ final class PluginModule {
     /** Held so the shutdown can close it. */
     private @Nullable Database database;
 
+    private com.uxplima.uxmlib.storage.sql.@org.jspecify.annotations.Nullable StorageSettings storageOpened;
+
     /** The one effect runner. Built with the scheduler, because two of its seams need one. */
     private @Nullable Effects effectsHeld;
 
@@ -3180,10 +3182,16 @@ final class PluginModule {
                         () -> boardSigns == null ? 0 : boardSigns.standing()),
                 PluginHealth.honours(() -> honours == null ? 0 : honours.honoured()),
                 PluginHealth.tags(tags::count),
-                PluginHealth.storage(() -> {
-                    Database opened = database;
-                    return opened != null && opened.ping();
-                }),
+                PluginHealth.storage(
+                        () -> {
+                            Database opened = database;
+                            return opened != null && opened.ping();
+                        },
+                        () -> {
+                            Database opened = database;
+                            com.uxplima.uxmlib.storage.sql.StorageSettings openedWith = storageOpened;
+                            return opened == null || openedWith == null ? "not open" : openedWith.describe(opened);
+                        }),
                 PluginHealth.plots(() -> {
                     SqlPlotRepository held = plots;
                     return held == null ? 0 : held.size();
@@ -3529,6 +3537,7 @@ final class PluginModule {
     private Database openDatabase() {
         StorageSettings storage = settings.current().storage();
         Database opened = storage.open(plugin.getDataFolder().toPath(), plugin.getName());
+        this.storageOpened = storage;
         Consumer<Database> migrate =
                 into -> SchemaMigrations.apply(storage, into, getClass().getClassLoader());
         // Migrated here, and on the start that moves off the SQLite file filled from it, when the storage block

@@ -302,17 +302,16 @@ public final class PluginHealth {
     }
 
     /**
-     * Whether the database answers at all.
+     * Whether the database answers, which is the one failure that stops everything else, and where the rows are.
      *
-     * <p>It is the one failure that is every other symptom at once: no plot loads, no claim is written and
-     * the window that would have said so is the window that cannot draw. The check opens a connection,
-     * which is why the whole doctor run is on the async lane.
+     * <p>An answer names the backend, the place, the prefix and the schema version the database was opened with,
+     * so an operator who moved off the SQLite file reads the move here rather than in a console line long gone.
      */
-    public static HealthCheck storage(BooleanSupplier answers) {
+    public static HealthCheck storage(BooleanSupplier answers, Supplier<String> where) {
         return check(
                 "storage",
                 () -> answers.getAsBoolean()
-                        ? HealthResult.ok("the storage answered")
+                        ? HealthResult.ok(where.get())
                         : HealthResult.fail("the storage did not answer, so nothing can be read or written"));
     }
 
