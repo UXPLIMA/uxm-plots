@@ -3531,8 +3531,8 @@ final class PluginModule {
         Database opened = storage.open(plugin.getDataFolder().toPath(), plugin.getName());
         Consumer<Database> migrate =
                 into -> SchemaMigrations.apply(storage, into, getClass().getClassLoader());
-        migrate.accept(opened);
-        // A move off the SQLite file brings its rows along when the storage block asks with copy-from-file.
+        // Migrated here, and on the start that moves off the SQLite file filled from it, when the storage block
+        // asks with copy-from-file.
         StorageCopy.atStart(storage, plugin.getDataFolder().toPath(), migrate, opened);
         return opened;
     }
