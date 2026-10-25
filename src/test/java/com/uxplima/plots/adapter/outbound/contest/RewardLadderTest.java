@@ -66,4 +66,14 @@ final class RewardLadderTest {
                 .isLessThanOrEqualTo(1.0d + 1e-9);
         assertThat(problems).hasSize(1);
     }
+
+    @Test
+    @DisplayName("a winner's name is filled into a prize command only when an account could have it")
+    void aStrangeNameNeverReachesTheConsole() {
+        RewardLadder.Place first = new RewardLadder.Place(
+                1, 1, List.of(), 0.0d, List.of("give {player} diamond 1", "say the contest is over"), List.of());
+
+        assertThat(first.commandsFor("Alex_1")).containsExactly("give Alex_1 diamond 1", "say the contest is over");
+        assertThat(first.commandsFor("a b")).containsExactly("say the contest is over");
+    }
 }

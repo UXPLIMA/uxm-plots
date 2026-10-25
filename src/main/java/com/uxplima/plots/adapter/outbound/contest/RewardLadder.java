@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import com.uxplima.plots.domain.CurrencyId;
 import com.uxplima.plots.domain.Money;
+import com.uxplima.uxmlib.condition.action.NameFill;
 import org.spongepowered.configurate.ConfigurationNode;
 
 /**
@@ -70,12 +71,17 @@ public record RewardLadder(List<Place> places) {
             return place >= from && place <= to;
         }
 
-        /** The operator's line with the player filled in. The name, because a command takes one. */
+        /**
+         * The operator's lines with the player filled in. The name, because a command takes one.
+         *
+         * <p>A line that names the player is left out when the name is not one an account could have: a server
+         * told to check names less lets one hold a space, which would add an argument to the command.
+         */
         public List<String> commandsFor(String player) {
             Objects.requireNonNull(player, "player");
             List<String> filled = new ArrayList<>(commands.size());
             for (String line : commands) {
-                filled.add(line.replace(PLAYER, player));
+                NameFill.into(line, player).ifPresent(filled::add);
             }
             return List.copyOf(filled);
         }

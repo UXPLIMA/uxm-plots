@@ -239,7 +239,12 @@ public final class ContestSettlement {
         // On the global region. This runs on the async lane, where Paper refuses a command outright: the
         // first prize command threw, after the result was written, so every place after it went unpaid and a
         // settled contest is never settled again.
-        List<String> lines = rung.commandsFor(nameOfPlayer(who));
+        String winner = nameOfPlayer(who);
+        List<String> lines = rung.commandsFor(winner);
+        if (lines.size() < rung.commands().size()) {
+            logger.warn(
+                    "{} is not a name an account can have, so the prize commands that name them were skipped", winner);
+        }
         scheduler.global(() -> {
             for (String line : lines) {
                 server.dispatchCommand(server.getConsoleSender(), line);
