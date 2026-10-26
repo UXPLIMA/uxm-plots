@@ -1010,6 +1010,8 @@ public enum Keys implements MessageKey {
     COMMAND_HELP_DESCRIPTION("command.help-description", "<subtext><description>"),
     COMMAND_HELP_FILL_HINT("command.help-fill-hint", "<subtext>Click to write this command."),
     COMMAND_HELP_PAGE_HINT("command.help-page-hint", "<subtext>Page <value><page>"),
+    COMMAND_HELP_PREVIOUS("command.help-previous", "<value>« previous"),
+    COMMAND_HELP_NEXT("command.help-next", "<value>next »"),
 
     // Following a builder. Everything a notice says is an effect list the operator wrote, so the only
     // lines here are the answers to the four commands.

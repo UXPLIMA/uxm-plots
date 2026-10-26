@@ -247,6 +247,7 @@ import com.uxplima.uxmlib.gui.CatalogueWords;
 import com.uxplima.uxmlib.gui.Guis;
 import com.uxplima.uxmlib.gui.anvil.AnvilInput;
 import com.uxplima.uxmlib.gui.input.TextInputInstaller;
+import com.uxplima.uxmlib.gui.style.MenuSoundsFile;
 import com.uxplima.uxmlib.hologram.HologramManager;
 import com.uxplima.uxmlib.hook.PlaceholderApi;
 import com.uxplima.uxmlib.hook.economy.EconomyBridge;
@@ -1307,11 +1308,15 @@ final class PluginModule {
         // The long form. The short one hands the listener no paged lists and no prompt, so every sort, filter and tab
         // of a paged window, and every search, was a click that did nothing: the shop's shelf tabs and the hall's
         // order among them, on a real server, while every test that handed an action a mocked control passed.
+        MenuSoundsFile menuSounds =
+                MenuSoundsFile.read(plugin.getDataFolder().toPath().resolve("config.conf"), "menu.sounds");
+        settings.afterReload(menuSounds::reload);
         MenuListener clicks = MenuListener.builder(
                         renderer, bindings.actions(), bindings.conditions(), scheduler, plugin)
                 .editorRenderer(editors)
                 .pagedLists(bindings.pagedLists())
                 .textPrompt(typing::promptResolved)
+                .feedback(menuSounds)
                 .build();
         clicks.install();
         this.menuClicks = clicks;
