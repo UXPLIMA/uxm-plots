@@ -30,7 +30,7 @@ Creative plot worlds with contests, voting and a gallery. A Paper plugin under `
 
 ## Testing
 
-There are no tests yet. New tests follow the repository standard: behavior through the public API, fakes for
+Tests live in `src/test` and follow the repository standard: behavior through the public API, fakes for
 ports, no assertion on structure. In-game behavior is checked with Craftwire on a development server.
 
 ## Pull requests
