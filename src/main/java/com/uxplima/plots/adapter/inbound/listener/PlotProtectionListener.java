@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
  * them were missing for months and each looked covered: a boat and an item on the floor had a flag and no
  * grade, so an owner could open them to everybody or to nobody and had no third answer; a spawn egg was
  * asked for the grade a door needs; and a pearl was asked nothing at all, which is a wall with nobody at
- * the gate. {@code EveryVerbOfTheObviousLayerTest} is why they will not go missing again.
+ * the gate. Every verb of that layer is checked here now.
  *
  * <p>The cross boundary layer is not here. A piston, a dispenser and a flowing liquid start outside the plot
  * they reach into, so they ask a different question and they live in their own listener.

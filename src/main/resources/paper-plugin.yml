@@ -228,7 +228,7 @@ permissions:
   # The limit families are not declared, and that is deliberate. How many plots a player may
   # hold is read off whichever node they hold under the prefix in config.conf, and the
   # operator names both the prefix and the number. Declaring them here would be this plugin
-  # choosing the ranks a server has, which NoRankInANodeTest fails the build over.
+  # choosing the ranks a server has.
 
   # What a server grants rather than gives: working on a plot that is not yours.
   uxmplots.bypass:

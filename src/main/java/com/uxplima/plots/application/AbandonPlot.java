@@ -70,7 +70,7 @@ public final class AbandonPlot {
      *
      * <p>A seam rather than the merge store, and that is not a style choice: exactly three classes in this
      * plugin may know merges exist, because the one place that forgets is a visitor breaking blocks in one
-     * half of a plot. {@code OneAnswerForAMergedPlotTest} fails the build over a fourth.
+     * half of a plot. A fourth must not appear.
      *
      * <p>Why it has to happen at all: a merge answers every question about a member with the root's plot,
      * and asks nobody who owns either. <b>A group that outlives one of its members hands the next player to
