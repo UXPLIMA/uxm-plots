@@ -166,7 +166,7 @@ public final class WorldEditor {
                 OptionalInt.empty(),
                 Material.ARROW,
                 Material.BARRIER,
-                Material.BLACK_STAINED_GLASS_PANE);
+                Material.GRAY_STAINED_GLASS_PANE);
     }
 
     /**

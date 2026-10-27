@@ -188,7 +188,7 @@ public final class ContestEditor {
                 OptionalInt.of(DELETE_SLOT),
                 Material.ARROW,
                 Material.BARRIER,
-                Material.BLACK_STAINED_GLASS_PANE);
+                Material.GRAY_STAINED_GLASS_PANE);
     }
 
     /**
