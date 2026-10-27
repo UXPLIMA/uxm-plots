@@ -28,8 +28,7 @@ import org.jspecify.annotations.NullMarked;
  * afternoon, and none of those owners has any idea who they are now.
  *
  * <p>Nothing here writes to the plot. Not "does not currently": it holds no way to. The repository is read
- * from to answer who owns what and never asked to save, and {@code NoSessionWritesToAPlotTest} fails the
- * build over a call that would.
+ * from to answer who owns what and never asked to save.
  *
  * <p>One session per plot. A second open replaces the first rather than running beside it, because two
  * sessions on one plot with two lengths is a rule nobody could read off a screen.

@@ -318,7 +318,7 @@ public final class PlotCommand {
         Player player = player(sender);
         // Where the player is belongs to the region ticking them, so it is read here, once, on the thread
         // the command ran on. Asking for it on the async lane throws under Folia, because no region is
-        // ticking there, and AsyncLaneAsksNoRegionTest fails the build over the crossing.
+        // ticking there.
         @Nullable Location standing = player.getLocation();
         if (standing == null) {
             return;

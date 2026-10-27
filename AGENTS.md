@@ -1,6 +1,6 @@
 # uxmPlots
 
-Creative plot worlds with contests, voting and a gallery A Paper plugin under `com.uxplima.plots`, built on uxmLib and shaded into one jar.
+Creative plot worlds with contests, voting and a gallery. A Paper plugin under `com.uxplima.plots`, built on uxmLib and shaded into one jar.
 
 ## Commands
 
