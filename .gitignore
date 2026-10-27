@@ -1,63 +1,31 @@
 # Gradle
 .gradle/
 build/
-/out/
+.kotlin/
 !gradle-wrapper.jar
 
-# IntelliJ
+# Editors
 .idea/
 *.iml
-
-# Eclipse and VS Code
-.project
-.classpath
-.settings/
 .vscode/
-bin/
-
-# Dev server (run-paper)
-run/
-
-# Logs and temporary files
-*.log
-*.tmp
-hs_err_pid*
-replay_pid*
-
-# Local working files
-/CLAUDE.local.md
-/scratch/
-
-# Competitor source. It belongs in /home/references/, outside every repository.
-# These entries are a safety net, not a permission. See docs/07-research.md.
-/references/
-/rakipler/
-/competitors/
-/reference/
-/referance/
-
-# Editor and assistant tooling
-.claude/
-.cursor/
-.cursorrules
-.aider*
-AGENTS.md
-
-# Secrets. Never commit.
-.env
-.env.*
-secrets/
-*.pem
-*.key
-*.keystore
 
 # OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# An operator's own webhook addresses, if a dev server ever writes one here. A webhook URL is a
-# credential and nothing of ours carries one. The shipped copy under src/main/resources has every
-# address empty and is version controlled, which is why this pattern is anchored rather than loose.
-/discord.conf
-/run/**/discord.conf
+# Local servers and logs
+run/
+*.log
+hs_err_pid*
+replay_pid*
+
+# Secrets
+.env
+.env.*
+*.keystore
+*.pem
+*.key
+
+# Session settings written by tools/setup.sh of the workspace
+.claude/settings.local.json
