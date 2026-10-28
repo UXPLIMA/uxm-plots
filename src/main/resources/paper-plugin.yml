@@ -6,8 +6,7 @@ loader: com.uxplima.plots.bootstrap.PlotsLoader
 api-version: '26.2'
 authors: ['UXPLIMA']
 description: 'Creative plot worlds with contests, voting and a gallery.'
-website: 'https://github.com/UXPLIMA/uxm-plots'
-
+website: 'https://www.uxplima.com'
 # Every scheduler call goes through the uxmLib Scheduler port, which routes to the
 # right global, region, entity or async scheduler. Nothing calls BukkitScheduler.
 folia-supported: true
