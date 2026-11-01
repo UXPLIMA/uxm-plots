@@ -22,7 +22,7 @@ On Folia a world cannot be created while the server runs: add it to the worlds s
 | `levels.conf` | what raises a plot's level, and what a level is worth |
 | `discord.conf` | webhook lines for plot and contest events |
 | `hologram.conf`, `text-input.conf` | the plot hologram and typed input |
-| `editors/`, `menus/*.conf`, `commands.conf`, `messages/`, `theme.conf` | in-game editors, windows, commands, words, colours |
+| `editor/`, `menus/*.conf`, `commands.conf`, `messages/`, `theme.conf` | in-game editors, windows, commands, words, colours |
 
 Every shipped file is commented in full; this page is the map.
 

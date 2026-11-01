@@ -3899,6 +3899,9 @@ final class PluginModule {
             saveIfAbsent(dataFolder, MENUS + "/" + window);
         }
         // The editor layouts. One file per editor, so an operator moves a button without us.
+        if (EditorLayouts.moveOldFolder(dataFolder)) {
+            plugin.getSLF4JLogger().info("Moved the editor layouts from editors/ to {}/.", EditorLayouts.FOLDER);
+        }
         for (String editor : ClasspathFiles.list(getClass().getClassLoader(), EditorLayouts.FOLDER)) {
             saveIfAbsent(dataFolder, EditorLayouts.FOLDER + "/" + editor);
         }

@@ -18,7 +18,7 @@ import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
 /**
- * Where an editor window gets its shape: {@code editors/<name>.conf}, one file per editor.
+ * Where an editor window gets its shape: {@code editor/<name>.conf}, one file per editor.
  *
  * <p>An editor is a window, and every window of ours is a file an operator can rewrite. This one holds no
  * words at all, only where the buttons sit and what they are made of: the label on a button and the title
@@ -37,7 +37,30 @@ import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 public final class EditorLayouts {
 
     /** Where the editor layouts live, one file per editor. */
-    public static final String FOLDER = "editors";
+    public static final String FOLDER = "editor";
+
+    /** Where an earlier release wrote them; every other plugin of ours calls the folder editor. */
+    private static final String OLD_FOLDER = "editors";
+
+    /**
+     * Move the layouts an earlier release wrote to {@link #FOLDER}, once, before the shipped ones are written.
+     * A folder whose new place is taken already stays where it is.
+     *
+     * @return whether the folder moved
+     */
+    public static boolean moveOldFolder(java.nio.file.Path dataFolder) {
+        java.nio.file.Path old = dataFolder.resolve(OLD_FOLDER);
+        java.nio.file.Path now = dataFolder.resolve(FOLDER);
+        if (!java.nio.file.Files.isDirectory(old) || java.nio.file.Files.exists(now)) {
+            return false;
+        }
+        try {
+            java.nio.file.Files.move(old, now);
+            return true;
+        } catch (java.io.IOException failed) {
+            throw new java.io.UncheckedIOException("cannot move " + old + " to " + now, failed);
+        }
+    }
 
     private static final String SUFFIX = ".conf";
 
