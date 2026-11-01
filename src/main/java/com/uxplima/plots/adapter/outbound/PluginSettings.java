@@ -50,7 +50,30 @@ public final class PluginSettings {
         if (!Files.isRegularFile(file)) {
             return false;
         }
-        return HoconConfig.load(file).mergeDefaults("config.conf", resources);
+        HoconConfig config = HoconConfig.load(file);
+        // One name for one thing across every plugin of ours: leaderboard and time-zone.
+        boolean moved = renamed(config, "leaderboards", "leaderboard");
+        moved = renamed(config, "contests.vote-reward.timezone", "contests.vote-reward.time-zone") || moved;
+        boolean added = config.mergeDefaults("config.conf", resources);
+        if (moved && !added) {
+            config.save();
+        }
+        return moved || added;
+    }
+
+    /**
+     * Move what an earlier release wrote under {@code from} to {@code to}, value and all, when the file has the old
+     * name and not the new one. Answers whether anything moved.
+     */
+    static boolean renamed(HoconConfig config, String from, String to) {
+        org.spongepowered.configurate.ConfigurationNode old = config.nodeAt((Object[]) from.split("\\."));
+        org.spongepowered.configurate.ConfigurationNode now = config.nodeAt((Object[]) to.split("\\."));
+        if (old.virtual() || !now.virtual()) {
+            return false;
+        }
+        now.from(old);
+        Objects.requireNonNull(old.parent(), "parent").removeChild(old.key());
+        return true;
     }
 
     /** One immutable snapshot of the file. */
@@ -646,7 +669,7 @@ public final class PluginSettings {
             Objects.requireNonNull(refreshEvery, "refreshEvery");
             Objects.requireNonNull(tipsCurrency, "tipsCurrency");
             if (refreshEvery.isZero() || refreshEvery.isNegative()) {
-                throw new IllegalArgumentException("leaderboards.refresh-seconds has to be a length of time");
+                throw new IllegalArgumentException("leaderboard.refresh-seconds has to be a length of time");
             }
             if (size < 1) {
                 throw new IllegalArgumentException("a board cannot hold " + size + " lines");
@@ -970,7 +993,7 @@ public final class PluginSettings {
      * and a cap that resets at four in the morning is a cap nobody understands.
      */
     private static VoteRewards.Rules voteReward(HoconConfig config) {
-        String written = config.getString("contests.vote-reward.timezone", "");
+        String written = config.getString("contests.vote-reward.time-zone", "");
         return new VoteRewards.Rules(
                 config.getInt("contests.vote-reward.per-day", 10),
                 written.isBlank() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(written));
@@ -987,13 +1010,13 @@ public final class PluginSettings {
 
     private static Boards boards(HoconConfig config) {
         return new Boards(
-                Duration.ofSeconds(config.getLong("leaderboards.refresh-seconds", 60L)),
-                config.getInt("leaderboards.size", 10),
-                config.getString("leaderboards.tips-currency", ""),
-                config.getList("leaderboards.honour-points", Integer.class),
+                Duration.ofSeconds(config.getLong("leaderboard.refresh-seconds", 60L)),
+                config.getInt("leaderboard.size", 10),
+                config.getString("leaderboard.tips-currency", ""),
+                config.getList("leaderboard.honour-points", Integer.class),
                 // Unstyled here and styled in the shipped file. A coloured default in code would be
                 // shipped content that no operator can find to change.
-                config.getString("leaderboards.post-format", "#%place% %name% - %score%"));
+                config.getString("leaderboard.post-format", "#%place% %name% - %score%"));
     }
 
     private static RatingRules rating(HoconConfig config) {

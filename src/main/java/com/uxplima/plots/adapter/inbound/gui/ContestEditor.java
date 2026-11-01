@@ -42,7 +42,7 @@ import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * Building a contest in game, laid out by {@code editors/contest.conf}.
+ * Building a contest in game, laid out by {@code editor/contest.conf}.
  *
  * <p><b>Every button writes one line of the contest's own file.</b> The file is the contest, so an editor
  * that kept its answers anywhere else would give an operator two contests: the one they read in the file
@@ -65,7 +65,7 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 public final class ContestEditor {
 
-    /** The editor this is, which is the name of its file under {@code editors/}. */
+    /** The editor this is, which is the name of its file under {@code editor/}. */
     public static final String EDITOR = "contest";
 
     /** The input point the operator's anvil, chat or sign choice is read under. */
@@ -81,7 +81,7 @@ public final class ContestEditor {
     private static final int DELETE_SLOT = 44;
     private static final int ROWS = 5;
 
-    /** The names the four number buttons look their steps up under in {@code editors/contest.conf}. */
+    /** The names the four number buttons look their steps up under in {@code editor/contest.conf}. */
     private static final String STEPS_CAPACITY = "capacity";
 
     private static final String STEPS_BUILDING = "building-hours";

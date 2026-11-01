@@ -100,8 +100,8 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `contests/example.conf`
 - `currencies.conf`
 - `discord.conf`
-- `editors/contest.conf`
-- `editors/world.conf`
+- `editor/contest.conf`
+- `editor/world.conf`
 - `hologram.conf`
 - `levels.conf`
 - `menus/bench.conf`
