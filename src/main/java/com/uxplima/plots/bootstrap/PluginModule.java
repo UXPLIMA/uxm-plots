@@ -119,7 +119,6 @@ import com.uxplima.plots.adapter.outbound.ContestWords;
 import com.uxplima.plots.adapter.outbound.EditorLayouts;
 import com.uxplima.plots.adapter.outbound.Effects;
 import com.uxplima.plots.adapter.outbound.FastAsyncWorldEditSettings;
-import com.uxplima.plots.adapter.outbound.FeatureFiles;
 import com.uxplima.plots.adapter.outbound.HallWords;
 import com.uxplima.plots.adapter.outbound.LevelFile;
 import com.uxplima.plots.adapter.outbound.NoteFilters;
@@ -242,6 +241,7 @@ import com.uxplima.uxmlib.command.annotation.ParamResolvers;
 import com.uxplima.uxmlib.command.annotation.annotations.FromConfig;
 import com.uxplima.uxmlib.common.Log;
 import com.uxplima.uxmlib.config.ClasspathFiles;
+import com.uxplima.uxmlib.config.FeatureFiles;
 import com.uxplima.uxmlib.content.ContentHooks;
 import com.uxplima.uxmlib.content.Operands;
 import com.uxplima.uxmlib.gui.CatalogueWords;
@@ -3861,7 +3861,7 @@ final class PluginModule {
             if (PluginSettings.bringUpToDate(file, getClass().getClassLoader())) {
                 plugin.getSLF4JLogger()
                         .info("config.conf has the keys this release adds. Nothing you wrote changed, and the"
-                                + " file as it was is beside it as config.conf.bak.");
+                                + " file as it was is in backups/.");
             }
         } catch (RuntimeException unreadable) {
             // A merge that cannot run must not stop a server: the file the operator has still loads, and a
@@ -3891,7 +3891,7 @@ final class PluginModule {
                 plugin.getSLF4JLogger()
                         .info(
                                 "{} have the keys this release adds. Nothing you wrote changed, and each file as it"
-                                        + " was is beside it as a .bak.",
+                                        + " was is in backups/.",
                                 added);
             }
         } catch (RuntimeException unreadable) {

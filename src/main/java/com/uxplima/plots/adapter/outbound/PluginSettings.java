@@ -21,6 +21,7 @@ import com.uxplima.plots.domain.expiry.Dormancy;
 import com.uxplima.plots.domain.safety.ItemLimits;
 import com.uxplima.plots.domain.safety.ItemRule;
 import com.uxplima.plots.domain.social.Milestone;
+import com.uxplima.uxmlib.config.FeatureFiles;
 import com.uxplima.uxmlib.config.HoconConfig;
 import com.uxplima.uxmlib.storage.sql.StorageSettings;
 import com.uxplima.uxmlib.text.language.LanguageSettings;
