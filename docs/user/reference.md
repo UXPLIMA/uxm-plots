@@ -97,6 +97,7 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `catalogues/tags.conf`
 - `commands.conf`
 - `config.conf`
+- `contests.conf`
 - `contests/example.conf`
 - `currencies.conf`
 - `discord.conf`
@@ -104,6 +105,7 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `editor/world.conf`
 - `hologram.conf`
 - `levels.conf`
+- `network.conf`
 - `menus/bench.conf`
 - `menus/board.conf`
 - `menus/contest.conf`
@@ -121,6 +123,8 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `menus/staff.conf`
 - `messages/messages_en.conf`
 - `messages/messages_tr.conf`
+- `protection.conf`
+- `rating.conf`
 - `text-input.conf`
 - `theme.conf`
 - `worlds/creative.conf`

@@ -35,6 +35,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class PluginSettings {
 
+    /** The features large enough to keep their settings in a file of their own beside config.conf. */
+    public static final List<String> FEATURE_FILES = List.of("protection", "rating", "contests", "network");
+
     /**
      * Add the keys this release ships to a file an operator already has.
      *
@@ -504,6 +507,8 @@ public final class PluginSettings {
 
     private Snapshot read() {
         HoconConfig config = HoconConfig.load(file);
+        FeatureFiles.readInto(
+                config, Objects.requireNonNull(file.toAbsolutePath().getParent(), "folder"), FEATURE_FILES);
         return new Snapshot(
                 language(config),
                 plots(config),
