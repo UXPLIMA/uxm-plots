@@ -4,6 +4,9 @@
 
 ### Changed
 
+- The documentation has an operator guide.
+- The shipped comments speak to the server owner; notes meant for developers are gone.
+- The shipped `config.conf` lists `storage` right after `language`, and `menu` last.
 - The SQLite database lives under data/ and moves there by itself on the first start. The config copy is in backups/.
 - Protection, rating, contests and network live in their own files. An existing config.conf is split automatically on the first start.
 - Leaderboards in config.conf is now leaderboard, contests.vote-reward.timezone is now time-zone, and editors/ is now editor/. The first start moves them; a setup that copies these files should use the new names.
