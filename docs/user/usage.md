@@ -15,6 +15,7 @@ On Folia a world cannot be created while the server runs: add it to the worlds s
 | File | What it holds |
 |---|---|
 | `config.conf` | everything that is not one world, one contest or one catalogue (sections below) |
+| `protection.conf`, `rating.conf`, `contests.conf`, `network.conf` | the settings of the four largest features, each under its own block name; a block an earlier release kept in `config.conf` moves here on the first start |
 | `worlds/<world>.conf` | one plot world; the file name is the world name |
 | `contests/<id>.conf` | one contest; the file name is the id |
 | `catalogues/shop.conf`, `personality.conf`, `tags.conf` | what the shop sells, the sounds and looks a plot may wear, and the tags |
