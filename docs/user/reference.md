@@ -121,7 +121,12 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `menus/sessions.conf`
 - `menus/shop.conf`
 - `menus/staff.conf`
+- `messages/messages_de.conf`
 - `messages/messages_en.conf`
+- `messages/messages_es.conf`
+- `messages/messages_fr.conf`
+- `messages/messages_pt.conf`
+- `messages/messages_ru.conf`
 - `messages/messages_tr.conf`
 - `protection.conf`
 - `rating.conf`
