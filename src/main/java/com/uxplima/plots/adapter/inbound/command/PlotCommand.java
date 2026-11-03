@@ -548,15 +548,24 @@ public final class PlotCommand {
      * hold.
      */
     @FromConfig(value = "buy", fallbackName = "buy", description = "Buy something a plot may wear")
-    @Permission("uxmplots.shop")
     @PlayerOnly
     public void buy(
             Sender sender,
             @Arg(value = "kind", optional = true, def = "") String written,
             @Arg(value = "entry", optional = true, def = "") String id) {
         Player asking = player(sender);
+        // One word, two markets: with no kind it buys the plot underfoot from the market /plot market reads,
+        // so it asks the market's node; with a kind it buys from the shop, so it asks the shop's.
         if (written.isBlank()) {
+            if (!asking.hasPermission("uxmplots.sell")) {
+                messages.send(asking, Keys.COMMAND_NO_PERMISSION);
+                return;
+            }
             onThePlotUnder(sender, (player, plot) -> wiring.sales().buy(player, plot));
+            return;
+        }
+        if (!asking.hasPermission("uxmplots.shop")) {
+            messages.send(asking, Keys.COMMAND_NO_PERMISSION);
             return;
         }
         String kind = written.trim().toLowerCase(java.util.Locale.ROOT);

@@ -50,7 +50,7 @@ Names and aliases are the defaults from `commands.conf`, which renames or disabl
 | `uxmplots.template.save` | Keep a plot as a layout the server hands out | op |
 | `uxmplots.merge` | Hold plots of yours as one | true |
 | `uxmplots.rent` | Put a plot of yours up to rent, or take one for a while | true |
-| `uxmplots.sell` | Put a plot of yours up for sale and read the market | true |
+| `uxmplots.sell` | Put a plot of yours up for sale, read the market and buy a plot on it | true |
 | `uxmplots.shop` | Read what a plot may wear and buy one of it | true |
 | `uxmplots.sponsor` | Read what a sponsored place in the gallery costs, and buy one | true |
 | `uxmplots.feel` | Choose what a plot of yours sounds and looks like | true |
