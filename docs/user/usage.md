@@ -103,7 +103,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot border-list` | `uxmplots.border` | read the borders this world offers |
 | `/plot border <pattern>` | `uxmplots.border` | lay a border on the wall of a plot of yours |
 | `/plot browse` | `uxmplots.browse` | open the gallery |
-| `/plot buy [kind] [entry]` | `uxmplots.shop` | buy something a plot may wear |
+| `/plot buy [kind] [entry]` | `uxmplots.shop`; with no kind, `uxmplots.sell` | buy something a plot may wear, or with no kind the plot you stand on from the market |
 | `/plot chat` | `uxmplots.chat` | talk to the people standing in this plot |
 | `/plot claim` | `uxmplots.claim` | take the plot you are standing on |
 | `/plot clear` | `uxmplots.clear` | take down what you built, keeping the ground |

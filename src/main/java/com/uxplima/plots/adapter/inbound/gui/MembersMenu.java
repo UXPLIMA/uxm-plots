@@ -141,8 +141,14 @@ public final class MembersMenu {
                 (context, arguments) ->
                         idOf(context).map(this::rowsOf).orElse(List.of()).isEmpty());
         bindings.action(ACTION_OPEN, context -> idOf(context.context()).ifPresent(id -> open(context.viewer(), id)));
-        bindings.action(
-                ACTION_MEMBER, context -> windows.open(context.viewer(), MemberMenu.MENU, context.entry(Row.class)));
+        // The list holds members and banned players under one template, so its click names both actions and
+        // each acts on its own kind of row: grades for a member, the ban lifted for a banned player.
+        bindings.action(ACTION_MEMBER, context -> {
+            Row row = context.entry(Row.class);
+            if (!row.banned()) {
+                windows.open(context.viewer(), MemberMenu.MENU, row);
+            }
+        });
         bindings.action(ACTION_LIFT, this::lift);
         bindings.action(ACTION_SESSION_OPEN, this::openSession);
         bindings.action(ACTION_SESSION_CLOSE, this::closeSession);
@@ -199,6 +205,9 @@ public final class MembersMenu {
     private void lift(MenuActionContext context) {
         Player viewer = context.viewer();
         Row row = context.entry(Row.class);
+        if (!row.banned()) {
+            return;
+        }
         MenuControl control = context.control();
         scheduler.async(() -> {
             verbs.replies().lifted(viewer, verbs.lift().run(viewer.getUniqueId(), row.plot(), row.player()));

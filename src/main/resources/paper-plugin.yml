@@ -188,7 +188,7 @@ permissions:
     description: Put a plot of yours up to rent, or take one for a while
     default: true
   uxmplots.sell:
-    description: Put a plot of yours up for sale and read the market
+    description: Put a plot of yours up for sale, read the market and buy a plot on it
     default: true
   uxmplots.shop:
     description: Read what a plot may wear and buy one of it
@@ -241,11 +241,44 @@ permissions:
     description: Keep the game mode you set yourself, in a world that forces one
     default: false
 
+  # The entries the shipped content gates, as examples of a node you sell or grant. Off for
+  # players and on for ops, which is what an undeclared node already was; declared so a
+  # permissions editor lists them.
+  uxmplots.floor.gold-veined:
+    description: Use the gold veined floor
+    default: op
+  uxmplots.biome.snowy:
+    description: Give a plot the snowy biome
+    default: op
+  uxmplots.music.pigstep:
+    description: Play Pigstep on a plot
+    default: op
+
   # What an operator does. Off unless the server grants it, and admin.* grants the family
   # in one line.
   uxmplots.admin.*:
     description: Everything an operator does with this plugin
     default: op
+    children:
+      uxmplots.admin.language: true
+      uxmplots.admin.reports: true
+      uxmplots.admin.report: true
+      uxmplots.admin.inactive: true
+      uxmplots.admin.doctor: true
+      uxmplots.admin.version: true
+      uxmplots.admin.reload: true
+      uxmplots.admin.world: true
+      uxmplots.admin.phase: true
+      uxmplots.admin.reset: true
+      uxmplots.admin.snapshot: true
+      uxmplots.admin.owner: true
+      uxmplots.admin.delete: true
+      uxmplots.admin.unlock: true
+      uxmplots.admin.redstone: true
+      uxmplots.admin.pregen: true
+      uxmplots.admin.pin: true
+      uxmplots.admin.board: true
+      uxmplots.admin.lag: true
   uxmplots.admin.reports:
     description: Read the report queue
     default: op
