@@ -205,7 +205,9 @@ public final class Effects {
                 // The whole server. A list run for each player in turn would say a broadcast once per
                 // player, so a line that broadcasts belongs to a list somebody runs once.
                 .broadcast(server)
-                .consoleSink(line -> server.dispatchCommand(server.getConsoleSender(), line))
+                // A console command goes to the global region: on Folia the thread that owns this player may not
+                // dispatch one, and the line threw and did nothing.
+                .consoleSink(line -> scheduler.global(() -> server.dispatchCommand(server.getConsoleSender(), line)))
                 .playerSink(line -> server.dispatchCommand(player, line))
                 .later(takesTheBarDown(player))
                 .wallet(wallet())
