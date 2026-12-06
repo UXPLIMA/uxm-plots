@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
 
 import org.bukkit.Location;
 import org.bukkit.Server;
@@ -62,10 +63,12 @@ public final class BoardSigns {
     private final BoardPosts posts;
     private final Leaderboards boards;
     private final BiConsumer<Player, PlotId> takeThemThere;
+    private final UnaryOperator<String> paint;
 
     /** What is standing, by post and then by line. */
     private final Map<String, List<Line>> up = new HashMap<>();
 
+    /** @param paint a line the operator wrote, with the theme's roles turned into their colours */
     public BoardSigns(
             Server server,
             Scheduler scheduler,
@@ -73,7 +76,8 @@ public final class BoardSigns {
             PacketHologramClicks clicks,
             BoardPosts posts,
             Leaderboards boards,
-            BiConsumer<Player, PlotId> takeThemThere) {
+            BiConsumer<Player, PlotId> takeThemThere,
+            UnaryOperator<String> paint) {
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.packets = Objects.requireNonNull(packets, "packets");
@@ -81,6 +85,7 @@ public final class BoardSigns {
         this.posts = Objects.requireNonNull(posts, "posts");
         this.boards = Objects.requireNonNull(boards, "boards");
         this.takeThemThere = Objects.requireNonNull(takeThemThere, "takeThemThere");
+        this.paint = Objects.requireNonNull(paint, "paint");
     }
 
     /**
@@ -131,7 +136,7 @@ public final class BoardSigns {
             boolean isHeader = !post.header().isBlank() && at == 0;
             int place = isHeader ? 0 : at + (post.header().isBlank() ? 1 : 0);
             BoardRow row = place >= 1 && place <= board.size() ? board.get(place - 1) : null;
-            Component words = isHeader ? Text.mini(post.header()) : lineOf(post, place, row);
+            Component words = isHeader ? Text.mini(paint.apply(post.header())) : lineOf(post, place, row);
             Location where = new Location(world, post.x(), post.y() - at * post.lineHeight(), post.z());
             if (at < standing.size()) {
                 standing.get(at).show(words, row == null ? null : row.plot());
@@ -149,7 +154,9 @@ public final class BoardSigns {
         // The same grammar the plot signs use: the operator's own words with this plugin's tokens in
         // them, substituted and then read as MiniMessage. One grammar for every line an operator writes
         // into a hologram, so what they learn on one file works on the other.
-        String filled = post.format()
+        // Painted before the words go in, so a theme role in the format becomes its colour and a name that
+        // happens to read like one stays a name.
+        String filled = paint.apply(post.format())
                 .replace("%place%", String.valueOf(place))
                 .replace("%name%", row.name())
                 .replace("%score%", row.value());

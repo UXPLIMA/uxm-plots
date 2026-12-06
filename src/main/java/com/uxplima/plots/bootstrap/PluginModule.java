@@ -3061,8 +3061,10 @@ final class PluginModule {
                 Objects.requireNonNull(vocabulary, "the vocabulary is built while the commands are"),
                 signs(),
                 () -> settings.current().signRadius(),
-                // A sign line written as @key reads in each viewer's own language.
-                (viewer, line) -> messages.expandLine(viewer, line));
+                // A sign line written as @key reads in each viewer's own language. A line written in the file
+                // has the theme's roles in it too, and only the catalogue is painted when it loads, so the
+                // line is painted here; a catalogue line is already painted and comes through unchanged.
+                (viewer, line) -> styler().tokens(messages.expandLine(viewer, line), messages.localeOf(viewer)));
         this.signs = wearing;
         this.signSweep = scheduler.globalTimer(SIGN_SWEEP, SIGN_SWEEP, handle -> wearing.sweep());
         // The boards standing in the world, which is the second of the three places a board reaches and
@@ -3081,7 +3083,9 @@ final class PluginModule {
                 planted,
                 Objects.requireNonNull(boards, "the boards are built with the commands"),
                 (who, plot) -> scheduler.async(() -> Objects.requireNonNull(travel, "travel is built with the commands")
-                        .goToPlot(who, plot)));
+                        .goToPlot(who, plot)),
+                // A board line is drawn once for everybody who passes, so it is painted in the server's language.
+                line -> styler().tokens(line, settings.current().language().defaultLocale()));
         this.boardSigns = standingBoards;
         this.boardSignTick = scheduler.globalTimer(BOARD_SIGN_TICK, BOARD_SIGN_TICK, handle -> standingBoards.redraw());
         PlotRelease releasing = new PlotRelease(
