@@ -808,6 +808,12 @@ final class PluginModule {
      */
     private static final double BOARD_LINE_HEIGHT = 0.28d;
 
+    /**
+     * How far above the planter's feet a new board's lowest line hangs. A post's height is its top line and the
+     * rest hang below it, so a board written at the feet stood in the ground under the planter and nobody saw it.
+     */
+    private static final double BOARD_LOWEST_LINE = 1.0d;
+
     // The files that were found the last time they were read. A reload reads them again, so a language file
     // written while the server runs becomes a choice without a restart.
     private volatile Languages languages;
@@ -1647,7 +1653,15 @@ final class PluginModule {
                                     kind,
                                     where == null ? "" : where.getWorld().getName(),
                                     where == null ? 0.0d : where.getX(),
-                                    where == null ? 0.0d : where.getY(),
+                                    where == null
+                                            ? 0.0d
+                                            : where.getY()
+                                                    + BOARD_LOWEST_LINE
+                                                    + (settings.current()
+                                                                            .boards()
+                                                                            .size()
+                                                                    - 1)
+                                                            * BOARD_LINE_HEIGHT,
                                     where == null ? 0.0d : where.getZ(),
                                     settings.current().boards().size(),
                                     BOARD_LINE_HEIGHT,
@@ -3810,6 +3824,17 @@ final class PluginModule {
         com.uxplima.uxmlib.gui.input.InputSettings typing = typingSettings;
         if (typing != null) {
             typing.reload();
+        }
+        BoardPosts posts = boardPosts;
+        BoardSigns standing = boardSigns;
+        Scheduler lanes = this.lanes;
+        if (posts != null && standing != null && lanes != null) {
+            posts.load();
+            // A line keeps the place it was hung at, so a post moved in the file is taken down and hung again.
+            lanes.global(() -> {
+                standing.takeEverythingDown();
+                standing.redraw();
+            });
         }
     }
 
