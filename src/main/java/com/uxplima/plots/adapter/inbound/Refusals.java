@@ -51,6 +51,8 @@ public final class Refusals {
     /** The key the "this plot is holding as much as it may" line is remembered under. */
     private static final String FULL = "full";
 
+    private static final String WALL = "wall";
+
     /** What turns a plot's owner id into a name, which the "this belongs to" line needs. */
     @FunctionalInterface
     public interface PlayerNamesOfPlots {
@@ -138,6 +140,19 @@ public final class Refusals {
         Objects.requireNonNull(player, "player");
         if (due(toldAboutOther.computeIfAbsent(player.getUniqueId(), key -> new ConcurrentHashMap<>()), FULL)) {
             messages.send(player, Keys.REFUSED_PLOT_FULL);
+        }
+    }
+
+    /**
+     * Say that the wall round a plot is the world's and not the owner's.
+     *
+     * <p>Its own line, because the owner is the one who reads it most: telling them they are not trusted
+     * on their own plot would be wrong, and the line has to say what the block is.
+     */
+    public void sayWallIsLocked(Player player) {
+        Objects.requireNonNull(player, "player");
+        if (due(toldAboutOther.computeIfAbsent(player.getUniqueId(), key -> new ConcurrentHashMap<>()), WALL)) {
+            messages.send(player, Keys.REFUSED_WALL);
         }
     }
 

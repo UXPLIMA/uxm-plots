@@ -178,6 +178,9 @@ public final class PlotWorldFiles implements PlotWorlds {
                     // then lets one command write over all of them is a world whose protection is
                     // decoration, and an operator who wants that has to say so.
                     root.node("guard-edits").getBoolean(true),
+                    // Off unless the operator says otherwise: the wall is what the world drew between
+                    // two builds, and an owner who wants to join theirs to the road is the exception.
+                    root.node("walls-editable").getBoolean(false),
                     visitPolicy(root, fileName),
                     patterns(root, fileName),
                     biomes(root, fileName),

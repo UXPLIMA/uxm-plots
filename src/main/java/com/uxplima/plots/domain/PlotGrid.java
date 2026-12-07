@@ -202,6 +202,33 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
         return List.copyOf(pieces);
     }
 
+    /**
+     * The pieces of {@link #piecesOf}, with each square drawn in by one block on every side that is the
+     * build's outer wall.
+     *
+     * <p>What a world that keeps its walls lets an owner edit. A side that faces another square of the same
+     * build is not drawn in, because the merge took that wall out and the ground there is the owner's.
+     */
+    public List<PlotBounds> piecesInsideTheWalls(java.util.Collection<PlotCoordinates> squares) {
+        java.util.Set<PlotCoordinates> build = java.util.Set.copyOf(squares);
+        List<PlotBounds> pieces = new ArrayList<>();
+        for (PlotBounds piece : piecesOf(squares)) {
+            Optional<PlotCoordinates> square = plotAt(piece.minX(), piece.minZ())
+                    .filter(found -> bounds(found).equals(piece));
+            if (square.isEmpty()) {
+                pieces.add(piece);
+                continue;
+            }
+            PlotCoordinates plot = square.get();
+            pieces.add(new PlotBounds(
+                    piece.minX() + (build.contains(plot.west()) ? 0 : 1),
+                    piece.minZ() + (build.contains(plot.north()) ? 0 : 1),
+                    piece.maxX() - (build.contains(plot.east()) ? 0 : 1),
+                    piece.maxZ() - (build.contains(plot.south()) ? 0 : 1)));
+        }
+        return List.copyOf(pieces);
+    }
+
     /** The road between two plots next door, without the walls either side of it. */
     private PlotBounds roadBetween(PlotCoordinates one, PlotCoordinates other) {
         PlotBounds seam = seamBetween(one, other);
@@ -273,6 +300,36 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
         return plotAt(blockX, blockZ)
                 .map(plot -> bounds(plot).isEdge(blockX, blockZ))
                 .orElse(false);
+    }
+
+    /**
+     * The plots a wall block stands between its own plot and, one for each side of the ring it is on.
+     *
+     * <p>Empty for a block that is not on a plot's edge. A corner faces two neighbours and lists both. A
+     * merged build has no wall on a side that faces another square of the same build, because the merge
+     * took it out, so whoever asks compares these against the build and not against the plot alone.
+     */
+    public List<PlotCoordinates> acrossTheWall(int blockX, int blockZ) {
+        Optional<PlotCoordinates> square = plotAt(blockX, blockZ);
+        if (square.isEmpty()) {
+            return List.of();
+        }
+        PlotCoordinates plot = square.get();
+        PlotBounds bounds = bounds(plot);
+        List<PlotCoordinates> facing = new ArrayList<>(2);
+        if (blockX == bounds.minX()) {
+            facing.add(plot.west());
+        }
+        if (blockX == bounds.maxX()) {
+            facing.add(plot.east());
+        }
+        if (blockZ == bounds.minZ()) {
+            facing.add(plot.north());
+        }
+        if (blockZ == bounds.maxZ()) {
+            facing.add(plot.south());
+        }
+        return List.copyOf(facing);
     }
 
     /** One axis of {@link #nearestPlot}, kept apart because the two axes answer the same question. */

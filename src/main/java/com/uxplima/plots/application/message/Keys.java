@@ -915,6 +915,7 @@ public enum Keys implements MessageKey {
     WORLD_EDITOR_VISIT_POLICY("world.editor.visit-policy", "<body>Who may visit a new plot here"),
     WORLD_EDITOR_VISIT_POLICY_VALUE("world.editor.visit-policy-value", "<policy>"),
     WORLD_EDITOR_GUARD_EDITS("world.editor.guard-edits", "<body>Hold a world editor's edits inside the plot"),
+    WORLD_EDITOR_WALLS_EDITABLE("world.editor.walls-editable", "<body>Let owners break and build on a plot's wall"),
     WORLD_EDITOR_YES("world.editor.yes", "yes"),
     WORLD_EDITOR_NO("world.editor.no", "no"),
 
@@ -971,6 +972,7 @@ public enum Keys implements MessageKey {
                     + " it was written."),
     REFUSED_BANNED("refused.banned", "<etag:'ERROR'> <body>You are not welcome on this plot."),
     REFUSED_FLAG_OFF("refused.flag-off", "<etag:'ERROR'> <body><value><flag><body> is off on this plot."),
+    REFUSED_WALL("refused.wall", "<etag:'ERROR'> <body>The wall round a plot belongs to the world. Build inside it."),
     REFUSED_PLOT_FULL("refused.plot-full", "<etag:'ERROR'> <body>This plot is holding as many things as it may."),
     REFUSED_FORBIDDEN_BLOCK(
             "refused.forbidden-block", "<etag:'ERROR'> <body><value><block><body> cannot be placed here."),

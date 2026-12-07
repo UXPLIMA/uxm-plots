@@ -43,6 +43,17 @@ class PlotGridTest {
     }
 
     @Test
+    void aWallBlockFacesTheNeighbourOnEachSideOfTheRingItIsOn() {
+        PlotCoordinates plot = new PlotCoordinates(0, 0);
+        assertThat(grid.acrossTheWall(0, 5)).containsExactly(plot.west());
+        assertThat(grid.acrossTheWall(9, 5)).containsExactly(plot.east());
+        assertThat(grid.acrossTheWall(5, 0)).containsExactly(plot.north());
+        assertThat(grid.acrossTheWall(9, 9)).containsExactly(plot.east(), plot.south());
+        assertThat(grid.acrossTheWall(5, 5)).isEmpty();
+        assertThat(grid.acrossTheWall(11, 5)).isEmpty();
+    }
+
+    @Test
     void aRoadBlockListsThePlotsItSeparates() {
         assertThat(grid.between(11, 5)).containsExactly(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0));
         assertThat(grid.between(11, 11))
@@ -66,6 +77,17 @@ class PlotGridTest {
         assertThat(square).hasSize(4 + 4 + 1).contains(new PlotBounds(10, 10, 12, 12));
         assertThat(PlotGrid.crossingsAmong(List.of(a, b, c))).isEmpty();
         assertThatThrownBy(() -> grid.seamBetween(a, d)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void piecesInsideTheWallsKeepTheOuterRingOutAndTheSeamIn() {
+        PlotCoordinates a = new PlotCoordinates(0, 0);
+        PlotCoordinates b = new PlotCoordinates(1, 0);
+
+        assertThat(grid.piecesInsideTheWalls(List.of(a))).containsExactly(new PlotBounds(1, 1, 8, 8));
+        assertThat(grid.piecesInsideTheWalls(List.of(a, b)))
+                .containsExactlyInAnyOrder(
+                        new PlotBounds(1, 1, 9, 8), new PlotBounds(13, 1, 21, 8), new PlotBounds(10, 0, 12, 9));
     }
 
     @Test

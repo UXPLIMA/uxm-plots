@@ -240,6 +240,7 @@ public final class WorldEditor {
                 List.of("entities", "total")));
         buttons.add(visitPolicy(world));
         buttons.add(guardEdits(world));
+        buttons.add(wallsEditable(world));
         return List.copyOf(buttons);
     }
 
@@ -397,6 +398,18 @@ public final class WorldEditor {
                 (viewer, on) ->
                         word(viewer, Boolean.TRUE.equals(on) ? Keys.WORLD_EDITOR_YES : Keys.WORLD_EDITOR_NO, Map.of()),
                 on -> write(world, List.of("guard-edits"), on),
+                scheduler));
+    }
+
+    /** Whether whoever may build on a plot may also break and build on its wall. */
+    private EditableProperty wallsEditable(String world) {
+        return values.shown(ToggleProperty.ofBoolean(
+                Keys.WORLD_EDITOR_WALLS_EDITABLE.path(),
+                Material.STONE_BRICK_WALL,
+                () -> read(world, PlotWorldSpec::wallsEditable).orElse(Boolean.FALSE),
+                (viewer, on) ->
+                        word(viewer, Boolean.TRUE.equals(on) ? Keys.WORLD_EDITOR_YES : Keys.WORLD_EDITOR_NO, Map.of()),
+                on -> write(world, List.of("walls-editable"), on),
                 scheduler));
     }
 

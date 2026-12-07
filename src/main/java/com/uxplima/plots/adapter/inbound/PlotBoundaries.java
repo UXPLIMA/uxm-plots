@@ -68,6 +68,13 @@ public final class PlotBoundaries {
                 .orElse(false);
     }
 
+    /** Whether this block is part of a wall its world keeps out of everybody's hands. */
+    public boolean onALockedWall(Location location) {
+        Objects.requireNonNull(location, "location");
+        org.bukkit.@org.jspecify.annotations.Nullable World world = location.getWorld();
+        return world != null && where.onALockedWall(world.getName(), location.getBlockX(), location.getBlockZ());
+    }
+
     /** Whether this place is in a world this plugin runs at all. */
     public boolean inAPlotWorld(Location location) {
         return !notOurWorld(location);
