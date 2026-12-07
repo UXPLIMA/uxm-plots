@@ -1384,7 +1384,7 @@ final class PluginModule {
                 bindings,
                 open,
                 new BrowseArchive(Objects.requireNonNull(archive, "the archive is built with the stores")),
-                new HallWords(repository, directory::of, Clock.systemUTC()),
+                new HallWords(repository, directory::of, Clock.system(java.time.ZoneId.systemDefault())),
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 showing,
                 messages,

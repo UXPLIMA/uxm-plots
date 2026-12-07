@@ -61,6 +61,10 @@ public final class ShopMenu {
     private static final String CONDITION_ON_A_PLOT = "plots:shop-on-a-plot";
 
     private static final String PLACEHOLDER_KIND = "shop_showing";
+
+    /** Followed by a shelf's kind: true while that shelf is the one on screen. */
+    private static final String PLACEHOLDER_ON = "shop_on_";
+
     private static final String PLACEHOLDER_COST = "shop_cost";
     private static final String PLACEHOLDER_STANDING = "shop_standing";
 
@@ -131,6 +135,15 @@ public final class ShopMenu {
         bindings.placeholder(
                 PLACEHOLDER_KIND,
                 context -> shopping(context).map(state -> state.kind()).orElse(""));
+        // One switch per shelf, which the tab's glow reads, so the shelf on screen stands out from the rest.
+        // The shelves are the kinds this release sells, which a file cannot add to, so they are known here.
+        for (String kind : shop.kinds()) {
+            bindings.placeholder(
+                    PLACEHOLDER_ON + kind,
+                    context -> String.valueOf(shopping(context)
+                            .map(state -> state.kind().equals(kind))
+                            .orElse(false)));
+        }
     }
 
     /**
@@ -209,7 +222,10 @@ public final class ShopMenu {
                             "word", EntryWords.of(row.entry().word(), messages, shopper)));
             return;
         }
-        scheduler.async(() -> shop.buy(shopper, row.kind(), row.entry().id()));
+        // Redrawn once it is theirs, so the tile reads "yours" without the window being opened again.
+        var control = context.control();
+        scheduler.async(() ->
+                shop.buy(shopper, row.kind(), row.entry().id(), () -> scheduler.entity(shopper, control::refresh)));
     }
 
     /** What a row costs, in words when there is no price to show. */

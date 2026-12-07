@@ -164,7 +164,18 @@ public final class Shop {
      * <p>Called from the async lane, because it reads the unlock store and a wallet.
      */
     public void buy(Player shopper, String kind, String id) {
+        buy(shopper, kind, id, () -> {});
+    }
+
+    /**
+     * Buy one thing, and run {@code bought} once it is theirs.
+     *
+     * <p>{@code bought} runs on whatever lane the purchase finished on, so a window that redraws from it hops
+     * to the player's own thread first.
+     */
+    public void buy(Player shopper, String kind, String id, Runnable bought) {
         Objects.requireNonNull(shopper, "shopper");
+        Objects.requireNonNull(bought, "bought");
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(id, "id");
 
@@ -213,9 +224,11 @@ public final class Shop {
                         Text.placeholder("price", ReadableMoney.of(price, messages, shopper)));
                 return;
             }
-            WhatTheyOwn.Bought bought = answer(shopper, kind, entry);
-            if (!(bought instanceof WhatTheyOwn.Bought.Paid)) {
-                putBack(shopper, currency, price, payments, bought);
+            WhatTheyOwn.Bought answered = answer(shopper, kind, entry);
+            if (answered instanceof WhatTheyOwn.Bought.Paid) {
+                bought.run();
+            } else {
+                putBack(shopper, currency, price, payments, answered);
             }
         });
     }

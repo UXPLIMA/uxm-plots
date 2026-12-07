@@ -348,13 +348,14 @@ public enum Keys implements MessageKey {
     // The gallery. Every line here is drawn by menus/gallery.conf and by nothing else, which is why a
     // tile's facts are keys of their own: the file names the tile and the catalogue writes its lines.
     MENU_TITLE_GALLERY("menu.gallery.title", "Builds"),
-    MENU_GALLERY_ROW_TITLE("menu.gallery.row.title", "<value><plot_name>"),
+    MENU_GALLERY_ROW_TITLE("menu.gallery.row.title", "<value><plot_title>"),
     MENU_GALLERY_ROW_CRUMB("menu.gallery.row.crumb", "<value><plot_id>"),
     MENU_GALLERY_ROW_OWNER_LABEL("menu.gallery.row.owner.label", "Built by"),
     MENU_GALLERY_ROW_OWNER_VALUE("menu.gallery.row.owner.value", "<value><plot_owner>"),
     MENU_GALLERY_ROW_RATING_LABEL("menu.gallery.row.rating.label", "Rated"),
-    MENU_GALLERY_ROW_RATING_VALUE(
-            "menu.gallery.row.rating.value", "<value><plot_rating><body>, votes: <value><plot_votes>"),
+    MENU_GALLERY_ROW_RATING_VALUE("menu.gallery.row.rating.value", "<value><plot_rating>"),
+    MENU_GALLERY_ROW_VOTES_LABEL("menu.gallery.row.votes.label", "Votes"),
+    MENU_GALLERY_ROW_VOTES_VALUE("menu.gallery.row.votes.value", "<value><plot_votes>"),
     MENU_GALLERY_ROW_VISITS_LABEL("menu.gallery.row.visits.label", "Visitors"),
     MENU_GALLERY_ROW_VISITS_VALUE("menu.gallery.row.visits.value", "<value><plot_visits>"),
     MENU_GALLERY_ROW_TAGS_LABEL("menu.gallery.row.tags.label", "Tags"),
