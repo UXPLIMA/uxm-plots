@@ -119,16 +119,8 @@ public final class PlotPanel {
                 }));
         bindings.action(
                 ACTION_RESET,
+                // Asked in the window's own yes and no window before it gets here, which the file writes.
                 context -> onTheirPlot(context, (player, plot, world) -> {
-                    if (!buttons.confirmations().confirmed(player.getUniqueId(), "reset:" + plot)) {
-                        buttons.messages()
-                                .send(
-                                        player,
-                                        Keys.PLOT_RESET_ASK,
-                                        Text.placeholder(
-                                                "command", buttons.replies().commandLine("reset")));
-                        return;
-                    }
                     buttons.messages().send(player, Keys.PLOT_RESET_STARTED, Text.placeholder("plot", plot.toString()));
                     buttons.snapshots().resetKeepingAPicture(player, plot, world);
                 }));

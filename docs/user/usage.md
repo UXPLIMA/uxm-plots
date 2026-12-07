@@ -77,6 +77,12 @@ A player's limits come from nodes: `uxmplots.limit.world.<n>` per world and `uxm
 | `slots` | buying room for another plot |
 | `network` | how servers on one database hear from each other |
 
+## Windows
+
+`/plot` on a plot of yours opens its panel: flags, members, pictures, decoration and a reset. Every window follows one layout. The page arrows sit either side of the bottom centre, and the centre holds a feather that goes back to the window you came from; a window opened by a command has nothing behind it and leaves the centre empty. An empty list shows a barrier in the middle. Anything that cannot be undone, such as a reset or putting a picture back, asks once in a yes and no window. Each flag has its own item, set in the `placeholders` block of `menus/flags.conf`.
+
+The pictures window lists every picture a build has kept, newest first, with when it was taken and whether you, the timer or the plugin before a change took it. A click puts that one back.
+
 ## Contests
 
 A contest file sets its phases and times, worked out from the clock so a restart loses nothing. Players enter with `/contest enter <contest> [team]`, invite teammates, then judge with `/contest tour` and `/contest vote`. Staff end a phase early with `/uxmplots phase <contest>`. Winners go to the archive and `/contest hall`.

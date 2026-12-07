@@ -2,11 +2,16 @@ package com.uxplima.plots.adapter.inbound.gui;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.bukkit.entity.Player;
 
@@ -39,6 +44,17 @@ public final class Windows {
     private final Log log;
     private final List<String> registered = new ArrayList<>();
 
+    /**
+     * The windows each player walked through to reach the one in front of them, oldest first.
+     *
+     * <p>The engine keeps a history of its own, but it reopens a window without its subject, and nearly every
+     * window here is about one plot. So the way back is kept here, plot and all.
+     */
+    private final Map<UUID, Deque<Opened>> trails = new ConcurrentHashMap<>();
+
+    /** One window on the way back: which file, and what it was about. */
+    private record Opened(String id, @Nullable Object subject) {}
+
     public Windows(Menus menus, Messages messages, Path dataFolder, Log log) {
         this.menus = Objects.requireNonNull(menus, "menus");
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -61,7 +77,14 @@ public final class Windows {
         }
     }
 
-    /** Open a window on a subject, or say in chat that the file is gone. */
+    /**
+     * Open a window on a subject, or say in chat that the file is gone.
+     *
+     * <p>Opened from another window of this plugin, it goes on that window's way back, so its back button
+     * returns there. Opened from anywhere else, a command or a sign, it starts a new way back. A window already
+     * on the way is returned to rather than stacked twice, which is what a member's page does when it goes back
+     * to the list after a change.
+     */
     public void open(Player viewer, String id, @Nullable Object subject) {
         Objects.requireNonNull(viewer, "viewer");
         Objects.requireNonNull(id, "id");
@@ -69,7 +92,47 @@ public final class Windows {
             messages.send(viewer, Keys.MENU_MISSING, Text.placeholder("menu", id));
             return;
         }
+        Deque<Opened> trail = trails.computeIfAbsent(viewer.getUniqueId(), key -> new ArrayDeque<>());
+        boolean fromOneOfOurs = menus.currentMenu(viewer.getUniqueId())
+                .filter(open -> registered.contains(open.specId()))
+                .isPresent();
+        if (!fromOneOfOurs) {
+            trail.clear();
+        }
+        while (trail.stream().anyMatch(opened -> opened.id().equals(id))) {
+            trail.pollLast();
+        }
+        trail.addLast(new Opened(id, subject));
         menus.open(viewer, id, subject);
+    }
+
+    /** Whether the window in front of this player has one behind it to go back to. */
+    public boolean hasBack(Player viewer) {
+        Deque<Opened> trail = trails.get(viewer.getUniqueId());
+        return trail != null && trail.size() > 1;
+    }
+
+    /** Go back to the window this player came from, or close the window when there is none. */
+    public void back(Player viewer) {
+        Objects.requireNonNull(viewer, "viewer");
+        Deque<Opened> trail = trails.get(viewer.getUniqueId());
+        if (trail == null || trail.size() < 2) {
+            viewer.closeInventory();
+            return;
+        }
+        trail.pollLast();
+        Opened previous = Objects.requireNonNull(trail.peekLast());
+        if (menus.registeredSpec(previous.id()).isEmpty()) {
+            trail.clear();
+            viewer.closeInventory();
+            return;
+        }
+        menus.open(viewer, previous.id(), previous.subject());
+    }
+
+    /** Forget a player's way back, when they leave. */
+    public void forget(UUID player) {
+        trails.remove(Objects.requireNonNull(player, "player"));
     }
 
     /**

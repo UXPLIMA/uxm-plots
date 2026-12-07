@@ -58,6 +58,13 @@ public final class FlagsMenu {
     private static final String PLACEHOLDER_KEY = "flag_key";
 
     private static final String PLACEHOLDER_STATE = "flag_state";
+
+    /** The block a flag is drawn as, read from the window's own {@code icon-<flag>} line. */
+    private static final String PLACEHOLDER_ICON = "flag_icon";
+
+    /** What a flag is drawn as when the window names nothing for it. */
+    private static final String FALLBACK_ICON = "LEVER";
+
     private static final String PLACEHOLDER_ON = "flag_on";
 
     /** What a row's tile is called, by state: the file writes one block per state and names it with this. */
@@ -104,6 +111,11 @@ public final class FlagsMenu {
         bindings.placeholder(
                 PLACEHOLDER_KEY, context -> flagOf(context).map(PlotFlag::key).orElse(""));
         bindings.placeholder(PLACEHOLDER_STATE, this::state);
+        bindings.placeholder(
+                PLACEHOLDER_ICON,
+                context -> flagOf(context)
+                        .map(flag -> context.localPlaceholders().getOrDefault("icon-" + flag.key(), FALLBACK_ICON))
+                        .orElse(FALLBACK_ICON));
         bindings.placeholder(PLACEHOLDER_ON, context -> String.valueOf(STATE_ON.equals(state(context))));
     }
 
