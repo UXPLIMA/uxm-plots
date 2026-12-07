@@ -93,9 +93,11 @@ public final class EditRegions {
         if (!may) {
             return List.of();
         }
-        return spec.grid()
-                .piecesOf(squaresOf.apply(at.get()).stream()
-                        .map(PlotId::coordinates)
-                        .toList());
+        List<com.uxplima.plots.domain.PlotCoordinates> squares =
+                squaresOf.apply(at.get()).stream().map(PlotId::coordinates).toList();
+        // A world that keeps its walls keeps them out of the region too, or the editor writes over them.
+        return spec.wallsEditable()
+                ? spec.grid().piecesOf(squares)
+                : spec.grid().piecesInsideTheWalls(squares);
     }
 }

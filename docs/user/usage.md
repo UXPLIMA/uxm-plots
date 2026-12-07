@@ -36,6 +36,7 @@ Every shipped file is commented in full; this page is the map.
 | `origin.x`, `origin.z` | shift the whole grid, for example to keep spawn on a road |
 | `bottom-y`, `layers` | the ground from the bottom up, as `"<material> <depth>"`; the last layer is the plot floor |
 | `walls` | `body`, `unclaimed-top` and `claimed-top`; the top tells passers-by which plots are free |
+| `walls-editable` | `false` keeps the wall, the outermost ring of each plot, out of everybody's hands, owners included; `true` lets whoever may build on a plot break and build on its wall, for builds joined to the road |
 | `road-material`, `biome` | the road surface and the biome painted over the world |
 | `max-plots-per-player` | this world's own limit; `0` leaves only the total limit |
 | `visit-policy` | what a new plot starts as: `open`, `trusted` or `closed`; owners change it with `/plot visiting` |

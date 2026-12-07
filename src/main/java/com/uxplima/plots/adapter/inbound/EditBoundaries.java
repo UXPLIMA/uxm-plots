@@ -106,6 +106,10 @@ public final class EditBoundaries implements EditBoundary {
             return false;
         }
         PlotId id = at.get();
+        if (where.onALockedWall(edit.world(), x, z)) {
+            // The world keeps its walls, so an edit across the whole plot stops one block short of them.
+            return false;
+        }
         if (judged.test(id)) {
             // Before the plot's own rights, because this refuses the owner too, and the owner is the one
             // the freeze exists to stop.

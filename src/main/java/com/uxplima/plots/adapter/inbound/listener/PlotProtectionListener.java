@@ -32,6 +32,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 import com.uxplima.plots.adapter.inbound.PlotAccess;
+import com.uxplima.plots.adapter.inbound.PlotBoundaries;
 import com.uxplima.plots.adapter.inbound.PlotFlagLookup;
 import com.uxplima.plots.adapter.inbound.Refusals;
 import com.uxplima.plots.domain.PlotFlag;
@@ -76,11 +77,14 @@ public final class PlotProtectionListener implements Listener {
     private final PlotAccess access;
     private final Refusals refusals;
     private final PlotFlagLookup flags;
+    private final PlotBoundaries boundaries;
 
-    public PlotProtectionListener(PlotAccess access, Refusals refusals, PlotFlagLookup flags) {
+    public PlotProtectionListener(
+            PlotAccess access, Refusals refusals, PlotFlagLookup flags, PlotBoundaries boundaries) {
         this.access = Objects.requireNonNull(access, "access");
         this.refusals = Objects.requireNonNull(refusals, "refusals");
         this.flags = Objects.requireNonNull(flags, "flags");
+        this.boundaries = Objects.requireNonNull(boundaries, "boundaries");
     }
 
     /**
@@ -93,6 +97,7 @@ public final class PlotProtectionListener implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Location where = event.getBlock().getLocation();
         if (refuse(event.getPlayer(), where, TrustGrade.BUILD)
+                || stoppedByWall(event.getPlayer(), where)
                 || stoppedByFlag(event.getPlayer(), where, PlotFlag.BREAK)) {
             event.setCancelled(true);
         }
@@ -102,6 +107,7 @@ public final class PlotProtectionListener implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         Location where = event.getBlockPlaced().getLocation();
         if (refuse(event.getPlayer(), where, TrustGrade.BUILD)
+                || stoppedByWall(event.getPlayer(), where)
                 || stoppedByFlag(event.getPlayer(), where, PlotFlag.PLACE)) {
             event.setCancelled(true);
         }
@@ -143,7 +149,9 @@ public final class PlotProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onBucketEmpty(PlayerBucketEmptyEvent event) {
-        event.setCancelled(refuse(event.getPlayer(), event.getBlock().getLocation(), TrustGrade.BUILD));
+        Location where = event.getBlock().getLocation();
+        event.setCancelled(
+                refuse(event.getPlayer(), where, TrustGrade.BUILD) || stoppedByWall(event.getPlayer(), where));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -273,6 +281,20 @@ public final class PlotProtectionListener implements Listener {
 
     private boolean refuse(Player player, Location where, TrustGrade grade) {
         return refuse(player, where, grade, true);
+    }
+
+    /**
+     * Whether the block is a wall its world keeps locked, and tell them so when it is.
+     *
+     * <p>Asked after the grade, so a stranger hears that the plot is not theirs rather than a line about a
+     * wall on it. The bypass is past this too: staff repair a wall somebody else's build knocked down.
+     */
+    private boolean stoppedByWall(Player player, Location where) {
+        if (player.hasPermission(PlotAccess.BYPASS) || !boundaries.onALockedWall(where)) {
+            return false;
+        }
+        refusals.sayWallIsLocked(player);
+        return true;
     }
 
     /**

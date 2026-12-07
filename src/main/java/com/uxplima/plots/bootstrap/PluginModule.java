@@ -3000,7 +3000,9 @@ final class PluginModule {
                 this::levelUnlocksTheFlag);
         plugin.getServer()
                 .getPluginManager()
-                .registerEvents(new PlotProtectionListener(access, refusals, flagLookup), plugin);
+                .registerEvents(
+                        new PlotProtectionListener(access, refusals, flagLookup, new PlotBoundaries(locations)),
+                        plugin);
         // The entry flag. It has to hold against walking as well as against a teleport: a plot that
         // refuses a visit command and lets anybody stroll in over the wall is a plot that is not closed.
         plugin.getServer()

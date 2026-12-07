@@ -116,6 +116,27 @@ public final class PlotLocations {
         return worlds.find(plot.world());
     }
 
+    /**
+     * Whether this column is part of a wall its world keeps out of everybody's hands.
+     *
+     * <p>A world's wall is the line it drew between two builds, so by default nobody breaks it or builds
+     * on it, the owner included. An operator who wants owners to join their build to the road turns
+     * {@code walls-editable} on for that world. A side of the ring that faces another square of the same
+     * merged build is no wall at all: the merge took it out, and the ground there is the owner's.
+     */
+    public boolean onALockedWall(String world, int blockX, int blockZ) {
+        Optional<PlotId> plot = plotAt(world, blockX, blockZ);
+        if (plot.isEmpty()) {
+            return false;
+        }
+        PlotId here = plot.get();
+        return worldOf(here)
+                .filter(spec -> !spec.wallsEditable())
+                .map(spec -> spec.grid().acrossTheWall(blockX, blockZ).stream()
+                        .anyMatch(next -> !sameBuild(here, new PlotId(here.world(), next))))
+                .orElse(false);
+    }
+
     /** The plot at a column named by its world and coordinates, or empty on a road or in another world. */
     public Optional<PlotId> plotAt(String world, int blockX, int blockZ) {
         return at(world, blockX, blockZ) instanceof Where.InAPlot inside

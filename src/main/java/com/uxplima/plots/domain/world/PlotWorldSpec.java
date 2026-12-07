@@ -40,6 +40,7 @@ import org.jspecify.annotations.NullMarked;
  * @param gameMode what this world does to the game mode of whoever walks into it
  * @param pregen whether this world generates ahead of its players, and how carefully
  * @param guardEdits whether a world editor's edits are held inside the plot somebody may build on
+ * @param wallsEditable whether whoever may build on a plot may also break and place on its wall
  * @param visitPolicy the gate a plot here starts with, before its owner has said anything
  * @param patterns what each surface is made of when it is more than one block
  * @param biomes the biomes a plot owner may pick from in this world
@@ -62,6 +63,7 @@ public record PlotWorldSpec(
         ForcedGameMode gameMode,
         PregenPlan pregen,
         boolean guardEdits,
+        boolean wallsEditable,
         VisitPolicy visitPolicy,
         Map<Surface, List<BlockPattern>> patterns,
         List<BiomeChoice> biomes,
@@ -170,6 +172,7 @@ public record PlotWorldSpec(
                 gameMode,
                 pregen,
                 guardEdits,
+                wallsEditable,
                 visitPolicy,
                 patterns,
                 biomes,
