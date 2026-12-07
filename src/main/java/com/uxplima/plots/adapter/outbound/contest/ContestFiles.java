@@ -64,7 +64,7 @@ public final class ContestFiles {
             Map<String, RewardLadder> ladders,
             Map<String, ContestEffects> effects) {}
 
-    /** How a date is written in a contest file: {@code 2026-10-01 18:00}. */
+    /** How a date is written in a contest file: a date, a space and a 24-hour time. */
     private static final DateTimeFormatter WRITTEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final Path folder;
