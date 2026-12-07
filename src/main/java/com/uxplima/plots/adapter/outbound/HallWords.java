@@ -79,6 +79,11 @@ public final class HallWords {
                 "hall_age_days",
                 build -> String.valueOf(
                         Duration.between(build.archivedAt(), clock.instant()).toDays()));
+        // The day it closed, in this server's zone. "Days ago 0" read as nothing on the day a contest closed.
+        map.put(
+                "hall_date",
+                build -> java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(
+                        build.archivedAt().atZone(clock.getZone())));
         // Whether the ground it was built on is still a claimed plot. Empty rather than a no, because a
         // window decides what to draw in its place and only it knows the reader's language. This is the one
         // name here that is about today rather than about the day it was won.

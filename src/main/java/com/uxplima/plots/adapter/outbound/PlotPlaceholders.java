@@ -37,6 +37,7 @@ import org.jspecify.annotations.Nullable;
  *   <tr><td>{@code %uxmplots_plot_world%}</td><td>the world it is in</td></tr>
  *   <tr><td>{@code %uxmplots_plot_owner%}</td><td>who owns it, or empty on a free plot</td></tr>
  *   <tr><td>{@code %uxmplots_plot_name%}</td><td>what the owner called it, or empty</td></tr>
+ *   <tr><td>{@code %uxmplots_plot_title%}</td><td>its name, or its owner's when it has none</td></tr>
  *   <tr><td>{@code %uxmplots_plot_members%}</td><td>how many players are trusted on it</td></tr>
  *   <tr><td>{@code %uxmplots_plot_banned%}</td><td>how many are banned from it</td></tr>
  *   <tr><td>{@code %uxmplots_plot_rating%}</td><td>the average out of five, or empty when unrated</td></tr>

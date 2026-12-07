@@ -143,6 +143,9 @@ public final class PlotWords {
         map.put("plot_world", card -> card.id().world());
         map.put("plot_owner", GalleryCard::ownerName);
         map.put("plot_name", card -> card.displayName().map(PlotName::value).orElse(""));
+        // What a tile is headed with: the plot's own name, or its owner's when it has none. A gallery tile for an
+        // unnamed plot had no title at all.
+        map.put("plot_title", card -> card.displayName().map(PlotName::value).orElseGet(card::ownerName));
         map.put(
                 "plot_members",
                 card -> countOf(card.id(), plot -> plot.members().size()));

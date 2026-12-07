@@ -208,6 +208,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `%uxmplots_plot_world%` | the world it is in |
 | `%uxmplots_plot_owner%` | who owns it, or empty on a free plot |
 | `%uxmplots_plot_name%` | what the owner called it, or empty |
+| `%uxmplots_plot_title%` | what the owner called it, or the owner's name when it has none |
 | `%uxmplots_plot_members%` | how many players are trusted on it |
 | `%uxmplots_plot_banned%` | how many are banned from it |
 | `%uxmplots_plot_rating%` | the average out of five, or empty when unrated |

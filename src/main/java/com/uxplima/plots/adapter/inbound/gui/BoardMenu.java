@@ -63,6 +63,9 @@ public final class BoardMenu {
     private static final String PLACEHOLDER_VALUE = "board_value";
     private static final String PLACEHOLDER_PLOT = "board_plot";
 
+    /** Followed by a board's id: true while that board is the one on screen. */
+    private static final String PLACEHOLDER_ON = "board_on_";
+
     /** The filter a file sets to say which board it is showing. */
     private static final String FILTER_BOARD = "board";
 
@@ -85,6 +88,10 @@ public final class BoardMenu {
                 CONDITION_EMPTY,
                 (context, arguments) -> boards.top(showing(context)).isEmpty());
         bindings.placeholder(PLACEHOLDER_BOARD, context -> showing(context).id());
+        // One switch per board, which the tab's glow reads, so the tab on screen stands out from the rest.
+        for (BoardKind kind : BoardKind.values()) {
+            bindings.placeholder(PLACEHOLDER_ON + kind.id(), context -> String.valueOf(showing(context) == kind));
+        }
         bindings.placeholder(
                 PLACEHOLDER_PLACE,
                 context ->
