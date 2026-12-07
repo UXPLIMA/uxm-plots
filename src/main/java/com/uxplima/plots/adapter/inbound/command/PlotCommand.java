@@ -230,10 +230,12 @@ public final class PlotCommand {
             java.util.function.Consumer<Player> sessionWindow,
             java.util.function.BiConsumer<Player, PlotId> membersWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
-            RandomVisit randomVisit) {
+            RandomVisit randomVisit,
+            java.util.function.Consumer<Player> hubWindow) {
 
         public Wiring {
             Objects.requireNonNull(byName, "byName");
+            Objects.requireNonNull(hubWindow, "hubWindow");
             Objects.requireNonNull(showcase, "showcase");
             Objects.requireNonNull(surfaces, "surfaces");
             Objects.requireNonNull(biomes, "biomes");
@@ -291,18 +293,28 @@ public final class PlotCommand {
     }
 
     /**
-     * Open the panel for the plot you are standing on.
+     * Open the panel for the plot you are standing on, or the plots window anywhere else.
      *
      * <p>The bare command, because opening a window is what most players want and it needs no typing. Every
-     * button on it does something one of the branches below also does, so a player who prefers to type
-     * never has to open it and a player who does not never has to learn the branches.
+     * button on either window does something one of the branches below also does, so a player who prefers to
+     * type never has to open them and a player who does not never has to learn the branches. A player on a
+     * road, or in no plot world at all, gets the window that reaches everything that is not about one plot:
+     * their own plots, a free one, the gallery, the boards.
      */
     @Subcommand("")
     @Permission("uxmplots.info")
     @PlayerOnly
     public void panel(Sender sender) {
         Player player = player(sender);
-        plotUnder(player).ifPresent(plot -> wiring.panel().open(player, plot));
+        @Nullable Location standing = player.getLocation();
+        if (standing == null) {
+            return;
+        }
+        if (wiring.where().at(standing) instanceof PlotLocations.Where.InAPlot inside) {
+            wiring.panel().open(player, inside.plot());
+            return;
+        }
+        wiring.hubWindow().accept(player);
     }
 
     /**

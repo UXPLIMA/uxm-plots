@@ -459,6 +459,13 @@ final class PluginModule {
     /** The names commands.conf gave every command, held so a line that tells a player what to type says them. */
     private @Nullable ConfiguredCommands named;
 
+    /** Where a player stands, as the commands read it, which the windows' buttons read too. */
+    private @Nullable PlotLocations menuLocations;
+
+    /** The branches of {@code /plot}, read once from the command's own annotations. */
+    private final com.uxplima.plots.adapter.inbound.command.PlotBranches branches =
+            com.uxplima.plots.adapter.inbound.command.PlotBranches.read();
+
     /** The one draw that sends a player to a build they have not seen, shared by the command and the gallery. */
     private @Nullable RandomVisit randomVisit;
 
@@ -1255,7 +1262,36 @@ final class PluginModule {
                                 () -> ThreadLocalRandom.current().nextDouble(),
                                 () -> Objects.requireNonNull(travel, "travel is built with the commands"),
                                 messages,
-                                scheduler))));
+                                scheduler)),
+                        this::openHub));
+    }
+
+    /** Run {@code forget} for every player who leaves, so what a window kept for them goes with them. */
+    private void whenTheyLeave(java.util.function.Consumer<java.util.UUID> forget) {
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvent(
+                        org.bukkit.event.player.PlayerQuitEvent.class,
+                        new org.bukkit.event.Listener() {},
+                        org.bukkit.event.EventPriority.MONITOR,
+                        (listener, event) -> {
+                            if (event instanceof org.bukkit.event.player.PlayerQuitEvent quit) {
+                                forget.accept(quit.getPlayer().getUniqueId());
+                            }
+                        },
+                        plugin);
+    }
+
+    /**
+     * Show the plots window, once the windows exist: what {@code /plot} opens off a plot.
+     *
+     * <p>Nothing happens before they do, for the same reason as {@link #openPanel}.
+     */
+    private void openHub(org.bukkit.entity.Player player) {
+        Windows open = windows;
+        if (open != null) {
+            open.open(player, HUB, null);
+        }
     }
 
     /**
@@ -1340,18 +1376,7 @@ final class PluginModule {
         bindings.action(
                 "open", context -> open.open(context.viewer(), context.arg().strip(), null));
         bindings.condition("plots:has-back", (context, arguments) -> open.hasBack(context.viewer()));
-        plugin.getServer()
-                .getPluginManager()
-                .registerEvent(
-                        org.bukkit.event.player.PlayerQuitEvent.class,
-                        new org.bukkit.event.Listener() {},
-                        org.bukkit.event.EventPriority.MONITOR,
-                        (listener, event) -> {
-                            if (event instanceof org.bukkit.event.player.PlayerQuitEvent quit) {
-                                open.forget(quit.getPlayer().getUniqueId());
-                            }
-                        },
-                        plugin);
+        whenTheyLeave(open::forget);
         OwnerGate gate = Objects.requireNonNull(ownerGate, "the owner gate is built while the commands are");
         PlotSnapshots taking = Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands");
         // Every word a tile writes is answered once for every window of this plugin, so the panel and a
@@ -1378,6 +1403,39 @@ final class PluginModule {
                         scheduler),
                 this::levelUnlocksTheFlag);
         new com.uxplima.plots.adapter.inbound.gui.PicturesMenu(bindings, open, gate, taking, messages, scheduler);
+        com.uxplima.plots.adapter.inbound.gui.MenuVerbs verbs = new com.uxplima.plots.adapter.inbound.gui.MenuVerbs(
+                bindings,
+                open,
+                Objects.requireNonNull(menuLocations, "the locations are built with the commands"),
+                new com.uxplima.plots.adapter.inbound.gui.MenuVerbs.Commands() {
+                    @Override
+                    public Optional<String> line(String branch) {
+                        return branchLine(branch);
+                    }
+
+                    @Override
+                    public boolean may(org.bukkit.entity.Player player, String branch) {
+                        return branches.find(branch)
+                                .map(found -> found.permission().isBlank() || player.hasPermission(found.permission()))
+                                .orElse(false);
+                    }
+                },
+                confirmations,
+                messages);
+        new com.uxplima.plots.adapter.inbound.gui.ChoicesMenu(
+                bindings,
+                open,
+                worlds,
+                Objects.requireNonNull(owning, "the shop is built with the stores"),
+                () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).all(),
+                verbs);
+        com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu mine = new com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu(
+                bindings,
+                repository,
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                this::openPanel,
+                scheduler);
+        whenTheyLeave(mine::forget);
         this.gallery = new GalleryMenu(
                 bindings,
                 open,
@@ -1776,6 +1834,40 @@ final class PluginModule {
 
     /** The condition a window file gates a button on a permission node with. */
     private static final String HOLDS = "plots:holds";
+
+    /** The window {@code /plot} opens off a plot, and every file drawn window with no Java of its own. */
+    private static final String HUB = "hub";
+
+    /** The rows a plain window falls back to when its file names none. */
+    private static final int PLAIN_ROWS = 6;
+
+    private static final List<String> PLAIN_WINDOWS = List.of(HUB, "looks", "settings", "land", "visitor");
+
+    /**
+     * The line a window's button runs for one branch of {@code /plot}, without its slash, or empty when the
+     * branch is unknown or switched off either way {@code commands.conf} can switch one off.
+     */
+    private Optional<String> branchLine(String name) {
+        ConfiguredCommands held = named;
+        Optional<com.uxplima.plots.adapter.inbound.command.PlotBranches.Branch> found = branches.find(name);
+        if (held == null || found.isEmpty()) {
+            return Optional.empty();
+        }
+        com.uxplima.plots.adapter.inbound.command.PlotBranches.Branch branch = found.get();
+        ConfiguredCommands.Entry root = held.entryOf(branch.root(), branch.root());
+        if (!root.enabled()) {
+            return Optional.empty();
+        }
+        if (branch.key().isEmpty()) {
+            return Optional.of(root.name());
+        }
+        ConfiguredCommands.Entry entry =
+                held.entryOf(ConfiguredCommands.branchKey(branch.root(), branch.key()), branch.fallbackName());
+        if (!entry.enabled() || !held.isBranchEnabled(branch.root(), branch.key())) {
+            return Optional.empty();
+        }
+        return Optional.of(root.name() + " " + entry.name());
+    }
 
     /** What a player types for one branch of the plot command, as commands.conf names it. */
     private String plotLine(String branch) {
@@ -2235,6 +2327,15 @@ final class PluginModule {
             open.read(
                     com.uxplima.plots.adapter.inbound.gui.PicturesMenu.MENU,
                     com.uxplima.plots.adapter.inbound.gui.PicturesMenu.ROWS);
+            open.read(
+                    com.uxplima.plots.adapter.inbound.gui.ChoicesMenu.MENU,
+                    com.uxplima.plots.adapter.inbound.gui.ChoicesMenu.ROWS);
+            open.read(
+                    com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu.MENU,
+                    com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu.ROWS);
+            for (String plain : PLAIN_WINDOWS) {
+                open.read(plain, PLAIN_ROWS);
+            }
         }
     }
 
@@ -3627,6 +3728,7 @@ final class PluginModule {
         ConfiguredCommands commands =
                 ConfiguredCommands.load(plugin.getDataFolder().toPath().resolve("commands.conf"));
         this.named = commands;
+        this.menuLocations = locations;
         ParamResolvers resolvers = ParamResolvers.withDefaults()
                 .messages(CommandMessages.fromCatalogue(messages))
                 .replacer(FromConfig.class, commands.replacer())

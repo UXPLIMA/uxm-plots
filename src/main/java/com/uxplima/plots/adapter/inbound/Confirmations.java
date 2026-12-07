@@ -56,6 +56,18 @@ public final class Confirmations {
         return false;
     }
 
+    /**
+     * Count an answer given somewhere else as the first time, so the next {@link #confirmed} is the second.
+     *
+     * <p>A window asks in a yes and no window of its own and then runs the command. Asking again in the chat
+     * after a player clicked yes would be asking a question they have already answered.
+     */
+    public void answered(UUID player, String what) {
+        Objects.requireNonNull(player, "player");
+        Objects.requireNonNull(what, "what");
+        asked.computeIfAbsent(player, key -> new ConcurrentHashMap<>()).put(what, clock.instant());
+    }
+
     /** Forget a player, which a quit does. */
     public void forget(UUID player) {
         asked.remove(Objects.requireNonNull(player, "player"));

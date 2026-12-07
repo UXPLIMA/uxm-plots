@@ -58,6 +58,13 @@ public final class PlotPanel {
     private static final String CONDITION_OWNER = "plots:owner";
     private static final String CONDITION_MAY_SET = "plots:may-set";
     private static final String CONDITION_CLAIMED = "plots:claimed";
+
+    /**
+     * How the plot is listed, written {@code plots:listing:hidden} or {@code plots:listing:open}, {@code trusted}
+     * or {@code closed}, which is who may come. A switch is drawn by the state it is in.
+     */
+    private static final String CONDITION_LISTING = "plots:listing";
+
     private static final String CONDITION_FLAG = "plots:flag";
 
     /** What a flag condition is asked about, as the file writes it: {@code plots:flag flag=pvp}. */
@@ -137,6 +144,7 @@ public final class PlotPanel {
         bindings.condition(
                 CONDITION_CLAIMED, (context, arguments) -> plotOf(context).isPresent());
         bindings.condition(CONDITION_FLAG, this::flagIsOn);
+        bindings.condition(CONDITION_LISTING, this::listedAs);
     }
 
     /** Show the panel for one plot. */
@@ -185,6 +193,15 @@ public final class PlotPanel {
             return false;
         }
         return PlotFlags.valueOf(flag.get(), plotOf(context), world.get(), unlockedByLevel);
+    }
+
+    private boolean listedAs(MenuContext context, Map<String, String> arguments) {
+        String asked = arguments.getOrDefault("value", "").strip();
+        return plotOf(context)
+                .map(plot -> asked.equals("hidden")
+                        ? plot.listing().hidden()
+                        : plot.listing().policy().id().equals(asked))
+                .orElse(false);
     }
 
     private Optional<PlotId> idOf(MenuContext context) {
