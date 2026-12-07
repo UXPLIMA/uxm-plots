@@ -79,7 +79,21 @@ A player's limits come from nodes: `uxmplots.limit.world.<n>` per world and `uxm
 
 ## Windows
 
-`/plot` on a plot of yours opens its panel: flags, members, pictures, decoration and a reset. Every window follows one layout. The page arrows sit either side of the bottom centre, and the centre holds a feather that goes back to the window you came from; a window opened by a command has nothing behind it and leaves the centre empty. An empty list shows a barrier in the middle. Anything that cannot be undone, such as a reset or putting a picture back, asks once in a yes and no window. Each flag has its own item, set in the `placeholders` block of `menus/flags.conf`.
+`/plot` on a plot opens its panel; anywhere else it opens the hub. Between them the windows reach every branch of `/plot` and `/contest`, so a player never has to learn a command:
+
+| Window | File | What it offers |
+|---|---|---|
+| Panel | `menus/panel.conf` | the plot: claim it, flags, members, pictures, decoration, level, outline, chat, guestbook, tips, and the windows below |
+| Hub | `menus/hub.conf` | the server: a free plot, your plots, slots, the gallery, a random plot, visiting by name, boards, contests, sessions, the market, following |
+| Looks | `menus/looks.conf` | floor, wall, border, ground, biome and template, each from a list of what you may use |
+| Settings | `menus/settings.conf` | the name, who may visit, listing, tags, a building session |
+| Land | `menus/land.conf` | merging each way, unmerging, selling, renting, sponsoring, clearing, resetting and abandoning |
+| Visitor | `menus/visitor.conf` | on somebody else's plot: rating, a tip, the guestbook, following the owner, buying or renting it, a report |
+| Your plots | `menus/mine.conf` | every plot you own: a left click goes there, a right click opens its panel |
+
+A button runs the command it stands for, under the name `commands.conf` gives it, and shows only to a player the command would let through: a branch switched off in `commands.conf`, or a node the player lacks, hides its button. A button that needs a typed value, such as a name or a price, asks for it in an anvil. A panel opened from your plots shows what is there, and asks you to go to the plot before a button changes it.
+
+Every window follows one layout. The page arrows sit either side of the bottom centre, and the centre holds a feather that goes back to the window you came from; a window opened by a command has nothing behind it and leaves the centre empty. An empty list shows a barrier in the middle. Anything that cannot be undone, such as a reset or putting a picture back, asks once in a yes and no window. Each flag has its own item, set in the `placeholders` block of `menus/flags.conf`.
 
 The pictures window lists every picture a build has kept, newest first, with when it was taken and whether you, the timer or the plugin before a change took it. A click puts that one back.
 

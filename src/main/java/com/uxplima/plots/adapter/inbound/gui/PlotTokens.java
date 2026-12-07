@@ -65,6 +65,10 @@ public final class PlotTokens {
         if (entry instanceof GalleryCard card) {
             return Optional.of(card.id());
         }
+        // A row of a player's own plots is a plot by its id, and a tile drawn on it is about that plot.
+        if (entry instanceof PlotId id) {
+            return Optional.of(id);
+        }
         Object subject = context.subjectRaw().orElse(null);
         return subject instanceof PlotId id ? Optional.of(id) : Optional.empty();
     }
