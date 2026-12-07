@@ -90,10 +90,11 @@ A player's limits come from nodes: `uxmplots.limit.world.<n>` per world and `uxm
 | Land | `menus/land.conf` | merging each way, unmerging, selling, renting, sponsoring, clearing, resetting and abandoning |
 | Visitor | `menus/visitor.conf` | on somebody else's plot: rating, a tip, the guestbook, following the owner, buying or renting it, a report |
 | Your plots | `menus/mine.conf` | every plot you own: a left click goes there, a right click opens its panel |
+| Tips | `menus/tips.conf` | what the plot has been tipped, one tile per currency, and a tip button for a visitor |
 
 A button runs the command it stands for, under the name `commands.conf` gives it, and shows only to a player the command would let through: a branch switched off in `commands.conf`, or a node the player lacks, hides its button. A button that needs a typed value, such as a name or a price, asks for it in an anvil. A panel opened from your plots shows what is there, and asks you to go to the plot before a button changes it.
 
-Every window follows one layout. The page arrows sit either side of the bottom centre, and the centre holds a feather that goes back to the window you came from; a window opened by a command has nothing behind it and leaves the centre empty. An empty list shows a barrier in the middle. Anything that cannot be undone, such as a reset or putting a picture back, asks once in a yes and no window. Each flag has its own item, set in the `placeholders` block of `menus/flags.conf`.
+Every window follows one layout. The page arrows sit either side of the bottom centre, and the centre holds a feather that goes back to the window you came from; a window opened by a command has nothing behind it and leaves the centre empty. An empty list shows a barrier in the middle. Anything that cannot be undone, such as a reset or putting a picture back, asks once in a yes and no window. Each flag has its own item, set in the `placeholders` block of `menus/flags.conf`, and says what it does under its name. A tile that answers a left and a right click names each on a line of its own.
 
 The pictures window lists every picture a build has kept, newest first, with when it was taken and whether you, the timer or the plugin before a change took it. A click puts that one back.
 

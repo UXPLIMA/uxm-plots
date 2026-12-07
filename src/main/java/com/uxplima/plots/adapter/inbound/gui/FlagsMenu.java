@@ -54,6 +54,9 @@ public final class FlagsMenu {
 
     private static final String PLACEHOLDER_FLAG = "flag_name";
 
+    /** What the flag does, in the viewer's language. */
+    private static final String PLACEHOLDER_DESCRIPTION = "flag_description";
+
     /** The flag as a command takes it, for a file that wants to show what to type. */
     private static final String PLACEHOLDER_KEY = "flag_key";
 
@@ -107,6 +110,11 @@ public final class FlagsMenu {
                 PLACEHOLDER_FLAG,
                 context -> flagOf(context)
                         .map(flag -> replies.flagName(context.viewer(), flag))
+                        .orElse(""));
+        bindings.placeholder(
+                PLACEHOLDER_DESCRIPTION,
+                context -> flagOf(context)
+                        .map(flag -> replies.flagDescription(context.viewer(), flag))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_KEY, context -> flagOf(context).map(PlotFlag::key).orElse(""));
