@@ -13,12 +13,12 @@ public enum Keys implements MessageKey {
     // reads them in their own language. The words between percent signs are the sign's own, filled where it is drawn.
     PLOT_SIGN_RATING(
             "plot.sign.rating",
-            "<body><plain>%plot_rating%</plain> <dim>out of five, <body><plain>%plot_votes%</plain> <dim>votes"),
+            "<body><plain>%plot_rating%</plain> <dim>out of five, votes: <body><plain>%plot_votes%</plain>"),
     PLOT_SIGN_VISITS(
             "plot.sign.visits", "<dim><plain>%plot_visits%</plain> visitors, level <plain>%plot_level%</plain>"),
     PLOT_SIGN_HONOURS(
             "plot.sign.honours",
-            "<dim>won <plain>%plot_honours%</plain> <dim>times, best <plain>%plot_honours_best%</plain>"),
+            "<dim>wins: <plain>%plot_honours%</plain><dim>, best <plain>%plot_honours_best%</plain>"),
     PLOT_SIGN_TIPS("plot.sign.tips", "<dim>tipped <plain>%plot_tips%</plain>"),
     USAGE("admin.usage", "<tag:'PLOTS'> <body>Add <value>help<body> after this command to see everything it does."),
     VERSION("admin.version", "<tag:'PLOTS'> <body>uxmPlots <value><version>"),
@@ -39,9 +39,7 @@ public enum Keys implements MessageKey {
                     + " a moment."),
     PLOT_ABANDON_ASK(
             "plot.abandon-ask",
-            "<etag:'ERROR'> <body>This gives the plot away: the build, the ratings, the guestbook and the"
-                    + " tips go with it, and none of it comes back. Type <value><command><body> again to"
-                    + " do it."),
+            "<warn>This gives the plot away: the build, the ratings, the guestbook and the tips go with it, and none of it comes back. Type <value><command><warn> again within 15 seconds to do it."),
     PLOT_ABANDONED("plot.abandoned", "<tag:'PLOTS'> <body>You gave <value><plot><body> back."),
     PLOT_ABANDON_NOT_OWNER(
             "plot.abandon-not-owner", "<etag:'ERROR'> <body>Only <value><owner><body> can give this plot back."),
@@ -123,7 +121,7 @@ public enum Keys implements MessageKey {
     PLOT_NONE_OF_YOUR_OWN("plot.none-of-your-own", "<etag:'ERROR'> <body>You have no plot yet."),
     PLOT_NO_SUCH_PLOT_OF_YOURS(
             "plot.no-such-plot-of-yours",
-            "<etag:'ERROR'> <body>You have <value><count><body> plots, so there is no number <value><index><body>."),
+            "<etag:'ERROR'> <body>You have no plot number <value><index><body>. Plots you hold: <value><count><body>."),
     PLOT_SEVERAL_NAMED(
             "plot.several-named",
             "<etag:'ERROR'> <body>More than one plot is called <value><input><body>: <value><plots><body>."
@@ -167,11 +165,11 @@ public enum Keys implements MessageKey {
     PLOT_NAME_REFUSED("plot.name-refused", "<etag:'ERROR'> <body><subtext><reason>"),
     PLOT_CLEAR_ASK(
             "plot.clear.ask",
-            "<warn>This takes everything you have built on this plot down and cannot be undone. The ground stays. Type <value><command><warn> again to go ahead."),
+            "<warn>This takes everything you have built on this plot down and cannot be undone. The ground stays. Type <value><command><warn> again within 15 seconds to go ahead."),
     PLOT_CLEAR_STARTED("plot.clear.started", "<tag:'PLOTS'> <body>Clearing <value><plot><body>. This takes a moment."),
     PLOT_CLEAR_DONE(
             "plot.clear.done",
-            "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted><changed> blocks."),
+            "<tag:'PLOTS'> <body><value><plot><body> is clear and the ground is as you left it. <muted>Blocks changed: <changed>."),
     PLOT_CLEAR_FAILED(
             "plot.clear.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
     ADMIN_BENCH_NO_SUCH_CONTEST(
@@ -269,7 +267,7 @@ public enum Keys implements MessageKey {
     PLOT_GROUND_LAYING(
             "plot.ground.laying",
             "<tag:'PLOTS'> <body>Filling the ground with <value><pattern><body>. A picture was taken first."),
-    PLOT_GROUND_DONE("plot.ground.done", "<tag:'PLOTS'> <body>The ground is filled. <muted><changed> blocks."),
+    PLOT_GROUND_DONE("plot.ground.done", "<tag:'PLOTS'> <body>The ground is filled. <muted>Blocks changed: <changed>."),
     PLOT_GROUND_NONE("plot.ground.none", "<tag:'PLOTS'> <body>This world offers no grounds of its own."),
     PLOT_GROUND_ROW("plot.ground.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
     PLOT_GROUND_ROW_LOCKED("plot.ground.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
@@ -279,7 +277,7 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>This world has no wall called <value><pattern><body>. Try <value>/plot wall list<body>."),
     PLOT_WALL_LOCKED("plot.wall.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may build yet."),
     PLOT_WALL_LAYING("plot.wall.laying", "<tag:'PLOTS'> <body>Building the wall in <value><pattern><body>."),
-    PLOT_WALL_DONE("plot.wall.done", "<tag:'PLOTS'> <body>The wall is up. <muted><changed> blocks."),
+    PLOT_WALL_DONE("plot.wall.done", "<tag:'PLOTS'> <body>The wall is up. <muted>Blocks changed: <changed>."),
     PLOT_WALL_NONE("plot.wall.none", "<tag:'PLOTS'> <body>This world offers no walls of its own."),
     PLOT_WALL_ROW("plot.wall.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
     PLOT_WALL_ROW_LOCKED("plot.wall.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
@@ -289,7 +287,7 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>This world has no border called <value><pattern><body>. Try <value>/plot border list<body>."),
     PLOT_BORDER_LOCKED("plot.border.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may lay yet."),
     PLOT_BORDER_LAYING("plot.border.laying", "<tag:'PLOTS'> <body>Laying the border in <value><pattern><body>."),
-    PLOT_BORDER_DONE("plot.border.done", "<tag:'PLOTS'> <body>The border is down. <muted><changed> blocks."),
+    PLOT_BORDER_DONE("plot.border.done", "<tag:'PLOTS'> <body>The border is down. <muted>Blocks changed: <changed>."),
     PLOT_BORDER_NONE("plot.border.none", "<tag:'PLOTS'> <body>This world offers no borders of its own."),
     PLOT_BORDER_ROW("plot.border.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
     PLOT_BORDER_ROW_LOCKED("plot.border.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
@@ -299,17 +297,18 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>This world has no floor called <value><pattern><body>. Try <value>/plot floor list<body>."),
     PLOT_FLOOR_LOCKED("plot.floor.locked", "<etag:'ERROR'> <body><value><pattern><body> is not one you may lay yet."),
     PLOT_FLOOR_LAYING("plot.floor.laying", "<tag:'PLOTS'> <body>Laying <value><pattern><body>."),
-    PLOT_FLOOR_DONE("plot.floor.done", "<tag:'PLOTS'> <body>The floor is down. <muted><changed> blocks."),
+    PLOT_FLOOR_DONE("plot.floor.done", "<tag:'PLOTS'> <body>The floor is down. <muted>Blocks changed: <changed>."),
     PLOT_FLOOR_NONE("plot.floor.none", "<tag:'PLOTS'> <body>This world offers no floors of its own."),
     PLOT_FLOOR_ROW("plot.floor.row", "<body>- <value><pattern><body> <muted>(<blocks> in the repeat)"),
     PLOT_FLOOR_ROW_LOCKED("plot.floor.row-locked", "<muted>- <pattern> (<blocks> in the repeat, not yours yet)"),
     PLOT_RESET_ASK(
             "plot.reset.ask",
-            "<warn>This takes everything on this plot down and cannot be undone. Type <value><command><warn> again to go ahead."),
+            "<warn>This takes everything on this plot down and cannot be undone. Type <value><command><warn> again within 15 seconds to go ahead."),
     PLOT_RESET_STARTED(
             "plot.reset.started", "<tag:'PLOTS'> <body>Putting <value><plot><body> back. This takes a moment."),
     PLOT_RESET_DONE(
-            "plot.reset.done", "<tag:'PLOTS'> <body><value><plot><body> is back as it was. <muted><changed> blocks."),
+            "plot.reset.done",
+            "<tag:'PLOTS'> <body><value><plot><body> is back as it was. <muted>Blocks changed: <changed>."),
     PLOT_RESET_FAILED(
             "plot.reset.failed", "<etag:'ERROR'> <body>The work stopped early. The console holds the reason."),
     PLOT_BUSY("plot.busy", "<etag:'ERROR'> <body>This plot is already being worked on. Wait for it to finish."),
@@ -355,9 +354,9 @@ public enum Keys implements MessageKey {
     MENU_GALLERY_ROW_OWNER_VALUE("menu.gallery.row.owner.value", "<value><plot_owner>"),
     MENU_GALLERY_ROW_RATING_LABEL("menu.gallery.row.rating.label", "Rated"),
     MENU_GALLERY_ROW_RATING_VALUE(
-            "menu.gallery.row.rating.value", "<value><plot_rating><body> from <value><plot_votes><body> votes"),
-    MENU_GALLERY_ROW_VISITS_LABEL("menu.gallery.row.visits.label", "Seen by"),
-    MENU_GALLERY_ROW_VISITS_VALUE("menu.gallery.row.visits.value", "<value><plot_visits><body> people"),
+            "menu.gallery.row.rating.value", "<value><plot_rating><body>, votes: <value><plot_votes>"),
+    MENU_GALLERY_ROW_VISITS_LABEL("menu.gallery.row.visits.label", "Visitors"),
+    MENU_GALLERY_ROW_VISITS_VALUE("menu.gallery.row.visits.value", "<value><plot_visits>"),
     MENU_GALLERY_ROW_TAGS_LABEL("menu.gallery.row.tags.label", "Tags"),
     MENU_GALLERY_ROW_TAGS_VALUE("menu.gallery.row.tags.value", "<value><plot_tags>"),
     MENU_GALLERY_ROW_ACTION("menu.gallery.row.action", "Click to go, right click to read it"),
@@ -594,7 +593,7 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>A session runs for <value><longest><body> minutes at most. Trust them"
                     + " instead if you want longer."),
     PLOT_SESSION_FULL(
-            "plot.session.full", "<etag:'ERROR'> <body>This session already holds <value><most><body> people."),
+            "plot.session.full", "<etag:'ERROR'> <body>This session is full. It holds <value><most><body> at most."),
     PLOT_SESSION_ALREADY_BUILDS("plot.session.already-builds", "<etag:'ERROR'> <body>You can already build here."),
     // The contest. Every phase and every time is worked out from the clock, so nothing here reads a
     // stored state and nothing has to be caught up after a restart.
@@ -623,7 +622,11 @@ public enum Keys implements MessageKey {
     CONTEST_NOT_ACCEPTING(
             "contest.not-accepting",
             "<etag:'ERROR'> <body>That contest is <value><phase><body>, so it is not taking entries."),
-    CONTEST_FULL("contest.full", "<etag:'ERROR'> <body>That contest holds <value><capacity><body> entries."),
+    CONTEST_TOO_LATE_TO_LEAVE(
+            "contest.too-late-to-leave",
+            "<etag:'ERROR'> <body>That contest is <value><phase><body>, so it is too late to leave it."),
+    CONTEST_FULL(
+            "contest.full", "<etag:'ERROR'> <body>That contest is full. It takes <value><capacity><body> at most."),
     CONTEST_ALREADY_IN("contest.already-in", "<etag:'ERROR'> <body>You are already in that contest."),
     CONTEST_NOT_IN("contest.not-in", "<etag:'ERROR'> <body>You are not in that contest."),
     CONTEST_INVITED(
@@ -675,7 +678,8 @@ public enum Keys implements MessageKey {
     CONTEST_STANDING_HEADER("contest.standing.header", "<h:'How it stands'>"),
     CONTEST_STANDING_LINE(
             "contest.standing.line",
-            "<value><place><dim>. <value><who><body> <value><score><dim> from <value><votes><dim> votes"),
+            "<value><place><dim>. <value><who><body> <value><score><dim>, votes: <value><votes>"),
+    CONTEST_STANDING_EMPTY("contest.standing.empty", "<dim>nothing is entered"),
     CONTEST_STANDING_HIDDEN("contest.standing.hidden", "<dim>the scores are kept back until judging closes"),
     // What an owner who has been away is told, and what a member of staff reads. Nothing here is stored:
     // a plot expires because of when its owner was last seen, which the server already knows.
@@ -685,8 +689,7 @@ public enum Keys implements MessageKey {
                     + " of your plots would have been marked as abandoned. Coming back has started the count again."),
     PLOT_EXPIRY_MEMBER_WARNING(
             "plot.expiry.member-warning",
-            "<warn><value><count><warn> of the plots you build on belong to owners who have been away. The"
-                    + " nearest is marked as abandoned in <value><days><warn> days unless its owner comes back."),
+            "<warn>Plots you build on whose owners have been away: <value><count><warn>. The nearest is marked as abandoned unless its owner comes back. Days left: <value><days><warn>."),
     PLOT_EXPIRY_MEMBER_MARKED(
             "plot.expiry.member-marked",
             "<etag:'ERROR'> <body><value><count><body> of the plots you build on are marked as abandoned. Ask a"
@@ -738,7 +741,7 @@ public enum Keys implements MessageKey {
     ADMIN_INACTIVE_HEADER("admin.inactive.header", "<h:'Plots nobody has come back to'>"),
     ADMIN_INACTIVE_NONE("admin.inactive.none", "<dim>nothing is marked"),
     ADMIN_INACTIVE_LINE(
-            "admin.inactive.line", "<value><plot><dim> owned by <muted><owner><dim>, away <value><days><dim> days"),
+            "admin.inactive.line", "<value><plot><dim> owned by <muted><owner><dim>, days away: <value><days>"),
     ADMIN_INACTIVE_OFF(
             "admin.inactive.off",
             "<etag:'ERROR'> <body>Nothing expires on this server. Set expiry.expire-after-days to turn it on."),
@@ -792,7 +795,7 @@ public enum Keys implements MessageKey {
                     + " <value>trending<body>, <value>visits<body>, <value>tips<body> or <value>level<body>."),
     PLOT_LEVEL_AT(
             "plot.level.at",
-            "<tag:'PLOTS'> <body>This plot is at level <value><reached><body>, on <value><points><body> points."),
+            "<tag:'PLOTS'> <body>This plot is at level <value><reached><body>. Points: <value><points><body>."),
     PLOT_LEVEL_NEXT("plot.level.next", "<muted>next<body>  <value><left><body> more points for level <value><next>"),
     PLOT_LEVEL_HIGHEST("plot.level.highest", "<muted>next<body>  <dim>this plot is as high as it goes"),
     PLOT_LEVEL_EARNED(
@@ -935,8 +938,7 @@ public enum Keys implements MessageKey {
             "plot.snapshot.unknown", "<etag:'ERROR'> <body>There is no picture called <value><name><body>."),
     PLOT_SNAPSHOT_ASK(
             "plot.snapshot.ask",
-            "<warn>This puts <value><name><warn>, taken <value><when><warn>, back over everything on this plot now, and"
-                    + " cannot be undone. Type <value><command><warn> again to go ahead."),
+            "<warn>This puts <value><name><warn>, taken <value><when><warn>, back over everything on this plot now, and cannot be undone. Type <value><command><warn> again within 15 seconds to go ahead."),
     PLOT_SNAPSHOT_RESTORING(
             "plot.snapshot.restoring", "<tag:'PLOTS'> <body>Putting <value><name><body> back. This takes a moment."),
 
@@ -1075,7 +1077,9 @@ public enum Keys implements MessageKey {
             "<etag:'ERROR'> <body>The seller could not be paid and your <value><price><body> did not come"
                     + " back. Tell an operator."),
     PLOT_SALE_YOUR_OWN("plot.sale.your-own", "<etag:'ERROR'> <body>You are looking at your own sign."),
-    PLOT_SALE_AT_LIMIT("plot.sale.at-limit", "<etag:'ERROR'> <body>You hold <value><limit><body> plots already."),
+    PLOT_SALE_AT_LIMIT(
+            "plot.sale.at-limit",
+            "<etag:'ERROR'> <body>You already hold as many plots as you may: <value><limit><body>."),
     PLOT_SALE_NOT_ENOUGH(
             "plot.sale.not-enough", "<etag:'ERROR'> <body>This plot costs <value><price><body>. Nothing was taken."),
     PLOT_SALE_BOUGHT(
@@ -1098,13 +1102,12 @@ public enum Keys implements MessageKey {
     // operator tunes the rank and the shop separately.
     PLOT_SLOT_HELD(
             "plot.slot.held",
-            "<tag:'PLOTS'> <body>You have bought <value><held><body> extra plots. You hold"
-                    + " <value><owned><body> of <value><limit><body>."),
+            "<tag:'PLOTS'> <body>Extra plots bought: <value><held><body>. Plots held: <value><owned><body>, limit: <value><limit><body>."),
     PLOT_SLOT_NEXT("plot.slot.next", "<body>The next costs <value><price><body>."),
     // The word written where a limit would be, for a player with none. A word in the catalogue rather than in
     // the code, because it sits in the middle of a line that every language writes for itself.
-    PLOT_SLOT_NO_LIMIT("plot.slot.no-limit", "no limit"),
-    PLOT_SLOT_NOT_FOR_SALE("plot.slot.not-for-sale", "<dim>this server does not sell them."),
+    PLOT_SLOT_NO_LIMIT("plot.slot.no-limit", "none"),
+    PLOT_SLOT_NOT_FOR_SALE("plot.slot.not-for-sale", "<dim>This server does not sell more."),
     PLOT_SLOT_NOT_READY(
             "plot.slot.not-ready",
             "<etag:'ERROR'> <body>They are for sale, and <value><currency><body> cannot be used on this server"
@@ -1132,7 +1135,7 @@ public enum Keys implements MessageKey {
     PLOT_TEMPLATE_APPLYING(
             "plot.template.applying",
             "<tag:'PLOTS'> <body>Photographing what is here, then putting <value><name><body> down."),
-    PLOT_TEMPLATE_APPLIED("plot.template.applied", "<tag:'PLOTS'> <body>Down. <value><changed><body> blocks changed."),
+    PLOT_TEMPLATE_APPLIED("plot.template.applied", "<tag:'PLOTS'> <body>Down. Blocks changed: <value><changed><body>."),
     PLOT_TEMPLATE_NO_SUCH(
             "plot.template.no-such", "<etag:'ERROR'> <body>There is no layout called <value><input><body>."),
     PLOT_TEMPLATE_BAD_NAME(
@@ -1310,7 +1313,7 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body>Your plot for this contest is <value><plot><body>. Taking you there."),
     CONTEST_GROUND_ALL_TAKEN(
             "contest.ground.all-taken",
-            "<etag:'ERROR'> <body>All <value><size><body> plots are taken. This contest is full."),
+            "<etag:'ERROR'> <body>Every plot this contest hands out is taken, so it is full."),
     CONTEST_OWN_PLOT_ONLY(
             "contest.ground.own-plot-only",
             "<etag:'ERROR'> <body>This contest is judged on a build you already own. Stand on it and enter"

@@ -339,7 +339,7 @@ public final class StaffBench {
         messages.send(
                 staff,
                 Keys.ADMIN_BENCH_PHASE_ENDED,
-                Text.placeholder("contest", held.get().id()),
+                Text.placeholder("contest", held.get().name()),
                 Text.placeholder("phase", PhaseWords.of(held.get().phaseAt(clock.instant()), messages, staff)));
     }
 

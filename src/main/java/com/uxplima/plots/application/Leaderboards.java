@@ -140,12 +140,7 @@ public final class Leaderboards {
                 BoardKind.VISITS,
                 board(all, current, card -> (double) card.visitors(), value -> String.valueOf(Math.round(value))));
         built.put(
-                BoardKind.TIPS,
-                board(
-                        all,
-                        current,
-                        card -> tipped(card, current.tipsCurrency()),
-                        value -> String.format(Locale.ROOT, "%.2f", value)));
+                BoardKind.TIPS, board(all, current, card -> tipped(card, current.tipsCurrency()), Leaderboards::money));
         built.put(
                 BoardKind.LEVEL,
                 board(
@@ -219,5 +214,12 @@ public final class Leaderboards {
             empty.put(kind, List.of());
         }
         return Map.copyOf(empty);
+    }
+
+    /** An amount tipped, whole when it is whole: a board of diamonds read "5.00". */
+    private static String money(double value) {
+        return value == Math.rint(value) && Math.abs(value) < 1.0e15
+                ? String.valueOf((long) value)
+                : String.format(Locale.ROOT, "%.2f", value);
     }
 }

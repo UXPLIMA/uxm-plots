@@ -233,9 +233,12 @@ public final class PlotShowcase {
         }
     }
 
-    /** How long a place lasts, said in hours, with a pinned one reading as none rather than as a century. */
+    /**
+     * How long a place lasts, said in hours and rounded up, with a pinned one reading as none rather than as a
+     * century. Up, because the place was bought a moment ago: a week reads 168 hours, not 167.
+     */
     private static long hoursOf(Instant until) {
         Duration left = Duration.between(Instant.now(), until);
-        return left.toDays() > 365L ? 0L : Math.max(0L, left.toHours());
+        return left.toDays() > 365L ? 0L : Math.max(0L, (left.toSeconds() + 3599L) / 3600L);
     }
 }
