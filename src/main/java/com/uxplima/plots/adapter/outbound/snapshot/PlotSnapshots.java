@@ -255,6 +255,20 @@ public final class PlotSnapshots {
         rewriteKeepingAPicture(new Rewriting(player, plot, squaresOf(plot), world, true));
     }
 
+    /**
+     * What this build has kept, newest first, for a window to lay out.
+     *
+     * <p>Reads the disk, so it is called from the async lane, which is where a window resolves its lists.
+     */
+    public List<SnapshotFiles.Stored> pictures(PlotId plot) {
+        return files.list(buildOf.apply(Objects.requireNonNull(plot, "plot")));
+    }
+
+    /** How much room a picture takes, as the list and the pictures window write it. */
+    public static String size(long bytes) {
+        return kilobytes(bytes);
+    }
+
     /** Read what this build has kept, newest first, from whichever of its squares somebody stands on. */
     public void list(Player player, PlotId plot) {
         scheduler.async(() -> {

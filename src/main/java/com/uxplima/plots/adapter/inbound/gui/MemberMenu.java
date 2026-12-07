@@ -36,7 +36,6 @@ public final class MemberMenu {
     private static final String ACTION_GRADE = "plots:grade";
     private static final String ACTION_REMOVE = "plots:member-remove";
     private static final String ACTION_BAN = "plots:member-ban";
-    private static final String ACTION_BACK = "plots:members-back";
 
     /** Each grade's switch, on or off, named out so a file's reader can find every one of them. */
     private static final String PLACEHOLDER_BUILD = "grade_build";
@@ -68,10 +67,6 @@ public final class MemberMenu {
         bindings.action(ACTION_GRADE, this::grade);
         bindings.action(ACTION_REMOVE, this::remove);
         bindings.action(ACTION_BAN, this::ban);
-        bindings.action(
-                ACTION_BACK,
-                context -> subjectOf(context.context())
-                        .ifPresent(row -> windows.open(context.viewer(), MembersMenu.MENU, row.plot())));
         // The name is registered once, by the members list, and answers for this window too: the engine refuses
         // a name registered twice.
         bindings.placeholder(PLACEHOLDER_BUILD, context -> state(context, TrustGrade.BUILD));

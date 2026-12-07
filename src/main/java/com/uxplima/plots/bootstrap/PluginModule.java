@@ -1324,12 +1324,34 @@ final class PluginModule {
                 .pagedLists(bindings.pagedLists())
                 .textPrompt(typing::promptResolved)
                 .feedback(menuSounds)
+                // A file's confirm: step opens the engine's own yes and no window. Without the opener it ran the
+                // no branch, so a destructive button written that way did nothing at all.
+                .confirmOpener(engine.confirmOpener())
                 .build();
         clicks.install();
         this.menuClicks = clicks;
 
         Windows open = new Windows(engine, messages, plugin.getDataFolder().toPath(), Log.of(plugin.getLogger()));
         this.windows = open;
+        // The way back, for every window: a back button steps to the window its viewer came from, plot and all,
+        // and is drawn only when there is one.
+        bindings.action("plots:back", context -> open.back(context.viewer()));
+        // A file's open:<menu> goes through the same door, so the window it opens has its way back too.
+        bindings.action(
+                "open", context -> open.open(context.viewer(), context.arg().strip(), null));
+        bindings.condition("plots:has-back", (context, arguments) -> open.hasBack(context.viewer()));
+        plugin.getServer()
+                .getPluginManager()
+                .registerEvent(
+                        org.bukkit.event.player.PlayerQuitEvent.class,
+                        new org.bukkit.event.Listener() {},
+                        org.bukkit.event.EventPriority.MONITOR,
+                        (listener, event) -> {
+                            if (event instanceof org.bukkit.event.player.PlayerQuitEvent quit) {
+                                open.forget(quit.getPlayer().getUniqueId());
+                            }
+                        },
+                        plugin);
         OwnerGate gate = Objects.requireNonNull(ownerGate, "the owner gate is built while the commands are");
         PlotSnapshots taking = Objects.requireNonNull(snapshots, "the snapshot runner is built with the commands");
         // Every word a tile writes is answered once for every window of this plugin, so the panel and a
@@ -1355,6 +1377,7 @@ final class PluginModule {
                         messages,
                         scheduler),
                 this::levelUnlocksTheFlag);
+        new com.uxplima.plots.adapter.inbound.gui.PicturesMenu(bindings, open, gate, taking, messages, scheduler);
         this.gallery = new GalleryMenu(
                 bindings,
                 open,
@@ -2209,6 +2232,9 @@ final class PluginModule {
             open.read(MembersMenu.MENU, MembersMenu.ROWS);
             open.read(MemberMenu.MENU, MemberMenu.ROWS);
             open.read(BenchMenu.MENU, BenchMenu.ROWS);
+            open.read(
+                    com.uxplima.plots.adapter.inbound.gui.PicturesMenu.MENU,
+                    com.uxplima.plots.adapter.inbound.gui.PicturesMenu.ROWS);
         }
     }
 
