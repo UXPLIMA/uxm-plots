@@ -1,5 +1,7 @@
 package com.uxplima.plots.adapter.outbound;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Objects;
 
 import net.kyori.adventure.audience.Audience;
@@ -28,7 +30,20 @@ public final class ReadableMoney {
         Objects.requireNonNull(money, "money");
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(reader, "reader");
-        return money.amount().toPlainString() + " " + name(money.currency(), messages, reader);
+        return number(money.amount()) + " " + name(money.currency(), messages, reader);
+    }
+
+    /**
+     * An amount as a reader writes it: a whole amount with no decimals, any other with both places. Twelve
+     * diamonds read "12.00 diamonds", and nobody owns a hundredth of a diamond.
+     */
+    public static String number(BigDecimal amount) {
+        Objects.requireNonNull(amount, "amount");
+        BigDecimal stripped = amount.stripTrailingZeros();
+        return stripped.scale() <= 0
+                ? stripped.setScale(0, RoundingMode.UNNECESSARY).toPlainString()
+                : amount.setScale(Math.max(amount.scale(), Money.PLACES), RoundingMode.UNNECESSARY)
+                        .toPlainString();
     }
 
     /**

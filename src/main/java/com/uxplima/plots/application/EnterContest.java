@@ -58,6 +58,9 @@ public final class EnterContest {
         /** It is not taking entries right now, and this is where it is. */
         record NotAccepting(ContestPhase phase) implements Outcome {}
 
+        /** It is past taking entries, so an entry can no longer leave it, and this is where it is. */
+        record TooLateToLeave(ContestPhase phase) implements Outcome {}
+
         /** It is full. */
         record Full(int capacity) implements Outcome {}
 
@@ -335,7 +338,7 @@ public final class EnterContest {
 
         ContestPhase phase = contest.phaseAt(clock.instant());
         if (!phase.acceptsEntries()) {
-            return new Outcome.NotAccepting(phase);
+            return new Outcome.TooLateToLeave(phase);
         }
         Optional<ContestEntry> entry = entries.entryOf(contest.id(), player);
         if (entry.isEmpty()) {

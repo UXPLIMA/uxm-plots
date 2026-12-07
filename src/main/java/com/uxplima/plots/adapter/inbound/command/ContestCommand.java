@@ -505,6 +505,16 @@ public final class ContestCommand {
      * to offer would be a second opinion about who may judge what.
      */
     private void walk(Player player, ContestSpec contest) {
+        // Only while it is judged. Before, the tour walked people round builds nobody could score yet and told
+        // them it was taking them to an entry they had not judged; after, there is nothing left to judge.
+        com.uxplima.plots.domain.contest.ContestPhase phase = contest.phaseAt(clock.instant());
+        if (phase != com.uxplima.plots.domain.contest.ContestPhase.JUDGING) {
+            messages.send(
+                    player,
+                    Keys.CONTEST_NOT_JUDGING,
+                    Text.placeholder("phase", PhaseWords.of(phase, messages, player)));
+            return;
+        }
         scheduler.async(() -> {
             List<ContestEntry> left = judging.toJudge(player.getUniqueId(), contest);
             if (left.isEmpty()) {
@@ -584,8 +594,13 @@ public final class ContestCommand {
                 messages.send(sender.bukkit(), Keys.CONTEST_STANDING_HIDDEN);
                 return;
             }
+            List<JudgeEntry.Scored> standing = judging.standing(contest);
+            if (standing.isEmpty()) {
+                messages.send(sender.bukkit(), Keys.CONTEST_STANDING_EMPTY);
+                return;
+            }
             int place = 1;
-            for (JudgeEntry.Scored scored : judging.standing(contest)) {
+            for (JudgeEntry.Scored scored : standing) {
                 messages.send(
                         sender.bukkit(),
                         Keys.CONTEST_STANDING_LINE,
@@ -703,6 +718,11 @@ public final class ContestCommand {
                         player,
                         Keys.CONTEST_NOT_ACCEPTING,
                         Text.placeholder("phase", PhaseWords.of(phase.phase(), messages, player)));
+            case EnterContest.Outcome.TooLateToLeave late ->
+                messages.send(
+                        player,
+                        Keys.CONTEST_TOO_LATE_TO_LEAVE,
+                        Text.placeholder("phase", PhaseWords.of(late.phase(), messages, player)));
             case EnterContest.Outcome.Full full ->
                 messages.send(player, Keys.CONTEST_FULL, Text.placeholder("capacity", String.valueOf(full.capacity())));
             case EnterContest.Outcome.AlreadyIn already -> messages.send(player, Keys.CONTEST_ALREADY_IN);

@@ -20,29 +20,49 @@ import com.uxplima.uxmlib.text.message.Messages;
  */
 public final class ReadableLengths {
 
+    private static final long MINUTE = 60L;
+    private static final long HOUR = 60L * MINUTE;
+    private static final long DAY = 24L * HOUR;
+
     private ReadableLengths() {}
 
     public static String of(Duration length, Messages messages, Audience reader) {
         Objects.requireNonNull(length, "length");
         Objects.requireNonNull(messages, "messages");
         Objects.requireNonNull(reader, "reader");
-        Duration left = length.isNegative() ? Duration.ZERO : length;
-        long days = left.toDays();
-        long hours = left.toHours() % 24;
-        long minutes = left.toMinutes() % 60;
-        long seconds = left.toSeconds() % 60;
-        if (days > 0) {
-            return unit(messages, reader, Keys.TIME_DAYS, days) + " " + unit(messages, reader, Keys.TIME_HOURS, hours);
+        long[] parts = parts(length);
+        Keys[] units = {Keys.TIME_DAYS, Keys.TIME_HOURS, Keys.TIME_MINUTES, Keys.TIME_SECONDS};
+        int first = 0;
+        while (first < parts.length - 1 && parts[first] == 0) {
+            first++;
         }
-        if (hours > 0) {
-            return unit(messages, reader, Keys.TIME_HOURS, hours) + " "
-                    + unit(messages, reader, Keys.TIME_MINUTES, minutes);
+        String said = unit(messages, reader, units[first], parts[first]);
+        if (first + 1 < parts.length && parts[first + 1] > 0) {
+            said += " " + unit(messages, reader, units[first + 1], parts[first + 1]);
         }
-        if (minutes > 0) {
-            return unit(messages, reader, Keys.TIME_MINUTES, minutes) + " "
-                    + unit(messages, reader, Keys.TIME_SECONDS, seconds);
+        return said;
+    }
+
+    /**
+     * Days, hours, minutes and seconds of {@code length}, rounded up to the smaller of the two units shown.
+     *
+     * <p>Up, because every length here is time left, and time left is counted the way a clock on a wall counts
+     * it: a contest that runs three days reads {@code 3d} when it opens rather than {@code 2d 23h} a second
+     * later, and a minute that has not ended is still a minute left. A smaller unit that comes to nothing is
+     * left out, so a whole day reads {@code 1d} rather than {@code 1d 0h}.
+     */
+    static long[] parts(Duration length) {
+        long seconds = length.isNegative() ? 0L : length.toSeconds() + (length.toNanosPart() > 0 ? 1L : 0L);
+        long step;
+        if (seconds > DAY) {
+            step = HOUR;
+        } else if (seconds > HOUR) {
+            step = MINUTE;
+        } else {
+            step = 1L;
         }
-        return unit(messages, reader, Keys.TIME_SECONDS, seconds);
+        long rounded = (seconds + step - 1) / step * step;
+        return new long[] {rounded / DAY, rounded % DAY / HOUR, rounded % HOUR / MINUTE, rounded % MINUTE};
     }
 
     private static String unit(Messages messages, Audience reader, Keys key, long count) {

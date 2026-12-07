@@ -409,8 +409,8 @@ public final class PlotReplies {
                 messages.send(
                         player,
                         Keys.PLOT_TIP_OUT_OF_RANGE,
-                        Text.placeholder("least", range.least().toPlainString()),
-                        Text.placeholder("most", range.most().toPlainString()));
+                        Text.placeholder("least", ReadableMoney.number(range.least())),
+                        Text.placeholder("most", ReadableMoney.number(range.most())));
             case TipBuilder.Outcome.NotEnough short_ ->
                 messages.send(
                         player,
