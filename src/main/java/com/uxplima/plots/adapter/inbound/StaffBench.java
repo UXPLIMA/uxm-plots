@@ -284,7 +284,12 @@ public final class StaffBench {
             messages.send(staff, Keys.ADMIN_BENCH_UNLOCKED, Text.placeholder("plot", plot.toString()));
             return;
         }
-        freeze.relock(plot);
+        if (!freeze.relock(plot)) {
+            // Neither held by a contest nor let go by hand. Saying it was locked again told staff a lock
+            // stood on a plot no contest was holding.
+            messages.send(staff, Keys.ADMIN_BENCH_NOT_LOCKED, Text.placeholder("plot", plot.toString()));
+            return;
+        }
         said(staff, plot, "relock");
         messages.send(staff, Keys.ADMIN_BENCH_RELOCKED, Text.placeholder("plot", plot.toString()));
     }

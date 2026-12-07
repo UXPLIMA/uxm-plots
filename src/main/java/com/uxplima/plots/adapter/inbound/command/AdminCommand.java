@@ -70,6 +70,16 @@ public final class AdminCommand {
     private final com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench;
 
     /**
+     * The second time a reset or a take-back is typed, which is the one that does it.
+     *
+     * <p>A player's clear, reset and abandon ask twice, and the bench window asks twice. The commands
+     * that do the same to somebody else's plot asked nothing, so one slip of a staff member's hand reset a
+     * stranger's build.
+     */
+    private final com.uxplima.plots.adapter.inbound.Confirmations confirmations =
+            new com.uxplima.plots.adapter.inbound.Confirmations();
+
+    /**
      * Planting a board, and taking one down.
      *
      * <p>Its own shape rather than a two argument consumer carrying both words in one string. Two things
@@ -399,7 +409,12 @@ public final class AdminCommand {
     @Permission("uxmplots.admin.reset")
     @PlayerOnly
     public void reset(Sender sender) {
-        bench.reset(sender.player().orElseThrow());
+        org.bukkit.entity.Player staff = sender.player().orElseThrow();
+        if (!confirmed(staff, "reset")) {
+            messages.send(staff, Keys.ADMIN_RESET_ASK);
+            return;
+        }
+        bench.reset(staff);
     }
 
     /** Take a picture of the plot you are standing on, whoever owns it. */
@@ -433,7 +448,28 @@ public final class AdminCommand {
     @Permission("uxmplots.admin.delete")
     @PlayerOnly
     public void delete(Sender sender) {
-        bench.delete(sender.player().orElseThrow());
+        org.bukkit.entity.Player staff = sender.player().orElseThrow();
+        if (!confirmed(staff, "delete")) {
+            messages.send(staff, Keys.ADMIN_DELETE_ASK);
+            return;
+        }
+        bench.delete(staff);
+    }
+
+    /**
+     * Whether this is the second time {@code verb} was typed standing on the same block.
+     *
+     * <p>The block rather than the verb alone: a member of staff who asked on one plot and walked to the
+     * next must be asked again about the next, or the first plot's question answers for the second.
+     */
+    private boolean confirmed(org.bukkit.entity.Player staff, String verb) {
+        org.bukkit.@org.jspecify.annotations.Nullable Location at = staff.getLocation();
+        if (at == null) {
+            return false;
+        }
+        return confirmations.confirmed(
+                staff.getUniqueId(),
+                "admin-" + verb + ":" + staff.getWorld().getName() + ":" + at.getBlockX() + ":" + at.getBlockZ());
     }
 
     /**
