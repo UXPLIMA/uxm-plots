@@ -709,7 +709,13 @@ public final class ContestCommand {
             case EnterContest.Outcome.NotClaimed free -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case EnterContest.Outcome.NotTheirs theirs -> messages.send(player, Keys.CONTEST_NOT_YOURS);
             case EnterContest.Outcome.PlotAlreadyEntered taken -> messages.send(player, Keys.CONTEST_PLOT_ENTERED);
-            case EnterContest.Outcome.WrongMode mode -> messages.send(player, Keys.CONTEST_WRONG_MODE);
+            case EnterContest.Outcome.WrongMode mode ->
+                messages.send(
+                        player,
+                        mode.mode() == com.uxplima.plots.domain.contest.EntryMode.FRESH_PLOT
+                                ? Keys.CONTEST_WRONG_MODE
+                                : Keys.CONTEST_OWN_PLOT_ONLY);
+            case EnterContest.Outcome.NoInvitations none -> messages.send(player, Keys.CONTEST_NO_INVITATIONS);
             case EnterContest.Outcome.NotIn out -> messages.send(player, Keys.CONTEST_NOT_IN);
             case EnterContest.Outcome.Invited invited ->
                 messages.send(

@@ -1645,34 +1645,48 @@ final class PluginModule {
         }
         org.bukkit.Location where = staff.getLocation();
         lanes.async(() -> {
-            boolean done = board.isBlank()
-                    ? file.uproot(name)
-                    : com.uxplima.plots.domain.board.BoardKind.parse(board)
-                            .map(kind -> file.plant(new BoardPosts.Post(
-                                    name,
-                                    kind,
-                                    where == null ? "" : where.getWorld().getName(),
-                                    where == null ? 0.0d : where.getX(),
-                                    where == null
-                                            ? 0.0d
-                                            : where.getY()
-                                                    + BOARD_LOWEST_LINE
-                                                    + (settings.current()
-                                                                            .boards()
-                                                                            .size()
-                                                                    - 1)
-                                                            * BOARD_LINE_HEIGHT,
-                                    where == null ? 0.0d : where.getZ(),
-                                    settings.current().boards().size(),
-                                    BOARD_LINE_HEIGHT,
-                                    "",
-                                    settings.current().boards().postFormat())))
-                            .orElse(false);
-            Objects.requireNonNull(messages, "the words are built first")
-                    .send(
-                            staff,
-                            done ? Keys.PLOT_BOARD_PLANTED : Keys.PLOT_BOARD_NOT_PLANTED,
-                            com.uxplima.uxmlib.text.Text.placeholder("name", name));
+            Messages words = Objects.requireNonNull(messages, "the words are built first");
+            boolean done;
+            if (board.isBlank()) {
+                // Taking one down. A name nobody planted is a typing mistake, and the file is never touched
+                // for it: saying it could not be written sent staff to a console that had nothing to say.
+                if (file.all().stream().noneMatch(post -> post.id().equals(name))) {
+                    words.send(staff, Keys.PLOT_BOARD_NO_SUCH, com.uxplima.uxmlib.text.Text.placeholder("name", name));
+                    return;
+                }
+                done = file.uproot(name);
+                words.send(
+                        staff,
+                        done ? Keys.PLOT_BOARD_UPROOTED : Keys.PLOT_BOARD_NOT_PLANTED,
+                        com.uxplima.uxmlib.text.Text.placeholder("name", name));
+            } else {
+                java.util.Optional<com.uxplima.plots.domain.board.BoardKind> kind =
+                        com.uxplima.plots.domain.board.BoardKind.parse(board);
+                if (kind.isEmpty()) {
+                    words.send(
+                            staff, Keys.PLOT_BOARD_UNKNOWN, com.uxplima.uxmlib.text.Text.placeholder("input", board));
+                    return;
+                }
+                done = file.plant(new BoardPosts.Post(
+                        name,
+                        kind.get(),
+                        where == null ? "" : where.getWorld().getName(),
+                        where == null ? 0.0d : where.getX(),
+                        where == null
+                                ? 0.0d
+                                : where.getY()
+                                        + BOARD_LOWEST_LINE
+                                        + (settings.current().boards().size() - 1) * BOARD_LINE_HEIGHT,
+                        where == null ? 0.0d : where.getZ(),
+                        settings.current().boards().size(),
+                        BOARD_LINE_HEIGHT,
+                        "",
+                        settings.current().boards().postFormat()));
+                words.send(
+                        staff,
+                        done ? Keys.PLOT_BOARD_PLANTED : Keys.PLOT_BOARD_NOT_PLANTED,
+                        com.uxplima.uxmlib.text.Text.placeholder("name", name));
+            }
             if (done) {
                 lanes.global(signs::redraw);
             }

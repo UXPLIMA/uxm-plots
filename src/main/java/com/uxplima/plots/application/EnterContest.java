@@ -73,8 +73,17 @@ public final class EnterContest {
         /** That build is already entered, by somebody else. */
         record PlotAlreadyEntered(ContestEntry entry) implements Outcome {}
 
-        /** This contest hands out its own plots, so a plot cannot be named. */
+        /**
+         * The contest is not entered the way they tried: a fresh-plot contest hands out its own plots, so a
+         * plot cannot be named, and an own-plot contest is entered from the build, so one must be named.
+         */
         record WrongMode(EntryMode mode) implements Outcome {}
+
+        /**
+         * Nobody is invited onto an own-plot entry. Whoever builds on the plot is on the team already and
+         * joins from it; an invitation is how a fresh plot, which nobody holds yet, gets its team.
+         */
+        record NoInvitations(String contest) implements Outcome {}
 
         /** They are not in this contest, so there is nothing to withdraw and nobody to invite onto. */
         record NotIn(String contest) implements Outcome {}
@@ -262,7 +271,7 @@ public final class EnterContest {
             return new Outcome.NotAccepting(phase);
         }
         if (contest.mode() != EntryMode.FRESH_PLOT) {
-            return new Outcome.WrongMode(contest.mode());
+            return new Outcome.NoInvitations(contest.id());
         }
         Optional<ContestEntry> theirs = entries.entryOf(contest.id(), inviter);
         if (theirs.isEmpty()) {

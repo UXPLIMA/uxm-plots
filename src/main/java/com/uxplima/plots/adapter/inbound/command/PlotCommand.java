@@ -114,6 +114,9 @@ public final class PlotCommand {
     /** How a list of grades is cut: a comma, a space, or any run of either. */
     private static final java.util.regex.Pattern GRADE_WORDS = java.util.regex.Pattern.compile("[,\\s]+");
 
+    /** The flag value that takes the plot's own setting off, so the flag follows the world again. */
+    private static final String DEFAULT_VALUE = "default";
+
     private final Messages messages;
     private final LanguageChoices choices;
     private final PluginSettings settings;
@@ -1217,7 +1220,21 @@ public final class PlotCommand {
             messages.send(asking, Keys.PLOT_FLAG_UNKNOWN, Text.placeholder("input", written));
             return;
         }
+        if (value.isBlank()) {
+            // Asked, not told: the line the flags list shows for this one flag, with where it comes from.
+            onThePlotUnderInWorld(
+                    sender,
+                    (player, id, world) -> wiring.replies()
+                            .flag(player, flag.get(), wiring.plots().find(id), world));
+            return;
+        }
         @Nullable Boolean wanted = readValue(value);
+        if (wanted == null && !value.trim().equalsIgnoreCase(DEFAULT_VALUE)) {
+            // A word that is neither on, off nor default is a mistake, and taking it as default threw away
+            // whatever the owner had set.
+            messages.send(asking, Keys.PLOT_FLAG_UNKNOWN_VALUE, Text.placeholder("input", value.trim()));
+            return;
+        }
         onThePlotUnderInWorld(
                 sender,
                 (player, id, world) -> wiring.replies()

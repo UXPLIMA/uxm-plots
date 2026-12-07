@@ -262,14 +262,19 @@ public final class PlotReplies {
     public void flags(Player player, java.util.Optional<Plot> plot, PlotWorldSpec world) {
         messages.send(player, Keys.PLOT_FLAG_HEADER);
         for (PlotFlag flag : PlotFlag.values()) {
-            boolean value = PlotFlags.valueOf(flag, plot, world, unlockedByLevel);
-            messages.send(
-                    player,
-                    value ? Keys.PLOT_FLAG_ON : Keys.PLOT_FLAG_OFF,
-                    Text.placeholder("flag", flagName(player, flag)),
-                    Text.placeholder("key", flag.key()),
-                    Text.component("source", sourceOf(player, flag, plot, world)));
+            flag(player, flag, plot, world);
         }
+    }
+
+    /** One flag's line: its value here and where that value came from. */
+    public void flag(Player player, PlotFlag flag, java.util.Optional<Plot> plot, PlotWorldSpec world) {
+        boolean value = PlotFlags.valueOf(flag, plot, world, unlockedByLevel);
+        messages.send(
+                player,
+                value ? Keys.PLOT_FLAG_ON : Keys.PLOT_FLAG_OFF,
+                Text.placeholder("flag", flagName(player, flag)),
+                Text.placeholder("key", flag.key()),
+                Text.component("source", sourceOf(player, flag, plot, world)));
     }
 
     /**

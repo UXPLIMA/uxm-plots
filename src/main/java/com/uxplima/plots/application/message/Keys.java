@@ -219,6 +219,17 @@ public enum Keys implements MessageKey {
             "admin.bench.unlocked",
             "<tag:'PLOTS'> <body><value><plot><body> is open again. Put the lock back when you have finished."),
     ADMIN_BENCH_RELOCKED("admin.bench.relocked", "<tag:'PLOTS'> <body><value><plot><body> is locked again."),
+    ADMIN_BENCH_NOT_LOCKED(
+            "admin.bench.not-locked",
+            "<etag:'ERROR'> <body>No contest is holding <value><plot><body>, so there is no lock to lift or put back."),
+    ADMIN_RESET_ASK(
+            "admin.bench.reset-ask",
+            "<warn>This puts the plot you are standing on back as the world made it, whoever owns it, and cannot"
+                    + " be undone. Type it again within 15 seconds to go ahead."),
+    ADMIN_DELETE_ASK(
+            "admin.bench.delete-ask",
+            "<warn>This takes the plot you are standing on back from its owner. Type it again within 15 seconds"
+                    + " to go ahead."),
     ADMIN_BENCH_REDSTONE_ON(
             "admin.bench.redstone-on", "<tag:'PLOTS'> <body>The redstone on <value><plot><body> runs again."),
     ADMIN_BENCH_REDSTONE_RUNNING(
@@ -632,6 +643,10 @@ public enum Keys implements MessageKey {
     CONTEST_WRONG_MODE(
             "contest.wrong-mode",
             "<etag:'ERROR'> <body>That contest hands out its own plots, so you do not bring one."),
+    CONTEST_NO_INVITATIONS(
+            "contest.no-invitations",
+            "<etag:'ERROR'> <body>This contest is entered with a plot somebody holds, so nobody is invited. Trust"
+                    + " them on the plot and they join from it."),
     CONTEST_ENTRIES_KEPT_BACK("contest.entries.kept-back", "a builder named when the result is out"),
     CONTEST_ENTRIES_HEADER("contest.entries.header", "<h:'What is entered'>"),
     CONTEST_ENTRIES_NONE("contest.entries.none", "<dim>nothing yet"),
@@ -768,6 +783,9 @@ public enum Keys implements MessageKey {
     PLOT_BOARD_NOT_PLANTED(
             "plot.board.not-planted",
             "<etag:'ERROR'> <body><value><name><body> could not be written. The console holds the reason."),
+    PLOT_BOARD_UPROOTED("plot.board.uprooted", "<tag:'PLOTS'> <body>The board <value><name><body> is taken down."),
+    PLOT_BOARD_NO_SUCH(
+            "plot.board.no-such", "<etag:'ERROR'> <body>No board called <value><name><body> stands anywhere."),
     PLOT_BOARD_UNKNOWN(
             "plot.board.unknown",
             "<etag:'ERROR'> <body>There is no board called <value><input><body>. Try <value>rating<body>,"
@@ -929,6 +947,9 @@ public enum Keys implements MessageKey {
     PLOT_FLAG_LOCKED(
             "plot.flag.locked", "<etag:'ERROR'> <body>This world does not let a plot change <value><flag><body>."),
     PLOT_FLAG_UNKNOWN("plot.flag.unknown", "<etag:'ERROR'> <body><value><input><body> is not a flag."),
+    PLOT_FLAG_UNKNOWN_VALUE(
+            "plot.flag.unknown-value",
+            "<etag:'ERROR'> <body><value><input><body> is not a value. Write on, off, or default to follow the world."),
     PLOT_FLAG_HEADER("plot.flag.header", "<h:'The flags here'>"),
     PLOT_FLAG_ON("plot.flag.on", "<good>on <body> <value><flag><dim> <key>, <source>"),
     PLOT_FLAG_OFF("plot.flag.off", "<bad>off<body> <value><flag><dim> <key>, <source>"),

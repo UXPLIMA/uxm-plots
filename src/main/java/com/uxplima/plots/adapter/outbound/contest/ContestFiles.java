@@ -1,12 +1,16 @@
 package com.uxplima.plots.adapter.outbound.contest;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,15 +64,25 @@ public final class ContestFiles {
             Map<String, RewardLadder> ladders,
             Map<String, ContestEffects> effects) {}
 
+    /** How a date is written in a contest file: {@code 2026-10-01 18:00}. */
+    private static final DateTimeFormatter WRITTEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
     private final Path folder;
     private final ZoneId zone;
     private final Consumer<String> problems;
+    private final Clock clock;
 
     private volatile Snapshot snapshot = new Snapshot(Map.of(), List.of(), Map.of(), Map.of());
 
     public ContestFiles(Path folder, ZoneId zone, Consumer<String> problems) {
+        this(folder, Clock.system(zone), problems);
+    }
+
+    /** Read with {@code clock} as now, and its zone as the zone every written date is in. */
+    public ContestFiles(Path folder, Clock clock, Consumer<String> problems) {
         this.folder = Objects.requireNonNull(folder, "folder");
-        this.zone = Objects.requireNonNull(zone, "zone");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.zone = clock.getZone();
         this.problems = Objects.requireNonNull(problems, "problems");
         reload();
     }
@@ -162,7 +176,7 @@ public final class ContestFiles {
                                             root.node("entry-fee", "amount").getDouble(0.0d))
                                     .orElse(null),
                             root.node("capacity").getInt(0),
-                            schedule(root, fileName),
+                            schedule(root, file, fileName),
                             judging(root)),
                     RewardLadder.read(root, problems),
                     ContestEffects.read(root, fileName, problems)));
@@ -223,7 +237,7 @@ public final class ContestFiles {
         return PlotId.parse("x:" + written).map(PlotId::coordinates);
     }
 
-    private ContestSchedule schedule(ConfigurationNode root, String fileName) {
+    private ContestSchedule schedule(ConfigurationNode root, Path file, String fileName) {
         ConfigurationNode written = root.node("schedule");
         String repeating = written.node("repeat").getString("once");
         Repeat repeat = Repeat.parse(repeating).orElseGet(() -> {
@@ -232,7 +246,7 @@ public final class ContestFiles {
             return Repeat.ONCE;
         });
         return new ContestSchedule(
-                announcedAt(written.node("announced-at").getString(""), fileName),
+                announcedAt(written.node("announced-at").getString(""), file, fileName),
                 Duration.ofHours(written.node("building-hours").getLong(72L)),
                 Duration.ofHours(written.node("locked-hours").getLong(12L)),
                 Duration.ofHours(written.node("judging-hours").getLong(48L)),
@@ -242,12 +256,16 @@ public final class ContestFiles {
     /**
      * When the contest is announced, read as a date and a time in the server's own zone.
      *
-     * <p>A file that names none is announced now, which is what an operator writing a contest to start
-     * immediately means and what the editor writes when they press the button.
+     * <p>A file that names none is announced the first time it is read, which is what an operator writing a
+     * contest to start immediately means. That moment is written into the file, so the contest keeps the
+     * same start across a reload and a restart instead of starting again each time it is read. When the
+     * file cannot be written, it still starts now and the problem is reported.
      */
-    private Instant announcedAt(String written, String fileName) {
+    private Instant announcedAt(String written, Path file, String fileName) {
         if (written.isBlank()) {
-            return Instant.EPOCH;
+            LocalDateTime now = LocalDateTime.now(clock).withSecond(0).withNano(0);
+            stamp(file, fileName, now.format(WRITTEN));
+            return now.atZone(zone).toInstant();
         }
         try {
             return LocalDateTime.parse(written.trim().replace(' ', 'T'))
@@ -257,6 +275,25 @@ public final class ContestFiles {
             problems.accept(fileName + " says it is announced at '" + written
                     + "', which is not a date and a time like 2026-10-01 18:00, so it reads as long ago");
             return Instant.EPOCH;
+        }
+    }
+
+    /**
+     * Add the announcement to the end of the file as one line of its own.
+     *
+     * <p>Appended rather than saved through a loader, because a loader writes back only the comments that
+     * sit above a key and this file is mostly the operator's notes. HOCON merges a dotted key into the block
+     * of the same name, so a line at the end is read as part of {@code schedule}, and a later value wins
+     * over a blank one written above it.
+     */
+    private void stamp(Path file, String fileName, String when) {
+        String line = System.lineSeparator() + "# Announced the first time this server read the contest."
+                + System.lineSeparator() + "schedule.announced-at = \"" + when + "\"" + System.lineSeparator();
+        try {
+            Files.writeString(file, line, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        } catch (IOException unwritable) {
+            problems.accept(fileName + " names no announcement, so it starts now, but that moment could not be"
+                    + " written into it and it starts again at the next reload: " + unwritable.getMessage());
         }
     }
 
