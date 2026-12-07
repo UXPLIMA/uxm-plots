@@ -3,21 +3,48 @@
 ## [0.2.0](https://github.com/UXPLIMA/uxm-plots/compare/uxm-plots-v0.1.0...uxm-plots-v0.2.0) (2026-12-07)
 
 
-### Features
+A server that already has `messages/` or `menus/` files keeps its own lines and windows. Copy the new lines in
+from the shipped files, or move yours aside and let the plugin write fresh ones, to get the fixes below that live
+in those files.
 
-* **message:** read German, Spanish, French, Portuguese and Russian ([#20](https://github.com/UXPLIMA/uxm-plots/issues/20)) ([9cf1ac2](https://github.com/UXPLIMA/uxm-plots/commit/9cf1ac2003618cf82901bf4792bd6b22f6b418f7))
+### Added
 
+- German, Spanish, French, Portuguese and Russian message files.
+- A command typed short, with a word no command takes or with extra words shows the usage of the commands below
+  it, under the new line `command.usage-header`, instead of Brigadier's English error.
+- `/plot flag <flag>` with no value shows the flag; a value other than on, off or default is refused.
+- `/uxmplots reset` and `/uxmplots delete` ask first and act when typed again on the same block within 15 seconds.
+- A contest file without `announced-at` is announced the first time the server reads it, and that moment is
+  written into the file.
+- `%board_on_<board>%`, `%shop_on_<kind>%`, `%plot_title%` (also `%uxmplots_plot_title%`) and `%hall_date%` for
+  windows; the shipped boards and shop glow the tab on screen.
 
-### Bug Fixes
+### Changed
 
-* **command:** answer a short or unknown command with its usage ([#31](https://github.com/UXPLIMA/uxm-plots/issues/31)) ([c87a93c](https://github.com/UXPLIMA/uxm-plots/commit/c87a93c35178094aa7bf5352cdec6f00e2f1b648)), closes [#30](https://github.com/UXPLIMA/uxm-plots/issues/30)
-* **command:** give flags, boards, locks and contests the right reply ([#29](https://github.com/UXPLIMA/uxm-plots/issues/29)) ([cda8b50](https://github.com/UXPLIMA/uxm-plots/commit/cda8b50505d9cd6fcefe5b2746141a621e7999a0)), closes [#28](https://github.com/UXPLIMA/uxm-plots/issues/28)
-* **config:** grant admin nodes via admin.* and lift bans in the window ([#23](https://github.com/UXPLIMA/uxm-plots/issues/23)) ([5b93539](https://github.com/UXPLIMA/uxm-plots/commit/5b9353936912cccbdead15ebd029570c39262a9f))
-* **core:** hang a planted board above the ground and move it on reload ([#27](https://github.com/UXPLIMA/uxm-plots/issues/27)) ([ff90778](https://github.com/UXPLIMA/uxm-plots/commit/ff907787dfa63c19afbe0417d2e23ae0b5c953f3)), closes [#25](https://github.com/UXPLIMA/uxm-plots/issues/25)
-* **menu:** draw window titles without colour ([#22](https://github.com/UXPLIMA/uxm-plots/issues/22)) ([d1c1df7](https://github.com/UXPLIMA/uxm-plots/commit/d1c1df7ffc6240c67782bb1fd52970ce5d20aec5))
-* **menu:** mark the tab on screen and read shop and gallery tiles right ([#35](https://github.com/UXPLIMA/uxm-plots/issues/35)) ([394a46b](https://github.com/UXPLIMA/uxm-plots/commit/394a46b8dad6aed2f676c3b0ba9c3f011c07e4c6)), closes [#34](https://github.com/UXPLIMA/uxm-plots/issues/34)
-* **message:** paint the theme's roles in sign and board lines ([#26](https://github.com/UXPLIMA/uxm-plots/issues/26)) ([40f842c](https://github.com/UXPLIMA/uxm-plots/commit/40f842c934a79fe9ffcd539bc5462b3de30618f9)), closes [#24](https://github.com/UXPLIMA/uxm-plots/issues/24)
-* **message:** read money, time left and counts the way players say them ([#33](https://github.com/UXPLIMA/uxm-plots/issues/33)) ([06562f5](https://github.com/UXPLIMA/uxm-plots/commit/06562f5030f000085ee7a9af1d2543120e7ff382)), closes [#32](https://github.com/UXPLIMA/uxm-plots/issues/32)
+- Builds on uxmLib 0.15.0 through uxm-gradle 0.13.0.
+- Window titles are plain words with no colour or bold, as in every other UXM plugin.
+- Money reads without decimals when it is whole (`25 diamonds`), and time left rounds up (`3d` for a contest that
+  has just opened, `1d` rather than `1d 0h`).
+- Lines that counted something put the number after a label (`Blocks changed: 12`, `votes: 3`), so no language
+  reads "1 votes". `/plot slots` reads `Plots held: 1, limit: none`.
+- Confirmations name their 15 second window; giving a plot up is a warning, not an error.
+- Shop tiles are labelled Price and Status; gallery tiles are headed with the owner's name when the plot has none
+  and leave out a rating nobody gave; hall tiles read `Place 1` and the day the contest closed.
+- `uxmplots.admin.*` names all nineteen admin nodes, so it works without a permissions plugin that expands
+  wildcards. `/plot buy` on a plot for sale asks `uxmplots.sell`.
+
+### Fixed
+
+- A planted board hangs above the ground and moves when `boards.conf` is reloaded.
+- Theme roles such as `<muted>` paint in sign, hologram and board lines instead of showing as text.
+- A banned row in the members window lifts the ban instead of opening the grades window.
+- `/uxmplots unlock` on a plot no contest holds says so; a board kind that does not exist, a board taken down and a
+  board name that stands nowhere each have their own reply.
+- `/contest invite` on an own-plot contest, `/contest enter` with the wrong mode, `/contest leave` after entries
+  close, `/contest tour` outside judging and `/contest scores` with no entries answer with the right line.
+- `/uxmplots phase` names the contest instead of its id.
+- A shop tile reads as yours as soon as it is bought.
+- The plot panel's decoration button no longer shares the picture button's icon.
 
 ## [0.1.0](https://github.com/UXPLIMA/uxm-plots/compare/uxm-plots-v0.0.1...uxm-plots-v0.1.0)
 
