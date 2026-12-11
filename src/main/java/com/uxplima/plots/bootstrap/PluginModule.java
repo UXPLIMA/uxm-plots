@@ -1449,7 +1449,8 @@ final class PluginModule {
                 () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).all(),
                 verbs,
                 (kind, id) -> shelves().find(kind, id).map(com.uxplima.plots.domain.shop.Offer::word),
-                messages);
+                messages,
+                (text, locale) -> styler().apply(text, locale));
         com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu mine = new com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu(
                 bindings,
                 repository,

@@ -86,6 +86,7 @@ public final class ChoicesMenu {
     private final Supplier<List<String>> templates;
     private final MenuVerbs verbs;
     private final Messages messages;
+    private final BiFunction<String, Locale, String> lettering;
 
     /**
      * The choices each window last read.
@@ -103,7 +104,8 @@ public final class ChoicesMenu {
             Supplier<List<String>> templates,
             MenuVerbs verbs,
             BiFunction<String, String, Optional<String>> shopWords,
-            Messages messages) {
+            Messages messages,
+            BiFunction<String, Locale, String> lettering) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.owning = Objects.requireNonNull(owning, "owning");
@@ -112,6 +114,7 @@ public final class ChoicesMenu {
         Objects.requireNonNull(bindings, "bindings");
         Objects.requireNonNull(shopWords, "shopWords");
         this.messages = Objects.requireNonNull(messages, "messages");
+        this.lettering = Objects.requireNonNull(lettering, "lettering");
 
         bindings.list(LIST, this::read);
         bindings.action(ACTION_OPEN, this::open);
@@ -184,11 +187,12 @@ public final class ChoicesMenu {
 
     /**
      * What a choice the shop does not sell is called: {@code menu.choices.names.<id>} when an operator wrote
-     * one, and otherwise the id made readable. Rendered as a line of the message files is, so it is written in
-     * the same small capitals as a shop word beside it; a plain string was the one title in mixed case.
+     * one, and otherwise the id made readable. Both are written in the same small capitals as a shop word beside
+     * them: a line from the files gets them as it is rendered, and the readable id is lettered here, because a
+     * key's default is handed back as written and was the one title in mixed case.
      */
     private String unsold(String id, Player viewer) {
-        String fallback = readable(id).replace("<", "");
+        String fallback = lettering.apply(readable(id).replace("<", ""), messages.localeOf(viewer));
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                 .serialize(messages.render(
                         viewer, com.uxplima.uxmlib.text.message.MessageKey.of("menu.choices.names." + id, fallback)));
