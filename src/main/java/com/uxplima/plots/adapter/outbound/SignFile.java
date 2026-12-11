@@ -123,7 +123,16 @@ public final class SignFile {
         }
     }
 
-    /** What is drawn when the file says nothing: a sign that faces the reader and is readable. */
+    /** The way a sign over a plot's low-z edge faces the road beyond it. */
+    private static final float ROAD_YAW = 180.0f;
+
+    /**
+     * What is drawn when the file says nothing: a sign that faces the reader and is readable.
+     *
+     * <p>Turned to face the road, which is 180 degrees: the sign hangs over the plot's low-z edge and the road
+     * is on that side. At 0 a billboard that holds still faced into the plot, and from the road it could
+     * not be read at all.
+     */
     private static final Look PLAIN = new Look(
             Display.Billboard.CENTER,
             false,
@@ -144,7 +153,7 @@ public final class SignFile {
             0.0f,
             0.0f,
             0.0f,
-            0.0f,
+            ROAD_YAW,
             0.0f);
 
     private final Path file;
