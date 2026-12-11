@@ -882,11 +882,11 @@ public enum Keys implements MessageKey {
     MENU_CONTEST_HALL_CRUMB("menu.contest.hall.crumb", "Every contest this server has closed"),
     MENU_SCORECARD_TITLE("menu.scorecard.title", "<h:'Score this build'>"),
     MENU_SCORECARD_ROW_TITLE("menu.scorecard.row.title", "<value><card_category>"),
-    MENU_SCORECARD_ROW_CRUMB("menu.scorecard.row.crumb", "<value><card_stars><body> of 5"),
+    MENU_SCORECARD_ROW_CRUMB("menu.scorecard.row.crumb", "<card_stars> of 5"),
     MENU_SCORECARD_ROW_ACTION(
             "menu.scorecard.row.action", "<cta>Click<subtext> to raise it<br><cta>Right click<subtext> to lower it"),
     MENU_SCORECARD_SEND_TITLE("menu.scorecard.send.title", "Send the card"),
-    MENU_SCORECARD_SEND_CRUMB("menu.scorecard.send.crumb", "<value><card_contest>"),
+    MENU_SCORECARD_SEND_CRUMB("menu.scorecard.send.crumb", "<card_contest>"),
     MENU_SCORECARD_BY_CATEGORY_TITLE("menu.scorecard.by-category.title", "Scored by part"),
     MENU_SCORECARD_BY_CATEGORY_CRUMB("menu.scorecard.by-category.crumb", "Every line counts"),
     MENU_SCORECARD_BY_CATEGORY_DESCRIPTION(
@@ -895,7 +895,7 @@ public enum Keys implements MessageKey {
     MENU_SCORECARD_NEXT_TITLE("menu.scorecard.next.title", "The next build"),
     MENU_SCORECARD_NEXT_CRUMB("menu.scorecard.next.crumb", "Leave this one as it stands"),
     MENU_GUESTBOOK_NOTE_TITLE("menu.guestbook.note.title", "<value><note_author>"),
-    MENU_GUESTBOOK_NOTE_CRUMB("menu.guestbook.note.crumb", "<value><note_when>"),
+    MENU_GUESTBOOK_NOTE_CRUMB("menu.guestbook.note.crumb", "<note_when>"),
     MENU_GUESTBOOK_NOTE_TEXT_LABEL("menu.guestbook.note.text.label", "Wrote"),
     MENU_GUESTBOOK_NOTE_TEXT_VALUE("menu.guestbook.note.text.value", "<value><note_text>"),
     MENU_GUESTBOOK_NOTE_ACTION(
