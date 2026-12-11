@@ -1496,6 +1496,7 @@ final class PluginModule {
         this.contestEditor = new ContestEditor(
                 engine,
                 words,
+                () -> styler().theme(),
                 contests,
                 new ContestSheet(plugin.getDataFolder().toPath().resolve(ContestFiles.FOLDER), this::sayOnce),
                 new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),
@@ -1505,6 +1506,7 @@ final class PluginModule {
         this.worldEditor = new WorldEditor(
                 engine,
                 words,
+                () -> styler().theme(),
                 worlds,
                 new WorldSheet(plugin.getDataFolder().toPath().resolve(WORLDS), this::sayOnce),
                 new EditorLayouts(plugin.getDataFolder().toPath(), this::sayOnce),

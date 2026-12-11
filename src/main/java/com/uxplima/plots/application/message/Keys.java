@@ -787,6 +787,83 @@ public enum Keys implements MessageKey {
     MENU_LEVEL_GIVES_MERGES("menu.level.gives.merges", "merges +<count>"),
     MENU_LEVEL_GIVES_ENTRIES("menu.level.gives.entries", "shop entries +<count>"),
     MENU_LEVEL_GIVES_FLAG("menu.level.gives.flag", "flag: <flag>"),
+    CONTEST_EDITOR_CRUMB("contest.editor.crumb", "Contest setting"),
+    WORLD_EDITOR_CRUMB("world.editor.crumb", "World setting"),
+    MENU_EDITOR_NOW("menu.editor.now", "Now"),
+    MENU_EDITOR_UNSET("menu.editor.unset", "not set"),
+    MENU_EDITOR_TYPE("menu.editor.type", "<cta>Click<subtext> to type a new one"),
+    MENU_EDITOR_STEP(
+            "menu.editor.step",
+            "<cta>Click<subtext> to raise it<br><cta>Right click<subtext> to lower it<br><cta>Shift<subtext> for bigger steps"),
+    MENU_EDITOR_NEXT("menu.editor.next", "<cta>Click<subtext> for the next one"),
+    CONTEST_EDITOR_ABOUT_NAME(
+            "contest.editor.about.name", "The name players read on the contest's tiles, boards and announcements."),
+    CONTEST_EDITOR_ABOUT_THEME("contest.editor.about.theme", "What entrants are asked to build."),
+    CONTEST_EDITOR_ABOUT_DESCRIPTION(
+            "contest.editor.about.description",
+            "Longer words under the theme, shown where the contest is read in full."),
+    CONTEST_EDITOR_ABOUT_HIDE_THEME(
+            "contest.editor.about.hide-theme", "Keep the theme hidden until building opens, so nobody starts early."),
+    CONTEST_EDITOR_ABOUT_HIDE_BUILDER(
+            "contest.editor.about.hide-builder", "Judges and voters see an entry without the name of who built it."),
+    CONTEST_EDITOR_ABOUT_ENTRY_MODE(
+            "contest.editor.about.entry-mode",
+            "Whether entrants build on a plot of their own or are handed a fresh one."),
+    CONTEST_EDITOR_ABOUT_CAPACITY("contest.editor.about.capacity", "How many may enter. Zero is no limit."),
+    CONTEST_EDITOR_ABOUT_BUILDING("contest.editor.about.building", "How long entrants have to build."),
+    CONTEST_EDITOR_ABOUT_LOCKED(
+            "contest.editor.about.locked",
+            "How long entries stand untouched after building ends and before judging opens."),
+    CONTEST_EDITOR_ABOUT_JUDGING("contest.editor.about.judging", "How long the vote stays open."),
+    CONTEST_EDITOR_ABOUT_REPEAT(
+            "contest.editor.about.repeat", "Whether the contest runs once or comes round again by itself."),
+    CONTEST_EDITOR_ABOUT_FEE("contest.editor.about.fee", "What a player pays to enter. Zero is free."),
+    CONTEST_EDITOR_ABOUT_PUBLIC_SHARE(
+            "contest.editor.about.public-share",
+            "How much of the score comes from players' votes; the jury decides the rest."),
+    CONTEST_EDITOR_ABOUT_STOOD_FOR(
+            "contest.editor.about.stood-for", "How long a voter must stand in an entry before their vote counts."),
+    CONTEST_EDITOR_ABOUT_JURY_PERMISSION(
+            "contest.editor.about.jury-permission",
+            "The permission a player needs to judge. With none set there is no jury."),
+    CONTEST_EDITOR_ABOUT_AFTERWARDS(
+            "contest.editor.about.afterwards", "What happens to the plots the contest handed out once it is over."),
+    WORLD_EDITOR_ABOUT_MAX_PLOTS("world.editor.about.max-plots", "How many plots one player may hold in this world."),
+    WORLD_EDITOR_ABOUT_STARTER(
+            "world.editor.about.starter", "A kept layout every new plot here starts with. Empty is bare ground."),
+    WORLD_EDITOR_ABOUT_PRICE_FIRST(
+            "world.editor.about.price-first", "What a player pays for their first plot here. Zero is free."),
+    WORLD_EDITOR_ABOUT_PRICE_STEP(
+            "world.editor.about.price-step", "What each plot after the first adds to the price, by the curve below."),
+    WORLD_EDITOR_ABOUT_PRICE_CURVE(
+            "world.editor.about.price-curve", "How the price climbs with every plot a player already holds."),
+    WORLD_EDITOR_ABOUT_PRICE_CURRENCY("world.editor.about.price-currency", "Which money plots here are priced in."),
+    WORLD_EDITOR_ABOUT_REFUND(
+            "world.editor.about.refund", "How much of the price comes back when a player hands a plot in."),
+    WORLD_EDITOR_ABOUT_ENTITY_DEFAULT(
+            "world.editor.about.entity-default", "How many of one kind of mob or entity may stand on a plot."),
+    WORLD_EDITOR_ABOUT_ENTITY_TOTAL("world.editor.about.entity-total", "How many entities in all may stand on a plot."),
+    WORLD_EDITOR_ABOUT_GAME_MODE(
+            "world.editor.about.game-mode", "The game mode a player is put into on entering this world."),
+    WORLD_EDITOR_ABOUT_VISIT_POLICY("world.editor.about.visit-policy", "Who may come onto a plot just claimed here."),
+    WORLD_EDITOR_ABOUT_GUARD_EDITS(
+            "world.editor.about.guard-edits",
+            "Keep a world editing tool's changes inside the plot of whoever uses it."),
+    WORLD_EDITOR_ABOUT_WALLS_EDITABLE(
+            "world.editor.about.walls-editable", "Let owners break and place blocks on the wall round their plot."),
+    CONTEST_EDITOR_REPEATS_ONCE("contest.editor.repeats.once", "once"),
+    CONTEST_EDITOR_REPEATS_WEEKLY("contest.editor.repeats.weekly", "every week"),
+    CONTEST_EDITOR_REPEATS_MONTHLY("contest.editor.repeats.monthly", "every four weeks"),
+    CONTEST_EDITOR_AFTERWARDS_POOL("contest.editor.afterwards-words.return-to-the-pool", "back to the pool"),
+    CONTEST_EDITOR_AFTERWARDS_KEPT("contest.editor.afterwards-words.leave-with-the-entrant", "kept by the entrant"),
+    WORLD_EDITOR_GAME_MODES_NONE("world.editor.game-modes.none", "keeps theirs"),
+    WORLD_EDITOR_GAME_MODES_SURVIVAL("world.editor.game-modes.survival", "survival"),
+    WORLD_EDITOR_GAME_MODES_CREATIVE("world.editor.game-modes.creative", "creative"),
+    WORLD_EDITOR_GAME_MODES_ADVENTURE("world.editor.game-modes.adventure", "adventure"),
+    WORLD_EDITOR_GAME_MODES_SPECTATOR("world.editor.game-modes.spectator", "spectator"),
+    WORLD_EDITOR_CURVES_FLAT("world.editor.curves.flat", "every plot the same"),
+    WORLD_EDITOR_CURVES_LINEAR("world.editor.curves.linear", "up by the step each time"),
+    WORLD_EDITOR_CURVES_GEOMETRIC("world.editor.curves.geometric", "times the step each time"),
     MENU_TIPS_TITLE("menu.tips.title", "Tips"),
     MENU_TIPS_ROW_TITLE("menu.tips.row.title", "<value><tip_amount>"),
     MENU_TIPS_ROW_CRUMB("menu.tips.row.crumb", "Tipped in all"),
@@ -1295,7 +1372,7 @@ public enum Keys implements MessageKey {
     // before any value exists.
     CONTEST_EDITOR_TITLE("contest.editor.title", "<contest>"),
     CONTEST_EDITOR_VALUE("contest.editor.value", "<muted>now<body>  <value><shown>"),
-    CONTEST_EDITOR_BACK("contest.editor.back", "<body>Close"),
+    CONTEST_EDITOR_BACK("contest.editor.back", "<accent>« Back"),
     CONTEST_EDITOR_DELETE("contest.editor.delete", "<bad>Delete this contest"),
     CONTEST_EDITOR_DELETE_CONFIRM("contest.editor.delete-confirm", "<bad>Delete this contest?"),
     CONTEST_EDITOR_DELETED(
@@ -1304,36 +1381,34 @@ public enum Keys implements MessageKey {
     CONTEST_EDITOR_NOT_WRITTEN(
             "contest.editor.not-written",
             "<etag:'ERROR'> <body><value><contest><body> could not be written. The console holds the reason."),
-    CONTEST_EDITOR_NAME("contest.editor.name", "<body>Name"),
+    CONTEST_EDITOR_NAME("contest.editor.name", "Name"),
     CONTEST_EDITOR_NAME_PROMPT("contest.editor.name-prompt", "<body>Type the name a player reads."),
-    CONTEST_EDITOR_THEME("contest.editor.theme", "<body>Theme"),
+    CONTEST_EDITOR_THEME("contest.editor.theme", "Theme"),
     CONTEST_EDITOR_THEME_PROMPT("contest.editor.theme-prompt", "<body>Type what they are building."),
-    CONTEST_EDITOR_DESCRIPTION("contest.editor.description", "<body>Description"),
+    CONTEST_EDITOR_DESCRIPTION("contest.editor.description", "Description"),
     CONTEST_EDITOR_DESCRIPTION_PROMPT("contest.editor.description-prompt", "<body>Type the longer words."),
-    CONTEST_EDITOR_HIDE_THEME("contest.editor.hide-theme", "<body>Keep the theme back until building opens"),
-    CONTEST_EDITOR_HIDE_BUILDER("contest.editor.hide-builder", "<body>Judge without the builder's name"),
-    CONTEST_EDITOR_ENTRY_MODE("contest.editor.entry-mode", "<body>What an entrant enters with"),
+    CONTEST_EDITOR_HIDE_THEME("contest.editor.hide-theme", "Keep the theme back until building opens"),
+    CONTEST_EDITOR_HIDE_BUILDER("contest.editor.hide-builder", "Judge without the builder's name"),
+    CONTEST_EDITOR_ENTRY_MODE("contest.editor.entry-mode", "What an entrant enters with"),
     CONTEST_EDITOR_ENTRY_MODE_VALUE("contest.editor.entry-mode-value", "<mode>"),
     CONTEST_EDITOR_ENTRY_MODE_ONE(
             "contest.editor.entry-mode-one",
             "<tag:'PLOTS'> <body>Entrants bring their own plot. Handing each a fresh one needs a pool of ground,"
                     + " which is written in the contest's file."),
-    CONTEST_EDITOR_CAPACITY("contest.editor.capacity", "<body>How many may enter"),
-    CONTEST_EDITOR_BUILDING("contest.editor.building", "<body>Hours of building"),
-    CONTEST_EDITOR_LOCKED("contest.editor.locked", "<body>Hours locked before judging"),
-    CONTEST_EDITOR_JUDGING("contest.editor.judging", "<body>Hours of judging"),
-    CONTEST_EDITOR_REPEAT("contest.editor.repeat", "<body>How often it comes round"),
-    CONTEST_EDITOR_REPEAT_VALUE("contest.editor.repeat-value", "<repeat>"),
-    CONTEST_EDITOR_FEE("contest.editor.fee", "<body>What it costs to enter"),
+    CONTEST_EDITOR_CAPACITY("contest.editor.capacity", "How many may enter"),
+    CONTEST_EDITOR_BUILDING("contest.editor.building", "Hours of building"),
+    CONTEST_EDITOR_LOCKED("contest.editor.locked", "Hours locked before judging"),
+    CONTEST_EDITOR_JUDGING("contest.editor.judging", "Hours of judging"),
+    CONTEST_EDITOR_REPEAT("contest.editor.repeat", "How often it comes round"),
+    CONTEST_EDITOR_FEE("contest.editor.fee", "What it costs to enter"),
     CONTEST_EDITOR_FEE_PROMPT(
             "contest.editor.fee-prompt", "<body>Type an amount and a currency, like 32 diamonds. Zero is free."),
-    CONTEST_EDITOR_PUBLIC_SHARE("contest.editor.public-share", "<body>Percent of the score the public decides"),
-    CONTEST_EDITOR_STOOD_FOR("contest.editor.stood-for", "<body>Seconds a voter spends in an entry first"),
-    CONTEST_EDITOR_JURY_PERMISSION("contest.editor.jury-permission", "<body>The node that makes a judge"),
+    CONTEST_EDITOR_PUBLIC_SHARE("contest.editor.public-share", "Percent of the score the public decides"),
+    CONTEST_EDITOR_STOOD_FOR("contest.editor.stood-for", "Seconds a voter spends in an entry first"),
+    CONTEST_EDITOR_JURY_PERMISSION("contest.editor.jury-permission", "The node that makes a judge"),
     CONTEST_EDITOR_JURY_PERMISSION_PROMPT(
             "contest.editor.jury-permission-prompt", "<body>Type the node, or nothing for none."),
-    CONTEST_EDITOR_AFTERWARDS("contest.editor.afterwards", "<body>What becomes of the plots afterwards"),
-    CONTEST_EDITOR_AFTERWARDS_VALUE("contest.editor.afterwards-value", "<afterwards>"),
+    CONTEST_EDITOR_AFTERWARDS("contest.editor.afterwards", "What becomes of the plots afterwards"),
     CONTEST_EDITOR_YES("contest.editor.yes", "yes"),
     CONTEST_EDITOR_NO("contest.editor.no", "no"),
 
@@ -1343,32 +1418,29 @@ public enum Keys implements MessageKey {
     // the world.
     WORLD_EDITOR_TITLE("world.editor.title", "<world>"),
     WORLD_EDITOR_VALUE("world.editor.value", "<muted>now<body>  <value><shown>"),
-    WORLD_EDITOR_BACK("world.editor.back", "<body>Close"),
+    WORLD_EDITOR_BACK("world.editor.back", "<accent>« Back"),
     WORLD_EDITOR_NO_SUCH(
             "world.editor.no-such", "<etag:'ERROR'> <body>There are no plots in a world called <value><world><body>."),
-    WORLD_EDITOR_MAX_PLOTS("world.editor.max-plots", "<body>Plots one player may hold here"),
-    WORLD_EDITOR_STARTER("world.editor.starter", "<body>The layout a new plot starts with"),
+    WORLD_EDITOR_MAX_PLOTS("world.editor.max-plots", "Plots one player may hold here"),
+    WORLD_EDITOR_STARTER("world.editor.starter", "The layout a new plot starts with"),
     WORLD_EDITOR_STARTER_PROMPT(
             "world.editor.starter-prompt", "<body>Type the name of a kept layout, or nothing for bare ground."),
-    WORLD_EDITOR_PRICE_FIRST("world.editor.price-first", "<body>What the first plot costs"),
+    WORLD_EDITOR_PRICE_FIRST("world.editor.price-first", "What the first plot costs"),
     WORLD_EDITOR_PRICE_FIRST_PROMPT("world.editor.price-first-prompt", "<body>Type an amount. Zero is free."),
-    WORLD_EDITOR_PRICE_STEP("world.editor.price-step", "<body>What each plot after it adds"),
+    WORLD_EDITOR_PRICE_STEP("world.editor.price-step", "What each plot after it adds"),
     WORLD_EDITOR_PRICE_STEP_PROMPT("world.editor.price-step-prompt", "<body>Type an amount."),
-    WORLD_EDITOR_PRICE_CURVE("world.editor.price-curve", "<body>How the price climbs"),
-    WORLD_EDITOR_PRICE_CURVE_VALUE("world.editor.price-curve-value", "<curve>"),
-    WORLD_EDITOR_PRICE_CURRENCY("world.editor.price-currency", "<body>Which money it is priced in"),
+    WORLD_EDITOR_PRICE_CURVE("world.editor.price-curve", "How the price climbs"),
+    WORLD_EDITOR_PRICE_CURRENCY("world.editor.price-currency", "Which money it is priced in"),
     WORLD_EDITOR_PRICE_CURRENCY_PROMPT(
             "world.editor.price-currency-prompt",
             "<body>Type a currency from currencies.conf, or nothing for the first one."),
-    WORLD_EDITOR_REFUND("world.editor.refund", "<body>Per cent given back when a plot is handed in"),
-    WORLD_EDITOR_ENTITY_DEFAULT("world.editor.entity-default", "<body>How many of one kind may stand on a plot"),
-    WORLD_EDITOR_ENTITY_TOTAL("world.editor.entity-total", "<body>How many things in all may stand on a plot"),
-    WORLD_EDITOR_GAME_MODE("world.editor.game-mode", "<body>The game mode this world puts people into"),
-    WORLD_EDITOR_GAME_MODE_VALUE("world.editor.game-mode-value", "<mode>"),
-    WORLD_EDITOR_VISIT_POLICY("world.editor.visit-policy", "<body>Who may visit a new plot here"),
-    WORLD_EDITOR_VISIT_POLICY_VALUE("world.editor.visit-policy-value", "<policy>"),
-    WORLD_EDITOR_GUARD_EDITS("world.editor.guard-edits", "<body>Hold a world editor's edits inside the plot"),
-    WORLD_EDITOR_WALLS_EDITABLE("world.editor.walls-editable", "<body>Let owners break and build on a plot's wall"),
+    WORLD_EDITOR_REFUND("world.editor.refund", "Per cent given back when a plot is handed in"),
+    WORLD_EDITOR_ENTITY_DEFAULT("world.editor.entity-default", "How many of one kind may stand on a plot"),
+    WORLD_EDITOR_ENTITY_TOTAL("world.editor.entity-total", "How many things in all may stand on a plot"),
+    WORLD_EDITOR_GAME_MODE("world.editor.game-mode", "The game mode this world puts people into"),
+    WORLD_EDITOR_VISIT_POLICY("world.editor.visit-policy", "Who may visit a new plot here"),
+    WORLD_EDITOR_GUARD_EDITS("world.editor.guard-edits", "Hold a world editor's edits inside the plot"),
+    WORLD_EDITOR_WALLS_EDITABLE("world.editor.walls-editable", "Let owners break and build on a plot's wall"),
     WORLD_EDITOR_YES("world.editor.yes", "yes"),
     WORLD_EDITOR_NO("world.editor.no", "no"),
 
