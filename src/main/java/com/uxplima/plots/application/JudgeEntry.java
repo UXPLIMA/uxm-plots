@@ -158,8 +158,7 @@ public final class JudgeEntry {
         // A judge on a contest with no jury share is a player. Their vote counts publicly rather than
         // being filed as a jury vote and then left out of a reckoning that has no jury side to it: the
         // node says who may judge, and a contest that asked for no jury asked nobody to judge it.
-        boolean judge = Boolean.TRUE.equals(isJudge.apply(voter, contest))
-                && contest.judging().juryVotes();
+        boolean judge = judges(voter, contest);
         if (!judge && !contest.judging().publicVotes()) {
             return new Outcome.OnlyAJuryVotes();
         }
@@ -261,6 +260,26 @@ public final class JudgeEntry {
             Objects.requireNonNull(entry, "entry");
             Objects.requireNonNull(score, "score");
         }
+    }
+
+    /**
+     * What this voter scores on this contest: every category for a judge on a contest that has them, and
+     * the one overall number for everybody else.
+     *
+     * <p>The same rule {@link #judge} holds a vote to, so a scorecard drawn from it asks for exactly what
+     * sending it will accept.
+     */
+    public List<String> scoredBy(UUID voter, ContestSpec contest) {
+        Objects.requireNonNull(voter, "voter");
+        Objects.requireNonNull(contest, "contest");
+        List<String> categories = contest.judging().categories();
+        return judges(voter, contest) && !categories.isEmpty() ? List.copyOf(categories) : List.of(ContestVote.OVERALL);
+    }
+
+    /** Whether this voter's score is a jury score: they are a judge, and this contest has a jury side. */
+    private boolean judges(UUID voter, ContestSpec contest) {
+        return Boolean.TRUE.equals(isJudge.apply(voter, contest))
+                && contest.judging().juryVotes();
     }
 
     /**
