@@ -204,12 +204,21 @@ public final class HallOfFameMenu {
      * <p>This is the one that shows what actually won. It reads a file and pastes a plot's worth of blocks,
      * so everything about it is off the region threads, and the player is told it is being put up rather
      * than left looking at a closed window wondering whether the click landed.
+     *
+     * <p>On a server with no viewing ground the window stays open: the refusal points at a right click, and a
+     * window closed under the player sent them to reopen it first.
      */
     private void view(MenuActionContext context) {
         Player viewer = context.viewer();
         ArchivedBuild build = context.entry(ArchivedBuild.class);
-        viewer.closeInventory();
-        scheduler.async(() -> viewing.show(viewer, build));
+        scheduler.async(() -> {
+            if (viewing.usable() == 0) {
+                viewing.show(viewer, build);
+                return;
+            }
+            scheduler.entity(viewer, viewer::closeInventory);
+            viewing.show(viewer, build);
+        });
     }
 
     private static Optional<ArchivedBuild> buildOf(MenuContext context) {
