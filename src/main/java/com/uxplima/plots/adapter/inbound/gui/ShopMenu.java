@@ -71,6 +71,16 @@ public final class ShopMenu {
     /** The filter a file sets to say which catalogue it is showing. */
     private static final String FILTER_KIND = "kind";
 
+    /**
+     * What each viewer bought since their page was last read, as {@code kind:id}.
+     *
+     * <p>The engine redraws the rows it already holds on a refresh rather than asking for them again, so a
+     * tile bought a moment ago still read "for sale" until the window was opened again. A row read through
+     * {@link #rowOf} is drawn as theirs when it is in here, and the next page read starts the set again.
+     */
+    private final java.util.Map<java.util.UUID, java.util.Set<String>> bought =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private final Windows windows;
     private final Shop shop;
     private final SetPersonality feel;
@@ -195,6 +205,7 @@ public final class ShopMenu {
     private PagedResult<Shop.Row> page(MenuContext context, PageRequest request) {
         String kind = kindOf(request);
         List<Shop.Row> rows = shop.rows(context.viewer(), kind);
+        bought.remove(context.viewer().getUniqueId());
         shopping(context).ifPresent(state -> state.answered(kind, rows.size()));
 
         int from = Math.min(request.page() * request.size(), rows.size());
@@ -211,7 +222,7 @@ public final class ShopMenu {
      */
     private void buy(MenuActionContext context) {
         Player shopper = context.viewer();
-        Shop.Row row = context.entry(Shop.Row.class);
+        Shop.Row row = drawn(shopper, context.entry(Shop.Row.class));
         // A row they may already use and cannot buy: free to all, or given by a node. The till would call it
         // "not something you can buy", which reads as a refusal of something they already have.
         if (!row.buyable() && !row.owned() && row.usable()) {
@@ -224,8 +235,11 @@ public final class ShopMenu {
         }
         // Redrawn once it is theirs, so the tile reads "yours" without the window being opened again.
         var control = context.control();
-        scheduler.async(() ->
-                shop.buy(shopper, row.kind(), row.entry().id(), () -> scheduler.entity(shopper, control::refresh)));
+        scheduler.async(() -> shop.buy(shopper, row.kind(), row.entry().id(), () -> {
+            bought.computeIfAbsent(shopper.getUniqueId(), viewer -> java.util.concurrent.ConcurrentHashMap.newKeySet())
+                    .add(keyOf(row));
+            scheduler.entity(shopper, control::refresh);
+        }));
     }
 
     /** What a row costs, in words when there is no price to show. */
@@ -274,12 +288,17 @@ public final class ShopMenu {
             SetPersonality.Outcome outcome =
                     feel.set(shopper.getUniqueId(), plot, feeling, row.entry().id());
             if (outcome instanceof SetPersonality.Outcome.Changed) {
+                // In the shopper's words, as the command says it: the kind and the entry's own name, not the
+                // ids the catalogue files them under ("this plot's hologram is billboard").
                 messages.send(
                         shopper,
                         Keys.PLOT_FEEL_SET,
-                        com.uxplima.uxmlib.text.Text.placeholder("kind", row.kind()),
                         com.uxplima.uxmlib.text.Text.placeholder(
-                                "choice", row.entry().id()));
+                                "kind", com.uxplima.plots.adapter.outbound.KindWords.of(feeling, messages, shopper)),
+                        com.uxplima.uxmlib.text.Text.placeholder(
+                                "choice",
+                                com.uxplima.plots.adapter.outbound.EntryWords.of(
+                                        row.entry().word(), messages, shopper)));
             } else if (outcome instanceof SetPersonality.Outcome.NotAllowed) {
                 messages.send(shopper, Keys.PLOT_NOT_YOURS_TO_SET);
             } else if (outcome instanceof SetPersonality.Outcome.NotOnOffer) {
@@ -308,9 +327,19 @@ public final class ShopMenu {
         return context.subjectRaw().filter(Shopping.class::isInstance).map(Shopping.class::cast);
     }
 
-    private static Optional<Shop.Row> rowOf(MenuContext context) {
+    private Optional<Shop.Row> rowOf(MenuContext context) {
         Object entry = context.entry().orElse(null);
-        return entry instanceof Shop.Row row ? Optional.of(row) : Optional.empty();
+        return entry instanceof Shop.Row row ? Optional.of(drawn(context.viewer(), row)) : Optional.empty();
+    }
+
+    /** A row as it stands now: theirs when they bought it since the page was read. */
+    private Shop.Row drawn(Player viewer, Shop.Row row) {
+        java.util.Set<String> since = bought.get(viewer.getUniqueId());
+        return since != null && since.contains(keyOf(row)) ? new Shop.Row(row.entry(), true, row.granted()) : row;
+    }
+
+    private static String keyOf(Shop.Row row) {
+        return row.kind() + ":" + row.entry().id();
     }
 
     private static @Nullable PlotId plotOf(MenuContext context) {
