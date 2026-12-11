@@ -391,7 +391,7 @@ public enum Keys implements MessageKey {
     MENU_PANEL_RESET_CRUMB("menu.panel.reset.crumb", "Everything comes down"),
     MENU_PANEL_RESET_DESCRIPTION("menu.panel.reset.description", "Take the whole plot back to how it was made."),
     MENU_PANEL_RESET_ACTION("menu.panel.reset.action", "<cta>Click<subtext> to reset it"),
-    MENU_PANEL_RESET_CONFIRM("menu.panel.reset-confirm", "Put this plot back as it was made?"),
+    MENU_PANEL_RESET_CONFIRM("menu.panel.reset-confirm", "Reset this plot?"),
     MENU_TITLE_PICTURES("menu.pictures.title", "Pictures"),
     MENU_PICTURES_ROW_TAKEN_TITLE("menu.pictures.row.taken.title", "<value><picture_when>"),
     MENU_PICTURES_ROW_TAKEN_CRUMB("menu.pictures.row.taken.crumb", "Taken by you"),
@@ -684,7 +684,7 @@ public enum Keys implements MessageKey {
             "menu.land.clear.description",
             "Take down everything built here and keep the floor. A picture is taken first."),
     MENU_LAND_CLEAR_ACTION("menu.land.clear.action", "<cta>Click<subtext> to clear it"),
-    MENU_LAND_CLEAR_CONFIRM("menu.land.clear-confirm", "Take down everything built here?"),
+    MENU_LAND_CLEAR_CONFIRM("menu.land.clear-confirm", "Take down this build?"),
     MENU_LAND_ABANDON_TITLE("menu.land.abandon.title", "Give it back"),
     MENU_LAND_ABANDON_CRUMB("menu.land.abandon.crumb", "It stops being yours"),
     MENU_LAND_ABANDON_DESCRIPTION(
