@@ -12,7 +12,7 @@ defaults:
 
 jobs:
   release-please:
-    runs-on: [self-hosted, uxplima]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
@@ -30,7 +30,7 @@ jobs:
   jar:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
-    runs-on: [self-hosted, uxplima]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
