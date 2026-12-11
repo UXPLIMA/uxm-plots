@@ -178,6 +178,89 @@ public final class DesignDesk {
         });
     }
 
+    /**
+     * Write the world file that draws a world with this design, named after it, so the next start creates it.
+     *
+     * <p>A design shipped with the plugin comes with the world it was drawn for: its ground, walls, road and
+     * biome. Any other design gets the shipped world's file with the design's grid. Either way the grid is the
+     * design's own, so the world cannot come up with roads drawn plain.
+     *
+     * <p>Refused when the file is there already, which is somebody's world, and when the server already has a
+     * world by that name, which would turn a world that is not a plot world into one on the next start.
+     */
+    public void world(CommandSender sender, String design) {
+        if (!DesignFiles.isName(design)) {
+            messages.send(sender, Keys.ADMIN_DESIGN_BAD_NAME, Text.placeholder("input", design));
+            return;
+        }
+        if (!Files.isRegularFile(designs.fileOf(design))) {
+            messages.send(sender, Keys.ADMIN_DESIGN_NO_FILE, Text.placeholder("file", design + DesignFiles.SUFFIX));
+            return;
+        }
+        Path file = worldFolder.resolve(design + ".conf");
+        String shown = "worlds/" + design + ".conf";
+        if (Files.exists(file)) {
+            messages.send(sender, Keys.ADMIN_DESIGN_WORLD_EXISTS, Text.placeholder("file", shown));
+            return;
+        }
+        if (Bukkit.getWorld(design) != null) {
+            messages.send(sender, Keys.ADMIN_DESIGN_WORLD_TAKEN, Text.placeholder("world", design));
+            return;
+        }
+        scheduler.async(() -> {
+            DesignFiles.Grid grid;
+            try {
+                grid = designs.grid(design);
+                Files.createDirectories(worldFolder);
+                Files.writeString(
+                        file,
+                        worldFile(design, grid),
+                        java.nio.charset.StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.CREATE_NEW);
+            } catch (IOException | RuntimeException failed) {
+                console.accept(
+                        "the world file for the design " + design + " could not be written: " + failed.getMessage());
+                messages.send(sender, Keys.ADMIN_DESIGN_WORLD_FAILED, Text.placeholder("design", design));
+                return;
+            }
+            messages.send(
+                    sender,
+                    Keys.ADMIN_DESIGN_WORLD_WRITTEN,
+                    Text.placeholder("file", shown),
+                    Text.placeholder("design", design),
+                    Text.placeholder("plot", String.valueOf(grid.plotSize())),
+                    Text.placeholder("road", String.valueOf(grid.roadSize())));
+        });
+    }
+
+    /**
+     * The world file for a world named after a design and drawn with it.
+     *
+     * <p>The file shipped beside the design when there is one, else the shipped world's. The grid is written
+     * from the design whichever it is, because a design of the same name the operator saved over a shipped one
+     * may be for another grid.
+     */
+    static String worldFile(String design, DesignFiles.Grid grid) throws IOException {
+        String text = shipped("/" + DesignFiles.FOLDER + "/" + design + ".conf");
+        if (text == null) {
+            text = shipped("/worlds/creative.conf");
+        }
+        if (text == null) {
+            throw new IOException("the shipped world file is missing from the plugin");
+        }
+        text = text.replace("called \"creative\"", "called \"" + design + "\"");
+        text = line(text, "create-world", "true");
+        text = line(text, "plot-size", String.valueOf(grid.plotSize()));
+        text = line(text, "road-size", String.valueOf(grid.roadSize()));
+        return line(text, "design", quoted(design));
+    }
+
+    private static @org.jspecify.annotations.Nullable String shipped(String resource) throws IOException {
+        try (InputStream in = DesignDesk.class.getResourceAsStream(resource)) {
+            return in == null ? null : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     /** A block state turned a quarter turn the way PlotSquared turns its side road: east to north. */
     private static String quarterTurn(String state) {
         try {

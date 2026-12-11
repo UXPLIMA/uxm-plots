@@ -139,6 +139,28 @@ public final class DesignFiles {
         return loaded;
     }
 
+    /** The plot and road a design is made for. */
+    public record Grid(int plotSize, int roadSize) {}
+
+    /**
+     * The plot and road a design is made for, read from its note without reading its blocks, so it needs no
+     * server.
+     *
+     * @throws IllegalArgumentException when there is no such design or its file is not a design, saying why
+     */
+    public Grid grid(String name) {
+        Path file = fileOf(name);
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalArgumentException("there is no design called " + name + " in " + FOLDER + "/");
+        }
+        try (InputStream in = Files.newInputStream(file)) {
+            NbtCompound meta = note(name, SpongeSchematicReader.withDefaults().read(in));
+            return new Grid(required(meta, "PlotSize", name), required(meta, "RoadSize", name));
+        } catch (IOException unreadable) {
+            throw new IllegalArgumentException("the design " + name + " could not be read: " + unreadable.getMessage());
+        }
+    }
+
     /** The details of a design already read, for laying its block entities and entities into a world. */
     public Optional<DesignDetails> details(String name) {
         return Optional.ofNullable(cache.get(name)).map(Loaded::details);
@@ -176,13 +198,17 @@ public final class DesignFiles {
                 .build();
     }
 
-    private Loaded read(String name, Schematic schematic, long modified) {
-        NbtCompound meta = schematic
+    private static NbtCompound note(String name, Schematic schematic) {
+        return schematic
                 .metadata()
                 .compound(META)
                 .orElseThrow(() -> new IllegalArgumentException("the file " + name + SUFFIX
                         + " is a schematic but not a design: save a design in game, or import"
                         + " one, so it says which plot size it is for"));
+    }
+
+    private Loaded read(String name, Schematic schematic, long modified) {
+        NbtCompound meta = note(name, schematic);
         int plotSize = required(meta, "PlotSize", name);
         int roadSize = required(meta, "RoadSize", name);
         int cell = plotSize + roadSize;

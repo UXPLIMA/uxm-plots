@@ -48,6 +48,18 @@ The grid, layers, walls, road, biome and design are written by the generator. Ch
 
 A design is one plot and its share of the roads, built by hand and laid over every plot of a world: pavements, lamps, crossings, trees, a river between the plots, an island under each one, a castle round it. Nothing is turned or mirrored to fill the other roads, so a design can be lopsided on purpose.
 
+**Shipped designs.** Five come with the plugin and are written to `designs/` on the first start:
+
+| Design | Plot | Road | What it is |
+|---|---|---|---|
+| `classic` | 64 | 7 | a smooth stone road with lanterns at the crossings |
+| `castle` | 48 | 32 | a castle wall round every plot, with a keep at each crossing |
+| `floating` | 64 | 48 | every plot an island in the sky, with trees, and small islands over the roads |
+| `sea` | 64 | 40 | every plot an island with a beach, a warm sea for roads and a lighthouse at each crossing |
+| `city` | 64 | 29 | pavements, trees, lamps, two lanes each way and a roundabout at each crossing |
+
+Run `/uxmplots design world <design>` to use one: it writes `worlds/<design>.conf` with the ground, walls, road and biome the design was drawn for, and the next start creates the world. It does nothing when that file already exists or the server already has a world of that name. A design is made for its own plot and road sizes; for others, build your own and save it.
+
 **Making one.** Decorate the roads round one plot, halfway across each, and the ground under it if the design reaches there, then stand on the plot and run `/uxmplots design save <name>`. Everything that differs from the plain world is kept and nothing else, so a plot that was claimed or a ground nobody touched does not end up in the design. A design a world is drawn with is not written over; save the new one under a new name.
 
 **From PlotSquared.** Put a road template, the `.template` file a PlotSquared server exports, in `designs/` and run `/uxmplots design import <file> <name>`. Its side road, intersection and plot schematics are laid out the way PlotSquared lays them, its plots and roads become the same cell here, with the walls inside the plot, and its heights are PlotSquared's. When there is no `worlds/<name>.conf` yet, one is written with the template's sizes, ground, walls, road, biome and the design, which creates the world on the next start. Templates made for 1.13 and later are read; the older `.schematic` format is not.
@@ -223,6 +235,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/uxmplots design list` | `uxmplots.admin.design` | read every design and the worlds drawn with it |
 | `/uxmplots design save <name>` | `uxmplots.admin.design` | save the plot you stand on and its roads as a design |
 | `/uxmplots design import <file> <name>` | `uxmplots.admin.design` | bring a PlotSquared road template in as a design |
+| `/uxmplots design world <design>` | `uxmplots.admin.design` | write a world drawn with a design, created on the next start |
 | `/uxmplots doctor` | `uxmplots.admin.doctor` | ask how this plugin is |
 | `/uxmplots inactive` | `uxmplots.admin.inactive` | read every plot whose owner has stopped coming |
 | `/uxmplots owner <player>` | `uxmplots.admin.owner` | hand any plot to somebody else |

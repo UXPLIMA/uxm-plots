@@ -72,7 +72,7 @@ Names and aliases are the defaults from `commands.conf`, which renames or disabl
 | `uxmplots.admin.version` | Read the version this server runs | op |
 | `uxmplots.admin.reload` | Read the configuration again | op |
 | `uxmplots.admin.world` | Set a plot world up in game | op |
-| `uxmplots.admin.design` | Save, import and list the designs worlds are drawn with | op |
+| `uxmplots.admin.design` | Save, import and list the designs worlds are drawn with, and write a world drawn with one | op |
 | `uxmplots.admin.phase` | End the phase a contest is in, so the next one starts now | op |
 | `uxmplots.admin.reset` | Put any plot back as the generator made it | op |
 | `uxmplots.admin.snapshot` | Take a picture of any plot | op |
