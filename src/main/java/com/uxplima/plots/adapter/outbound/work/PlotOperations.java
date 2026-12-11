@@ -300,7 +300,10 @@ public final class PlotOperations {
     public Optional<Integer> reset(
             PlotId plot, PlotWorldSpec world, boolean claimed, Consumer<PlotWorkQueue.Outcome> whenDone) {
         return submitWithDetails(
-                plot, world, from -> new ResetPlan(new PlotTerrain(world), claimed, from.getMaxHeight() - 1), whenDone);
+                plot,
+                world,
+                from -> new ResetPlan(new PlotTerrain(world), claimed, from.getMinHeight(), from.getMaxHeight() - 1),
+                whenDone);
     }
 
     /**
