@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 import com.uxplima.plots.application.PlotHonours;
 import com.uxplima.plots.application.PlotLevels;
 import com.uxplima.plots.application.port.PlotRepository;
-import com.uxplima.plots.domain.Money;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.PlotName;
 import com.uxplima.plots.domain.PlotTag;
@@ -164,7 +163,9 @@ public final class PlotWords {
         // line about tips is dropped on a plot nobody has tipped rather than drawn as a nought.
         map.put(
                 "plot_tips",
-                card -> card.tips().values().stream().map(Money::toString).collect(Collectors.joining(TAG_SEPARATOR)));
+                card -> card.tips().values().stream()
+                        .map(ReadableMoney::plain)
+                        .collect(Collectors.joining(TAG_SEPARATOR)));
         // What it has won. Two numbers and no words, because "second" is a word and this plugin writes
         // none: the operator puts their own around these in their own file.
         map.put("plot_honours", card -> {
