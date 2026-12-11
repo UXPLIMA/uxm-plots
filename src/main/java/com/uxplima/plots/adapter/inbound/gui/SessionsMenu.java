@@ -13,6 +13,7 @@ import com.uxplima.plots.adapter.inbound.command.PlotReplies;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.application.BuildSessions;
 import com.uxplima.plots.domain.BuildSession;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.menu.runtime.MenuContext;
@@ -67,6 +68,7 @@ public final class SessionsMenu {
             PlotTravel travel,
             Scheduler scheduler,
             Function<UUID, String> names,
+            Function<PlotId, String> titles,
             Clock clock) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.sessions = Objects.requireNonNull(sessions, "sessions");
@@ -76,6 +78,7 @@ public final class SessionsMenu {
         this.clock = Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(bindings, "bindings");
         Function<UUID, String> directory = Objects.requireNonNull(names, "names");
+        Objects.requireNonNull(titles, "titles");
 
         bindings.list(LIST, context -> sessions.allOpen());
         bindings.action(ACTION_JOIN, this::join);
@@ -84,7 +87,7 @@ public final class SessionsMenu {
         bindings.placeholder(
                 PLACEHOLDER_PLOT,
                 context -> sessionOf(context)
-                        .map(session -> session.plot().toString())
+                        .map(session -> titles.apply(session.plot()))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_OWNER,

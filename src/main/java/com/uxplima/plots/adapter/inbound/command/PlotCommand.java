@@ -229,6 +229,7 @@ public final class PlotCommand {
             java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<Player> sessionWindow,
             java.util.function.BiConsumer<Player, PlotId> levelWindow,
+            java.util.function.Consumer<Player> marketWindow,
             java.util.function.BiConsumer<Player, PlotId> membersWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             RandomVisit randomVisit,
@@ -243,6 +244,7 @@ public final class PlotCommand {
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(sessionWindow, "sessionWindow");
             Objects.requireNonNull(levelWindow, "levelWindow");
+            Objects.requireNonNull(marketWindow, "marketWindow");
             Objects.requireNonNull(membersWindow, "membersWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
@@ -722,16 +724,12 @@ public final class PlotCommand {
         onThePlotUnder(sender, (player, plot) -> wiring.merges().unmerge(player, plot));
     }
 
-    /** Read which plots are up to rent. */
-    @FromConfig(
-            value = "renting",
-            fallbackName = "renting",
-            description = "Read what you are renting and what you rent out")
+    /** Show the plots up to rent, in the market window with the plots for sale. */
+    @FromConfig(value = "renting", fallbackName = "renting", description = "See the plots up to rent")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void renting(Sender sender) {
-        Player asking = player(sender);
-        scheduler.async(() -> wiring.rents().market(asking));
+        wiring.marketWindow().accept(player(sender));
     }
 
     /** Read what you rent and what you rent out. A branch rather than the word mine after renting. */
@@ -766,13 +764,12 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.slots().buy(asking));
     }
 
-    /** Read which plots are on the market. */
-    @FromConfig(value = "market", fallbackName = "market", description = "Read what is for sale")
+    /** Show the plots for sale and to rent, each a click away from going there or taking it. */
+    @FromConfig(value = "market", fallbackName = "market", description = "See the plots for sale and to rent")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void market(Sender sender) {
-        Player asking = player(sender);
-        scheduler.async(() -> wiring.sales().market(asking));
+        wiring.marketWindow().accept(player(sender));
     }
 
     /** Read what you own, which is everything you have bought, on every plot you hold. */

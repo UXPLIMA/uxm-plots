@@ -115,6 +115,7 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `menus/hall.conf`
 - `menus/inactive.conf`
 - `menus/level.conf`
+- `menus/market.conf`
 - `menus/member.conf`
 - `menus/members.conf`
 - `menus/panel.conf`

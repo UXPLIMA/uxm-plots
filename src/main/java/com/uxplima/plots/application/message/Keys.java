@@ -525,9 +525,8 @@ public enum Keys implements MessageKey {
     MENU_HUB_MARKET_TITLE("menu.hub.market.title", "Market"),
     MENU_HUB_MARKET_CRUMB("menu.hub.market.crumb", "Plots for sale and to rent"),
     MENU_HUB_MARKET_DESCRIPTION(
-            "menu.hub.market.description", "Read the plots for sale. A right click reads the plots to rent."),
-    MENU_HUB_MARKET_ACTION(
-            "menu.hub.market.action", "<cta>Click<subtext> for sale<br><cta>Right click<subtext> for rent"),
+            "menu.hub.market.description", "See the plots for sale and to rent, and go to one or take it."),
+    MENU_HUB_MARKET_ACTION("menu.hub.market.action", "<cta>Click<subtext> to see them"),
     MENU_HUB_RENTING_TITLE("menu.hub.renting.title", "My rents"),
     MENU_HUB_RENTING_CRUMB("menu.hub.renting.crumb", "What you rent and rent out"),
     MENU_HUB_RENTING_DESCRIPTION("menu.hub.renting.description", "Read the plots you rent, and the ones you rent out."),
@@ -864,6 +863,33 @@ public enum Keys implements MessageKey {
     WORLD_EDITOR_CURVES_FLAT("world.editor.curves.flat", "every plot the same"),
     WORLD_EDITOR_CURVES_LINEAR("world.editor.curves.linear", "up by the step each time"),
     WORLD_EDITOR_CURVES_GEOMETRIC("world.editor.curves.geometric", "times the step each time"),
+    MENU_MARKET_TITLE("menu.market.title", "Market"),
+    MENU_MARKET_CONFIRM("menu.market.confirm", "Take this offer?"),
+    MENU_MARKET_ROW_SALE_TITLE("menu.market.row.sale.title", "<value><market_plot>"),
+    MENU_MARKET_ROW_SALE_CRUMB("menu.market.row.sale.crumb", "For sale"),
+    MENU_MARKET_ROW_SALE_OWNER_LABEL("menu.market.row.sale.owner.label", "Seller"),
+    MENU_MARKET_ROW_SALE_OWNER_VALUE("menu.market.row.sale.owner.value", "<value><market_owner>"),
+    MENU_MARKET_ROW_SALE_PRICE_LABEL("menu.market.row.sale.price.label", "Price"),
+    MENU_MARKET_ROW_SALE_PRICE_VALUE("menu.market.row.sale.price.value", "<value><market_price>"),
+    MENU_MARKET_ROW_SALE_PERIOD_LABEL("menu.market.row.sale.period.label", "For"),
+    MENU_MARKET_ROW_SALE_PERIOD_VALUE("menu.market.row.sale.period.value", "<value><market_period>"),
+    MENU_MARKET_ROW_SALE_ACTION(
+            "menu.market.row.sale.action", "<cta>Click<subtext> to go there<br><cta>Right click<subtext> to buy it"),
+    MENU_MARKET_ROW_RENT_TITLE("menu.market.row.rent.title", "<value><market_plot>"),
+    MENU_MARKET_ROW_RENT_CRUMB("menu.market.row.rent.crumb", "To rent"),
+    MENU_MARKET_ROW_RENT_OWNER_LABEL("menu.market.row.rent.owner.label", "Owner"),
+    MENU_MARKET_ROW_RENT_OWNER_VALUE("menu.market.row.rent.owner.value", "<value><market_owner>"),
+    MENU_MARKET_ROW_RENT_PRICE_LABEL("menu.market.row.rent.price.label", "Rent"),
+    MENU_MARKET_ROW_RENT_PRICE_VALUE("menu.market.row.rent.price.value", "<value><market_price>"),
+    MENU_MARKET_ROW_RENT_PERIOD_LABEL("menu.market.row.rent.period.label", "For"),
+    MENU_MARKET_ROW_RENT_PERIOD_VALUE("menu.market.row.rent.period.value", "<value><market_period>"),
+    MENU_MARKET_ROW_RENT_ACTION(
+            "menu.market.row.rent.action", "<cta>Click<subtext> to go there<br><cta>Right click<subtext> to rent it"),
+    MENU_MARKET_EMPTY_TITLE("menu.market.empty.title", "Nothing on the market"),
+    MENU_MARKET_EMPTY_CRUMB("menu.market.empty.crumb", "No plots for sale or rent"),
+    MENU_MARKET_EMPTY_DESCRIPTION(
+            "menu.market.empty.description",
+            "An owner puts a plot up with /plot sell or /plot rent, and it shows here."),
     MENU_TIPS_TITLE("menu.tips.title", "Tips"),
     MENU_TIPS_ROW_TITLE("menu.tips.row.title", "<value><tip_amount>"),
     MENU_TIPS_ROW_CRUMB("menu.tips.row.crumb", "Tipped in all"),
@@ -1622,9 +1648,6 @@ public enum Keys implements MessageKey {
     PLOT_SALE_NO_CURRENCY(
             "plot.sale.no-currency",
             "<etag:'ERROR'> <body>This server has no money to put a price in. Tell an operator."),
-    PLOT_SALE_HEADER("plot.sale.header", "<h:'Plots for sale'>"),
-    PLOT_SALE_LINE("plot.sale.line", "<value><plot><dim> by <muted><owner><dim> for <value><price>"),
-    PLOT_SALE_NONE("plot.sale.none", "<dim>nothing is for sale"),
 
     // Buying room for another plot. What is bought adds to what a permission node already gives, so an
     // operator tunes the rank and the shop separately.
@@ -1731,10 +1754,6 @@ public enum Keys implements MessageKey {
     PLOT_RENT_PERIOD_UNREADABLE(
             "plot.rent.period-unreadable",
             "<etag:'ERROR'> <body>A period is a number of days, such as <value>7<body>."),
-    PLOT_RENT_HEADER("plot.rent.header", "<h:'Plots to rent'>"),
-    PLOT_RENT_LINE(
-            "plot.rent.line", "<value><plot><dim> by <muted><owner><dim> at <value><price><dim> for <value><period>"),
-    PLOT_RENT_NONE("plot.rent.none", "<dim>nothing is up to rent"),
     PLOT_RENT_MINE_HEADER("plot.rent.mine.header", "<h:'What you are renting'>"),
     PLOT_RENT_MINE_LINE("plot.rent.mine.line", "<value><plot><dim> for another <value><left>"),
     PLOT_RENT_MINE_NONE("plot.rent.mine.none", "<dim>nothing right now"),

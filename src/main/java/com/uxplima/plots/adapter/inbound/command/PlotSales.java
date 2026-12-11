@@ -1,7 +1,6 @@
 package com.uxplima.plots.adapter.inbound.command;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,21 +86,8 @@ public final class PlotSales {
     }
 
     /** Read what is on the market. */
-    public void market(Player asking) {
-        List<ForSale> open = selling.onTheMarket();
-        messages.send(asking, Keys.PLOT_SALE_HEADER);
-        if (open.isEmpty()) {
-            messages.send(asking, Keys.PLOT_SALE_NONE);
-            return;
-        }
-        for (ForSale sale : open) {
-            messages.send(
-                    asking,
-                    Keys.PLOT_SALE_LINE,
-                    Text.placeholder("plot", sale.plot().toString()),
-                    Text.placeholder("owner", names.of(sale.seller())),
-                    Text.placeholder("price", ReadableMoney.of(sale.price(), messages, asking)));
-        }
+    public java.util.List<ForSale> onTheMarket() {
+        return selling.onTheMarket();
     }
 
     /**

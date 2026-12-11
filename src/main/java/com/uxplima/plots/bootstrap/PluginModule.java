@@ -87,6 +87,7 @@ import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.InactiveMenu;
 import com.uxplima.plots.adapter.inbound.gui.LevelMenu;
+import com.uxplima.plots.adapter.inbound.gui.MarketMenu;
 import com.uxplima.plots.adapter.inbound.gui.MemberMenu;
 import com.uxplima.plots.adapter.inbound.gui.MembersMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
@@ -478,6 +479,13 @@ final class PluginModule {
 
     /** A plot's level ladder, held so {@code /plot level} can open it. */
     private @Nullable LevelMenu levelWindow;
+    /** The plots for sale and to rent, held so {@code /plot market} can open it. */
+    private @Nullable MarketMenu marketWindow;
+
+    /** Selling and letting, held so the market window does it the way the commands do. */
+    private @Nullable PlotSales sales;
+
+    private @Nullable PlotRents rents;
 
     /** Releasing a marked plot, built long after the windows are and handed over once it exists. */
     private @Nullable PlotRelease releasing;
@@ -1085,6 +1093,29 @@ final class PluginModule {
                 (plot, written, failed) -> worlds.find(plot.world())
                         .ifPresentOrElse(world -> snapshots.takeQuietly(plot, world, written, failed), failed),
                 plugin.getSLF4JLogger());
+        // Held, because the market window sells and lets through the same two the commands do.
+        PlotSales sales = new PlotSales(
+                selling,
+                Objects.requireNonNull(money, "money"),
+                directory,
+                messages,
+                plugin.getServer(),
+                scheduler,
+                words -> {
+                    tellTheEstate(Change.PLOT, words.getOrDefault("plot", ""));
+                    announce(Announcement.PLOT_SOLD, words);
+                },
+                plugin.getSLF4JLogger());
+        PlotRents rents = new PlotRents(
+                Objects.requireNonNull(renting, "renting is built with the stores"),
+                Objects.requireNonNull(money, "money"),
+                messages,
+                plugin.getServer(),
+                scheduler,
+                this::plotTitle,
+                plugin.getSLF4JLogger());
+        this.sales = sales;
+        this.rents = rents;
         return new PlotCommand(
                 messages,
                 choices,
@@ -1183,26 +1214,8 @@ final class PluginModule {
                                 plugin.getSLF4JLogger()),
                         this::openShop,
                         Objects.requireNonNull(owning, "the shop is built with the stores"),
-                        new PlotSales(
-                                selling,
-                                Objects.requireNonNull(money, "money"),
-                                directory,
-                                messages,
-                                plugin.getServer(),
-                                scheduler,
-                                words -> {
-                                    tellTheEstate(Change.PLOT, words.getOrDefault("plot", ""));
-                                    announce(Announcement.PLOT_SOLD, words);
-                                },
-                                plugin.getSLF4JLogger()),
-                        new PlotRents(
-                                Objects.requireNonNull(renting, "renting is built with the stores"),
-                                Objects.requireNonNull(money, "money"),
-                                directory,
-                                messages,
-                                plugin.getServer(),
-                                scheduler,
-                                plugin.getSLF4JLogger()),
+                        sales,
+                        rents,
                         new PlotMerges(
                                 new MergePlots(
                                         repository,
@@ -1254,6 +1267,7 @@ final class PluginModule {
                         this::openBoards,
                         this::openSessions,
                         this::openLevel,
+                        this::openMarket,
                         this::openMembers,
                         words -> announce(Announcement.REPORT_FILED, words),
                         holding(new RandomVisit(
@@ -1591,6 +1605,16 @@ final class PluginModule {
                         repository,
                         Objects.requireNonNull(levelling, "the level ladder is built with the stores")),
                 messages);
+        this.marketWindow = new MarketMenu(
+                bindings,
+                open,
+                Objects.requireNonNull(sales, "the sales are built with the commands"),
+                Objects.requireNonNull(rents, "the rents are built with the commands"),
+                Objects.requireNonNull(travel, "travel is built while the commands are"),
+                this::plotTitle,
+                directory::of,
+                messages,
+                scheduler);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
                 open,
@@ -1605,6 +1629,7 @@ final class PluginModule {
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
+                this::plotTitle,
                 Clock.systemUTC());
         this.book = new GuestbookMenu(
                 bindings,
@@ -1838,6 +1863,20 @@ final class PluginModule {
                 ? plot
                 : repository.find(plot).map(com.uxplima.plots.domain.Plot::id).orElse(plot);
         return ladder.of(build);
+    }
+
+    /** Show the plots for sale and to rent, once the windows exist. The same seam as the sessions. */
+    private void openMarket(org.bukkit.entity.Player player) {
+        MarketMenu open = marketWindow;
+        if (open != null) {
+            open.open(player);
+        }
+    }
+
+    /** What a plot is called where a player reads it: its own name, or its owner's when it has none. */
+    private String plotTitle(PlotId plot) {
+        PlotWords words = vocabulary;
+        return words == null ? plot.toString() : words.of(plot, "plot_title");
     }
 
     /** Show the open building sessions, once the windows exist. The same seam as the boards. */
@@ -2379,6 +2418,7 @@ final class PluginModule {
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
             open.read(SessionsMenu.MENU, SessionsMenu.ROWS);
             open.read(LevelMenu.MENU, LevelMenu.ROWS);
+            open.read(MarketMenu.MENU, MarketMenu.ROWS);
             open.read(FlagsMenu.MENU, FlagsMenu.ROWS);
             open.read(MembersMenu.MENU, MembersMenu.ROWS);
             open.read(MemberMenu.MENU, MemberMenu.ROWS);
