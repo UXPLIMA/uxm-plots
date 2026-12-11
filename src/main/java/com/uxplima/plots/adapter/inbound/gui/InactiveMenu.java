@@ -19,6 +19,7 @@ import com.uxplima.plots.adapter.inbound.Confirmations;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.application.InactivePlots;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.menu.runtime.MenuContext;
@@ -74,6 +75,7 @@ public final class InactiveMenu {
     private static final String CONDITION_OFF = "plots:inactive-off";
 
     private static final String PLACEHOLDER_PLOT = "inactive_plot";
+    private static final String PLACEHOLDER_TITLE = "inactive_title";
     private static final String PLACEHOLDER_OWNER = "inactive_owner";
     private static final String PLACEHOLDER_AWAY = "inactive_away";
     private static final String PLACEHOLDER_SINCE = "inactive_since";
@@ -111,6 +113,7 @@ public final class InactiveMenu {
             PlotTravel travel,
             Scheduler scheduler,
             Function<UUID, String> names,
+            Function<PlotId, String> titles,
             Clock clock) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.inactive = Objects.requireNonNull(inactive, "inactive");
@@ -133,6 +136,12 @@ public final class InactiveMenu {
                 PLACEHOLDER_PLOT,
                 context -> dormantOf(context)
                         .map(dormant -> dormant.plot().id().toString())
+                        .orElse(""));
+        Objects.requireNonNull(titles, "titles");
+        bindings.placeholder(
+                PLACEHOLDER_TITLE,
+                context -> dormantOf(context)
+                        .map(dormant -> titles.apply(dormant.plot().id()))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_OWNER,

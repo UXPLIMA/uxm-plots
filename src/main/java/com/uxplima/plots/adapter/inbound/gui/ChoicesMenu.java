@@ -7,11 +7,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
+import com.uxplima.plots.adapter.outbound.EntryWords;
 import com.uxplima.plots.application.WhatTheyOwn;
 import com.uxplima.plots.application.port.PlotWorlds;
 import com.uxplima.plots.domain.PlotId;
@@ -22,6 +24,7 @@ import com.uxplima.plots.domain.world.Surface;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
 import com.uxplima.uxmlib.menu.runtime.MenuActionContext;
 import com.uxplima.uxmlib.menu.runtime.MenuContext;
+import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -97,13 +100,17 @@ public final class ChoicesMenu {
             PlotWorlds worlds,
             WhatTheyOwn owning,
             Supplier<List<String>> templates,
-            MenuVerbs verbs) {
+            MenuVerbs verbs,
+            BiFunction<String, String, Optional<String>> shopWords,
+            Messages messages) {
         this.windows = Objects.requireNonNull(windows, "windows");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.owning = Objects.requireNonNull(owning, "owning");
         this.templates = Objects.requireNonNull(templates, "templates");
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         Objects.requireNonNull(bindings, "bindings");
+        Objects.requireNonNull(shopWords, "shopWords");
+        Objects.requireNonNull(messages, "messages");
 
         bindings.list(LIST, this::read);
         bindings.action(ACTION_OPEN, this::open);
@@ -116,6 +123,16 @@ public final class ChoicesMenu {
                         .orElse(true));
         bindings.placeholder(
                 "choice_id", context -> choiceOf(context).map(Choice::id).orElse(""));
+        // What a tile is titled with: the shop's word for the entry, in the reader's language, and the id the
+        // world file holds only when the shop sells no such thing. "gold-veined" read as a file name.
+        bindings.placeholder(
+                "choice_name",
+                context -> choiceOf(context)
+                        .map(choice -> choosingOf(context)
+                                .flatMap(choosing -> shopWords.apply(shopKind(choosing.kind()), choice.id()))
+                                .map(word -> EntryWords.of(word, messages, context.viewer()))
+                                .orElseGet(() -> readable(choice.id())))
+                        .orElse(""));
         bindings.placeholder(
                 "choice_kind",
                 context -> choosingOf(context).map(Choosing::kind).orElse(""));
@@ -154,6 +171,20 @@ public final class ChoicesMenu {
         List<Choice> found = choicesFor(context.viewer(), choosing.get());
         lastRead.put(choosing.get(), found);
         return found;
+    }
+
+    /** The kind the shop files an entry of this window under: a biome is {@code biome}, a surface its own kind. */
+    private static String shopKind(String kind) {
+        if (kind.equals(KIND_BIOME)) {
+            return BiomeChoice.KIND;
+        }
+        return Surface.parse(kind).map(Surface::kind).orElse(kind);
+    }
+
+    /** An id written to be read: its dashes as spaces and its first letter a capital. */
+    private static String readable(String id) {
+        String spaced = id.replace('-', ' ').replace('_', ' ').strip();
+        return spaced.isEmpty() ? id : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
     }
 
     private List<Choice> choicesFor(Player viewer, Choosing choosing) {

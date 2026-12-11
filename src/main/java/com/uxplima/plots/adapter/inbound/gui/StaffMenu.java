@@ -18,6 +18,7 @@ import org.bukkit.entity.Player;
 import com.uxplima.plots.adapter.inbound.ReportDesk;
 import com.uxplima.plots.adapter.inbound.command.PlotTravel;
 import com.uxplima.plots.application.message.Keys;
+import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.report.Report;
 import com.uxplima.plots.domain.report.ReportState;
 import com.uxplima.uxmlib.menu.binding.MenuBindings;
@@ -75,6 +76,7 @@ public final class StaffMenu {
     private static final String CONDITION_EMPTY = "plots:queue-empty";
 
     private static final String PLACEHOLDER_PLOT = "report_plot";
+    private static final String PLACEHOLDER_TITLE = "report_title";
     private static final String PLACEHOLDER_WHO = "report_who";
     private static final String PLACEHOLDER_REASON = "report_reason";
     private static final String PLACEHOLDER_WHEN = "report_when";
@@ -86,6 +88,7 @@ public final class StaffMenu {
     private final PlotTravel travel;
     private final Scheduler scheduler;
     private final Clock clock;
+    private final Function<PlotId, String> titles;
     private final Messages messages;
     private final Function<UUID, String> directory;
 
@@ -99,6 +102,7 @@ public final class StaffMenu {
             PlotTravel travel,
             Scheduler scheduler,
             Function<UUID, String> names,
+            Function<PlotId, String> titles,
             Clock clock,
             Messages messages) {
         this.messages = Objects.requireNonNull(messages, "messages");
@@ -109,6 +113,7 @@ public final class StaffMenu {
         this.clock = Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(bindings, "bindings");
         this.directory = Objects.requireNonNull(names, "names");
+        this.titles = Objects.requireNonNull(titles, "titles");
 
         bindings.list(LIST, context -> desk.open());
         bindings.action(ACTION_VISIT, this::visit);
@@ -122,6 +127,13 @@ public final class StaffMenu {
                 PLACEHOLDER_PLOT,
                 context -> reportOf(context)
                         .map(report -> report.plot().toString())
+                        .orElse(""));
+        // What a row is titled with: the plot's name, or its owner's. The id stays a fact under it, for staff who
+        // need to know where it is.
+        bindings.placeholder(
+                PLACEHOLDER_TITLE,
+                context -> reportOf(context)
+                        .map(report -> titles.apply(report.plot()))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_WHO,
@@ -200,7 +212,7 @@ public final class StaffMenu {
                 .serialize(messages.render(
                         viewer,
                         Keys.MENU_STAFF_CHOSEN,
-                        Text.placeholder("plot", report.plot().toString()),
+                        Text.placeholder("plot", titles.apply(report.plot())),
                         Text.placeholder("who", directory.apply(report.reporter()))));
     }
 
