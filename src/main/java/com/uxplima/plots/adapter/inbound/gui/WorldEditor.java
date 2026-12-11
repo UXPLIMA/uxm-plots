@@ -109,6 +109,7 @@ public final class WorldEditor {
     public WorldEditor(
             Menus menus,
             GuiText guiText,
+            java.util.function.Supplier<com.uxplima.uxmlib.text.style.Theme> theme,
             PlotWorldFiles worlds,
             WorldSheet sheet,
             EditorLayouts layouts,
@@ -116,7 +117,7 @@ public final class WorldEditor {
             Messages messages,
             Scheduler scheduler) {
         Objects.requireNonNull(menus, "menus");
-        this.values = new EditorValues(Objects.requireNonNull(guiText, "guiText"), Keys.WORLD_EDITOR_VALUE.path());
+        this.values = new EditorValues(Objects.requireNonNull(guiText, "guiText"), theme, "world.editor");
         this.worlds = Objects.requireNonNull(worlds, "worlds");
         this.sheet = Objects.requireNonNull(sheet, "sheet");
         this.prompt = Objects.requireNonNull(prompt, "prompt");
@@ -164,8 +165,8 @@ public final class WorldEditor {
                 // No delete slot, and no way for a layout file to add one: the view is built without a
                 // delete handler, so a slot named here would draw a button that does nothing.
                 OptionalInt.empty(),
-                Material.ARROW,
-                Material.BARRIER,
+                Material.FEATHER,
+                Material.TNT,
                 Material.GRAY_STAINED_GLASS_PANE);
     }
 
@@ -285,7 +286,10 @@ public final class WorldEditor {
                 label.path(),
                 asking.path(),
                 icon,
-                () -> read(world, reading).map(BigDecimal::toPlainString).orElse("0"),
+                // A whole number reads as one: "0.0" for a price of nothing read as a sum with a fraction.
+                () -> read(world, reading)
+                        .map(amount -> amount.stripTrailingZeros().toPlainString())
+                        .orElse("0"),
                 WorldEditor::acceptAmount,
                 typed -> write(world, path, Double.parseDouble(typed.trim())),
                 prompt,
@@ -321,10 +325,7 @@ public final class WorldEditor {
                 Material.COMPARATOR,
                 List.of(PlotPrice.Curve.values()),
                 () -> read(world, spec -> spec.price().curve()).orElse(PlotPrice.Curve.FLAT),
-                (viewer, curve) -> word(
-                        viewer,
-                        Keys.WORLD_EDITOR_PRICE_CURVE_VALUE,
-                        Map.of("curve", curve.name().toLowerCase(Locale.ROOT))),
+                (viewer, curve) -> word(viewer, wordFor(curve), Map.of()),
                 curve -> write(world, List.of("price", "curve"), curve.name().toLowerCase(Locale.ROOT)),
                 scheduler));
     }
@@ -368,7 +369,7 @@ public final class WorldEditor {
                 Material.CRAFTING_TABLE,
                 List.of(ForcedGameMode.Mode.values()),
                 () -> read(world, spec -> spec.gameMode().mode()).orElse(ForcedGameMode.Mode.NONE),
-                (viewer, mode) -> word(viewer, Keys.WORLD_EDITOR_GAME_MODE_VALUE, Map.of("mode", mode.id())),
+                (viewer, mode) -> word(viewer, wordFor(mode), Map.of()),
                 mode -> write(world, List.of("game-mode", "mode"), mode.id()),
                 scheduler));
     }
@@ -385,7 +386,7 @@ public final class WorldEditor {
                 Material.OAK_FENCE_GATE,
                 List.of(VisitPolicy.values()),
                 () -> read(world, PlotWorldSpec::visitPolicy).orElse(VisitPolicy.OPEN),
-                (viewer, policy) -> word(viewer, Keys.WORLD_EDITOR_VISIT_POLICY_VALUE, Map.of("policy", policy.id())),
+                (viewer, policy) -> word(viewer, wordFor(policy), Map.of()),
                 policy -> write(world, List.of("visit-policy"), policy.id()),
                 scheduler));
     }
@@ -480,6 +481,35 @@ public final class WorldEditor {
 
     private Component drawn(Player viewer, Keys key, Map<String, String> placeholders) {
         return values.drawn(viewer, key.path(), placeholders);
+    }
+
+    /** How a price climbs, in the reader's words rather than the id the world file holds. */
+    private static Keys wordFor(PlotPrice.Curve curve) {
+        return switch (curve) {
+            case FLAT -> Keys.WORLD_EDITOR_CURVES_FLAT;
+            case LINEAR -> Keys.WORLD_EDITOR_CURVES_LINEAR;
+            case GEOMETRIC -> Keys.WORLD_EDITOR_CURVES_GEOMETRIC;
+        };
+    }
+
+    /** What a world does to somebody's game mode, in the reader's words. */
+    private static Keys wordFor(ForcedGameMode.Mode mode) {
+        return switch (mode) {
+            case NONE -> Keys.WORLD_EDITOR_GAME_MODES_NONE;
+            case SURVIVAL -> Keys.WORLD_EDITOR_GAME_MODES_SURVIVAL;
+            case CREATIVE -> Keys.WORLD_EDITOR_GAME_MODES_CREATIVE;
+            case ADVENTURE -> Keys.WORLD_EDITOR_GAME_MODES_ADVENTURE;
+            case SPECTATOR -> Keys.WORLD_EDITOR_GAME_MODES_SPECTATOR;
+        };
+    }
+
+    /** Who may visit, in the same words the plot's own setting uses. */
+    private static Keys wordFor(com.uxplima.plots.domain.VisitPolicy policy) {
+        return switch (policy) {
+            case OPEN -> Keys.PLOT_POLICY_OPEN;
+            case TRUSTED -> Keys.PLOT_POLICY_TRUSTED;
+            case CLOSED -> Keys.PLOT_POLICY_CLOSED;
+        };
     }
 
     private String word(Player viewer, Keys key, Map<String, String> placeholders) {

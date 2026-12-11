@@ -129,6 +129,7 @@ public final class ContestEditor {
     public ContestEditor(
             Menus menus,
             GuiText guiText,
+            java.util.function.Supplier<com.uxplima.uxmlib.text.style.Theme> theme,
             ContestFiles contests,
             ContestSheet sheet,
             EditorLayouts layouts,
@@ -136,7 +137,7 @@ public final class ContestEditor {
             Messages messages,
             Scheduler scheduler) {
         Objects.requireNonNull(menus, "menus");
-        this.values = new EditorValues(Objects.requireNonNull(guiText, "guiText"), Keys.CONTEST_EDITOR_VALUE.path());
+        this.values = new EditorValues(Objects.requireNonNull(guiText, "guiText"), theme, "contest.editor");
         this.contests = Objects.requireNonNull(contests, "contests");
         this.sheet = Objects.requireNonNull(sheet, "sheet");
         this.prompt = Objects.requireNonNull(prompt, "prompt");
@@ -192,8 +193,8 @@ public final class ContestEditor {
                 SLOTS,
                 BACK_SLOT,
                 OptionalInt.of(DELETE_SLOT),
-                Material.ARROW,
-                Material.BARRIER,
+                Material.FEATHER,
+                Material.TNT,
                 Material.GRAY_STAINED_GLASS_PANE);
     }
 
@@ -398,7 +399,7 @@ public final class ContestEditor {
                 Material.CLOCK,
                 List.of(Repeat.values()),
                 () -> read(id, spec -> spec.schedule().repeat()).orElse(Repeat.ONCE),
-                (viewer, repeat) -> word(viewer, Keys.CONTEST_EDITOR_REPEAT_VALUE, Map.of("repeat", repeat.id())),
+                (viewer, repeat) -> word(viewer, wordFor(repeat), Map.of()),
                 repeat -> write(id, List.of("schedule", "repeat"), repeat.id()),
                 scheduler));
     }
@@ -483,7 +484,7 @@ public final class ContestEditor {
                                         .map(ground -> ground.afterwards())
                                         .orElse(Afterwards.DEFAULT))
                         .orElse(Afterwards.DEFAULT),
-                (viewer, after) -> word(viewer, Keys.CONTEST_EDITOR_AFTERWARDS_VALUE, Map.of("afterwards", after.id())),
+                (viewer, after) -> word(viewer, wordFor(after), Map.of()),
                 after -> write(id, List.of("fresh-plots", "afterwards"), after.id()),
                 scheduler));
     }
@@ -557,6 +558,23 @@ public final class ContestEditor {
 
     private Component drawn(Player viewer, Keys key, Map<String, String> placeholders) {
         return values.drawn(viewer, key.path(), placeholders);
+    }
+
+    /** How often a contest comes round, in the reader's words rather than the id its file holds. */
+    private static Keys wordFor(Repeat repeat) {
+        return switch (repeat) {
+            case ONCE -> Keys.CONTEST_EDITOR_REPEATS_ONCE;
+            case WEEKLY -> Keys.CONTEST_EDITOR_REPEATS_WEEKLY;
+            case MONTHLY -> Keys.CONTEST_EDITOR_REPEATS_MONTHLY;
+        };
+    }
+
+    /** What becomes of the plots, in the reader's words. */
+    private static Keys wordFor(Afterwards afterwards) {
+        return switch (afterwards) {
+            case RETURN_TO_THE_POOL -> Keys.CONTEST_EDITOR_AFTERWARDS_POOL;
+            case LEAVE_WITH_THE_ENTRANT -> Keys.CONTEST_EDITOR_AFTERWARDS_KEPT;
+        };
     }
 
     private String word(Player viewer, Keys key, Map<String, String> placeholders) {
