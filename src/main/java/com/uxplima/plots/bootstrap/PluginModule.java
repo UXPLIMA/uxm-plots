@@ -1433,7 +1433,9 @@ final class PluginModule {
                 worlds,
                 Objects.requireNonNull(owning, "the shop is built with the stores"),
                 () -> new TemplateFiles(plugin.getDataFolder().toPath().resolve(TEMPLATES)).all(),
-                verbs);
+                verbs,
+                (kind, id) -> shelves().find(kind, id).map(com.uxplima.plots.domain.shop.Offer::word),
+                messages);
         com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu mine = new com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu(
                 bindings,
                 repository,
@@ -1524,6 +1526,10 @@ final class PluginModule {
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
+                plot -> {
+                    PlotWords known = vocabulary;
+                    return known == null ? plot.toString() : known.of(plot, "plot_title");
+                },
                 Clock.systemUTC(),
                 messages);
         this.inactiveWindow = new InactiveMenu(
@@ -1536,6 +1542,10 @@ final class PluginModule {
                 Objects.requireNonNull(travel, "travel is built while the commands are"),
                 scheduler,
                 directory::of,
+                plot -> {
+                    PlotWords known = vocabulary;
+                    return known == null ? plot.toString() : known.of(plot, "plot_title");
+                },
                 Clock.systemUTC());
         // Held by the bindings it registers and reached only from the panel, which opens it over the plot the
         // panel is about. Nothing here opens it by hand, so nothing here keeps it.

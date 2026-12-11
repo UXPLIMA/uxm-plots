@@ -367,7 +367,9 @@ public enum Keys implements MessageKey {
     MENU_LORE_DESCRIPTION("menu.lore.description", "Description"),
     MENU_LORE_DETAILS("menu.lore.details", "Details"),
 
-    MENU_PANEL_INFO_TITLE("menu.panel.info.title", "<value><plot_id>"),
+    MENU_PANEL_INFO_TITLE("menu.panel.info.title", "<value><plot_title>"),
+    MENU_PANEL_INFO_WHERE_LABEL("menu.panel.info.where.label", "Where"),
+    MENU_PANEL_INFO_WHERE_VALUE("menu.panel.info.where.value", "<value><plot_id>"),
     MENU_PANEL_INFO_CRUMB("menu.panel.info.crumb", "This plot"),
     MENU_PANEL_INFO_OWNER_LABEL("menu.panel.info.owner.label", "Owner"),
     MENU_PANEL_INFO_OWNER_VALUE("menu.panel.info.owner.value", "<value><plot_owner>"),
@@ -758,10 +760,10 @@ public enum Keys implements MessageKey {
     MENU_CHOICES_TITLE_GROUND("menu.choices.title.ground", "Grounds"),
     MENU_CHOICES_TITLE_BIOME("menu.choices.title.biome", "Biomes"),
     MENU_CHOICES_TITLE_TEMPLATE("menu.choices.title.template", "Layouts"),
-    MENU_CHOICES_ROW_OPEN_TITLE("menu.choices.row.open.title", "<value><choice_id>"),
+    MENU_CHOICES_ROW_OPEN_TITLE("menu.choices.row.open.title", "<value><choice_name>"),
     MENU_CHOICES_ROW_OPEN_CRUMB("menu.choices.row.open.crumb", "Yours to use"),
     MENU_CHOICES_ROW_OPEN_ACTION("menu.choices.row.open.action", "<cta>Click<subtext> to use it"),
-    MENU_CHOICES_ROW_LOCKED_TITLE("menu.choices.row.locked.title", "<value><choice_id>"),
+    MENU_CHOICES_ROW_LOCKED_TITLE("menu.choices.row.locked.title", "<value><choice_name>"),
     MENU_CHOICES_ROW_LOCKED_CRUMB("menu.choices.row.locked.crumb", "Locked"),
     MENU_CHOICES_ROW_LOCKED_DESCRIPTION(
             "menu.choices.row.locked.description", "Unlock it in the shop, or by levelling a plot up."),
@@ -800,7 +802,7 @@ public enum Keys implements MessageKey {
     // tile's facts are keys of their own: the file names the tile and the catalogue writes its lines.
     MENU_TITLE_GALLERY("menu.gallery.title", "Builds"),
     MENU_GALLERY_ROW_TITLE("menu.gallery.row.title", "<value><plot_title>"),
-    MENU_GALLERY_ROW_CRUMB("menu.gallery.row.crumb", "<value><plot_id>"),
+    MENU_GALLERY_ROW_CRUMB("menu.gallery.row.crumb", "<plot_id>"),
     MENU_GALLERY_ROW_OWNER_LABEL("menu.gallery.row.owner.label", "Built by"),
     MENU_GALLERY_ROW_OWNER_VALUE("menu.gallery.row.owner.value", "<value><plot_owner>"),
     MENU_GALLERY_ROW_RATING_LABEL("menu.gallery.row.rating.label", "Rated"),
