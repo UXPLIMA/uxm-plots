@@ -47,6 +47,16 @@ public final class ReadableMoney {
     }
 
     /**
+     * An amount with its currency's id, for a line drawn with no reader to name the currency for: a sign, a
+     * hologram, a shop tile. Whole amounts read whole there too; a plot tipped 25 diamonds read
+     * "25.00 diamonds" on its hologram.
+     */
+    public static String plain(Money money) {
+        Objects.requireNonNull(money, "money");
+        return number(money.amount()) + " " + money.currency().id();
+    }
+
+    /**
      * A currency alone, in the reader's words: what a refusal names when it says a currency cannot be used.
      * It named the id, so a Turkish reader was told this server cannot take "diamonds".
      */
