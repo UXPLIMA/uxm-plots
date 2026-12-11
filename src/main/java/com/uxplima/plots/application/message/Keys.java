@@ -262,6 +262,18 @@ public enum Keys implements MessageKey {
     ADMIN_DESIGN_SAVED(
             "admin.design.saved",
             "<tag:'PLOTS'> <body><value><design><body> is saved, for plots of <value><plot><body> and roads of <value><road><body>. Write it as a world's design to use it."),
+    ADMIN_DESIGN_WORLD_WRITTEN(
+            "admin.design.world-written",
+            "<tag:'PLOTS'> <body><value><file><body> is written for <value><design><body>, with plots of <value><plot><body> and roads of <value><road><body>. Restart the server to create the world."),
+    ADMIN_DESIGN_WORLD_EXISTS(
+            "admin.design.world-exists",
+            "<etag:'ERROR'> <body><value><file><body> already exists and is left as it is."),
+    ADMIN_DESIGN_WORLD_TAKEN(
+            "admin.design.world-taken",
+            "<etag:'ERROR'> <body>This server already has a world called <value><world><body>, so it is not turned into a plot world."),
+    ADMIN_DESIGN_WORLD_FAILED(
+            "admin.design.world-failed",
+            "<etag:'ERROR'> <body>The world file for <value><design><body> could not be written. The console holds the reason."),
     ADMIN_WORLD_LIST_HEADER("admin.world-list.header", "<h:'Plot worlds'>"),
     ADMIN_WORLD_LIST_LINE(
             "admin.world-list.line",

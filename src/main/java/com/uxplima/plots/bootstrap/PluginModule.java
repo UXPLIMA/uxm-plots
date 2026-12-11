@@ -4252,6 +4252,16 @@ final class PluginModule {
                 }
             }
         }
+        // The shipped designs, written the same way. Only the schematics: the world file shipped beside each one
+        // stays in the jar until /uxmplots design world asks for it, so a first start creates one world, not six.
+        for (String file : ClasspathFiles.list(getClass().getClassLoader(), DesignFiles.FOLDER)) {
+            String resource = DesignFiles.FOLDER + "/" + file;
+            if (file.endsWith(DesignFiles.SUFFIX)
+                    && examples.shouldWrite(resource)
+                    && !Files.exists(dataFolder.resolve(resource))) {
+                plugin.saveResource(resource, false);
+            }
+        }
         examples.save();
         // The windows. None was ever written out, and a window is read only from the data folder, so on a real
         // server every window answered that it had no file: /plot, the gallery, the shop and the rest. The

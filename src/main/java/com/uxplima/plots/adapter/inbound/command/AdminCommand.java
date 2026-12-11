@@ -300,6 +300,19 @@ public final class AdminCommand {
         designs.importTemplate(sender.bukkit(), file, name);
     }
 
+    /** Write the world file that draws a world with a design, so the next start creates it. */
+    @FromConfig(
+            value = "design-world",
+            fallbackName = "design world",
+            description = "Write a world drawn with a design, created on the next start")
+    @Permission("uxmplots.admin.design")
+    public void designWorld(
+            Sender sender,
+            @Arg("design") @com.uxplima.uxmlib.command.annotation.SuggestUsing(ListedSuggestions.DESIGNS)
+                    String design) {
+        designs.world(sender.bukkit(), design);
+    }
+
     /**
      * Stop a world generating ahead of its players, for the evening a server needs every tick.
      *

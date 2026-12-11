@@ -302,7 +302,7 @@ permissions:
     description: Set a plot world up in game
     default: op
   uxmplots.admin.design:
-    description: Save, import and list the designs worlds are drawn with
+    description: Save, import and list the designs worlds are drawn with, and write a world drawn with one
     default: op
   uxmplots.admin.phase:
     description: End the phase a contest is in, so the next one starts now
