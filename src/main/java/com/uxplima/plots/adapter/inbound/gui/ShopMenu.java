@@ -61,6 +61,7 @@ public final class ShopMenu {
     private static final String CONDITION_ON_A_PLOT = "plots:shop-on-a-plot";
 
     private static final String PLACEHOLDER_KIND = "shop_showing";
+    private static final String PLACEHOLDER_SHELF = "shop_shelf";
 
     /** Followed by a shelf's kind: true while that shelf is the one on screen. */
     private static final String PLACEHOLDER_ON = "shop_on_";
@@ -141,6 +142,13 @@ public final class ShopMenu {
                 PLACEHOLDER_STANDING,
                 context -> rowOf(context)
                         .map(row -> said(context.viewer(), standingOf(row)))
+                        .orElse(""));
+        // The shelf a row sits on, in the reader's words: the title of that shelf's tab. A row's crumb read its
+        // id, "otherside", which is what to type and not what it is.
+        bindings.placeholder(
+                PLACEHOLDER_SHELF,
+                context -> rowOf(context)
+                        .map(row -> shelfOf(context.viewer(), row.kind()))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_KIND,
@@ -259,6 +267,13 @@ public final class ShopMenu {
             case "for-sale" -> Keys.MENU_SHOP_STANDING_FOR_SALE;
             default -> Keys.MENU_SHOP_STANDING_LOCKED;
         };
+    }
+
+    /** The title of a shelf's tab, or nothing for a shelf the message files have no tab for. */
+    private String shelfOf(Player viewer, String kind) {
+        String path = "menu.shop." + kind + ".title";
+        String word = EntryWords.of("@" + path, messages, viewer);
+        return word.equals(path) ? "" : word;
     }
 
     private String said(Player viewer, Keys key) {
