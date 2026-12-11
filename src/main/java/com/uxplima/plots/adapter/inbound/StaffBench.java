@@ -338,7 +338,11 @@ public final class StaffBench {
             return;
         }
         contests.reload();
-        logger.info("event=staff_bench staff={} plot=null verb=phase={}", staff.getName(), contest);
+        // A contest is not on a plot, so the line names the contest rather than writing plot=null.
+        logger.info(
+                "event=staff_bench staff={} contest={} verb=phase-end",
+                staff.getName(),
+                held.get().id());
         messages.send(
                 staff,
                 Keys.ADMIN_BENCH_PHASE_ENDED,
