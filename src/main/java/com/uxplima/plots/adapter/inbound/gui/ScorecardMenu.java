@@ -72,12 +72,17 @@ public final class ScorecardMenu {
     /** Where a card starts when they have not scored this build before. */
     private static final int OPENS_AT = 3;
 
-    /** What one line of the card is: a thing being scored, and what this viewer has it at. */
-    public record Row(String category, Stars stars) {
+    /**
+     * What one line of the card is: a thing being scored.
+     *
+     * <p>Not what the viewer has it at. The engine keeps the rows it drew and redraws them on a refresh
+     * without asking for them again, so stars carried on the row stayed at what the card opened on however
+     * often it was clicked. The stars are read off the draft each time a line is drawn.
+     */
+    public record Row(String category) {
 
         public Row {
             Objects.requireNonNull(category, "category");
-            Objects.requireNonNull(stars, "stars");
         }
     }
 
@@ -128,9 +133,7 @@ public final class ScorecardMenu {
         bindings.action(ACTION_DOWN, context -> move(context, -1));
         bindings.action(ACTION_SEND, this::send);
         bindings.action(ACTION_NEXT, this::next);
-        bindings.condition(
-                CONDITION_BY_CATEGORY,
-                (context, arguments) -> !categoriesOf(context).isEmpty());
+        bindings.condition(CONDITION_BY_CATEGORY, (context, arguments) -> byCategory(context));
         bindings.placeholder(
                 PLACEHOLDER_CATEGORY,
                 context -> rowOf(context)
@@ -140,7 +143,7 @@ public final class ScorecardMenu {
         bindings.placeholder(
                 PLACEHOLDER_STARS,
                 context -> rowOf(context)
-                        .map(row -> String.valueOf(row.stars().value()))
+                        .map(row -> String.valueOf(starsOf(context, row).value()))
                         .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_CONTEST,
@@ -190,7 +193,7 @@ public final class ScorecardMenu {
     private Map<String, Stars> seeded(ContestSpec contest, PlotId plot, UUID voter) {
         Optional<ContestVote> before = judging.get().voteOf(contest, plot, voter);
         Map<String, Stars> draft = new LinkedHashMap<>();
-        for (String category : wanted(contest)) {
+        for (String category : judging.get().scoredBy(voter, contest)) {
             Stars had = before.map(vote -> vote.scores().get(category)).orElse(null);
             draft.put(category, had == null ? new Stars(OPENS_AT) : had);
         }
@@ -198,34 +201,39 @@ public final class ScorecardMenu {
     }
 
     /**
-     * What this contest wants scored: its categories, or the one overall number.
+     * The lines of the card, which are the lines of the draft.
      *
-     * <p>The contest decides rather than the viewer. A public voter on a contest with categories still
-     * scores one number, which is the use case's rule and not this window's, and the card shows one line.
+     * <p>The draft was laid out when the card opened, from what this voter scores: every category for a
+     * judge, and one overall number for everybody else, a public voter on a contest with categories
+     * included. Drawing the lines from the contest alone showed that voter three lines that sending then
+     * refused, because only a judge scores by category.
      */
-    private static List<String> wanted(ContestSpec contest) {
-        List<String> categories = contest.judging().categories();
-        return categories.isEmpty() ? List.of(ContestVote.OVERALL) : List.copyOf(categories);
-    }
-
     private List<Row> rowsOf(MenuContext context) {
-        Optional<Card> card = cardOf(context);
-        if (card.isEmpty()) {
+        if (cardOf(context).isEmpty()) {
             return List.of();
         }
         Map<String, Stars> draft = drafts.getOrDefault(context.viewer().getUniqueId(), Map.of());
         List<Row> rows = new ArrayList<>();
-        for (String category : wanted(card.get().contest())) {
-            Stars at = draft.get(category);
-            rows.add(new Row(category, at == null ? new Stars(OPENS_AT) : at));
+        for (String category : draft.keySet()) {
+            rows.add(new Row(category));
         }
         return List.copyOf(rows);
     }
 
-    private List<String> categoriesOf(MenuContext context) {
-        return cardOf(context)
-                .map(card -> card.contest().judging().categories())
-                .orElseGet(List::of);
+    /** Whether this card scores categories rather than the one overall number. */
+    private boolean byCategory(MenuContext context) {
+        Map<String, Stars> draft = drafts.get(context.viewer().getUniqueId());
+        return cardOf(context).isPresent()
+                && draft != null
+                && !draft.isEmpty()
+                && !draft.containsKey(ContestVote.OVERALL);
+    }
+
+    /** What this viewer has one line at, read off the draft as it stands now. */
+    private Stars starsOf(MenuContext context, Row row) {
+        Map<String, Stars> draft = drafts.getOrDefault(context.viewer().getUniqueId(), Map.of());
+        Stars at = draft.get(row.category());
+        return at == null ? new Stars(OPENS_AT) : at;
     }
 
     /**
