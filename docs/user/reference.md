@@ -114,6 +114,7 @@ The plugin writes these into `plugins/uxmPlots/` on first start and reads them a
 - `menus/guestbook.conf`
 - `menus/hall.conf`
 - `menus/inactive.conf`
+- `menus/level.conf`
 - `menus/member.conf`
 - `menus/members.conf`
 - `menus/panel.conf`

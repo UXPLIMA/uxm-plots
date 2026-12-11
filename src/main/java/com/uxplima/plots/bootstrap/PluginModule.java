@@ -86,6 +86,7 @@ import com.uxplima.plots.adapter.inbound.gui.GalleryMenu;
 import com.uxplima.plots.adapter.inbound.gui.GuestbookMenu;
 import com.uxplima.plots.adapter.inbound.gui.HallOfFameMenu;
 import com.uxplima.plots.adapter.inbound.gui.InactiveMenu;
+import com.uxplima.plots.adapter.inbound.gui.LevelMenu;
 import com.uxplima.plots.adapter.inbound.gui.MemberMenu;
 import com.uxplima.plots.adapter.inbound.gui.MembersMenu;
 import com.uxplima.plots.adapter.inbound.gui.PlotPanel;
@@ -474,6 +475,9 @@ final class PluginModule {
 
     /** The open building sessions as a window, which requirement 46 says a player joins from. */
     private @Nullable SessionsMenu sessionsWindow;
+
+    /** A plot's level ladder, held so {@code /plot level} can open it. */
+    private @Nullable LevelMenu levelWindow;
 
     /** Releasing a marked plot, built long after the windows are and handed over once it exists. */
     private @Nullable PlotRelease releasing;
@@ -1249,6 +1253,7 @@ final class PluginModule {
                         new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
                         this::openBoards,
                         this::openSessions,
+                        this::openLevel,
                         this::openMembers,
                         words -> announce(Announcement.REPORT_FILED, words),
                         holding(new RandomVisit(
@@ -1574,6 +1579,16 @@ final class PluginModule {
                 Clock.systemUTC());
         new MemberMenu(bindings, open, repository, trusting, scheduler);
         new BenchMenu(bindings, () -> Optional.ofNullable(benchVerbs), confirmations, messages);
+        this.levelWindow = new LevelMenu(
+                bindings,
+                open,
+                levels,
+                this::levelOf,
+                player -> earnedPlotsBy(
+                        player,
+                        repository,
+                        Objects.requireNonNull(levelling, "the level ladder is built with the stores")),
+                messages);
         this.sessionsWindow = new SessionsMenu(
                 bindings,
                 open,
@@ -1800,6 +1815,27 @@ final class PluginModule {
         if (open != null) {
             open.open(player, plot);
         }
+    }
+
+    /** Show a plot's level ladder, once the windows exist. The same seam as the sessions. */
+    private void openLevel(org.bukkit.entity.Player player, com.uxplima.plots.domain.PlotId plot) {
+        LevelMenu open = levelWindow;
+        if (open != null) {
+            open.open(player, plot);
+        }
+    }
+
+    /** A plot's level: its build's, since a merged build's votes, visits and tips are kept on its root. */
+    private com.uxplima.plots.domain.level.PlotLevel levelOf(com.uxplima.plots.domain.PlotId plot) {
+        PlotLevels ladder = levelling;
+        PlotRepository repository = plots;
+        if (ladder == null) {
+            return com.uxplima.plots.domain.level.PlotLevel.of(0L, levels.curve());
+        }
+        com.uxplima.plots.domain.PlotId build = repository == null
+                ? plot
+                : repository.find(plot).map(com.uxplima.plots.domain.Plot::id).orElse(plot);
+        return ladder.of(build);
     }
 
     /** Show the open building sessions, once the windows exist. The same seam as the boards. */
@@ -2340,6 +2376,7 @@ final class PluginModule {
             open.read(ContestMenu.MENU, ContestMenu.ROWS);
             open.read(InactiveMenu.MENU, InactiveMenu.ROWS);
             open.read(SessionsMenu.MENU, SessionsMenu.ROWS);
+            open.read(LevelMenu.MENU, LevelMenu.ROWS);
             open.read(FlagsMenu.MENU, FlagsMenu.ROWS);
             open.read(MembersMenu.MENU, MembersMenu.ROWS);
             open.read(MemberMenu.MENU, MemberMenu.ROWS);
