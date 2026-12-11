@@ -203,30 +203,58 @@ public record PlotGrid(int plotSize, int roadSize, int originX, int originZ) {
     }
 
     /**
-     * The pieces of {@link #piecesOf}, with each square drawn in by one block on every side that is the
-     * build's outer wall.
+     * The pieces of {@link #piecesOf}, each drawn in by one block on every side that is the build's outer wall.
      *
-     * <p>What a world that keeps its walls lets an owner edit. A side that faces another square of the same
-     * build is not drawn in, because the merge took that wall out and the ground there is the owner's.
+     * <p>What a world that keeps its walls lets an owner edit. A side that faces more of the same build is not
+     * drawn in, because the merge took that wall out and the ground there is the owner's. A road is drawn in
+     * at an end that meets a crossing outside the build, because a merge builds the outer wall across it there.
      */
     public List<PlotBounds> piecesInsideTheWalls(java.util.Collection<PlotCoordinates> squares) {
-        java.util.Set<PlotCoordinates> build = java.util.Set.copyOf(squares);
+        List<PlotBounds> build = piecesOf(squares);
         List<PlotBounds> pieces = new ArrayList<>();
-        for (PlotBounds piece : piecesOf(squares)) {
-            Optional<PlotCoordinates> square = plotAt(piece.minX(), piece.minZ())
-                    .filter(found -> bounds(found).equals(piece));
-            if (square.isEmpty()) {
-                pieces.add(piece);
-                continue;
-            }
-            PlotCoordinates plot = square.get();
+        for (PlotBounds piece : build) {
+            int middleX = (piece.minX() + piece.maxX()) / 2;
+            int middleZ = (piece.minZ() + piece.maxZ()) / 2;
             pieces.add(new PlotBounds(
-                    piece.minX() + (build.contains(plot.west()) ? 0 : 1),
-                    piece.minZ() + (build.contains(plot.north()) ? 0 : 1),
-                    piece.maxX() - (build.contains(plot.east()) ? 0 : 1),
-                    piece.maxZ() - (build.contains(plot.south()) ? 0 : 1)));
+                    piece.minX() + (inside(build, piece.minX() - 1, middleZ) ? 0 : 1),
+                    piece.minZ() + (inside(build, middleX, piece.minZ() - 1) ? 0 : 1),
+                    piece.maxX() - (inside(build, piece.maxX() + 1, middleZ) ? 0 : 1),
+                    piece.maxZ() - (inside(build, middleX, piece.maxZ() + 1) ? 0 : 1)));
         }
         return List.copyOf(pieces);
+    }
+
+    /**
+     * Whether a block of a build is on its outer wall: inside the build, with a block beside it, corners
+     * included, that is not.
+     *
+     * <p>What a merge writes as wall rather than ground where a road it opens meets the edge of the build, so
+     * the ring round the whole build stays closed. Without it the ends of every opened road were ground, and
+     * the wall had a gap the width of a road wherever one met the edge.
+     *
+     * @param build the pieces of the build, as {@link #piecesOf} gives them
+     */
+    public static boolean onTheOuterWall(List<PlotBounds> build, int blockX, int blockZ) {
+        if (!inside(build, blockX, blockZ)) {
+            return false;
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!inside(build, blockX + dx, blockZ + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean inside(List<PlotBounds> build, int blockX, int blockZ) {
+        for (PlotBounds piece : build) {
+            if (piece.contains(blockX, blockZ)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The road between two plots next door, without the walls either side of it. */

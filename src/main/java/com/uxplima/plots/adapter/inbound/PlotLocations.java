@@ -121,20 +121,30 @@ public final class PlotLocations {
      *
      * <p>A world's wall is the line it drew between two builds, so by default nobody breaks it or builds
      * on it, the owner included. An operator who wants owners to join their build to the road turns
-     * {@code walls-editable} on for that world. A side of the ring that faces another square of the same
-     * merged build is no wall at all: the merge took it out, and the ground there is the owner's.
+     * {@code walls-editable} on for that world.
+     *
+     * <p>The wall is the build's outer edge: a column of it with a column beside it, corners included, that
+     * is not the same build. A side of a plot that faces another square of the same merged build is no wall,
+     * because the merge took it out. The ends of the roads a merge opened are wall, because the merge built
+     * the ring across them; read off each plot's own ring they were open to anybody who could build there.
      */
     public boolean onALockedWall(String world, int blockX, int blockZ) {
-        Optional<PlotId> plot = plotAt(world, blockX, blockZ);
-        if (plot.isEmpty()) {
+        if (!(at(world, blockX, blockZ) instanceof Where.InAPlot inside)
+                || inside.world().wallsEditable()) {
             return false;
         }
-        PlotId here = plot.get();
-        return worldOf(here)
-                .filter(spec -> !spec.wallsEditable())
-                .map(spec -> spec.grid().acrossTheWall(blockX, blockZ).stream()
-                        .anyMatch(next -> !sameBuild(here, new PlotId(here.world(), next))))
-                .orElse(false);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx != 0 || dz != 0) && !sameBuildAt(inside.plot(), world, blockX + dx, blockZ + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean sameBuildAt(PlotId here, String world, int blockX, int blockZ) {
+        return at(world, blockX, blockZ) instanceof Where.InAPlot next && sameBuild(here, next.plot());
     }
 
     /** The plot at a column named by its world and coordinates, or empty on a road or in another world. */

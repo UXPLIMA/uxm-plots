@@ -87,7 +87,7 @@ public final class PlotMerges {
         if (outcome instanceof MergePlots.Outcome.Joined joined) {
             messages.send(owner, Keys.PLOT_MERGE_WORKING);
             worlds.find(here.world()).ifPresent(world -> {
-                operations.openTheSeam(here, joined.taken(), world, done -> {});
+                openTheSeamsItCloses(joined, world);
                 openTheCrossingsItCloses(joined, world);
             });
         }
@@ -111,17 +111,43 @@ public final class PlotMerges {
     }
 
     /**
-     * Open every crossing the plot just taken closes in, and no other.
+     * Open the road between every plot that came in and every plot of the group it joined that is next door.
      *
-     * <p>Only those: opening a crossing writes air over it, and one opened by an earlier merge may have been
-     * built on since.
+     * <p>Not only the one between the plot they stood on and the one they named. Closing a square of four
+     * from its last corner puts that corner next to two plots of the group, and opening one road left the
+     * other standing with a wall on each side of it, inside what is now one plot. Roads between two plots that
+     * were already one build are left alone: they are open, and opening one writes air over it.
+     */
+    private void openTheSeamsItCloses(MergePlots.Outcome.Joined joined, PlotWorldSpec world) {
+        Set<PlotId> all = joined.merged().members();
+        for (PlotId one : joined.brought()) {
+            for (Side side : Side.values()) {
+                PlotId next = new PlotId(one.world(), side.from(one.coordinates()));
+                if (all.contains(next) && !joined.brought().contains(next)) {
+                    operations.openTheSeam(joined.merged().root(), one, next, all, world, done -> {});
+                }
+            }
+        }
+    }
+
+    /**
+     * Open every crossing this merge closes in, and no other.
+     *
+     * <p>Only those, which are the ones with a plot that came in and a plot that was already there round them:
+     * opening a crossing writes air over it, and one opened by an earlier merge may have been built on since.
      */
     private void openTheCrossingsItCloses(MergePlots.Outcome.Joined joined, PlotWorldSpec world) {
-        List<PlotCoordinates> squares =
-                joined.merged().members().stream().map(PlotId::coordinates).toList();
+        Set<PlotId> all = joined.merged().members();
+        List<PlotCoordinates> squares = all.stream().map(PlotId::coordinates).toList();
+        Set<PlotCoordinates> brought =
+                joined.brought().stream().map(PlotId::coordinates).collect(java.util.stream.Collectors.toSet());
         for (PlotCoordinates corner : PlotGrid.crossingsAmong(squares)) {
-            if (PlotGrid.cornersRound(corner).contains(joined.taken().coordinates())) {
-                operations.openTheCrossing(new PlotId(joined.taken().world(), corner), world, done -> {});
+            List<PlotCoordinates> round = PlotGrid.cornersRound(corner);
+            boolean newcomer = round.stream().anyMatch(brought::contains);
+            boolean settled = round.stream().anyMatch(square -> !brought.contains(square));
+            if (newcomer && settled) {
+                operations.openTheCrossing(
+                        joined.merged().root(), new PlotId(joined.taken().world(), corner), all, world, done -> {});
             }
         }
     }
