@@ -512,9 +512,8 @@ public final class AdminCommand {
      */
     @FromConfig(value = "phase", fallbackName = "phase", description = "End the phase a contest is in")
     @Permission("uxmplots.admin.phase")
-    @PlayerOnly
     public void phase(Sender sender, @Arg("contest") String contest) {
-        bench.endPhase(sender.player().orElseThrow(), contest);
+        bench.endPhase(sender.bukkit(), contest);
     }
 
     /**

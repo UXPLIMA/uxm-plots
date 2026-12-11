@@ -77,8 +77,11 @@ public final class StaffBench {
         /** Let go of a contest lock on it, or put the lock back. */
         void unlock(Player staff);
 
-        /** End the phase a contest is in, so the next one starts now. */
-        void endPhase(Player staff, String contest);
+        /**
+         * End the phase a contest is in. A command sender rather than a player: a contest is not anywhere, so
+         * the console and a scheduled command may end a phase too.
+         */
+        void endPhase(org.bukkit.command.CommandSender staff, String contest);
 
         /** Switch its redstone back on before the pause runs out, once what was running is fixed. */
         void redstone(Player staff);
@@ -198,7 +201,7 @@ public final class StaffBench {
             }
 
             @Override
-            public void endPhase(Player staff, String contest) {
+            public void endPhase(org.bukkit.command.CommandSender staff, String contest) {
                 scheduler.async(() -> endThePhase(staff, contest));
             }
 
@@ -316,7 +319,7 @@ public final class StaffBench {
      * different in kind: a lock lifted is a decision about this afternoon, and a phase ended is the
      * contest's own schedule from now on. A server restarted an hour later must not put the phase back.
      */
-    private void endThePhase(Player staff, String contest) {
+    private void endThePhase(org.bukkit.command.CommandSender staff, String contest) {
         Optional<ContestSpec> held = contests.find(contest);
         if (held.isEmpty()) {
             messages.send(staff, Keys.ADMIN_BENCH_NO_SUCH_CONTEST, Text.placeholder("input", contest));
@@ -335,7 +338,7 @@ public final class StaffBench {
             return;
         }
         contests.reload();
-        said(staff, null, "phase=" + contest);
+        logger.info("event=staff_bench staff={} plot=null verb=phase={}", staff.getName(), contest);
         messages.send(
                 staff,
                 Keys.ADMIN_BENCH_PHASE_ENDED,
