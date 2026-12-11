@@ -92,6 +92,7 @@ A player's limits come from nodes: `uxmplots.limit.world.<n>` per world and `uxm
 | Your plots | `menus/mine.conf` | every plot you own: a left click goes there, a right click opens its panel |
 | Tips | `menus/tips.conf` | what the plot has been tipped, one tile per currency, and a tip button for a visitor |
 | Level | `menus/level.conf` | every level a plot can reach, its points and what it gives, marked reached, next or ahead; opened by `/plot level` or the panel's level tile |
+| Market | `menus/market.conf` | the plots for sale, then the plots to rent: a left click goes there, a right click buys or rents it after asking |
 
 A button runs the command it stands for, under the name `commands.conf` gives it, and shows only to a player the command would let through: a branch switched off in `commands.conf`, or a node the player lacks, hides its button. A button that needs a typed value, such as a name or a price, asks for it in an anvil. A panel opened from your plots shows what is there, and asks you to go to the plot before a button changes it.
 
@@ -147,7 +148,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot leaderboard show <board>` | `uxmplots.leaderboard` | read one board in full |
 | `/plot leaderboard` | `uxmplots.leaderboard` | read one of the boards |
 | `/plot level` | `uxmplots.level` | open the level window: every level, what each gives, and how far this plot has climbed |
-| `/plot market` | `uxmplots.sell` | read what is for sale |
+| `/plot market` | `uxmplots.sell` | open the market: the plots for sale and to rent |
 | `/plot members` | `uxmplots.trust` | see who builds here and who is kept off |
 | `/plot merge <side>` | `uxmplots.merge` | hold plots of yours as one |
 | `/plot mute <player>` | `uxmplots.follow` | keep following somebody without hearing about it |
@@ -160,7 +161,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot rate <stars>` | `uxmplots.rate` | say what you think of somebody else's plot |
 | `/plot rent cancel` | `uxmplots.rent` | stop offering a plot of yours to rent |
 | `/plot renting mine` | `uxmplots.rent` | read what you rent and rent out |
-| `/plot renting` | `uxmplots.rent` | read what you are renting and what you rent out |
+| `/plot renting` | `uxmplots.rent` | open the market, which lists the plots to rent with the plots for sale |
 | `/plot rent [price] [currency] [days]` | `uxmplots.rent` | put a plot of yours up to rent, or take one |
 | `/plot report <reason>` | `uxmplots.report` | say there is something wrong with a build |
 | `/plot reset` | `uxmplots.reset` | put a plot of yours back as it was generated |

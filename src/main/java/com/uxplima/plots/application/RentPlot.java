@@ -135,12 +135,17 @@ public final class RentPlot {
                         .orElse(false));
     }
 
-    /** Every plot on offer whose sign is still its owner's, newest first. */
+    /** Every plot on offer whose sign is still its owner's and that nobody is renting now, newest first. */
     public List<ForRent> onOffer() {
+        Instant now = clock.instant();
+        // A plot let right now is not on offer: a second tenant would only be told it is taken.
         return rents.allOffers().stream()
                 .filter(offer -> plots.find(offer.plot())
                         .map(plot -> offer.stillLetBy(plot.owner()))
                         .orElse(false))
+                .filter(offer -> rents.tenancyOn(offer.plot())
+                        .filter(tenancy -> stands(tenancy, now))
+                        .isEmpty())
                 .toList();
     }
 

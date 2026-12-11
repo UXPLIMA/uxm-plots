@@ -1,7 +1,6 @@
 package com.uxplima.plots.adapter.inbound.command;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,21 +86,8 @@ public final class PlotSales {
     }
 
     /** Read what is on the market. */
-    public void market(Player asking) {
-        List<ForSale> open = selling.onTheMarket();
-        messages.send(asking, Keys.PLOT_SALE_HEADER);
-        if (open.isEmpty()) {
-            messages.send(asking, Keys.PLOT_SALE_NONE);
-            return;
-        }
-        for (ForSale sale : open) {
-            messages.send(
-                    asking,
-                    Keys.PLOT_SALE_LINE,
-                    Text.placeholder("plot", sale.plot().toString()),
-                    Text.placeholder("owner", names.of(sale.seller())),
-                    Text.placeholder("price", ReadableMoney.of(sale.price(), messages, asking)));
-        }
+    public java.util.List<ForSale> onTheMarket() {
+        return selling.onTheMarket();
     }
 
     /**
@@ -188,7 +174,7 @@ public final class PlotSales {
             }
             SellPlot.Outcome outcome = selling.buy(buyer.getUniqueId(), plot, paid -> true);
             said(buyer, outcome);
-            if (!(outcome instanceof SellPlot.Outcome.Sold)) {
+            if (!(outcome instanceof SellPlot.Outcome.Sold sold)) {
                 // The plot did not move after all, which a sign taken down a second earlier can do. Both
                 // of them are put back where they were, and putting the seller back means taking the
                 // money off them: this line used to pay them, so a sale that fell through made the buyer
@@ -201,7 +187,7 @@ public final class PlotSales {
                     "seller", names.of(seller),
                     "buyer", buyer.getName(),
                     "price", price.toString()));
-            tellTheSeller(buyer, seller, price);
+            tellTheSeller(buyer, seller, price, soldAs(sold));
         });
     }
 
@@ -230,8 +216,16 @@ public final class PlotSales {
         });
     }
 
+    /** A sold plot named as the market named it before the sale: by its name, or by the seller's. */
+    private String soldAs(SellPlot.Outcome.Sold sold) {
+        return sold.plot()
+                .displayName()
+                .map(com.uxplima.plots.domain.PlotName::value)
+                .orElseGet(() -> names.of(sold.seller()));
+    }
+
     /** Tell the seller their plot has gone, if they are here to be told. */
-    private void tellTheSeller(Player buyer, UUID seller, Money price) {
+    private void tellTheSeller(Player buyer, UUID seller, Money price, String plotWord) {
         // The roster belongs to the global region, so it is read there rather than on the async lane this
         // is called from. The sale is already written: this is only telling somebody about it.
         scheduler.global(() -> {
@@ -241,6 +235,7 @@ public final class PlotSales {
                         watching,
                         Keys.PLOT_SALE_SOLD,
                         Text.placeholder("player", buyer.getName()),
+                        Text.placeholder("plot", plotWord),
                         Text.placeholder("price", ReadableMoney.of(price, messages, watching)));
             }
         });
@@ -288,6 +283,7 @@ public final class PlotSales {
                 messages.send(
                         player,
                         Keys.PLOT_SALE_BOUGHT,
+                        Text.placeholder("plot", soldAs(sold)),
                         Text.placeholder("price", ReadableMoney.of(sold.price(), messages, player)));
             case SellPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case SellPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);

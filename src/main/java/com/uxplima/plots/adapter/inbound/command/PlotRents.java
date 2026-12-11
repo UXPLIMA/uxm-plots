@@ -46,26 +46,29 @@ public final class PlotRents {
 
     private final RentPlot renting;
     private final Currencies currencies;
-    private final PlayerDirectory names;
     private final Messages messages;
     private final Server server;
     private final Scheduler scheduler;
+
+    /** What a plot is called where a player reads it, rather than its id. */
+    private final java.util.function.Function<PlotId, String> titles;
+
     private final Logger logger;
 
     public PlotRents(
             RentPlot renting,
             Currencies currencies,
-            PlayerDirectory names,
             Messages messages,
             Server server,
             Scheduler scheduler,
+            java.util.function.Function<PlotId, String> titles,
             Logger logger) {
         this.renting = Objects.requireNonNull(renting, "renting");
         this.currencies = Objects.requireNonNull(currencies, "currencies");
-        this.names = Objects.requireNonNull(names, "names");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.server = Objects.requireNonNull(server, "server");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.titles = Objects.requireNonNull(titles, "titles");
         this.logger = Objects.requireNonNull(logger, "logger");
     }
 
@@ -99,22 +102,8 @@ public final class PlotRents {
     }
 
     /** Read what is up to rent. */
-    public void market(Player asking) {
-        List<ForRent> open = renting.onOffer();
-        messages.send(asking, Keys.PLOT_RENT_HEADER);
-        if (open.isEmpty()) {
-            messages.send(asking, Keys.PLOT_RENT_NONE);
-            return;
-        }
-        for (ForRent offer : open) {
-            messages.send(
-                    asking,
-                    Keys.PLOT_RENT_LINE,
-                    Text.placeholder("plot", offer.plot().toString()),
-                    Text.placeholder("owner", names.of(offer.owner())),
-                    Text.placeholder("price", ReadableMoney.of(offer.price(), messages, asking)),
-                    Text.placeholder("period", ReadableLengths.of(offer.period(), messages, asking)));
-        }
+    public List<ForRent> onOffer() {
+        return renting.onOffer();
     }
 
     /** Read what this player is renting right now. */
@@ -129,7 +118,7 @@ public final class PlotRents {
             messages.send(
                     asking,
                     Keys.PLOT_RENT_MINE_LINE,
-                    Text.placeholder("plot", tenancy.plot().toString()),
+                    Text.placeholder("plot", titles.apply(tenancy.plot())),
                     Text.placeholder(
                             "left", ReadableLengths.of(tenancy.leftAt(java.time.Instant.now()), messages, asking)));
         }
@@ -291,6 +280,7 @@ public final class PlotRents {
                 messages.send(
                         player,
                         taken.renewed() ? Keys.PLOT_RENT_RENEWED : Keys.PLOT_RENT_TAKEN,
+                        Text.placeholder("plot", titles.apply(taken.tenancy().plot())),
                         Text.placeholder(
                                 "left",
                                 ReadableLengths.of(taken.tenancy().leftAt(java.time.Instant.now()), messages, player)));
