@@ -151,7 +151,13 @@ public final class ContestEditor {
                 // says, on every open, and a Bedrock form reads the same title as plain words: padding put in
                 // here would keep a title centred that the operator asked to sit left, and show up as spaces
                 // at the start of the form.
-                .title((viewer, id) -> drawn(viewer, Keys.CONTEST_EDITOR_TITLE, Map.of("contest", id)))
+                // The contest's name, which is what the operator calls it; the id is its file name.
+                .title((viewer, id) -> drawn(
+                        viewer,
+                        Keys.CONTEST_EDITOR_TITLE,
+                        Map.of(
+                                "contest",
+                                contests.find(id).map(ContestSpec::name).orElse(id))))
                 .valueLore(Keys.CONTEST_EDITOR_VALUE.path())
                 .backName(Keys.CONTEST_EDITOR_BACK.path())
                 .properties(this::buttonsOf)
@@ -456,7 +462,8 @@ public final class ContestEditor {
                 INPUT_KEY,
                 Keys.CONTEST_EDITOR_JURY_PERMISSION.path(),
                 Keys.CONTEST_EDITOR_JURY_PERMISSION_PROMPT.path(),
-                Material.GOLDEN_HELMET,
+                // Not a helmet: armour drew its armour points under the tile.
+                Material.LECTERN,
                 () -> read(id, spec -> spec.judging().juryPermission()).orElse(""),
                 typed -> acceptNode(typed, read(id, ContestSpec::judging)),
                 typed -> write(id, List.of("judging", "jury-permission"), typed),
