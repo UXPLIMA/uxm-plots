@@ -364,7 +364,8 @@ public final class WorldEditor {
     private EditableProperty mode(String world) {
         return values.shown(new ToggleProperty<>(
                 Keys.WORLD_EDITOR_GAME_MODE.path(),
-                Material.DIAMOND_PICKAXE,
+                // Not a tool: a pickaxe drew its attack damage and speed under the tile.
+                Material.CRAFTING_TABLE,
                 List.of(ForcedGameMode.Mode.values()),
                 () -> read(world, spec -> spec.gameMode().mode()).orElse(ForcedGameMode.Mode.NONE),
                 (viewer, mode) -> word(viewer, Keys.WORLD_EDITOR_GAME_MODE_VALUE, Map.of("mode", mode.id())),
