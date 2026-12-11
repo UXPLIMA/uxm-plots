@@ -221,13 +221,15 @@ public final class PlotSnapshots {
         for (int one = 0; one < squares.size(); one++) {
             for (int other = one + 1; other < squares.size(); other++) {
                 if (nextDoor(squares.get(one), squares.get(other))) {
-                    operations.openTheSeam(squares.get(one), squares.get(other), squares, run.world(), done -> {});
+                    operations.openTheSeam(
+                            run.asked(), squares.get(one), squares.get(other), squares, run.world(), done -> {});
                 }
             }
         }
         for (com.uxplima.plots.domain.PlotCoordinates corner : com.uxplima.plots.domain.PlotGrid.crossingsAmong(
                 squares.stream().map(PlotId::coordinates).toList())) {
-            operations.openTheCrossing(new PlotId(run.asked().world(), corner), squares, run.world(), done -> {});
+            operations.openTheCrossing(
+                    run.asked(), new PlotId(run.asked().world(), corner), squares, run.world(), done -> {});
         }
         messages.send(
                 run.player(),

@@ -152,8 +152,13 @@ public final class PlotOperations {
      * <p>Submitted against the strip rather than against either plot, so the queue walks the seam and
      * nothing else. The builds on both sides are untouched: a merge that flattened what somebody had built
      * against the wall would be unforgivable.
+     *
+     * @param waitsIn the plot whose queue the work waits in, which is the build's root for every road and
+     *     crossing of one build. The work of three quick merges writes the same blocks, and in three plots'
+     *     queues it ran side by side and an older merge's wall landed on ground a newer one had opened
      */
     public Optional<Integer> openTheSeam(
+            PlotId waitsIn,
             PlotId plot,
             PlotId neighbour,
             java.util.Collection<PlotId> build,
@@ -169,7 +174,7 @@ public final class PlotOperations {
                 seamBetween(plot, neighbour, world),
                 in.getMaxHeight() - 1,
                 piecesOf(build, world));
-        return Optional.of(queue.submit(plot, in, both, new ApplyPlan(plan), whenDone));
+        return Optional.of(queue.submit(waitsIn, in, both, new ApplyPlan(plan), whenDone));
     }
 
     /**
@@ -210,9 +215,11 @@ public final class PlotOperations {
      * there. While the crossing was outside the build a merge wrote the wall across them, and now that it is
      * inside they are ground.
      *
+     * @param waitsIn the plot whose queue the work waits in, as for {@link #openTheSeam}
      * @return empty when the world has gone or the grid has no roads
      */
     public Optional<Integer> openTheCrossing(
+            PlotId waitsIn,
             PlotId corner,
             java.util.Collection<PlotId> build,
             PlotWorldSpec world,
@@ -225,7 +232,7 @@ public final class PlotOperations {
         }
         com.uxplima.plots.domain.work.MergePlan plan = new com.uxplima.plots.domain.work.MergePlan(
                 new PlotTerrain(world), crossing.get(), in.getMaxHeight() - 1, piecesOf(build, world));
-        return Optional.of(queue.submit(corner, in, crossing.get(), new ApplyPlan(plan), whenDone));
+        return Optional.of(queue.submit(waitsIn, in, crossing.get(), new ApplyPlan(plan), whenDone));
     }
 
     private static List<PlotBounds> piecesOf(java.util.Collection<PlotId> build, PlotWorldSpec world) {

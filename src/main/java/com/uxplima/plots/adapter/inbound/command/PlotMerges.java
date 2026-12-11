@@ -124,7 +124,7 @@ public final class PlotMerges {
             for (Side side : Side.values()) {
                 PlotId next = new PlotId(one.world(), side.from(one.coordinates()));
                 if (all.contains(next) && !joined.brought().contains(next)) {
-                    operations.openTheSeam(one, next, all, world, done -> {});
+                    operations.openTheSeam(joined.merged().root(), one, next, all, world, done -> {});
                 }
             }
         }
@@ -146,7 +146,8 @@ public final class PlotMerges {
             boolean newcomer = round.stream().anyMatch(brought::contains);
             boolean settled = round.stream().anyMatch(square -> !brought.contains(square));
             if (newcomer && settled) {
-                operations.openTheCrossing(new PlotId(joined.taken().world(), corner), all, world, done -> {});
+                operations.openTheCrossing(
+                        joined.merged().root(), new PlotId(joined.taken().world(), corner), all, world, done -> {});
             }
         }
     }
