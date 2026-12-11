@@ -531,7 +531,7 @@ public final class PluginSettings {
                 viewing(config),
                 bars(config),
                 outline(config),
-                config.getInt("personality.ambience-particles", 3),
+                config.getInt("personality.ambience-particles", 20),
                 config.getInt("personality.sign-radius-plots", 2),
                 config.getInt("merge.most-plots", 4),
                 network(config),
