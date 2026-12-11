@@ -1786,7 +1786,8 @@ public enum Keys implements MessageKey {
     PLOT_VIEWING_BUILDING("plot.viewing.building", "<tag:'PLOTS'> <body>Putting it up for you."),
     PLOT_VIEWING_READY(
             "plot.viewing.ready",
-            "<tag:'PLOTS'> <body>This won <value><contest><body>. It stands for <value><minutes><body>" + " minutes."),
+            "<tag:'PLOTS'> <body>This was built for <value><contest><body>. It stands for <value><minutes><body>"
+                    + " minutes."),
     PLOT_VIEWING_GONE("plot.viewing.gone", "<etag:'ERROR'> <body>That build could not be put up. Tell an operator."),
 
     // The doctor: one line per thing that can be wrong, and a closing line that says whether anything
