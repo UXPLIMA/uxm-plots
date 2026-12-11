@@ -1,9 +1,11 @@
 package com.uxplima.plots.domain.archive;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.uxplima.plots.domain.contest.ArchivedBuild;
 
@@ -48,13 +50,19 @@ public enum HallSort {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** Best first, by whatever this order means by best. */
-    public Comparator<ArchivedBuild> best() {
+    /**
+     * Best first, by what this order means by best.
+     *
+     * <p>The newest and the oldest go by when each contest closed, which is {@code closedAt}, and not by when each
+     * build was kept: the builds of one contest are kept a moment apart, in no particular order, and a contest read
+     * by newest came out 4, 2, 8, 7, 5, 6, 1, 3, 9. Within one contest the places run in order.
+     */
+    public Comparator<ArchivedBuild> best(Function<ArchivedBuild, Instant> closedAt) {
+        Objects.requireNonNull(closedAt, "closedAt");
         Comparator<ArchivedBuild> by =
                 switch (this) {
-                    case NEWEST ->
-                        Comparator.comparing(ArchivedBuild::archivedAt).reversed();
-                    case OLDEST -> Comparator.comparing(ArchivedBuild::archivedAt);
+                    case NEWEST -> Comparator.comparing(closedAt).reversed();
+                    case OLDEST -> Comparator.comparing(closedAt);
                     case PLACE -> Comparator.comparingInt(ArchivedBuild::place);
                     case SCORE ->
                         Comparator.comparingDouble(ArchivedBuild::score).reversed();
