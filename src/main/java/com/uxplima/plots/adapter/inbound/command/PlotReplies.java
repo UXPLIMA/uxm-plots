@@ -861,6 +861,11 @@ public final class PlotReplies {
         return com.uxplima.plots.adapter.inbound.FlagNames.of(messages, reader, flag);
     }
 
+    /** What a flag does, for the line under its name in the flags window. */
+    public String flagDescription(Player reader, PlotFlag flag) {
+        return com.uxplima.plots.adapter.inbound.FlagNames.description(messages, reader, flag);
+    }
+
     private static Keys wordFor(TrustGrade grade) {
         return switch (grade) {
             case BUILD -> Keys.PLOT_GRADE_WORD_BUILD;

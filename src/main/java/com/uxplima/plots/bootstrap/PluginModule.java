@@ -1436,6 +1436,9 @@ final class PluginModule {
                 this::openPanel,
                 scheduler);
         whenTheyLeave(mine::forget);
+        com.uxplima.plots.adapter.inbound.gui.TipsMenu tipped = new com.uxplima.plots.adapter.inbound.gui.TipsMenu(
+                bindings, Objects.requireNonNull(tips, "tips"), messages);
+        whenTheyLeave(tipped::forget);
         this.gallery = new GalleryMenu(
                 bindings,
                 open,
@@ -2333,6 +2336,9 @@ final class PluginModule {
             open.read(
                     com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu.MENU,
                     com.uxplima.plots.adapter.inbound.gui.MyPlotsMenu.ROWS);
+            open.read(
+                    com.uxplima.plots.adapter.inbound.gui.TipsMenu.MENU,
+                    com.uxplima.plots.adapter.inbound.gui.TipsMenu.ROWS);
             for (String plain : PLAIN_WINDOWS) {
                 open.read(plain, PLAIN_ROWS);
             }
