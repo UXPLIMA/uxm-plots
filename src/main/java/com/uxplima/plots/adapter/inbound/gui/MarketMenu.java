@@ -101,6 +101,12 @@ public final class MarketMenu {
         bindings.condition(CONDITION_EMPTY, (context, arguments) -> offers().isEmpty());
         bindings.placeholder(
                 "market_kind", context -> offerOf(context).map(MarketMenu::kind).orElse(""));
+        // A sale and a rent are told apart at a glance: the emerald a sale is paid in, the clock a rent runs on.
+        bindings.placeholder(
+                "market_icon",
+                context -> offerOf(context)
+                        .map(offer -> offer instanceof Sale ? "EMERALD" : "CLOCK")
+                        .orElse("EMERALD"));
         bindings.placeholder(
                 "market_plot",
                 context -> offerOf(context)

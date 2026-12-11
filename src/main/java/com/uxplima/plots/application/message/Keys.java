@@ -864,7 +864,8 @@ public enum Keys implements MessageKey {
     WORLD_EDITOR_CURVES_LINEAR("world.editor.curves.linear", "up by the step each time"),
     WORLD_EDITOR_CURVES_GEOMETRIC("world.editor.curves.geometric", "times the step each time"),
     MENU_MARKET_TITLE("menu.market.title", "Market"),
-    MENU_MARKET_CONFIRM("menu.market.confirm", "Take this offer?"),
+    MENU_MARKET_CONFIRM_SALE("menu.market.confirm.sale", "Buy this plot?"),
+    MENU_MARKET_CONFIRM_RENT("menu.market.confirm.rent", "Rent this plot?"),
     MENU_MARKET_ROW_SALE_TITLE("menu.market.row.sale.title", "<value><market_plot>"),
     MENU_MARKET_ROW_SALE_CRUMB("menu.market.row.sale.crumb", "For sale"),
     MENU_MARKET_ROW_SALE_OWNER_LABEL("menu.market.row.sale.owner.label", "Seller"),
@@ -1638,7 +1639,7 @@ public enum Keys implements MessageKey {
             "plot.sale.not-enough", "<etag:'ERROR'> <body>This plot costs <value><price><body>. Nothing was taken."),
     PLOT_SALE_BOUGHT(
             "plot.sale.bought",
-            "<tag:'PLOTS'> <body>This plot is yours for <value><price><body>. Everything on it came with" + " it."),
+            "<tag:'PLOTS'> <body><value><plot><body> is yours for <value><price><body>. Everything on it came with it."),
     PLOT_SALE_SOLD(
             "plot.sale.sold", "<tag:'PLOTS'> <body><value><player><body> bought your plot for <value><price><body>."),
     PLOT_SALE_PRICE_UNREADABLE(
@@ -1748,9 +1749,10 @@ public enum Keys implements MessageKey {
             "plot.rent.not-enough", "<etag:'ERROR'> <body>That costs <value><price><body>. Nothing was taken."),
     PLOT_RENT_TAKEN(
             "plot.rent.taken",
-            "<tag:'PLOTS'> <body>You may build here for <value><left><body>. The build stays whatever"
-                    + " happens next."),
-    PLOT_RENT_RENEWED("plot.rent.renewed", "<tag:'PLOTS'> <body>Another period. You have <value><left><body>."),
+            "<tag:'PLOTS'> <body>You may build on <value><plot><body> for <value><left><body>. The build stays whatever happens next."),
+    PLOT_RENT_RENEWED(
+            "plot.rent.renewed",
+            "<tag:'PLOTS'> <body>Another period on <value><plot><body>. You have <value><left><body>."),
     PLOT_RENT_PERIOD_UNREADABLE(
             "plot.rent.period-unreadable",
             "<etag:'ERROR'> <body>A period is a number of days, such as <value>7<body>."),

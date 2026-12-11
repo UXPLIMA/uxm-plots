@@ -280,6 +280,7 @@ public final class PlotRents {
                 messages.send(
                         player,
                         taken.renewed() ? Keys.PLOT_RENT_RENEWED : Keys.PLOT_RENT_TAKEN,
+                        Text.placeholder("plot", titles.apply(taken.tenancy().plot())),
                         Text.placeholder(
                                 "left",
                                 ReadableLengths.of(taken.tenancy().leftAt(java.time.Instant.now()), messages, player)));

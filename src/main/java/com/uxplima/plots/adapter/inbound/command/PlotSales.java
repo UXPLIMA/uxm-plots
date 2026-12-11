@@ -274,6 +274,13 @@ public final class PlotSales {
                 messages.send(
                         player,
                         Keys.PLOT_SALE_BOUGHT,
+                        // Named as the market named it before the sale: by its name, or by the seller's.
+                        Text.placeholder(
+                                "plot",
+                                sold.plot()
+                                        .displayName()
+                                        .map(com.uxplima.plots.domain.PlotName::value)
+                                        .orElseGet(() -> names.of(sold.seller()))),
                         Text.placeholder("price", ReadableMoney.of(sold.price(), messages, player)));
             case SellPlot.Outcome.NotClaimed none -> messages.send(player, Keys.PLOT_NOT_CLAIMED);
             case SellPlot.Outcome.NotTheOwner theirs -> messages.send(player, Keys.PLOT_OWNER_ONLY);
