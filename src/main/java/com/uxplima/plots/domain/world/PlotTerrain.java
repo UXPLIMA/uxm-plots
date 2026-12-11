@@ -44,6 +44,21 @@ public record PlotTerrain(PlotWorldSpec spec) {
         return spec.design();
     }
 
+    /**
+     * The same world without its design: the layers, the walls and the road alone.
+     *
+     * <p>What a design is measured against when one is saved, and what the generator reads its three plain
+     * columns from.
+     */
+    public PlotTerrain plain() {
+        if (design().name().isEmpty()) {
+            return this;
+        }
+        PlotWorldSpec.Shape shape = spec.shape();
+        return new PlotTerrain(spec.withShape(new PlotWorldSpec.Shape(
+                shape.grid(), shape.layers(), shape.walls(), shape.roadMaterial(), shape.biome(), "")));
+    }
+
     /** The height the top of a plot's wall sits at, which is one above the ground everywhere else. */
     public int wallTopY() {
         return layers().walkableY();

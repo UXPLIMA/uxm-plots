@@ -78,13 +78,15 @@ public final class TerrainPalette {
         int wallX = bounds.minX();
         int roadX = bounds.maxX() + 1;
 
+        // The plain world's columns: a design's blocks are read on their own, below.
+        PlotTerrain plain = terrain.plain();
         for (int index = 0; index < height; index++) {
             int y = bottomY + index;
-            insidePlot[index] = resolve(terrain.materialAt(insideX, y, insideX, false));
-            plotWall[index] = resolve(terrain.materialAt(wallX, y, insideX, false));
-            road[index] = grid.roadSize() == 0 ? Material.AIR : resolve(terrain.materialAt(roadX, y, roadX, false));
+            insidePlot[index] = resolve(plain.materialAt(insideX, y, insideX, false));
+            plotWall[index] = resolve(plain.materialAt(wallX, y, insideX, false));
+            road[index] = grid.roadSize() == 0 ? Material.AIR : resolve(plain.materialAt(roadX, y, roadX, false));
         }
-        Material claimedWallTop = resolve(terrain.materialAt(wallX, terrain.wallTopY(), insideX, true));
+        Material claimedWallTop = resolve(plain.materialAt(wallX, plain.wallTopY(), insideX, true));
         java.util.List<String> states = terrain.spec().design().palette();
         BlockData[] designed = new BlockData[states.size()];
         for (int index = 0; index < designed.length; index++) {

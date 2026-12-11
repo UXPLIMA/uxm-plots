@@ -228,6 +228,15 @@ class WorldDesignTerrainTest {
     }
 
     @Test
+    void thePlainWorldUnderADesignIsTheWorldWithoutIt() {
+        PlotTerrain plain =
+                terrain(design().block(6, 1, 6, "minecraft:oak_planks").build()).plain();
+
+        assertThat(plain.materialAt(5, 2, 5, false)).contains("gravel");
+        assertThat(plain.highestY()).isEqualTo(3);
+    }
+
+    @Test
     void aWorldWithNoDesignIsThePlainWorld() {
         PlotTerrain plain = terrain(WorldDesign.NONE);
 

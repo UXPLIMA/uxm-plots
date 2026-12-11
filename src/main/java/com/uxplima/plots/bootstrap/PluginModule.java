@@ -67,6 +67,7 @@ import com.uxplima.plots.adapter.inbound.WorkNotices;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
+import com.uxplima.plots.adapter.inbound.command.ListedSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotMerges;
@@ -396,6 +397,8 @@ final class PluginModule {
 
     /** The designs worlds are drawn with, read once and kept until their file changes. */
     private final DesignFiles designs;
+
+    private com.uxplima.plots.adapter.inbound.@Nullable DesignDesk designDesk;
 
     private final TagCatalogue tags;
 
@@ -2714,6 +2717,26 @@ final class PluginModule {
         });
     }
 
+    /** Lists, saves and imports designs, built the first time a command needs it. */
+    private com.uxplima.plots.adapter.inbound.DesignDesk designDesk(Scheduler scheduler) {
+        com.uxplima.plots.adapter.inbound.DesignDesk built = this.designDesk;
+        if (built != null) {
+            return built;
+        }
+        Path dataFolder = plugin.getDataFolder().toPath();
+        built = new com.uxplima.plots.adapter.inbound.DesignDesk(
+                designs,
+                dataFolder.resolve(DesignFiles.FOLDER),
+                dataFolder.resolve(WORLDS),
+                worlds,
+                scheduler,
+                Objects.requireNonNull(messages, "the messages are read before any command"),
+                new com.uxplima.uxmlib.schematic.paper.SchematicCapture(scheduler),
+                line -> plugin.getSLF4JLogger().warn(line));
+        this.designDesk = built;
+        return built;
+    }
+
     /** The buttons a page turn would write over, as the startup check found them. */
     List<String> buriedByAPage() {
         return buriedByAPage;
@@ -3861,7 +3884,9 @@ final class PluginModule {
         ParamResolvers resolvers = ParamResolvers.withDefaults()
                 .messages(CommandMessages.fromCatalogue(messages))
                 .replacer(FromConfig.class, commands.replacer())
-                .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices));
+                .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices))
+                .suggestions(ListedSuggestions.DESIGNS, new ListedSuggestions(designs::names))
+                .suggestions(ListedSuggestions.TEMPLATES, new ListedSuggestions(designDesk(scheduler)::templates));
 
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
             AnnotatedCommands.register(
@@ -3968,7 +3993,8 @@ final class PluginModule {
                                             this::breakUpTheGroup,
                                             this::switchRedstoneOn)
                                     .verbs()),
-                            new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
+                            new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
+                            designDesk(scheduler)),
                     resolvers,
                     scheduler);
         }

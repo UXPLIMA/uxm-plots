@@ -48,6 +48,10 @@ The grid, layers, walls, road, biome and design are written by the generator. Ch
 
 A design is one plot and its share of the roads, built by hand and laid over every plot of a world: pavements, lamps, crossings, trees, a river between the plots, an island under each one, a castle round it. Nothing is turned or mirrored to fill the other roads, so a design can be lopsided on purpose.
 
+**Making one.** Decorate the roads round one plot, halfway across each, and the ground under it if the design reaches there, then stand on the plot and run `/uxmplots design save <name>`. Everything that differs from the plain world is kept and nothing else, so a plot that was claimed or a ground nobody touched does not end up in the design. A design a world is drawn with is not written over; save the new one under a new name.
+
+**From PlotSquared.** Put a road template, the `.template` file a PlotSquared server exports, in `designs/` and run `/uxmplots design import <file> <name>`. Its side road, intersection and plot schematics are laid out the way PlotSquared lays them, its plots and roads become the same cell here, with the walls inside the plot, and its heights are PlotSquared's. When there is no `worlds/<name>.conf` yet, one is written with the template's sizes, ground, walls, road, biome and the design, which creates the world on the next start. Templates made for 1.13 and later are read; the older `.schematic` format is not.
+
 A design is a Sponge schematic in `designs/<name>.schem`, which WorldEdit and other structure tools open. It is one cell wide and one cell long, a cell being `plot-size` plus `road-size`, and it carries a note of the grid it was made for and of the layer that sits at the ground. A file without that note, or made for another grid, is refused by name and the world's roads are drawn plain.
 
 - **Only what differs.** A structure void in a design leaves that block to the plain world. Air is the design's own, so a design can cut a river into the ground.
@@ -216,6 +220,9 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/uxmplots board plant <board> <name>` | `uxmplots.admin.board` | plant a board where you are standing |
 | `/uxmplots board uproot <name>` | `uxmplots.admin.board` | take a board down |
 | `/uxmplots delete` | `uxmplots.admin.delete` | take any plot back from its owner |
+| `/uxmplots design list` | `uxmplots.admin.design` | read every design and the worlds drawn with it |
+| `/uxmplots design save <name>` | `uxmplots.admin.design` | save the plot you stand on and its roads as a design |
+| `/uxmplots design import <file> <name>` | `uxmplots.admin.design` | bring a PlotSquared road template in as a design |
 | `/uxmplots doctor` | `uxmplots.admin.doctor` | ask how this plugin is |
 | `/uxmplots inactive` | `uxmplots.admin.inactive` | read every plot whose owner has stopped coming |
 | `/uxmplots owner <player>` | `uxmplots.admin.owner` | hand any plot to somebody else |

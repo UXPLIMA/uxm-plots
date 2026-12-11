@@ -222,6 +222,46 @@ public enum Keys implements MessageKey {
             "<tag:'PLOTS'> <body><value><contest><body> has left <value><phase><body>. The next phase starts now."),
     ADMIN_BENCH_TAKEN_BACK(
             "admin.bench.taken-back", "<tag:'PLOTS'> <body>The plot is taken back from its owner. The blocks stay."),
+    ADMIN_DESIGN_LIST_HEADER("admin.design.list.header", "<h:'Designs'>"),
+    ADMIN_DESIGN_LIST_LINE("admin.design.list.line", "<value><design><body>  draws <value><worlds>"),
+    ADMIN_DESIGN_LIST_UNUSED("admin.design.list.unused", "<value><design><dim>  draws no world yet"),
+    ADMIN_DESIGN_LIST_NONE(
+            "admin.design.list.none",
+            "<dim>There is no design in designs/. Save one in game, or import a PlotSquared template."),
+    ADMIN_DESIGN_BAD_NAME(
+            "admin.design.bad-name",
+            "<etag:'ERROR'> <body><value><input><body> cannot name a design. Use lower case letters, digits, - and _, up to 32."),
+    ADMIN_DESIGN_IN_USE(
+            "admin.design.in-use",
+            "<etag:'ERROR'> <body>A world is drawn with <value><design><body>, so it is not written over. Use another name."),
+    ADMIN_DESIGN_NO_FILE(
+            "admin.design.no-file", "<etag:'ERROR'> <body>There is no file called <value><file><body> in designs/."),
+    ADMIN_DESIGN_IMPORT_FAILED(
+            "admin.design.import-failed",
+            "<etag:'ERROR'> <body><value><file><body> could not be imported. The console holds the reason."),
+    ADMIN_DESIGN_IMPORTED(
+            "admin.design.imported",
+            "<tag:'PLOTS'> <body>The design <value><design><body> is in, for plots of <value><plot><body> and roads of <value><road><body>. <value><file><body> is written; restart the server to create the world."),
+    ADMIN_DESIGN_IMPORTED_KEPT(
+            "admin.design.imported-kept",
+            "<tag:'PLOTS'> <body>The design <value><design><body> is in, for plots of <value><plot><body> and roads of <value><road><body>. <value><file><body> already exists and is left as it is."),
+    ADMIN_DESIGN_NOT_IN_A_PLOT_WORLD(
+            "admin.design.not-in-a-plot-world",
+            "<etag:'ERROR'> <body>Stand on a plot in a plot world to save its design."),
+    ADMIN_DESIGN_TOO_LARGE(
+            "admin.design.too-large",
+            "<etag:'ERROR'> <body>A plot and its roads this large are too much to save at once."),
+    ADMIN_DESIGN_SAVING(
+            "admin.design.saving", "<tag:'PLOTS'> <body>Reading this plot and its roads into <value><design><body>."),
+    ADMIN_DESIGN_SAVE_FAILED(
+            "admin.design.save-failed",
+            "<etag:'ERROR'> <body><value><design><body> could not be saved. The console holds the reason."),
+    ADMIN_DESIGN_NOTHING(
+            "admin.design.nothing",
+            "<etag:'ERROR'> <body>Nothing here differs from the plain world, so there is no design to save."),
+    ADMIN_DESIGN_SAVED(
+            "admin.design.saved",
+            "<tag:'PLOTS'> <body><value><design><body> is saved, for plots of <value><plot><body> and roads of <value><road><body>. Write it as a world's design to use it."),
     ADMIN_WORLD_LIST_HEADER("admin.world-list.header", "<h:'Plot worlds'>"),
     ADMIN_WORLD_LIST_LINE(
             "admin.world-list.line",
