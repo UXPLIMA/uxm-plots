@@ -1760,11 +1760,12 @@ final class PluginModule {
                                 ? 0.0d
                                 : where.getY()
                                         + BOARD_LOWEST_LINE
-                                        + (settings.current().boards().size() - 1) * BOARD_LINE_HEIGHT,
+                                        // One line higher than the places alone, for the title over them.
+                                        + settings.current().boards().size() * BOARD_LINE_HEIGHT,
                         where == null ? 0.0d : where.getZ(),
                         settings.current().boards().size(),
                         BOARD_LINE_HEIGHT,
-                        "",
+                        boardTitle(words, kind.get()),
                         settings.current().boards().postFormat()));
                 words.send(
                         staff,
@@ -1775,6 +1776,22 @@ final class PluginModule {
                 lanes.global(signs::redraw);
             }
         });
+    }
+
+    /**
+     * The line over a planted board: which board it is, in the server's language, as the board window names it.
+     *
+     * <p>Written into {@code boards.conf} as the post's header, so it is the operator's to change afterwards. A
+     * board planted with no header was a column of numbered lines that said nothing about what they ranked.
+     */
+    private String boardTitle(Messages words, com.uxplima.plots.domain.board.BoardKind kind) {
+        String title = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(words.render(
+                        settings.current().language().defaultLocale(),
+                        null,
+                        com.uxplima.uxmlib.text.message.MessageKey.of(
+                                "menu.board." + kind.id() + ".title", kind.id())));
+        return "<accent>" + title;
     }
 
     /** Show a plot's members, once the windows exist. The same seam as the sessions. */
