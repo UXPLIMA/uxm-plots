@@ -785,7 +785,7 @@ public enum Keys implements MessageKey {
     MENU_MINE_EMPTY_DESCRIPTION("menu.mine.empty.description", "Claim a free plot with the green wool below."),
     MENU_TIPS_TITLE("menu.tips.title", "Tips"),
     MENU_TIPS_ROW_TITLE("menu.tips.row.title", "<value><tip_amount>"),
-    MENU_TIPS_ROW_CRUMB("menu.tips.row.crumb", "<tip_currency>"),
+    MENU_TIPS_ROW_CRUMB("menu.tips.row.crumb", "Tipped in all"),
     MENU_TIPS_ROW_DESCRIPTION("menu.tips.row.description", "What visitors have tipped this plot in this currency."),
     MENU_TIPS_EMPTY_TITLE("menu.tips.empty.title", "No tips yet"),
     MENU_TIPS_EMPTY_CRUMB("menu.tips.empty.crumb", "Nobody has tipped here"),
