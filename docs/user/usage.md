@@ -121,8 +121,8 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot auto` | `uxmplots.claim` | take the next free plot and go to it |
 | `/plot ban <player>` | `uxmplots.ban` | keep somebody off a plot of yours |
 | `/plot biome <biome>` | `uxmplots.biome` | put one of the world's biomes on a plot of yours |
-| `/plot biome-list` | `uxmplots.biome` | read the biomes this world offers |
-| `/plot border-list` | `uxmplots.border` | read the borders this world offers |
+| `/plot biome list` | `uxmplots.biome` | read the biomes this world offers |
+| `/plot border list` | `uxmplots.border` | read the borders this world offers |
 | `/plot border <pattern>` | `uxmplots.border` | lay a border on the wall of a plot of yours |
 | `/plot browse` | `uxmplots.browse` | open the gallery |
 | `/plot buy [kind] [entry]` | `uxmplots.shop`; with no kind, `uxmplots.sell` | buy something a plot may wear, or with no kind the plot you stand on from the market |
@@ -130,20 +130,20 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot claim` | `uxmplots.claim` | take the plot you are standing on |
 | `/plot clear` | `uxmplots.clear` | take down what you built, keeping the ground |
 | `/plot feel <kind> [choice]` | `uxmplots.feel` | choose what a plot of yours sounds and looks like |
-| `/plot feel-list <kind>` | `uxmplots.feel` | read what one kind has on offer |
+| `/plot feel list <kind>` | `uxmplots.feel` | read what one kind has on offer |
 | `/plot flag <flag> [value]` | `uxmplots.flag` | read and change the flags on a plot of yours |
 | `/plot flags` | `uxmplots.flag` | read every flag and what it does |
-| `/plot floor-list` | `uxmplots.floor` | read the floors this world offers |
+| `/plot floor list` | `uxmplots.floor` | read the floors this world offers |
 | `/plot floor <pattern>` | `uxmplots.floor` | lay one of the world's floors on a plot of yours |
 | `/plot following` | `uxmplots.follow` | read who you follow |
 | `/plot follow <player>` | `uxmplots.follow` | follow a builder and hear what they build |
-| `/plot ground-list` | `uxmplots.ground` | read the grounds this world offers |
+| `/plot ground list` | `uxmplots.ground` | read the grounds this world offers |
 | `/plot ground <pattern>` | `uxmplots.ground` | fill what a plot of yours is made of under its floor |
 | `/plot guestbook` | `uxmplots.guestbook` | read a plot's guestbook |
 | `/plot hide [value]` | `uxmplots.hide` | keep a plot of yours out of the gallery |
 | `/plot home [number]` | `uxmplots.home` | go to a plot of your own |
 | `/plot info` | `uxmplots.info` | read who owns the plot you are standing on |
-| `/plot leaderboard-show <board>` | `uxmplots.leaderboard` | read one board in full |
+| `/plot leaderboard show <board>` | `uxmplots.leaderboard` | read one board in full |
 | `/plot leaderboard` | `uxmplots.leaderboard` | read one of the boards |
 | `/plot level` | `uxmplots.level` | read how far a plot has climbed |
 | `/plot market` | `uxmplots.sell` | read what is for sale |
@@ -155,35 +155,35 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot owned` | `uxmplots.shop` | read what you have bought from the shop |
 | `/plot price` | `uxmplots.claim` | read what your next plot costs |
 | `/plot random` | `uxmplots.visit` | go to a plot nobody sent you to |
-| `/plot rate-part <part> <stars>` | `uxmplots.rate` | rate one part of a build |
+| `/plot rate part <part> <stars>` | `uxmplots.rate` | rate one part of a build |
 | `/plot rate <stars>` | `uxmplots.rate` | say what you think of somebody else's plot |
-| `/plot rent-cancel` | `uxmplots.rent` | stop offering a plot of yours to rent |
-| `/plot renting-mine` | `uxmplots.rent` | read what you rent and rent out |
+| `/plot rent cancel` | `uxmplots.rent` | stop offering a plot of yours to rent |
+| `/plot renting mine` | `uxmplots.rent` | read what you rent and rent out |
 | `/plot renting` | `uxmplots.rent` | read what you are renting and what you rent out |
 | `/plot rent [price] [currency] [days]` | `uxmplots.rent` | put a plot of yours up to rent, or take one |
 | `/plot report <reason>` | `uxmplots.report` | say there is something wrong with a build |
 | `/plot reset` | `uxmplots.reset` | put a plot of yours back as it was generated |
-| `/plot sell-cancel` | `uxmplots.sell` | take a plot of yours off the market |
+| `/plot sell cancel` | `uxmplots.sell` | take a plot of yours off the market |
 | `/plot sell <price> [currency]` | `uxmplots.sell` | put a plot of yours up for sale |
-| `/plot session-close` | `uxmplots.session` | close a building session |
-| `/plot session-join` | `uxmplots.session` | join somebody's building session |
-| `/plot session-leave` | `uxmplots.session` | leave a building session |
-| `/plot session-open <minutes>` | `uxmplots.session` | open a plot of yours for others to build on |
+| `/plot session close` | `uxmplots.session` | close a building session |
+| `/plot session join` | `uxmplots.session` | join somebody's building session |
+| `/plot session leave` | `uxmplots.session` | leave a building session |
+| `/plot session open <minutes>` | `uxmplots.session` | open a plot of yours for others to build on |
 | `/plot sessions` | `uxmplots.session` | see the sessions you can join |
 | `/plot session` | `uxmplots.session` | read the sessions that are open |
 | `/plot shop [kind]` | `uxmplots.shop` | read what a plot may wear |
 | `/plot sign <note>` | `uxmplots.guestbook` | leave a line in somebody's guestbook |
-| `/plot slots-buy` | `uxmplots.slots` | buy room for another plot |
+| `/plot slots buy` | `uxmplots.slots` | buy room for another plot |
 | `/plot slots` | `uxmplots.slots` | read how much room you have, and buy more |
-| `/plot snapshot-list` | `uxmplots.snapshot` | read the pictures you have taken |
-| `/plot snapshot-restore <name>` | `uxmplots.snapshot` | put one of your pictures back |
+| `/plot snapshot list` | `uxmplots.snapshot` | read the pictures you have taken |
+| `/plot snapshot restore <name>` | `uxmplots.snapshot` | put one of your pictures back |
 | `/plot snapshot` | `uxmplots.snapshot` | take a picture of a plot of yours |
-| `/plot sponsor-buy` | `uxmplots.sponsor` | buy a sponsored place in the gallery |
+| `/plot sponsor buy` | `uxmplots.sponsor` | buy a sponsored place in the gallery |
 | `/plot sponsor` | `uxmplots.sponsor` | read what a sponsored place in the gallery costs |
 | `/plot tags` | `uxmplots.tag` | read the words a plot wears |
 | `/plot tag <tag>` | `uxmplots.tag` | put a word on a plot of yours |
 | `/plot template [name]` | `uxmplots.template` | put a layout the operator keeps down on a plot of yours |
-| `/plot template-save [as]` | `uxmplots.template.save` | keep a plot as a layout |
+| `/plot template save [as]` | `uxmplots.template.save` | keep a plot as a layout |
 | `/plot tip <amount> [currency]` | `uxmplots.tip` | tip the builder of a plot you are standing in |
 | `/plot tips` | `uxmplots.tip` | read what a plot has been tipped |
 | `/plot tp <plot>` | `uxmplots.visit` | go to a plot by its coordinates |
@@ -195,18 +195,18 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot untrust <player>` | `uxmplots.trust` | take that away again |
 | `/plot visiting <policy>` | `uxmplots.visiting` | say who may come to a plot of yours |
 | `/plot visit <target>` | `uxmplots.visit` | go to somebody's plot, or to a plot |
-| `/plot wall-list` | `uxmplots.wall` | read the walls this world offers |
+| `/plot wall list` | `uxmplots.wall` | read the walls this world offers |
 | `/plot wall <pattern>` | `uxmplots.wall` | build the ring around a plot of yours |
-| `/uxmplots board-plant <board> <name>` | `uxmplots.admin.board` | plant a board where you are standing |
-| `/uxmplots board-uproot <name>` | `uxmplots.admin.board` | take a board down |
+| `/uxmplots board plant <board> <name>` | `uxmplots.admin.board` | plant a board where you are standing |
+| `/uxmplots board uproot <name>` | `uxmplots.admin.board` | take a board down |
 | `/uxmplots delete` | `uxmplots.admin.delete` | take any plot back from its owner |
 | `/uxmplots doctor` | `uxmplots.admin.doctor` | ask how this plugin is |
 | `/uxmplots inactive` | `uxmplots.admin.inactive` | read every plot whose owner has stopped coming |
 | `/uxmplots owner <player>` | `uxmplots.admin.owner` | hand any plot to somebody else |
 | `/uxmplots phase <contest>` | `uxmplots.admin.phase` | end the phase a contest is in |
 | `/uxmplots pin` | `uxmplots.admin.pin` | put a build on the gallery's pinned row |
-| `/uxmplots pregen-start <world>` | `uxmplots.admin.pregen` | start a world generating ahead again |
-| `/uxmplots pregen-stop <world>` | `uxmplots.admin.pregen` | stop a world generating ahead |
+| `/uxmplots pregen start <world>` | `uxmplots.admin.pregen` | start a world generating ahead again |
+| `/uxmplots pregen stop <world>` | `uxmplots.admin.pregen` | stop a world generating ahead |
 | `/uxmplots redstone` | `uxmplots.admin.redstone` | switch a plot's redstone back on before its pause runs out |
 | `/uxmplots reload` | `uxmplots.admin.reload` | read the configuration again |
 | `/uxmplots report <decision> <plot>` | `uxmplots.admin.report` | decide a report |
@@ -217,7 +217,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/uxmplots unlock` | `uxmplots.admin.unlock` | let go of a contest lock on a plot, or put it back |
 | `/uxmplots unpin` | `uxmplots.admin.pin` | take a build off the pinned row |
 | `/uxmplots version` | `uxmplots.admin.version` | read the version this server runs |
-| `/uxmplots world-list` | `uxmplots.admin.world` | read every plot world this server runs |
+| `/uxmplots world list` | `uxmplots.admin.world` | read every plot world this server runs |
 | `/uxmplots world <world>` | `uxmplots.admin.world` | set a plot world up in game |
 
 `/plot visit <target>` takes a player name or a plot id. `/plot trust <player> [grades]` takes optional grades of trust. The names and aliases come from `commands.conf`. The [reference](reference.md) lists the default aliases and every permission.
