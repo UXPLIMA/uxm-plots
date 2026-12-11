@@ -91,6 +91,7 @@ A player's limits come from nodes: `uxmplots.limit.world.<n>` per world and `uxm
 | Visitor | `menus/visitor.conf` | on somebody else's plot: rating, a tip, the guestbook, following the owner, buying or renting it, a report |
 | Your plots | `menus/mine.conf` | every plot you own: a left click goes there, a right click opens its panel |
 | Tips | `menus/tips.conf` | what the plot has been tipped, one tile per currency, and a tip button for a visitor |
+| Level | `menus/level.conf` | every level a plot can reach, its points and what it gives, marked reached, next or ahead; opened by `/plot level` or the panel's level tile |
 
 A button runs the command it stands for, under the name `commands.conf` gives it, and shows only to a player the command would let through: a branch switched off in `commands.conf`, or a node the player lacks, hides its button. A button that needs a typed value, such as a name or a price, asks for it in an anvil. A panel opened from your plots shows what is there, and asks you to go to the plot before a button changes it.
 
@@ -145,7 +146,7 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/plot info` | `uxmplots.info` | read who owns the plot you are standing on |
 | `/plot leaderboard-show <board>` | `uxmplots.leaderboard` | read one board in full |
 | `/plot leaderboard` | `uxmplots.leaderboard` | read one of the boards |
-| `/plot level` | `uxmplots.level` | read how far a plot has climbed |
+| `/plot level` | `uxmplots.level` | open the level window: every level, what each gives, and how far this plot has climbed |
 | `/plot market` | `uxmplots.sell` | read what is for sale |
 | `/plot members` | `uxmplots.trust` | see who builds here and who is kept off |
 | `/plot merge <side>` | `uxmplots.merge` | hold plots of yours as one |

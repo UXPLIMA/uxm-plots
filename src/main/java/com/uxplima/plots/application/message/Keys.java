@@ -783,6 +783,10 @@ public enum Keys implements MessageKey {
     MENU_MINE_EMPTY_TITLE("menu.mine.empty.title", "No plots yet"),
     MENU_MINE_EMPTY_CRUMB("menu.mine.empty.crumb", "Get your first"),
     MENU_MINE_EMPTY_DESCRIPTION("menu.mine.empty.description", "Claim a free plot with the green wool below."),
+    MENU_LEVEL_GIVES_PLOTS("menu.level.gives.plots", "plots +<count>"),
+    MENU_LEVEL_GIVES_MERGES("menu.level.gives.merges", "merges +<count>"),
+    MENU_LEVEL_GIVES_ENTRIES("menu.level.gives.entries", "shop entries +<count>"),
+    MENU_LEVEL_GIVES_FLAG("menu.level.gives.flag", "flag: <flag>"),
     MENU_TIPS_TITLE("menu.tips.title", "Tips"),
     MENU_TIPS_ROW_TITLE("menu.tips.row.title", "<value><tip_amount>"),
     MENU_TIPS_ROW_CRUMB("menu.tips.row.crumb", "<tip_currency>"),
@@ -1250,13 +1254,6 @@ public enum Keys implements MessageKey {
             "plot.board.unknown",
             "<etag:'ERROR'> <body>There is no board called <value><input><body>. Try <value>rating<body>,"
                     + " <value>trending<body>, <value>visits<body>, <value>tips<body> or <value>level<body>."),
-    PLOT_LEVEL_AT(
-            "plot.level.at",
-            "<tag:'PLOTS'> <body>This plot is at level <value><reached><body>. Points: <value><points><body>."),
-    PLOT_LEVEL_NEXT("plot.level.next", "<muted>next<body>  <value><left><body> more points for level <value><next>"),
-    PLOT_LEVEL_HIGHEST("plot.level.highest", "<muted>next<body>  <dim>this plot is as high as it goes"),
-    PLOT_LEVEL_EARNED(
-            "plot.level.earned", "<muted>earned<body>  <value><plots><body> extra plots from your best build"),
     CONTEST_RESULT_ANNOUNCED(
             "contest.result.announced", "<tag:'PLOTS'> <body><value><who><body> won <value><contest><body>."),
     CONTEST_RESULT_PAID(

@@ -228,6 +228,7 @@ public final class PlotCommand {
             PlotsByName byName,
             java.util.function.Consumer<Player> boardWindow,
             java.util.function.Consumer<Player> sessionWindow,
+            java.util.function.BiConsumer<Player, PlotId> levelWindow,
             java.util.function.BiConsumer<Player, PlotId> membersWindow,
             java.util.function.Consumer<java.util.Map<String, String>> announcing,
             RandomVisit randomVisit,
@@ -241,6 +242,7 @@ public final class PlotCommand {
             Objects.requireNonNull(biomes, "biomes");
             Objects.requireNonNull(boardWindow, "boardWindow");
             Objects.requireNonNull(sessionWindow, "sessionWindow");
+            Objects.requireNonNull(levelWindow, "levelWindow");
             Objects.requireNonNull(membersWindow, "membersWindow");
             Objects.requireNonNull(where, "where");
             Objects.requireNonNull(plots, "plots");
@@ -1617,31 +1619,7 @@ public final class PlotCommand {
     @Permission("uxmplots.level")
     @PlayerOnly
     public void level(Sender sender) {
-        onThePlotUnder(sender, (player, id) -> {
-            // The build's level: a merged build's votes, visits and tips are kept on its root.
-            com.uxplima.plots.domain.level.PlotLevel level = verbs.levels().of(buildOf(id));
-            messages.send(
-                    player,
-                    Keys.PLOT_LEVEL_AT,
-                    Text.placeholder("reached", String.valueOf(level.level())),
-                    Text.placeholder("points", String.valueOf(level.points())));
-            // What the ladder has actually given them, which is the half of a level that is not a number.
-            // Counted off their best build, so somebody reading this on a low plot still sees what they
-            // earned: the unlock is theirs and not the plot's.
-            int earned = verbs.earnedPlots().applyAsInt(player.getUniqueId());
-            if (earned > 0) {
-                messages.send(player, Keys.PLOT_LEVEL_EARNED, Text.placeholder("plots", String.valueOf(earned)));
-            }
-            if (level.isHighest()) {
-                messages.send(player, Keys.PLOT_LEVEL_HIGHEST);
-                return;
-            }
-            messages.send(
-                    player,
-                    Keys.PLOT_LEVEL_NEXT,
-                    Text.placeholder("left", String.valueOf(level.toGo().orElse(0L))),
-                    Text.placeholder("next", String.valueOf(level.level() + 1)));
-        });
+        onThePlotUnder(sender, (player, id) -> wiring.levelWindow().accept(player, id));
     }
 
     /**
