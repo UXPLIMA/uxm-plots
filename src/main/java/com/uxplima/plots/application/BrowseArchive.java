@@ -28,9 +28,15 @@ public final class BrowseArchive {
     /** Everything the query asks for, best first by whatever the query means by best. */
     public List<ArchivedBuild> run(HallQuery query) {
         Objects.requireNonNull(query, "query");
-        return archive.all().stream()
+        List<ArchivedBuild> all = archive.all();
+        // When each contest closed: the first of its builds to be kept.
+        java.util.Map<String, java.time.Instant> closed = new java.util.HashMap<>();
+        for (ArchivedBuild build : all) {
+            closed.merge(build.contest(), build.archivedAt(), (one, other) -> one.isBefore(other) ? one : other);
+        }
+        return all.stream()
                 .filter(query::matches)
-                .sorted(query.sort().best())
+                .sorted(query.sort().best(build -> closed.get(build.contest())))
                 .toList();
     }
 
