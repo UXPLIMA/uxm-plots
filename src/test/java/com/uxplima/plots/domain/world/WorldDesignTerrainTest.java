@@ -157,7 +157,7 @@ class WorldDesignTerrainTest {
     @Test
     void aResetPutsTheDesignBack() {
         PlotTerrain terrain = terrain(design().block(3, 2, 3, "minecraft:poppy").build());
-        ResetPlan reset = new ResetPlan(terrain, false, 20);
+        ResetPlan reset = new ResetPlan(terrain, false, 0, 20);
 
         assertThat(reset.materialAt(2, 3, 2)).contains("minecraft:poppy");
         assertThat(reset.materialAt(2, 4, 2)).contains("AIR");
@@ -201,6 +201,41 @@ class WorldDesignTerrainTest {
         assertThat(merge.materialAt(6, 1, 2)).contains("minecraft:dirt");
         assertThat(merge.materialAt(6, 0, 2)).contains("stone");
         assertThat(merge.materialAt(6, 3, 2)).contains("AIR");
+    }
+
+    @Test
+    void anIslandAMergeHungBetweenTwoPlotsGoesWhenTheyPart() {
+        // The design reaches two layers under the world's floor, as an island under a floating plot does.
+        WorldDesign sky = WorldDesign.builder("sky", PLOT, ROAD, 1, 1, 3, 6)
+                .block(3, 0, 3, "minecraft:stone")
+                .build();
+        PlotTerrain terrain = terrain(sky);
+        PlotBounds road = new PlotBounds(5, 0, 7, 4);
+
+        assertThat(new MergePlan(terrain, road, 20, List.of(new PlotBounds(0, 0, 12, 4))).materialAt(6, -1, 2))
+                .contains("minecraft:stone");
+        assertThat(new SeamPlan(terrain, road, false).materialAt(6, -1, 2)).contains("AIR");
+        assertThat(new SeamPlan(terrain, road, false).materialAt(6, 3, 2)).isEmpty();
+    }
+
+    @Test
+    void theWallAMergeClosedTheRoadWithGoesWhenThePlotsPart() {
+        PlotTerrain terrain = terrain(design().build());
+        PlotBounds seam = PlotGrid.of(PLOT, ROAD).seamBetween(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0));
+        SeamPlan part = new SeamPlan(terrain, seam, true);
+
+        assertThat(part.materialAt(6, 3, 0)).contains("AIR");
+        assertThat(part.materialAt(6, 3, 4)).contains("AIR");
+        assertThat(part.materialAt(6, 3, 2)).isEmpty();
+        assertThat(part.materialAt(4, 3, 0)).contains("brick_slab");
+    }
+
+    @Test
+    void aResetReachesUnderAFloatingIsland() {
+        ResetPlan reset = new ResetPlan(terrain(design().build()), false, -16, 20);
+
+        assertThat(reset.lowestY()).isEqualTo(-16);
+        assertThat(reset.materialAt(2, -10, 2)).contains("AIR");
     }
 
     @Test

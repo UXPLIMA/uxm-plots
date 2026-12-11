@@ -60,6 +60,10 @@ public record PlotTerrain(PlotWorldSpec spec) {
     }
 
     /** The height the top of a plot's wall sits at, which is one above the ground everywhere else. */
+    public int floorY() {
+        return layers().bottomY();
+    }
+
     public int wallTopY() {
         return layers().walkableY();
     }

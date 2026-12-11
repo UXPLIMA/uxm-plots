@@ -15,6 +15,11 @@ import org.jspecify.annotations.NullMarked;
  * side of them. Asked of {@link PlotTerrain} rather than decided, for the same reason a reset is: a road
  * painted separately would drift from the one the generator wrote and leave a seam you can see.
  *
+ * <p>Under the layers, where a world of floating islands has nothing but sky, it writes air: a merge filled
+ * that with the island under the middle of a plot, and the two islands are two again.
+ *
+ * <p>Across the two ends of the road it takes down the wall a merge closed the build with, top and all.
+ *
  * <p>It stops at the top of the wall. Everything above the ground is left exactly as it is, so somebody who
  * merged two plots, built a house across the seam and then unmerged gets a house with a road through it.
  * That is what unmerging means and it is theirs to sort out; a plan that cleared the house instead would be
@@ -59,6 +64,28 @@ public record SeamPlan(PlotTerrain terrain, PlotBounds strip, java.util.function
         }
         boolean taken =
                 terrain.spec().grid().plotAt(blockX, blockZ).map(claimed::test).orElse(false);
-        return terrain.materialAt(blockX, y, blockZ, taken);
+        Optional<String> material = terrain.materialAt(blockX, y, blockZ, taken);
+        // Under the layers the plain world is open sky, and a merge filled it with the middle of a plot. So
+        // air there, or the rock a merge hung between two floating islands would stay after they part.
+        if (material.isEmpty() && y < terrain.floorY()) {
+            return Optional.of("AIR");
+        }
+        if (material.isEmpty() && y == terrain.wallTopY() && atTheEnds(blockX, blockZ)) {
+            return Optional.of("AIR");
+        }
+        return material;
+    }
+
+    /**
+     * Whether a road column lies across one end of the strip, where a merge closed the build with its wall.
+     *
+     * <p>The top of that wall stands where the plain road has nothing, so the road put back under it would
+     * leave a line of slabs across the road. Only the ends: elsewhere the space above the road is somebody's
+     * build across the seam, which stays.
+     */
+    private boolean atTheEnds(int blockX, int blockZ) {
+        boolean end =
+                blockX == strip.minX() || blockX == strip.maxX() || blockZ == strip.minZ() || blockZ == strip.maxZ();
+        return end && terrain.spec().grid().isRoad(blockX, blockZ);
     }
 }

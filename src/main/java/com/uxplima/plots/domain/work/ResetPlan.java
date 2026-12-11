@@ -19,10 +19,11 @@ import org.jspecify.annotations.NullMarked;
  *
  * @param terrain what the generator would write
  * @param claimed whether the plot has an owner, which decides the one block on top of its wall
+ * @param floor the bottom of the world, so a build hanging under a floating island goes too
  * @param ceiling the top of the world, so a tower is taken down
  */
 @NullMarked
-public record ResetPlan(PlotTerrain terrain, boolean claimed, int ceiling) implements BlockPlan {
+public record ResetPlan(PlotTerrain terrain, boolean claimed, int floor, int ceiling) implements BlockPlan {
 
     public ResetPlan {
         Objects.requireNonNull(terrain, "terrain");
@@ -30,7 +31,7 @@ public record ResetPlan(PlotTerrain terrain, boolean claimed, int ceiling) imple
 
     @Override
     public int lowestY() {
-        return terrain.lowestY();
+        return Math.min(floor, terrain.lowestY());
     }
 
     @Override
