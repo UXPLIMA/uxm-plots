@@ -62,6 +62,7 @@ public final class ShopMenu {
 
     private static final String PLACEHOLDER_KIND = "shop_showing";
     private static final String PLACEHOLDER_SHELF = "shop_shelf";
+    private static final String PLACEHOLDER_ROW = "shop_row";
 
     /** Followed by a shelf's kind: true while that shelf is the one on screen. */
     private static final String PLACEHOLDER_ON = "shop_on_";
@@ -145,6 +146,13 @@ public final class ShopMenu {
                         .orElse(""));
         // The shelf a row sits on, in the reader's words: the title of that shelf's tab. A row's crumb read its
         // id, "otherside", which is what to type and not what it is.
+        // Which words a row is drawn with. Something they may already use has no price to read and nothing to
+        // buy, so its tile says what a click does for it instead.
+        bindings.placeholder(
+                PLACEHOLDER_ROW,
+                context -> rowOf(context)
+                        .map(row -> rowWords(row, plotOf(context) != null))
+                        .orElse(""));
         bindings.placeholder(
                 PLACEHOLDER_SHELF,
                 context -> rowOf(context)
@@ -231,6 +239,12 @@ public final class ShopMenu {
     private void buy(MenuActionContext context) {
         Player shopper = context.viewer();
         Shop.Row row = drawn(shopper, context.entry(Shop.Row.class));
+        // A row they have is put on the plot by the same click that would have bought it, which is what its
+        // tile says the click does.
+        if (row.usable() && placedHere(row) && plotOf(context.context()) != null) {
+            use(context);
+            return;
+        }
         // A row they may already use and cannot buy: free to all, or given by a node. The till would call it
         // "not something you can buy", which reads as a refusal of something they already have.
         if (!row.buyable() && !row.owned() && row.usable()) {
@@ -257,6 +271,21 @@ public final class ShopMenu {
                     row.entry().costs().get(), messages, viewer);
         }
         return said(viewer, row.entry().freeToAll() ? Keys.MENU_SHOP_COST_FREE : Keys.MENU_SHOP_COST_NONE);
+    }
+
+    static String rowWords(Shop.Row row, boolean overAPlot) {
+        if (row.usable()) {
+            if (!placedHere(row)) {
+                return "kept";
+            }
+            return overAPlot ? "have" : "away";
+        }
+        return row.buyable() ? "buy" : "locked";
+    }
+
+    /** Whether this window puts a row on a plot: the four a plot is felt by, and not a floor or a wall. */
+    private static boolean placedHere(Shop.Row row) {
+        return Kind.parse(row.kind()).isPresent();
     }
 
     static Keys standingOf(Shop.Row row) {
