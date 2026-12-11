@@ -74,6 +74,12 @@ public final class SetPersonality {
      * @param chosen the entry's id, or null to go back to whatever the server is doing
      */
     public Outcome set(UUID actor, PlotId id, Kind kind, @Nullable String chosen) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> setHeld(actor, id, kind, chosen));
+    }
+
+    private Outcome setHeld(UUID actor, PlotId id, Kind kind, @Nullable String chosen) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(kind, "kind");

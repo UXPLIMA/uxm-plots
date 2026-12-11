@@ -78,6 +78,9 @@ public final class SqlPlotRepository implements PlotRepository {
     private final Logger logger;
     private final Map<PlotId, Plot> loaded = new ConcurrentHashMap<>();
 
+    /** One monitor per plot a change has been made to, for {@link #locked}. As many as there are plots. */
+    private final Map<PlotId, Object> monitors = new ConcurrentHashMap<>();
+
     public SqlPlotRepository(Database database, StorageSettings storage, Logger logger) {
         Objects.requireNonNull(storage, "storage");
         this.selectPlotsSql = "SELECT world, x, z, owner_id, plot_name, claimed_at FROM " + storage.table("plot");
@@ -228,6 +231,15 @@ public final class SqlPlotRepository implements PlotRepository {
     /** How many plots are held, which is what the doctor reports and what a boot line says. */
     public int size() {
         return loaded.size();
+    }
+
+    @Override
+    public <T> T locked(PlotId id, java.util.function.Supplier<T> work) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(work, "work");
+        synchronized (monitors.computeIfAbsent(id, plot -> new Object())) {
+            return work.get();
+        }
     }
 
     @Override
