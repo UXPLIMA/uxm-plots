@@ -41,16 +41,16 @@ public final class LastSeenListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        write(event.getPlayer().getUniqueId());
+        write(event.getPlayer().getUniqueId(), event.getPlayer().getName());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        write(event.getPlayer().getUniqueId());
+        write(event.getPlayer().getUniqueId(), event.getPlayer().getName());
     }
 
-    private void write(UUID player) {
+    private void write(UUID player, String name) {
         java.time.Instant now = clock.instant();
-        scheduler.async(() -> seen.seen(player, now));
+        scheduler.async(() -> seen.seen(player, name, now));
     }
 }

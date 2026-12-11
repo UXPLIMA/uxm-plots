@@ -2792,7 +2792,10 @@ final class PluginModule {
                 player -> Objects.requireNonNull(slots, "the slots are built with the stores")
                         .of(player));
 
-        PlayerDirectory directory = new PlayerDirectory(plugin.getServer());
+        PlayerDirectory directory = new PlayerDirectory(plugin.getServer(), player -> {
+            SqlLastSeen network = seenAnywhere;
+            return network == null ? java.util.Optional.empty() : network.name(player);
+        });
         Following listeners = new Following(listening, Clock.systemUTC());
         this.following = listeners;
         FollowNotices telling = new FollowNotices(

@@ -24,10 +24,22 @@ import org.bukkit.Server;
  */
 public final class PlayerDirectory {
 
+    /** How many characters of an id stand for a player nobody can name. */
+    private static final int SHORT_ID = 8;
+
     private final Server server;
 
+    /** The name a player last joined under on any server of the network, which the database keeps. */
+    private final java.util.function.Function<UUID, java.util.Optional<String>> remembered;
+
+    /** A directory that only knows what this server knows, which is every test that is not about names. */
     public PlayerDirectory(Server server) {
+        this(server, player -> java.util.Optional.empty());
+    }
+
+    public PlayerDirectory(Server server, java.util.function.Function<UUID, java.util.Optional<String>> remembered) {
         this.server = Objects.requireNonNull(server, "server");
+        this.remembered = Objects.requireNonNull(remembered, "remembered");
     }
 
     /**
@@ -59,10 +71,18 @@ public final class PlayerDirectory {
         return java.util.Optional.ofNullable(server.getPlayer(player));
     }
 
-    /** The name, or the id written out when the server has never seen them. */
+    /**
+     * The name: this server's, or the one the network last saw them under.
+     *
+     * <p>Somebody nothing has ever named reads as the start of their id. All 36 characters of it filled a
+     * hologram line and a tile with something nobody could read anyway.
+     */
     public String of(UUID player) {
         Objects.requireNonNull(player, "player");
         String name = server.getOfflinePlayer(player).getName();
-        return name == null ? player.toString() : name;
+        if (name != null) {
+            return name;
+        }
+        return remembered.apply(player).orElseGet(() -> player.toString().substring(0, SHORT_ID));
     }
 }
