@@ -19,6 +19,6 @@ jobs:
     permissions:
       contents: read
     with:
-      runner: '["self-hosted","uxplima"]'
+      runner: '["ubuntu-latest"]'
       scopes: "core command config menu storage message integration build ci docs release"
       tools-ref: db6eaec17eb8ba4e5aff3c4f794edaacdfc5cf17
