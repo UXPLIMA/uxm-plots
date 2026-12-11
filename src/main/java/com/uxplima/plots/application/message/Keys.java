@@ -1641,7 +1641,8 @@ public enum Keys implements MessageKey {
             "plot.sale.bought",
             "<tag:'PLOTS'> <body><value><plot><body> is yours for <value><price><body>. Everything on it came with it."),
     PLOT_SALE_SOLD(
-            "plot.sale.sold", "<tag:'PLOTS'> <body><value><player><body> bought your plot for <value><price><body>."),
+            "plot.sale.sold",
+            "<tag:'PLOTS'> <body><value><player><body> bought <value><plot><body> for <value><price><body>."),
     PLOT_SALE_PRICE_UNREADABLE(
             "plot.sale.price-unreadable", "<etag:'ERROR'> <body>A price is a number, such as <value>250<body>."),
     PLOT_SALE_NO_SUCH_CURRENCY(
