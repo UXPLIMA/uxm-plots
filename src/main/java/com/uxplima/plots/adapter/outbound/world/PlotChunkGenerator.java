@@ -48,13 +48,20 @@ public final class PlotChunkGenerator extends ChunkGenerator {
 
     @Override
     public void generateSurface(WorldInfo world, Random random, int chunkX, int chunkZ, ChunkData chunk) {
-        int bottomY = Math.max(palette.bottomY(), chunk.getMinHeight());
-        int topY = Math.min(palette.topY(), chunk.getMaxHeight() - 1);
+        int bottomY = Math.max(palette.lowestY(), chunk.getMinHeight());
+        int topY = Math.min(palette.highestY(), chunk.getMaxHeight() - 1);
         for (int localX = 0; localX < CHUNK; localX++) {
             int blockX = chunkX * CHUNK + localX;
             for (int localZ = 0; localZ < CHUNK; localZ++) {
                 int blockZ = chunkZ * CHUNK + localZ;
                 for (int y = bottomY; y <= topY; y++) {
+                    org.bukkit.block.data.BlockData designed = palette.designedAt(blockX, y, blockZ);
+                    if (designed != null) {
+                        if (designed.getMaterial() != Material.AIR) {
+                            chunk.setBlock(localX, y, localZ, designed);
+                        }
+                        continue;
+                    }
                     Material material = palette.materialAt(blockX, y, blockZ, false);
                     if (material != Material.AIR) {
                         chunk.setBlock(localX, y, localZ, material);

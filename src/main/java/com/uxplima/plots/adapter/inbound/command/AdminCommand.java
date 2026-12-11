@@ -63,6 +63,9 @@ public final class AdminCommand {
     /** Generating the worlds ahead of their players, once it has been built. */
     private final Supplier<java.util.Optional<GenerateAhead>> ahead;
 
+    /** Lists, saves and imports the designs worlds are drawn with. */
+    private final com.uxplima.plots.adapter.inbound.DesignDesk designs;
+
     /** The staff bench as a window, over whatever plot the member of staff stands on. */
     private final java.util.function.Consumer<org.bukkit.entity.Player> benchWindow;
 
@@ -111,7 +114,8 @@ public final class AdminCommand {
             Supplier<java.util.Optional<GenerateAhead>> ahead,
             Supplier<List<ListWorlds.Row>> worldRows,
             com.uxplima.plots.adapter.inbound.StaffBench.Verbs bench,
-            com.uxplima.plots.adapter.inbound.PlotsByName byName) {
+            com.uxplima.plots.adapter.inbound.PlotsByName byName,
+            com.uxplima.plots.adapter.inbound.DesignDesk designs) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.messages = Objects.requireNonNull(messages, "messages");
         this.version = Objects.requireNonNull(version, "version");
@@ -130,6 +134,7 @@ public final class AdminCommand {
         this.ahead = Objects.requireNonNull(ahead, "ahead");
         this.worldRows = Objects.requireNonNull(worldRows, "worldRows");
         this.bench = Objects.requireNonNull(bench, "bench");
+        this.designs = Objects.requireNonNull(designs, "designs");
     }
 
     /**
@@ -257,6 +262,42 @@ public final class AdminCommand {
                         Text.placeholder("claimed", String.valueOf(row.claimed())));
             }
         });
+    }
+
+    /** Every design in {@code designs/}, and the worlds drawn with each. */
+    @FromConfig(value = "design-list", fallbackName = "design list", description = "Read every design")
+    @Permission("uxmplots.admin.design")
+    public void designList(Sender sender) {
+        designs.list(sender.bukkit());
+    }
+
+    /**
+     * Save the plot you stand on and half a road round it as a design, keeping what differs from the plain
+     * world.
+     */
+    @FromConfig(
+            value = "design-save",
+            fallbackName = "design save",
+            description = "Save the plot you stand on and its roads as a design")
+    @Permission("uxmplots.admin.design")
+    @PlayerOnly
+    public void designSave(
+            Sender sender,
+            @Arg("name") @com.uxplima.uxmlib.command.annotation.SuggestUsing(ListedSuggestions.DESIGNS) String name) {
+        designs.save(sender.player().orElseThrow(), name);
+    }
+
+    /** Bring a PlotSquared road template from {@code designs/} in as a design, and a world file for it. */
+    @FromConfig(
+            value = "design-import",
+            fallbackName = "design import",
+            description = "Bring a PlotSquared road template in as a design")
+    @Permission("uxmplots.admin.design")
+    public void designImport(
+            Sender sender,
+            @Arg("file") @com.uxplima.uxmlib.command.annotation.SuggestUsing(ListedSuggestions.TEMPLATES) String file,
+            @Arg("name") String name) {
+        designs.importTemplate(sender.bukkit(), file, name);
     }
 
     /**

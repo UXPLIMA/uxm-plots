@@ -44,12 +44,12 @@ public record SeamPlan(PlotTerrain terrain, PlotBounds strip, java.util.function
 
     @Override
     public int lowestY() {
-        return terrain.spec().layers().bottomY();
+        return terrain.lowestY();
     }
 
     @Override
     public int highestY() {
-        return terrain.wallTopY();
+        return terrain.highestY();
     }
 
     @Override

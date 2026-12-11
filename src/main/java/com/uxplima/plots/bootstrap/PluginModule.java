@@ -67,6 +67,7 @@ import com.uxplima.plots.adapter.inbound.WorkNotices;
 import com.uxplima.plots.adapter.inbound.command.AdminCommand;
 import com.uxplima.plots.adapter.inbound.command.ContestCommand;
 import com.uxplima.plots.adapter.inbound.command.LanguageSuggestions;
+import com.uxplima.plots.adapter.inbound.command.ListedSuggestions;
 import com.uxplima.plots.adapter.inbound.command.PlayerDirectory;
 import com.uxplima.plots.adapter.inbound.command.PlotCommand;
 import com.uxplima.plots.adapter.inbound.command.PlotMerges;
@@ -101,6 +102,7 @@ import com.uxplima.plots.adapter.inbound.gui.WorldEditor;
 import com.uxplima.plots.adapter.inbound.listener.ArrivalListener;
 import com.uxplima.plots.adapter.inbound.listener.BoundaryListener;
 import com.uxplima.plots.adapter.inbound.listener.CrashItemListener;
+import com.uxplima.plots.adapter.inbound.listener.DesignChunkListener;
 import com.uxplima.plots.adapter.inbound.listener.EntityLimitListener;
 import com.uxplima.plots.adapter.inbound.listener.EntryListener;
 import com.uxplima.plots.adapter.inbound.listener.ForbiddenBlockListener;
@@ -170,10 +172,12 @@ import com.uxplima.plots.adapter.outbound.store.SqlVisitRepository;
 import com.uxplima.plots.adapter.outbound.work.PlotOperations;
 import com.uxplima.plots.adapter.outbound.work.PlotWorkQueue;
 import com.uxplima.plots.adapter.outbound.world.AsyncChunks;
+import com.uxplima.plots.adapter.outbound.world.DesignDetailsPaster;
+import com.uxplima.plots.adapter.outbound.world.DesignFiles;
+import com.uxplima.plots.adapter.outbound.world.DesignedBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.PlotChunkGenerator;
 import com.uxplima.plots.adapter.outbound.world.PlotWorldFiles;
 import com.uxplima.plots.adapter.outbound.world.PregenFiles;
-import com.uxplima.plots.adapter.outbound.world.SingleBiomeProvider;
 import com.uxplima.plots.adapter.outbound.world.TerrainPalette;
 import com.uxplima.plots.adapter.outbound.world.WorldCreation;
 import com.uxplima.plots.adapter.outbound.world.WorldFolders;
@@ -273,6 +277,7 @@ import com.uxplima.uxmlib.packet.display.ServerHologramPackets;
 import com.uxplima.uxmlib.scheduler.PaperScheduler;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.scheduler.TaskHandle;
+import com.uxplima.uxmlib.schematic.paper.SchematicPaster;
 import com.uxplima.uxmlib.storage.sql.Database;
 import com.uxplima.uxmlib.storage.sql.StorageCopy;
 import com.uxplima.uxmlib.storage.sql.StorageSettings;
@@ -389,6 +394,12 @@ final class PluginModule {
     private final PluginSettings settings;
 
     private final PlotWorldFiles worlds;
+
+    /** The designs worlds are drawn with, read once and kept until their file changes. */
+    private final DesignFiles designs;
+
+    private com.uxplima.plots.adapter.inbound.@Nullable DesignDesk designDesk;
+
     private final TagCatalogue tags;
 
     /** The price list for everything that is not a disc, read from its own file beside the others. */
@@ -850,10 +861,12 @@ final class PluginModule {
         // The ground has the last word on a world's shape. The record lives in the world's own folder, so
         // it travels with the world: a database row would be right on this server and wrong the moment
         // anybody copied a world to another one.
+        this.designs = new DesignFiles(dataFolder.resolve(DesignFiles.FOLDER));
         this.worlds = new PlotWorldFiles(
                 dataFolder.resolve(WORLDS),
                 this::sayOnce,
-                new WorldShapes(WorldFolders.forServer(plugin.getServer()), this::sayOnce)::settle);
+                new WorldShapes(WorldFolders.forServer(plugin.getServer()), this::sayOnce)::settle,
+                name -> designs.load(name).design());
         this.tags = new TagCatalogue(dataFolder.resolve(CATALOGUES).resolve("tags.conf"), this::sayOnce);
         this.shopPrices = new ShopCatalogue(dataFolder, this::sayOnce);
         this.feelings = new PersonalityCatalogue(dataFolder, this::sayOnce);
@@ -2536,7 +2549,9 @@ final class PluginModule {
                 },
                 plugin.getSLF4JLogger());
         this.workQueue = queue;
-        PlotOperations made = new PlotOperations(plugin.getServer(), queue, scheduler);
+        DesignDetailsPaster details = new DesignDetailsPaster(designs, new SchematicPaster(scheduler), this::sayOnce);
+        plugin.getServer().getPluginManager().registerEvents(new DesignChunkListener(worlds, details), plugin);
+        PlotOperations made = new PlotOperations(plugin.getServer(), queue, scheduler, details);
         this.operations = made;
         return made;
     }
@@ -2692,13 +2707,34 @@ final class PluginModule {
     java.util.Optional<PlotChunkGenerator> generatorFor(String world) {
         return worlds.find(world).flatMap(spec -> {
             try {
-                return java.util.Optional.of(new PlotChunkGenerator(
-                        TerrainPalette.of(new PlotTerrain(spec)), SingleBiomeProvider.of(spec.biome())));
+                PlotTerrain terrain = new PlotTerrain(spec);
+                return java.util.Optional.of(
+                        new PlotChunkGenerator(TerrainPalette.of(terrain), DesignedBiomeProvider.of(terrain)));
             } catch (IllegalArgumentException unknownBlock) {
                 sayOnce("the world " + world + " cannot be generated: " + unknownBlock.getMessage());
                 return java.util.Optional.empty();
             }
         });
+    }
+
+    /** Lists, saves and imports designs, built the first time a command needs it. */
+    private com.uxplima.plots.adapter.inbound.DesignDesk designDesk(Scheduler scheduler) {
+        com.uxplima.plots.adapter.inbound.DesignDesk built = this.designDesk;
+        if (built != null) {
+            return built;
+        }
+        Path dataFolder = plugin.getDataFolder().toPath();
+        built = new com.uxplima.plots.adapter.inbound.DesignDesk(
+                designs,
+                dataFolder.resolve(DesignFiles.FOLDER),
+                dataFolder.resolve(WORLDS),
+                worlds,
+                scheduler,
+                Objects.requireNonNull(messages, "the messages are read before any command"),
+                new com.uxplima.uxmlib.schematic.paper.SchematicCapture(scheduler),
+                line -> plugin.getSLF4JLogger().warn(line));
+        this.designDesk = built;
+        return built;
     }
 
     /** The buttons a page turn would write over, as the startup check found them. */
@@ -3848,7 +3884,9 @@ final class PluginModule {
         ParamResolvers resolvers = ParamResolvers.withDefaults()
                 .messages(CommandMessages.fromCatalogue(messages))
                 .replacer(FromConfig.class, commands.replacer())
-                .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices));
+                .suggestions(LanguageSuggestions.KEY, new LanguageSuggestions(choices))
+                .suggestions(ListedSuggestions.DESIGNS, new ListedSuggestions(designs::names))
+                .suggestions(ListedSuggestions.TEMPLATES, new ListedSuggestions(designDesk(scheduler)::templates));
 
         if (commands.isEnabled(PlotCommand.KEY, "plot")) {
             AnnotatedCommands.register(
@@ -3955,7 +3993,8 @@ final class PluginModule {
                                             this::breakUpTheGroup,
                                             this::switchRedstoneOn)
                                     .verbs()),
-                            new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages)),
+                            new com.uxplima.plots.adapter.inbound.PlotsByName(repository, messages),
+                            designDesk(scheduler)),
                     resolvers,
                     scheduler);
         }

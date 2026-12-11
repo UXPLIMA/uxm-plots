@@ -41,7 +41,8 @@ final class ShapeCodec {
                 layers(root),
                 walls(root.node("walls")),
                 root.node("road-material").getString("SMOOTH_STONE_SLAB"),
-                root.node("biome").getString("PLAINS"));
+                root.node("biome").getString("PLAINS"),
+                root.node("design").getString("").trim());
     }
 
     /** Write the shape into {@code root}, in the same words the world file writes it in. */
@@ -62,6 +63,9 @@ final class ShapeCodec {
         root.node("walls", "claimed-top").set(shape.walls().claimedTop());
         root.node("road-material").set(shape.roadMaterial());
         root.node("biome").set(shape.biome());
+        if (!shape.design().isEmpty()) {
+            root.node("design").set(shape.design());
+        }
     }
 
     /**
@@ -97,6 +101,9 @@ final class ShapeCodec {
         }
         if (!was.biome().equals(now.biome())) {
             changed.add("biome");
+        }
+        if (!was.design().equals(now.design())) {
+            changed.add("design");
         }
         return List.copyOf(changed);
     }

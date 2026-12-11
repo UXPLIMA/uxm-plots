@@ -268,6 +268,7 @@ permissions:
       uxmplots.admin.version: true
       uxmplots.admin.reload: true
       uxmplots.admin.world: true
+      uxmplots.admin.design: true
       uxmplots.admin.phase: true
       uxmplots.admin.reset: true
       uxmplots.admin.snapshot: true
@@ -299,6 +300,9 @@ permissions:
     default: op
   uxmplots.admin.world:
     description: Set a plot world up in game
+    default: op
+  uxmplots.admin.design:
+    description: Save, import and list the designs worlds are drawn with
     default: op
   uxmplots.admin.phase:
     description: End the phase a contest is in, so the next one starts now

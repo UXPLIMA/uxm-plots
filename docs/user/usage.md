@@ -38,10 +38,28 @@ Every shipped file is commented in full; this page is the map.
 | `walls` | `body`, `unclaimed-top` and `claimed-top`; the top tells passers-by which plots are free |
 | `walls-editable` | `false` keeps the wall, the outermost ring of each plot, out of everybody's hands, owners included; `true` lets whoever may build on a plot break and build on its wall, for builds joined to the road |
 | `road-material`, `biome` | the road surface and the biome painted over the world |
+| `design` | a design from `designs/` laid over every plot and its roads; see [Designs](#designs) |
 | `max-plots-per-player` | this world's own limit; `0` leaves only the total limit |
 | `visit-policy` | what a new plot starts as: `open`, `trusted` or `closed`; owners change it with `/plot visiting` |
 
-The grid, layers, walls, road and biome are written by the generator. Changing them after the world exists is refused, because existing plots would no longer match. Plots are numbered from the origin: with plots of 64 and roads of 7, plot `0;0` covers blocks 0 to 63 and plot `1;0` starts at 71. A plot id is written `world:x;z`, such as `creative:-3;5`.
+The grid, layers, walls, road, biome and design are written by the generator. Changing them after the world exists is refused, because existing plots would no longer match. Plots are numbered from the origin: with plots of 64 and roads of 7, plot `0;0` covers blocks 0 to 63 and plot `1;0` starts at 71. A plot id is written `world:x;z`, such as `creative:-3;5`.
+
+## Designs
+
+A design is one plot and its share of the roads, built by hand and laid over every plot of a world: pavements, lamps, crossings, trees, a river between the plots, an island under each one, a castle round it. Nothing is turned or mirrored to fill the other roads, so a design can be lopsided on purpose.
+
+**Making one.** Decorate the roads round one plot, halfway across each, and the ground under it if the design reaches there, then stand on the plot and run `/uxmplots design save <name>`. Everything that differs from the plain world is kept and nothing else, so a plot that was claimed or a ground nobody touched does not end up in the design. A design a world is drawn with is not written over; save the new one under a new name.
+
+**From PlotSquared.** Put a road template, the `.template` file a PlotSquared server exports, in `designs/` and run `/uxmplots design import <file> <name>`. Its side road, intersection and plot schematics are laid out the way PlotSquared lays them, its plots and roads become the same cell here, with the walls inside the plot, and its heights are PlotSquared's. When there is no `worlds/<name>.conf` yet, one is written with the template's sizes, ground, walls, road, biome and the design, which creates the world on the next start. Templates made for 1.13 and later are read; the older `.schematic` format is not.
+
+A design is a Sponge schematic in `designs/<name>.schem`, which WorldEdit and other structure tools open. It is one cell wide and one cell long, a cell being `plot-size` plus `road-size`, and it carries a note of the grid it was made for and of the layer that sits at the ground. A file without that note, or made for another grid, is refused by name and the world's roads are drawn plain.
+
+- **Only what differs.** A structure void in a design leaves that block to the plain world. Air is the design's own, so a design can cut a river into the ground.
+- **The ground moves it.** A design is placed by the world's ground, not by a height, so it fits a world whose layers are deeper or shallower than the one it was made in.
+- **Claim markers.** In the plain world the block on top of the wall shows whether a plot is taken. In a design, any block of the world's `unclaimed-top` on a plot's edge is a marker and turns into `claimed-top` when the plot is claimed. A design that puts something else there has no marker.
+- **Resets and merges.** A reset or a clear puts the design back. A merge fills the road between two plots with what the design has in the middle of a plot, and closes the build with what it has at a plot's corner. An unmerge puts the road back as the design has it.
+- **Signs, chests and entities.** Block entities, such as the text on a sign or what a chest holds, are laid when a chunk is made and again after a reset or an unmerge. Entities, such as armour stands and item frames, are laid only when a chunk is made.
+- **Biomes.** A design can give columns a biome of their own, such as a river between plots.
 
 ## Claiming and limits
 
@@ -202,6 +220,9 @@ A contest file sets its phases and times, worked out from the clock so a restart
 | `/uxmplots board plant <board> <name>` | `uxmplots.admin.board` | plant a board where you are standing |
 | `/uxmplots board uproot <name>` | `uxmplots.admin.board` | take a board down |
 | `/uxmplots delete` | `uxmplots.admin.delete` | take any plot back from its owner |
+| `/uxmplots design list` | `uxmplots.admin.design` | read every design and the worlds drawn with it |
+| `/uxmplots design save <name>` | `uxmplots.admin.design` | save the plot you stand on and its roads as a design |
+| `/uxmplots design import <file> <name>` | `uxmplots.admin.design` | bring a PlotSquared road template in as a design |
 | `/uxmplots doctor` | `uxmplots.admin.doctor` | ask how this plugin is |
 | `/uxmplots inactive` | `uxmplots.admin.inactive` | read every plot whose owner has stopped coming |
 | `/uxmplots owner <player>` | `uxmplots.admin.owner` | hand any plot to somebody else |
