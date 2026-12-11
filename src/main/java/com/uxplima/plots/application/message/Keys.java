@@ -694,18 +694,28 @@ public enum Keys implements MessageKey {
     MENU_LAND_ABANDON_CONFIRM("menu.land.abandon-confirm", "Give this plot back for good?"),
     MENU_VISITOR_RATE_1_TITLE("menu.visitor.rate-1.title", "★"),
     MENU_VISITOR_RATE_1_CRUMB("menu.visitor.rate-1.crumb", "One star"),
+    MENU_VISITOR_RATE_1_DESCRIPTION(
+            "menu.visitor.rate-1.description", "One rating per player. Rate again later to change it."),
     MENU_VISITOR_RATE_1_ACTION("menu.visitor.rate-1.action", "<cta>Click<subtext> to give one star"),
     MENU_VISITOR_RATE_2_TITLE("menu.visitor.rate-2.title", "★★"),
     MENU_VISITOR_RATE_2_CRUMB("menu.visitor.rate-2.crumb", "Two stars"),
+    MENU_VISITOR_RATE_2_DESCRIPTION(
+            "menu.visitor.rate-2.description", "One rating per player. Rate again later to change it."),
     MENU_VISITOR_RATE_2_ACTION("menu.visitor.rate-2.action", "<cta>Click<subtext> to give two stars"),
     MENU_VISITOR_RATE_3_TITLE("menu.visitor.rate-3.title", "★★★"),
     MENU_VISITOR_RATE_3_CRUMB("menu.visitor.rate-3.crumb", "Three stars"),
+    MENU_VISITOR_RATE_3_DESCRIPTION(
+            "menu.visitor.rate-3.description", "One rating per player. Rate again later to change it."),
     MENU_VISITOR_RATE_3_ACTION("menu.visitor.rate-3.action", "<cta>Click<subtext> to give three stars"),
     MENU_VISITOR_RATE_4_TITLE("menu.visitor.rate-4.title", "★★★★"),
     MENU_VISITOR_RATE_4_CRUMB("menu.visitor.rate-4.crumb", "Four stars"),
+    MENU_VISITOR_RATE_4_DESCRIPTION(
+            "menu.visitor.rate-4.description", "One rating per player. Rate again later to change it."),
     MENU_VISITOR_RATE_4_ACTION("menu.visitor.rate-4.action", "<cta>Click<subtext> to give four stars"),
     MENU_VISITOR_RATE_5_TITLE("menu.visitor.rate-5.title", "★★★★★"),
     MENU_VISITOR_RATE_5_CRUMB("menu.visitor.rate-5.crumb", "Five stars"),
+    MENU_VISITOR_RATE_5_DESCRIPTION(
+            "menu.visitor.rate-5.description", "One rating per player. Rate again later to change it."),
     MENU_VISITOR_RATE_5_ACTION("menu.visitor.rate-5.action", "<cta>Click<subtext> to give five stars"),
     MENU_VISITOR_TITLE("menu.visitor.title", "Visit"),
     MENU_VISITOR_TIP_TITLE("menu.visitor.tip.title", "Tip"),
