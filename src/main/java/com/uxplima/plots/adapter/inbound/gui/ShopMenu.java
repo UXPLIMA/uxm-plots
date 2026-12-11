@@ -275,7 +275,10 @@ public final class ShopMenu {
 
     static String rowWords(Shop.Row row, boolean overAPlot) {
         if (row.usable()) {
-            return overAPlot && placedHere(row) ? "have" : "kept";
+            if (!placedHere(row)) {
+                return "kept";
+            }
+            return overAPlot ? "have" : "away";
         }
         return row.buyable() ? "buy" : "locked";
     }
