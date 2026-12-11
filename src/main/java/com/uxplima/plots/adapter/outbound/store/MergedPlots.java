@@ -107,6 +107,14 @@ public final class MergedPlots implements PlotRepository {
         plots.save(plot);
     }
 
+    /** Locked by the root, which is the plot every member of a group reads and writes. */
+    @Override
+    public <T> T locked(PlotId id, java.util.function.Supplier<T> work) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(work, "work");
+        return plots.locked(rootOf(id), work);
+    }
+
     @Override
     public void delete(PlotId id) {
         Objects.requireNonNull(id, "id");

@@ -48,6 +48,12 @@ public final class RenamePlot {
 
     /** Call {@code id} {@code name}, or take its name off when {@code name} is null. */
     public Outcome run(UUID actor, PlotId id, @Nullable PlotName name) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> runHeld(actor, id, name));
+    }
+
+    private Outcome runHeld(UUID actor, PlotId id, @Nullable PlotName name) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(id, "id");
 

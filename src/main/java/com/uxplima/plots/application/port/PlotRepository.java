@@ -52,4 +52,18 @@ public interface PlotRepository {
 
     /** Take the plot's row away, which is what abandoning one does. */
     void delete(PlotId id);
+
+    /**
+     * Run a read, a decision and a write about one plot with no other such run on that plot in between.
+     *
+     * <p>A change reads the whole plot, changes one part and saves the whole plot. Two of them at once, a
+     * name and a tag sent in the same tick, both read the plot before either saved, and the second save put
+     * back what the first had changed: both answered that they had worked and one of them was gone.
+     *
+     * <p>A store held by one thread at a time needs no lock, which is what the default is for.
+     */
+    default <T> T locked(PlotId id, java.util.function.Supplier<T> work) {
+        java.util.Objects.requireNonNull(id, "id");
+        return work.get();
+    }
 }

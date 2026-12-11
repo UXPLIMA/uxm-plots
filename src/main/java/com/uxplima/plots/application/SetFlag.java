@@ -58,6 +58,12 @@ public final class SetFlag {
 
     /** Set {@code flag} on {@code id}, or clear it when {@code value} is null. */
     public Outcome run(UUID actor, PlotId id, PlotFlag flag, @Nullable Boolean value) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> runHeld(actor, id, flag, value));
+    }
+
+    private Outcome runHeld(UUID actor, PlotId id, PlotFlag flag, @Nullable Boolean value) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(flag, "flag");

@@ -70,6 +70,12 @@ public final class SetListing {
      * making them remember whether the verb is add or remove is a second thing to get wrong for no gain.
      */
     public Outcome toggleTag(UUID actor, PlotId id, PlotTag tag, int limit) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> toggleTagHeld(actor, id, tag, limit));
+    }
+
+    private Outcome toggleTagHeld(UUID actor, PlotId id, PlotTag tag, int limit) {
         Objects.requireNonNull(tag, "tag");
         var held = plots.find(id);
         if (held.isPresent()
@@ -82,6 +88,12 @@ public final class SetListing {
     }
 
     private Outcome change(UUID actor, PlotId id, UnaryOperator<PlotListing> how) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> changeHeld(actor, id, how));
+    }
+
+    private Outcome changeHeld(UUID actor, PlotId id, UnaryOperator<PlotListing> how) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(id, "id");
 

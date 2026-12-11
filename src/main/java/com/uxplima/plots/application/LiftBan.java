@@ -42,6 +42,12 @@ public final class LiftBan {
     }
 
     public Outcome run(UUID actor, PlotId id, UUID player) {
+        // Under the plot's lock, so two changes to one plot in the same moment cannot both read it
+        // before either writes and the second write the first one away.
+        return plots.locked(Objects.requireNonNull(id, "id"), () -> runHeld(actor, id, player));
+    }
+
+    private Outcome runHeld(UUID actor, PlotId id, UUID player) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(player, "player");
