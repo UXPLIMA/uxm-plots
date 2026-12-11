@@ -85,6 +85,7 @@ public final class ChoicesMenu {
     private final WhatTheyOwn owning;
     private final Supplier<List<String>> templates;
     private final MenuVerbs verbs;
+    private final Messages messages;
 
     /**
      * The choices each window last read.
@@ -110,7 +111,7 @@ public final class ChoicesMenu {
         this.verbs = Objects.requireNonNull(verbs, "verbs");
         Objects.requireNonNull(bindings, "bindings");
         Objects.requireNonNull(shopWords, "shopWords");
-        Objects.requireNonNull(messages, "messages");
+        this.messages = Objects.requireNonNull(messages, "messages");
 
         bindings.list(LIST, this::read);
         bindings.action(ACTION_OPEN, this::open);
@@ -131,7 +132,7 @@ public final class ChoicesMenu {
                         .map(choice -> choosingOf(context)
                                 .flatMap(choosing -> shopWords.apply(shopKind(choosing.kind()), choice.id()))
                                 .map(word -> EntryWords.of(word, messages, context.viewer()))
-                                .orElseGet(() -> readable(choice.id())))
+                                .orElseGet(() -> unsold(choice.id(), context.viewer())))
                         .orElse(""));
         bindings.placeholder(
                 "choice_kind",
@@ -179,6 +180,18 @@ public final class ChoicesMenu {
             return BiomeChoice.KIND;
         }
         return Surface.parse(kind).map(Surface::kind).orElse(kind);
+    }
+
+    /**
+     * What a choice the shop does not sell is called: {@code menu.choices.names.<id>} when an operator wrote
+     * one, and otherwise the id made readable. Rendered as a line of the message files is, so it is written in
+     * the same small capitals as a shop word beside it; a plain string was the one title in mixed case.
+     */
+    private String unsold(String id, Player viewer) {
+        String fallback = readable(id).replace("<", "");
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(messages.render(
+                        viewer, com.uxplima.uxmlib.text.message.MessageKey.of("menu.choices.names." + id, fallback)));
     }
 
     /** An id written to be read: its dashes as spaces and its first letter a capital. */
