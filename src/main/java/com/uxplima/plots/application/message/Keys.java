@@ -1783,6 +1783,10 @@ public enum Keys implements MessageKey {
     PLOT_VIEWING_NONE_FREE(
             "plot.viewing.none-free",
             "<etag:'ERROR'> <body>There is nowhere to show it right now. Try again in a minute."),
+    PLOT_VIEWING_NONE_SET_ASIDE(
+            "plot.viewing.none-set-aside",
+            "<etag:'ERROR'> <body>This server has set no ground aside to show kept builds on. Ask an operator, or"
+                    + " use <cta>right click<body> to go where it stood."),
     PLOT_VIEWING_BUILDING("plot.viewing.building", "<tag:'PLOTS'> <body>Putting it up for you."),
     PLOT_VIEWING_READY(
             "plot.viewing.ready",

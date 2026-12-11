@@ -110,6 +110,12 @@ public final class ViewingPlots {
         Objects.requireNonNull(viewer, "viewer");
         Objects.requireNonNull(build, "build");
 
+        // None set aside is not the same as none free right now: "try again in a minute" sent players back to a
+        // button that could never work on this server.
+        if (usable() == 0) {
+            messages.send(viewer, Keys.PLOT_VIEWING_NONE_SET_ASIDE);
+            return;
+        }
         Optional<PlotId> free = take(viewer.getUniqueId());
         if (free.isEmpty()) {
             messages.send(viewer, Keys.PLOT_VIEWING_NONE_FREE);
