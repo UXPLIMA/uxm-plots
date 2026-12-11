@@ -11,6 +11,7 @@ import org.bukkit.World;
 import org.bukkit.block.Biome;
 
 import com.uxplima.plots.adapter.outbound.world.Biomes;
+import com.uxplima.plots.adapter.outbound.world.DesignDetailsPaster;
 import com.uxplima.plots.domain.PlotBounds;
 import com.uxplima.plots.domain.PlotId;
 import com.uxplima.plots.domain.work.BlockPlan;
@@ -42,10 +43,31 @@ public final class PlotOperations {
     /** Only the biome verb needs it, to send the plot's chunks again from the regions that own them. */
     private final Scheduler scheduler;
 
-    public PlotOperations(Server server, PlotWorkQueue queue, Scheduler scheduler) {
+    /** Lays a design's signs and block entities back after its blocks are put back. */
+    private final DesignDetailsPaster details;
+
+    public PlotOperations(Server server, PlotWorkQueue queue, Scheduler scheduler, DesignDetailsPaster details) {
         this.server = Objects.requireNonNull(server, "server");
         this.queue = Objects.requireNonNull(queue, "queue");
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
+        this.details = Objects.requireNonNull(details, "details");
+    }
+
+    /**
+     * The same answer once the walk is done, after the design's block entities in {@code bounds} are laid
+     * again: a reset that put a lamp post back should put its sign back with it.
+     */
+    private Consumer<PlotWorkQueue.Outcome> thenDetails(
+            World in, PlotWorldSpec world, PlotBounds bounds, Consumer<PlotWorkQueue.Outcome> whenDone) {
+        if (world.design().isEmpty()) {
+            return whenDone;
+        }
+        return outcome -> {
+            if (outcome.finished()) {
+                details.into(in, world, bounds);
+            }
+            whenDone.accept(outcome);
+        };
     }
 
     /**
@@ -205,7 +227,7 @@ public final class PlotOperations {
                 in,
                 seam,
                 new ApplyPlan(new com.uxplima.plots.domain.work.SeamPlan(new PlotTerrain(world), seam, claimed)),
-                whenDone));
+                thenDetails(in, world, seam, whenDone)));
     }
 
     /**
@@ -257,7 +279,7 @@ public final class PlotOperations {
                 crossing.get(),
                 new ApplyPlan(
                         new com.uxplima.plots.domain.work.SeamPlan(new PlotTerrain(world), crossing.get(), claimed)),
-                whenDone));
+                thenDetails(in, world, crossing.get(), whenDone)));
     }
 
     /** The road and the two walls between two plots next door to each other, and nothing of either plot. */
@@ -277,7 +299,7 @@ public final class PlotOperations {
      */
     public Optional<Integer> reset(
             PlotId plot, PlotWorldSpec world, boolean claimed, Consumer<PlotWorkQueue.Outcome> whenDone) {
-        return submit(
+        return submitWithDetails(
                 plot, world, from -> new ResetPlan(new PlotTerrain(world), claimed, from.getMaxHeight() - 1), whenDone);
     }
 
@@ -290,7 +312,7 @@ public final class PlotOperations {
      * @return empty when the world has gone
      */
     public Optional<Integer> clear(PlotId plot, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
-        return submit(
+        return submitWithDetails(
                 plot,
                 world,
                 from -> new ClearPlan(new PlotTerrain(world), boundsOf(plot, world), from.getMaxHeight() - 1),
@@ -433,7 +455,7 @@ public final class PlotOperations {
     }
 
     /**
-     * Repaint the one block on top of a plot's wall.
+     * Repaint the claim markers on a plot's edge: the one block on top of its wall, or a design's own.
      *
      * <p>A claim runs this. It is a few hundred blocks on a plot of half a million, which is what keeps
      * taking a plot from being a chunk rewrite.
@@ -443,10 +465,13 @@ public final class PlotOperations {
         return submit(
                 plot,
                 world,
-                from -> WallPlan.justTheTop(
-                        boundsOf(plot, world),
-                        world.layers().topY(),
-                        world.walls().topFor(claimed)),
+                from -> world.design().isEmpty()
+                        ? WallPlan.justTheTop(
+                                boundsOf(plot, world),
+                                world.layers().topY(),
+                                world.walls().topFor(claimed))
+                        : new com.uxplima.plots.domain.work.MarkerPlan(
+                                new PlotTerrain(world), boundsOf(plot, world), claimed),
                 whenDone);
     }
 
@@ -460,6 +485,21 @@ public final class PlotOperations {
             return Optional.empty();
         }
         return Optional.of(queue.submit(plot, in, boundsOf(plot, world), new ApplyPlan(plan.apply(in)), whenDone));
+    }
+
+    /** A plan over one plot that puts a design's blocks back, and then its block entities. */
+    private Optional<Integer> submitWithDetails(
+            PlotId plot,
+            PlotWorldSpec world,
+            java.util.function.Function<World, com.uxplima.plots.domain.work.BlockPlan> plan,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
+        @Nullable World in = server.getWorld(world.world());
+        if (in == null) {
+            return Optional.empty();
+        }
+        PlotBounds bounds = boundsOf(plot, world);
+        return Optional.of(queue.submit(
+                plot, in, bounds, new ApplyPlan(plan.apply(in)), thenDetails(in, world, bounds, whenDone)));
     }
 
     private static PlotBounds boundsOf(PlotId plot, PlotWorldSpec world) {

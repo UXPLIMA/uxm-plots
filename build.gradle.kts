@@ -26,6 +26,7 @@ dependencies {
     implementation(uxm.uxmlib.hud)
     implementation(uxm.uxmlib.bedrock)
     implementation(uxm.uxmlib.redis)
+    implementation(uxm.uxmlib.schematic)
     implementation(uxm.configurate.hocon)
     implementation(uxm.bstats.bukkit)
     compileOnly(uxm.placeholderapi)

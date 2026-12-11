@@ -37,7 +37,7 @@ public record ClearPlan(PlotTerrain terrain, PlotBounds bounds, int ceiling) imp
 
     @Override
     public int lowestY() {
-        return terrain.spec().layers().bottomY();
+        return terrain.lowestY();
     }
 
     @Override
@@ -56,8 +56,9 @@ public record ClearPlan(PlotTerrain terrain, PlotBounds bounds, int ceiling) imp
         }
         if (y > ground) {
             // Air rather than empty. Leaving it alone would leave the build standing, which is the one
-            // thing this plan exists to stop.
-            return Optional.of("AIR");
+            // thing this plan exists to stop. A design's own blocks above the ground come back, because
+            // they were never the build.
+            return Optional.of(terrain.materialAt(blockX, y, blockZ, false).orElse("AIR"));
         }
         return terrain.materialAt(blockX, y, blockZ, false);
     }

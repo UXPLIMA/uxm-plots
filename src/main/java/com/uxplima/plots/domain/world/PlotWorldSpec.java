@@ -45,6 +45,7 @@ import org.jspecify.annotations.NullMarked;
  * @param patterns what each surface is made of when it is more than one block
  * @param biomes the biomes a plot owner may pick from in this world
  * @param createWorld whether the plugin creates this world when the server does not already have it
+ * @param design what is built over the layers, walls and road of every cell, or {@link WorldDesign#NONE}
  */
 @NullMarked
 public record PlotWorldSpec(
@@ -67,7 +68,8 @@ public record PlotWorldSpec(
         VisitPolicy visitPolicy,
         Map<Surface, List<BlockPattern>> patterns,
         List<BiomeChoice> biomes,
-        boolean createWorld) {
+        boolean createWorld,
+        WorldDesign design) {
 
     /**
      * The layout a plot in this world starts with, when it starts with one.
@@ -101,6 +103,7 @@ public record PlotWorldSpec(
         Objects.requireNonNull(walls, "walls");
         Objects.requireNonNull(roadMaterial, "roadMaterial");
         Objects.requireNonNull(biome, "biome");
+        Objects.requireNonNull(design, "design");
         if (world.isBlank()) {
             throw new IllegalArgumentException("a plot world names no world");
         }
@@ -144,7 +147,7 @@ public record PlotWorldSpec(
      * not can only agree by being generated again, so the loader compares exactly this and nothing else.
      */
     public Shape shape() {
-        return new Shape(grid, layers, walls, roadMaterial, biome);
+        return new Shape(grid, layers, walls, roadMaterial, biome, design.name());
     }
 
     /**
@@ -176,7 +179,44 @@ public record PlotWorldSpec(
                 visitPolicy,
                 patterns,
                 biomes,
-                createWorld);
+                createWorld,
+                shape.design().equals(design.name()) ? design : WorldDesign.named(shape.design()));
+    }
+
+    /**
+     * The same world with its design read.
+     *
+     * <p>A world file names its design and the loader reads it, so the spec a file gives first carries the
+     * name alone. This is where the loader hands the design itself back.
+     */
+    public PlotWorldSpec withDesign(WorldDesign design) {
+        Objects.requireNonNull(design, "design");
+        if (!design.name().equals(this.design.name())) {
+            throw new IllegalArgumentException("the world " + world + " was generated with the design '"
+                    + this.design.name() + "', not '" + design.name() + "'");
+        }
+        return new PlotWorldSpec(
+                world,
+                grid,
+                layers,
+                walls,
+                roadMaterial,
+                biome,
+                maxPlotsPerPlayer,
+                flagDefaults,
+                lockedFlags,
+                entities,
+                price,
+                starterTemplate,
+                gameMode,
+                pregen,
+                guardEdits,
+                wallsEditable,
+                visitPolicy,
+                patterns,
+                biomes,
+                createWorld,
+                design);
     }
 
     /**
@@ -222,7 +262,17 @@ public record PlotWorldSpec(
         return java.util.Optional.empty();
     }
 
-    /** The settled part of a world, kept apart so a change to it can be refused by name. */
+    /**
+     * The settled part of a world, kept apart so a change to it can be refused by name.
+     *
+     * @param design the name of the world's design, blank for none
+     */
     @NullMarked
-    public record Shape(PlotGrid grid, WorldLayers layers, PlotWalls walls, String roadMaterial, String biome) {}
+    public record Shape(
+            PlotGrid grid, WorldLayers layers, PlotWalls walls, String roadMaterial, String biome, String design) {
+
+        public Shape {
+            Objects.requireNonNull(design, "design");
+        }
+    }
 }

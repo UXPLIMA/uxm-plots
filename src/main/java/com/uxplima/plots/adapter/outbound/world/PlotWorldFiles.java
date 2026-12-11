@@ -27,6 +27,7 @@ import com.uxplima.plots.domain.world.PlotPrice;
 import com.uxplima.plots.domain.world.PlotWorldSpec;
 import com.uxplima.plots.domain.world.PregenPlan;
 import com.uxplima.plots.domain.world.Surface;
+import com.uxplima.plots.domain.world.WorldDesign;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.hocon.HoconConfigurationLoader;
 
@@ -86,14 +87,45 @@ public final class PlotWorldFiles implements PlotWorlds {
 
     private final Settling settling;
 
+    /**
+     * Where a world's design is read from.
+     *
+     * <p>A seam for the same reason as {@link Settling}: reading a design means reading block states, which
+     * needs the server, and this class is built and tested without one.
+     */
+    @FunctionalInterface
+    public interface Designs {
+
+        /**
+         * The design by this name, read.
+         *
+         * @throws IllegalArgumentException when it cannot be read or used, saying why
+         */
+        WorldDesign read(String name);
+
+        /** For a test, and for a plugin with no designs folder: every design is missing. */
+        static Designs none() {
+            return name -> {
+                throw new IllegalArgumentException("there is no design called " + name);
+            };
+        }
+    }
+
+    private final Designs designs;
+
     public PlotWorldFiles(Path folder, Consumer<String> problems) {
         this(folder, problems, Settling.asWritten());
     }
 
     public PlotWorldFiles(Path folder, Consumer<String> problems, Settling settling) {
+        this(folder, problems, settling, Designs.none());
+    }
+
+    public PlotWorldFiles(Path folder, Consumer<String> problems, Settling settling, Designs designs) {
         this.folder = Objects.requireNonNull(folder, "folder");
         this.problems = Objects.requireNonNull(problems, "problems");
         this.settling = Objects.requireNonNull(settling, "settling");
+        this.designs = Objects.requireNonNull(designs, "designs");
         reload();
     }
 
@@ -116,13 +148,42 @@ public final class PlotWorldFiles implements PlotWorlds {
                     if (!running.shape().equals(fromFile.shape())) {
                         refused.add(running.world());
                     }
-                    found.put(running.world(), running);
+                    found.put(running.world(), designed(running));
                 });
             }
         } catch (IOException unreadable) {
             problems.accept("the worlds folder at " + folder + " could not be listed: " + unreadable.getMessage());
         }
         snapshot = new Snapshot(Map.copyOf(found), List.copyOf(found.values()), List.copyOf(refused));
+    }
+
+    /**
+     * The world with its design read, or drawn plain when the design cannot be.
+     *
+     * <p>Drawn plain rather than refused. A world that is not a plot world is a world with no protection at
+     * all, and a missing file is not worth that. The line says so, and the roads generated from then on are
+     * plain until the file is back.
+     */
+    private PlotWorldSpec designed(PlotWorldSpec spec) {
+        String name = spec.design().name();
+        if (name.isEmpty()) {
+            return spec;
+        }
+        try {
+            WorldDesign design = designs.read(name);
+            if (!design.fits(spec.grid().plotSize(), spec.grid().roadSize())) {
+                problems.accept("the world " + spec.world() + " has plots of "
+                        + spec.grid().plotSize() + " and roads of "
+                        + spec.grid().roadSize() + ", and the design " + name + " is for plots of " + design.plotSize()
+                        + " and roads of " + design.roadSize() + ", so its roads are drawn plain");
+                return spec;
+            }
+            return spec.withDesign(design);
+        } catch (IllegalArgumentException unusable) {
+            problems.accept("the world " + spec.world() + " cannot use its design: " + unusable.getMessage()
+                    + ". Its roads are drawn plain until the design is fixed.");
+            return spec;
+        }
     }
 
     @Override
@@ -184,7 +245,8 @@ public final class PlotWorldFiles implements PlotWorlds {
                     visitPolicy(root, fileName),
                     patterns(root, fileName),
                     biomes(root, fileName),
-                    root.node("create-world").getBoolean(false)));
+                    root.node("create-world").getBoolean(false),
+                    WorldDesign.named(shape.design())));
         } catch (IOException unreadable) {
             problems.accept(fileName + " could not be read: " + unreadable.getMessage());
         } catch (IllegalArgumentException wrong) {

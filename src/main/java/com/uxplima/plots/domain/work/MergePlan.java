@@ -41,7 +41,7 @@ public record MergePlan(PlotTerrain terrain, PlotBounds strip, int clearAbove, L
 
     @Override
     public int lowestY() {
-        return terrain.spec().layers().bottomY();
+        return terrain.lowestY();
     }
 
     @Override
@@ -58,16 +58,11 @@ public record MergePlan(PlotTerrain terrain, PlotBounds strip, int clearAbove, L
         }
         if (PlotGrid.onTheOuterWall(build, blockX, blockZ)) {
             // The edge of the build: its wall, held, and nothing above it.
-            return y > terrain.wallTopY()
-                    ? Optional.of("AIR")
-                    : terrain.wall(y, true).or(() -> Optional.of("AIR"));
-        }
-        if (y > terrain.groundY()) {
-            // Above the ground: air, so the two walls and anything somebody built on them come down.
-            return Optional.of("AIR");
+            return Optional.of(terrain.ringAt(y, true).orElse("AIR"));
         }
         // The plot's own ground, which is what the generator writes inside a plot. Asked of the terrain so
         // the seam cannot look different from the plots either side of it.
-        return Optional.of(terrain.spec().layers().materialAt(y).orElse("AIR"));
+        // Above the ground that is air, so the two walls and anything somebody built on them come down.
+        return Optional.of(terrain.insideAt(y).orElse("AIR"));
     }
 }
