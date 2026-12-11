@@ -87,7 +87,38 @@ class PlotGridTest {
         assertThat(grid.piecesInsideTheWalls(List.of(a))).containsExactly(new PlotBounds(1, 1, 8, 8));
         assertThat(grid.piecesInsideTheWalls(List.of(a, b)))
                 .containsExactlyInAnyOrder(
-                        new PlotBounds(1, 1, 9, 8), new PlotBounds(13, 1, 21, 8), new PlotBounds(10, 0, 12, 9));
+                        new PlotBounds(1, 1, 9, 8), new PlotBounds(13, 1, 21, 8), new PlotBounds(10, 1, 12, 8));
+    }
+
+    @Test
+    void theRoadOfTwoPlotsIsWalledAtBothEnds() {
+        List<PlotBounds> build = grid.piecesOf(List.of(new PlotCoordinates(0, 0), new PlotCoordinates(1, 0)));
+
+        assertThat(PlotGrid.onTheOuterWall(build, 11, 0)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(build, 11, 9)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(build, 9, 0)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(build, 11, 5)).isFalse();
+        assertThat(PlotGrid.onTheOuterWall(build, 9, 5)).isFalse();
+        assertThat(PlotGrid.onTheOuterWall(build, 11, -1)).isFalse();
+    }
+
+    @Test
+    void anOpenCornerIsWalledRoundAndAClosedSquareIsNot() {
+        PlotCoordinates a = new PlotCoordinates(0, 0);
+        PlotCoordinates b = new PlotCoordinates(1, 0);
+        PlotCoordinates c = new PlotCoordinates(0, 1);
+        PlotCoordinates d = new PlotCoordinates(1, 1);
+        List<PlotBounds> three = grid.piecesOf(List.of(a, b, c));
+        List<PlotBounds> four = grid.piecesOf(List.of(a, b, c, d));
+
+        assertThat(PlotGrid.onTheOuterWall(three, 11, 9)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(three, 9, 11)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(three, 9, 9)).isTrue();
+        assertThat(PlotGrid.onTheOuterWall(four, 11, 9)).isFalse();
+        assertThat(PlotGrid.onTheOuterWall(four, 9, 9)).isFalse();
+        assertThat(PlotGrid.onTheOuterWall(four, 11, 0)).isTrue();
+        assertThat(grid.piecesInsideTheWalls(List.of(a, b, c))).contains(new PlotBounds(10, 1, 12, 8));
+        assertThat(grid.piecesInsideTheWalls(List.of(a, b, c, d))).contains(new PlotBounds(10, 1, 12, 9));
     }
 
     @Test

@@ -35,8 +35,20 @@ public final class MergePlots {
     @NullMarked
     public sealed interface Outcome {
 
-        /** They are one plot now, and this is the group. */
-        record Joined(Merged merged, PlotId taken) implements Outcome {}
+        /**
+         * They are one plot now, and this is the group.
+         *
+         * @param taken the plot next door that was asked for
+         * @param brought everything that came in with it: the plot alone, or the whole group it was already in.
+         *     The roads to open are the ones between these and the rest of the group, and there may be more
+         *     than one: a square of four closed from the fourth corner meets two of the others at once.
+         */
+        record Joined(Merged merged, PlotId taken, Set<PlotId> brought) implements Outcome {
+
+            public Joined {
+                brought = Set.copyOf(brought);
+            }
+        }
 
         /** They are separate plots again, and these were in the group. */
         record Parted(Set<PlotId> were) implements Outcome {}
@@ -104,7 +116,7 @@ public final class MergePlots {
         PlotId root = holding.map(Merged::root).orElse(here);
         Merged joined = new Merged(root, together);
         merges.save(joined);
-        return new Outcome.Joined(joined, neighbour);
+        return new Outcome.Joined(joined, neighbour, next.map(Merged::members).orElse(Set.of(neighbour)));
     }
 
     /** Break the group holding this plot up. */

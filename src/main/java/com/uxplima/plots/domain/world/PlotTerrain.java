@@ -79,8 +79,12 @@ public record PlotTerrain(PlotWorldSpec spec) {
         return layers().materialAt(y);
     }
 
-    /** A wall is the ground, then the ring, then the one block that says whether the plot is taken. */
-    private Optional<String> wall(int y, boolean claimed) {
+    /**
+     * A wall is the ground, then the ring, then the one block that says whether the plot is taken.
+     *
+     * <p>Public for a merge, which builds the outer wall of a build across the end of a road it opens.
+     */
+    public Optional<String> wall(int y, boolean claimed) {
         if (y == wallTopY()) {
             return Optional.of(spec.walls().topFor(claimed));
         }

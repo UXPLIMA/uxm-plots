@@ -154,14 +154,21 @@ public final class PlotOperations {
      * against the wall would be unforgivable.
      */
     public Optional<Integer> openTheSeam(
-            PlotId plot, PlotId neighbour, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+            PlotId plot,
+            PlotId neighbour,
+            java.util.Collection<PlotId> build,
+            PlotWorldSpec world,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
         @Nullable World in = server.getWorld(world.world());
         if (in == null) {
             return Optional.empty();
         }
         PlotBounds both = world.grid().bounds(plot.coordinates(), neighbour.coordinates());
         com.uxplima.plots.domain.work.MergePlan plan = new com.uxplima.plots.domain.work.MergePlan(
-                new PlotTerrain(world), seamBetween(plot, neighbour, world), in.getMaxHeight() - 1);
+                new PlotTerrain(world),
+                seamBetween(plot, neighbour, world),
+                in.getMaxHeight() - 1,
+                piecesOf(build, world));
         return Optional.of(queue.submit(plot, in, both, new ApplyPlan(plan), whenDone));
     }
 
@@ -199,18 +206,30 @@ public final class PlotOperations {
     /**
      * Take the road out of the crossing where four plots of one build meet, as a seam is taken out.
      *
+     * <p>With the ring of blocks round it: the ends of the four roads and the four plot corners that meet
+     * there. While the crossing was outside the build a merge wrote the wall across them, and now that it is
+     * inside they are ground.
+     *
      * @return empty when the world has gone or the grid has no roads
      */
     public Optional<Integer> openTheCrossing(
-            PlotId corner, PlotWorldSpec world, Consumer<PlotWorkQueue.Outcome> whenDone) {
+            PlotId corner,
+            java.util.Collection<PlotId> build,
+            PlotWorldSpec world,
+            Consumer<PlotWorkQueue.Outcome> whenDone) {
         @Nullable World in = server.getWorld(world.world());
-        Optional<PlotBounds> crossing = world.grid().crossingAfter(corner.coordinates());
+        Optional<PlotBounds> crossing =
+                world.grid().crossingAfter(corner.coordinates()).map(road -> road.grownBy(1));
         if (in == null || crossing.isEmpty()) {
             return Optional.empty();
         }
         com.uxplima.plots.domain.work.MergePlan plan = new com.uxplima.plots.domain.work.MergePlan(
-                new PlotTerrain(world), crossing.get(), in.getMaxHeight() - 1);
+                new PlotTerrain(world), crossing.get(), in.getMaxHeight() - 1, piecesOf(build, world));
         return Optional.of(queue.submit(corner, in, crossing.get(), new ApplyPlan(plan), whenDone));
+    }
+
+    private static List<PlotBounds> piecesOf(java.util.Collection<PlotId> build, PlotWorldSpec world) {
+        return world.grid().piecesOf(build.stream().map(PlotId::coordinates).toList());
     }
 
     /**
