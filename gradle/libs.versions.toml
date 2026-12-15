@@ -1,0 +1,7 @@
+# Libraries only this plugin uses; everything else comes from the uxm catalog.
+
+[versions]
+lettuce-core = "7.6.0.RELEASE"
+
+[libraries]
+lettuce-core = { module = "io.lettuce:lettuce-core", version.ref = "lettuce-core" }

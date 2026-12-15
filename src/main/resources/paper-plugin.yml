@@ -1,0 +1,291 @@
+name: uxmPlots
+version: '${version}'
+main: com.uxplima.plots.bootstrap.PlotsPlugin
+loader: com.uxplima.plots.bootstrap.PlotsLoader
+api-version: '26.2'
+authors: ['UXPLIMA']
+description: 'Creative plot worlds with contests, voting and a gallery.'
+website: 'https://www.uxplima.com'
+folia-supported: true
+
+dependencies:
+  server:
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+
+    WorldEdit:
+      load: BEFORE
+      required: false
+    FastAsyncWorldEdit:
+      load: BEFORE
+      required: false
+
+    Vault:
+      load: BEFORE
+      required: false
+    VaultUnlocked:
+      load: BEFORE
+      required: false
+
+    Treasury:
+      load: BEFORE
+      required: false
+
+    floodgate:
+      load: BEFORE
+      required: false
+    Geyser-Spigot:
+      load: BEFORE
+      required: false
+
+    mcMMO:
+      load: BEFORE
+      required: false
+
+permissions:
+  uxmplots.language:
+    description: Choose the language you read this plugin in
+    default: true
+  uxmplots.admin.language:
+    description: Set or clear the language another player reads
+    default: op
+  uxmplots.claim:
+    description: Take the plot you are standing on
+    default: true
+  uxmplots.abandon:
+    description: Give a plot of yours back
+    default: true
+  uxmplots.info:
+    description: Read who owns the plot you are standing on
+    default: true
+  uxmplots.home:
+    description: Go to a plot of your own
+    default: true
+  uxmplots.visit:
+    description: Go to somebody else's plot
+    default: true
+  uxmplots.trust:
+    description: Let somebody build on a plot of yours, and take it away again
+    default: true
+  uxmplots.ban:
+    description: Keep somebody off a plot of yours, and let them back in
+    default: true
+  uxmplots.name:
+    description: Write a name on a plot of yours
+    default: true
+  uxmplots.flag:
+    description: Read and change the flags on a plot of yours
+    default: true
+  uxmplots.biome:
+    description: Put one of the world's biomes on a plot of yours
+    default: true
+  uxmplots.ground:
+    description: Fill what a plot of yours is made of under its floor
+    default: true
+  uxmplots.wall:
+    description: Build the ring around a plot of yours out of a wall this world offers
+    default: true
+  uxmplots.outline:
+    description: Draw the edge of a plot in the air for a few seconds
+    default: true
+  uxmplots.clear:
+    description: Take down what you built on a plot of yours, keeping the ground
+    default: true
+  uxmplots.floor:
+    description: Lay one of the world's floors on a plot of yours
+    default: true
+  uxmplots.reset:
+    description: Put a plot of yours back as it was generated
+    default: true
+  uxmplots.snapshot:
+    description: Take a picture of a plot of yours, and put one back
+    default: true
+  uxmplots.rate:
+    description: Say what you think of somebody else's plot
+    default: true
+  uxmplots.browse:
+    description: Open the gallery and go and look at what other people built
+    default: true
+  uxmplots.guestbook:
+    description: Read a plot's guestbook, and leave a line on somebody else's
+    default: true
+  uxmplots.contest:
+    description: Read what contests are running
+    default: true
+  uxmplots.contest.vote:
+    description: Judge an entry in a contest, and walk the tour of what you have not judged
+    default: true
+  uxmplots.contest.enter:
+    description: Enter a build into a contest, join a team on one, or withdraw
+    default: true
+  uxmplots.contest.edit:
+    description: Build and change a contest in game, and remove one
+    default: op
+  uxmplots.session:
+    description: Open a plot of yours for others to build on for a while, or join one
+    default: true
+  uxmplots.report:
+    description: Say there is something wrong with somebody else's build
+    default: true
+  uxmplots.chat:
+    description: Talk to the people standing in the plot you are in
+    default: true
+  uxmplots.chat.spy:
+    description: Read every plot channel on the server
+    default: op
+  uxmplots.contest.hall:
+    description: Read the hall of fame
+    default: true
+  uxmplots.slots:
+    description: Read how much room you have, and buy more
+    default: true
+  uxmplots.template:
+    description: Put a layout the operator keeps down on a plot of yours
+    default: true
+  uxmplots.template.save:
+    description: Keep a plot as a layout the server hands out
+    default: op
+  uxmplots.merge:
+    description: Hold plots of yours as one
+    default: true
+  uxmplots.rent:
+    description: Put a plot of yours up to rent, or take one for a while
+    default: true
+  uxmplots.sell:
+    description: Put a plot of yours up for sale, read the market and buy a plot on it
+    default: true
+  uxmplots.shop:
+    description: Read what a plot may wear and buy one of it
+    default: true
+  uxmplots.sponsor:
+    description: Read what a sponsored place in the gallery costs, and buy one
+    default: true
+  uxmplots.feel:
+    description: Choose what a plot of yours sounds and looks like
+    default: true
+  uxmplots.border:
+    description: Lay a border this world offers on the wall of a plot of yours
+    default: true
+  uxmplots.follow:
+    description: Follow a builder and hear what they build
+    default: true
+  uxmplots.leaderboard:
+    description: Read one of the boards
+    default: true
+  uxmplots.level:
+    description: Read how far a plot has climbed and what raised it
+    default: true
+  uxmplots.tip:
+    description: Tip the builder of a plot you are standing in
+    default: true
+  uxmplots.tag:
+    description: Put a word on a plot of yours, so the gallery can find it
+    default: true
+  uxmplots.visiting:
+    description: Say who may come to a plot of yours
+    default: true
+  uxmplots.hide:
+    description: Keep a plot of yours out of the gallery
+    default: true
+
+
+  uxmplots.bypass:
+    description: Build, break and open anywhere, whoever owns the plot
+    default: op
+
+  uxmplots.gamemode.keep:
+    description: Keep the game mode you set yourself, in a world that forces one
+    default: false
+
+  uxmplots.floor.gold-veined:
+    description: Use the gold veined floor
+    default: op
+  uxmplots.biome.snowy:
+    description: Give a plot the snowy biome
+    default: op
+  uxmplots.music.pigstep:
+    description: Play Pigstep on a plot
+    default: op
+
+  uxmplots.admin.*:
+    description: Everything an operator does with this plugin
+    default: op
+    children:
+      uxmplots.admin.language: true
+      uxmplots.admin.reports: true
+      uxmplots.admin.report: true
+      uxmplots.admin.inactive: true
+      uxmplots.admin.doctor: true
+      uxmplots.admin.version: true
+      uxmplots.admin.reload: true
+      uxmplots.admin.world: true
+      uxmplots.admin.design: true
+      uxmplots.admin.phase: true
+      uxmplots.admin.reset: true
+      uxmplots.admin.snapshot: true
+      uxmplots.admin.owner: true
+      uxmplots.admin.delete: true
+      uxmplots.admin.unlock: true
+      uxmplots.admin.redstone: true
+      uxmplots.admin.pregen: true
+      uxmplots.admin.pin: true
+      uxmplots.admin.board: true
+      uxmplots.admin.lag: true
+  uxmplots.admin.reports:
+    description: Read the report queue
+    default: op
+  uxmplots.admin.report:
+    description: Decide a report as valid, cleaned or unfounded
+    default: op
+  uxmplots.admin.inactive:
+    description: Read every plot whose owner has stopped coming
+    default: op
+  uxmplots.admin.doctor:
+    description: Ask how this plugin is
+    default: op
+  uxmplots.admin.version:
+    description: Read the version this server runs
+    default: op
+  uxmplots.admin.reload:
+    description: Read the configuration again
+    default: op
+  uxmplots.admin.world:
+    description: Set a plot world up in game
+    default: op
+  uxmplots.admin.design:
+    description: Save, import and list the designs worlds are drawn with, and write a world drawn with one
+    default: op
+  uxmplots.admin.phase:
+    description: End the phase a contest is in, so the next one starts now
+    default: op
+  uxmplots.admin.reset:
+    description: Put any plot back as the generator made it
+    default: op
+  uxmplots.admin.snapshot:
+    description: Take a picture of any plot
+    default: op
+  uxmplots.admin.owner:
+    description: Hand any plot to somebody else
+    default: op
+  uxmplots.admin.delete:
+    description: Take any plot back from its owner
+    default: op
+  uxmplots.admin.unlock:
+    description: Let go of a contest lock on a plot, or put it back
+    default: op
+  uxmplots.admin.redstone:
+    description: Switch a plot's redstone back on before its pause runs out
+    default: op
+  uxmplots.admin.pregen:
+    description: Stop or start a world generating ahead of its players, until the server restarts
+    default: op
+  uxmplots.admin.pin:
+    description: Put a build on the gallery's pinned row, or take it off
+    default: op
+  uxmplots.admin.board:
+    description: Plant a board where you are standing, and take one down
+    default: op
+  uxmplots.admin.lag:
+    description: Be told when a plot's redstone is switched off for running too fast
+    default: op
