@@ -1939,7 +1939,7 @@ public enum Keys implements MessageKey {
     DOCTOR_CHECK_FOLLOWS("admin.doctor.check.follows", "follows"),
     DOCTOR_CONFIGURATION_BAD(
             "admin.doctor.configuration.bad",
-            "config.conf was not read right: it allows a plot name of <limit> characters"),
+            "<plain>config.conf</plain> was not read right: it allows a plot name of <limit> characters"),
     DOCTOR_CONFIGURATION_READ("admin.doctor.configuration.read", "read; a plot name takes up to <limit> characters"),
     DOCTOR_WORLDS_READ("admin.doctor.worlds.read", "<count> read"),
     DOCTOR_WORLDS_ELSEWHERE(
@@ -1962,11 +1962,12 @@ public enum Keys implements MessageKey {
     DOCTOR_GENERATING_AHEAD_NONE("admin.doctor.generating-ahead.none", "no world is being generated in advance"),
     DOCTOR_WORLD_EDITS_REFUSED(
             "admin.doctor.world-edits.refused",
-            "FastAsyncWorldEdit refuses every edit in a plot world; set region-restrictions to false in its config.yml, edits stay inside the plot anyway"),
+            "FastAsyncWorldEdit refuses every edit in a plot world; set <plain>region-restrictions</plain> to false in its <plain>config.yml</plain>, edits stay inside the plot anyway"),
     DOCTOR_BOARDS_STANDING_NONE("admin.doctor.boards-standing.none", "no leaderboard is placed"),
     DOCTOR_BOARDS_STANDING_PLACED("admin.doctor.boards-standing.placed", "<posts> placed, <lines> lines shown"),
     DOCTOR_HONOURS_NONE("admin.doctor.honours.none", "no plot has won anything yet"),
     DOCTOR_HONOURS_WON("admin.doctor.honours.won", "<plots> plots have won something"),
+    DOCTOR_STORAGE_ANSWERED("admin.doctor.storage.answered", "the database answered: <where>"),
     DOCTOR_STORAGE_SILENT("admin.doctor.storage.silent", "the storage did not answer, so nothing can be read or saved"),
     DOCTOR_PLOTS_LOADED("admin.doctor.plots.loaded", "<loaded> loaded"),
     DOCTOR_REDSTONE_WATCHED("admin.doctor.redstone.watched", "<watching> plots watched"),

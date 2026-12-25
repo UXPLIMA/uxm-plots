@@ -191,7 +191,7 @@ public final class PluginHealth {
         return check(
                 "storage",
                 () -> answers.getAsBoolean()
-                        ? HealthResult.ok(where.get())
+                        ? HealthResult.ok(Keys.DOCTOR_STORAGE_ANSWERED, "where", where.get())
                         : HealthResult.fail(Keys.DOCTOR_STORAGE_SILENT));
     }
 
