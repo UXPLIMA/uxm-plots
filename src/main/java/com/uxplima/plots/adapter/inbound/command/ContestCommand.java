@@ -39,7 +39,7 @@ import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.NullMarked;
 
 @NullMarked
-@FromConfig(value = ContestCommand.KEY, fallbackName = "contest", description = "Read what contests are running")
+@FromConfig(value = ContestCommand.KEY, fallbackName = "contest", description = "See the running contests")
 public final class ContestCommand {
 
     public static final String KEY = "contest";
@@ -114,7 +114,7 @@ public final class ContestCommand {
         void show(Player viewer, ContestSpec contest, com.uxplima.plots.domain.PlotId plot);
     }
 
-    @FromConfig(value = "enter", fallbackName = "enter", description = "Enter a build into a contest")
+    @FromConfig(value = "enter", fallbackName = "enter", description = "Enter your build into a contest")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void enter(
@@ -243,7 +243,7 @@ public final class ContestCommand {
         }
     }
 
-    @FromConfig(value = "join", fallbackName = "join", description = "Join a team on a contest entry")
+    @FromConfig(value = "join", fallbackName = "join", description = "Join a contest team")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void join(Sender sender, @Arg("contest") String id) {
@@ -272,7 +272,7 @@ public final class ContestCommand {
         }
     }
 
-    @FromConfig(value = "invite", fallbackName = "invite", description = "Ask somebody onto your contest team")
+    @FromConfig(value = "invite", fallbackName = "invite", description = "Invite a player to your contest team")
     @Permission("uxmplots.contest.enter")
     @PlayerOnly
     public void invite(
@@ -318,21 +318,21 @@ public final class ContestCommand {
         scheduler.async(() -> said(player, entering.withdraw(player.getUniqueId(), found.get()), found.get()));
     }
 
-    @FromConfig(value = "hall", fallbackName = "hall", description = "Read the hall of fame")
+    @FromConfig(value = "hall", fallbackName = "hall", description = "See the hall of fame")
     @Permission("uxmplots.contest.hall")
     @PlayerOnly
     public void hall(Sender sender) {
         hall.accept(sender.player().orElseThrow());
     }
 
-    @FromConfig(value = "edit", fallbackName = "edit", description = "Build and change a contest in game")
+    @FromConfig(value = "edit", fallbackName = "edit", description = "Create or edit a contest")
     @Permission("uxmplots.contest.edit")
     @PlayerOnly
     public void edit(Sender sender, @Arg("contest") String id) {
         editor.accept(sender.player().orElseThrow(), id);
     }
 
-    @FromConfig(value = "vote", fallbackName = "vote", description = "Walk the entries, or score the one you stand in")
+    @FromConfig(value = "vote", fallbackName = "vote", description = "Visit the entries, or score the one you stand on")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
     public void vote(
@@ -362,7 +362,7 @@ public final class ContestCommand {
                         given.get()));
     }
 
-    @FromConfig(value = "tour", fallbackName = "tour", description = "Walk the entries you have not judged")
+    @FromConfig(value = "tour", fallbackName = "tour", description = "Visit the entries you have not scored yet")
     @Permission("uxmplots.contest.vote")
     @PlayerOnly
     public void tour(Sender sender, @Arg(value = "contest", optional = true, def = "") String id) {
@@ -431,7 +431,7 @@ public final class ContestCommand {
                 .toList();
     }
 
-    @FromConfig(value = "scores", fallbackName = "scores", description = "Read what a contest has scored so far")
+    @FromConfig(value = "scores", fallbackName = "scores", description = "See the scores of a contest so far")
     @Permission("uxmplots.contest")
     public void scores(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);
@@ -504,7 +504,7 @@ public final class ContestCommand {
         }
     }
 
-    @FromConfig(value = "entries", fallbackName = "entries", description = "Read what is entered in a contest")
+    @FromConfig(value = "entries", fallbackName = "entries", description = "List the entries of a contest")
     @Permission("uxmplots.contest")
     public void entries(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);
@@ -635,7 +635,7 @@ public final class ContestCommand {
         }
     }
 
-    @FromConfig(value = "info", fallbackName = "info", description = "Read one contest")
+    @FromConfig(value = "info", fallbackName = "info", description = "See the details of a contest")
     @Permission("uxmplots.contest")
     public void info(Sender sender, @Arg("contest") String id) {
         Optional<ContestSpec> found = contests.find(id);

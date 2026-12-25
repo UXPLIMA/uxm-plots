@@ -93,7 +93,7 @@ public final class GameModes {
     public Optional<String> anyForcing() {
         return worlds.all().stream()
                 .filter(world -> world.gameMode().forces())
-                .map(world -> world.world() + " is " + world.gameMode().mode().id())
+                .map(world -> world.world() + ": " + world.gameMode().mode().id())
                 .reduce((one, two) -> one + ", " + two);
     }
 }

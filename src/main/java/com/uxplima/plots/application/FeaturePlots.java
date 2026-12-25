@@ -171,11 +171,15 @@ public final class FeaturePlots {
         return Math.max(0, rules.get().slotsIn(which) - taken);
     }
 
-    public String said() {
+    public record Taken(int pinned, int pinnedSlots, int sponsored, int sponsoredSlots) {}
+
+    public Taken taken() {
         Rules how = rules.get();
-        return "pinned " + (how.pinnedSlots() - freeIn(Showcase.PINNED)) + " of " + how.pinnedSlots()
-                + ", sponsored " + (how.sponsoredSlots() - freeIn(Showcase.SPONSORED)) + " of "
-                + how.sponsoredSlots();
+        return new Taken(
+                how.pinnedSlots() - freeIn(Showcase.PINNED),
+                how.pinnedSlots(),
+                how.sponsoredSlots() - freeIn(Showcase.SPONSORED),
+                how.sponsoredSlots());
     }
 
     private static void shuffle(List<Featured> row, DoubleSupplier dice) {

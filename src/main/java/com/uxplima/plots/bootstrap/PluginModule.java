@@ -2725,18 +2725,19 @@ final class PluginModule {
                         : java.util.Optional.of(estateTable.lastSeen())),
                 PluginHealth.gameModes(
                         () -> gameModes == null ? java.util.Optional.<String>empty() : gameModes.anyForcing()),
-                PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.<String>of() : ahead.progress()),
-                PluginHealth.galleryRows(() -> featuring == null ? "the rows are not built yet" : featuring.said()),
+                PluginHealth.generatingAhead(() -> ahead == null ? java.util.List.of() : ahead.progress()),
+                PluginHealth.galleryRows(() ->
+                        featuring == null ? java.util.Optional.empty() : java.util.Optional.of(featuring.taken())),
                 PluginHealth.worldEdits(
                         () -> {
                             EditGuard guard = editGuard;
                             if (guard == null || !guard.isAvailable()) {
-                                return "no world editor is installed, so there is nothing to hold";
+                                return PluginHealth.noWorldEditor();
                             }
                             long guarded = worlds.all().stream()
                                     .filter(com.uxplima.plots.domain.world.PlotWorldSpec::guardEdits)
                                     .count();
-                            return PluginHealth.worldEditSaying(guard.pluginName(), guarded, worlds.count());
+                            return PluginHealth.worldEditor(guard.pluginName(), guarded, worlds.count());
                         },
                         this::fastAsyncWorldEditRefusesEveryEdit),
                 PluginHealth.boardPosts(

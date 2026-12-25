@@ -16,12 +16,13 @@ import com.uxplima.uxmlib.command.annotation.annotations.Permission;
 import com.uxplima.uxmlib.command.annotation.annotations.PlayerOnly;
 import com.uxplima.uxmlib.command.annotation.annotations.Subcommand;
 import com.uxplima.uxmlib.health.HealthCheck;
+import com.uxplima.uxmlib.health.HealthLines;
 import com.uxplima.uxmlib.health.HealthReport;
 import com.uxplima.uxmlib.scheduler.Scheduler;
 import com.uxplima.uxmlib.text.Text;
 import com.uxplima.uxmlib.text.message.Messages;
 
-@FromConfig(value = AdminCommand.KEY, fallbackName = "uxmplots", description = "Administer the plugin")
+@FromConfig(value = AdminCommand.KEY, fallbackName = "uxmplots", description = "Manage the plots")
 public final class AdminCommand {
 
     public static final String KEY = "uxmplots";
@@ -114,7 +115,7 @@ public final class AdminCommand {
         messages.send(sender.bukkit(), Keys.USAGE);
     }
 
-    @FromConfig(value = "reload", fallbackName = "reload", description = "Read the configuration again")
+    @FromConfig(value = "reload", fallbackName = "reload", description = "Reload the configuration")
     @Permission("uxmplots.admin.reload")
     public void reload(Sender sender) {
         long startedAt = System.nanoTime();
@@ -128,13 +129,13 @@ public final class AdminCommand {
         messages.send(sender.bukkit(), Keys.RELOADED, Text.placeholder("ms", String.valueOf(millis)));
     }
 
-    @FromConfig(value = "version", fallbackName = "version", description = "Read the version this server runs")
+    @FromConfig(value = "version", fallbackName = "version", description = "Show the plugin version")
     @Permission("uxmplots.admin.version")
     public void version(Sender sender) {
         messages.send(sender.bukkit(), Keys.VERSION, Text.placeholder("version", version));
     }
 
-    @FromConfig(value = "reports", fallbackName = "reports", description = "Read the report queue")
+    @FromConfig(value = "reports", fallbackName = "reports", description = "See the open reports")
     @Permission("uxmplots.admin.reports")
     public void reports(Sender sender) {
         java.util.Optional<org.bukkit.entity.Player> staff = sender.player();
@@ -177,10 +178,7 @@ public final class AdminCommand {
                 byName.of(staff, written).ifPresent(plot -> desk.get().decideOldestOn(staff, plot, wanted.get())));
     }
 
-    @FromConfig(
-            value = "world-list",
-            fallbackName = "world list",
-            description = "Read every plot world this server runs")
+    @FromConfig(value = "world-list", fallbackName = "world list", description = "List the plot worlds")
     @Permission("uxmplots.admin.world")
     public void worldList(Sender sender) {
         scheduler.async(() -> {
@@ -202,7 +200,7 @@ public final class AdminCommand {
         });
     }
 
-    @FromConfig(value = "design-list", fallbackName = "design list", description = "Read every design")
+    @FromConfig(value = "design-list", fallbackName = "design list", description = "List the designs")
     @Permission("uxmplots.admin.design")
     public void designList(Sender sender) {
         designs.list(sender.bukkit());
@@ -211,7 +209,7 @@ public final class AdminCommand {
     @FromConfig(
             value = "design-save",
             fallbackName = "design save",
-            description = "Save the plot you stand on and its roads as a design")
+            description = "Save this plot and its roads as a design")
     @Permission("uxmplots.admin.design")
     @PlayerOnly
     public void designSave(
@@ -223,7 +221,7 @@ public final class AdminCommand {
     @FromConfig(
             value = "design-import",
             fallbackName = "design import",
-            description = "Bring a PlotSquared road template in as a design")
+            description = "Import a PlotSquared road template as a design")
     @Permission("uxmplots.admin.design")
     public void designImport(
             Sender sender,
@@ -235,7 +233,7 @@ public final class AdminCommand {
     @FromConfig(
             value = "design-world",
             fallbackName = "design world",
-            description = "Write a world drawn with a design, created on the next start")
+            description = "Make a world from a design on the next start")
     @Permission("uxmplots.admin.design")
     public void designWorld(
             Sender sender,
@@ -244,7 +242,7 @@ public final class AdminCommand {
         designs.world(sender.bukkit(), design);
     }
 
-    @FromConfig(value = "pregen-stop", fallbackName = "pregen stop", description = "Stop a world generating ahead")
+    @FromConfig(value = "pregen-stop", fallbackName = "pregen stop", description = "Stop generating a world in advance")
     @Permission("uxmplots.admin.pregen")
     public void pregenStop(Sender sender, @Arg("world") String world) {
         pregen(sender, world, true);
@@ -253,7 +251,7 @@ public final class AdminCommand {
     @FromConfig(
             value = "pregen-start",
             fallbackName = "pregen start",
-            description = "Start a world generating ahead again")
+            description = "Start generating a world in advance again")
     @Permission("uxmplots.admin.pregen")
     public void pregenStart(Sender sender, @Arg("world") String world) {
         pregen(sender, world, false);
@@ -274,10 +272,7 @@ public final class AdminCommand {
         });
     }
 
-    @FromConfig(
-            value = "staff",
-            fallbackName = "staff",
-            description = "Open the staff bench over the plot you stand on")
+    @FromConfig(value = "staff", fallbackName = "staff", description = "Open the staff menu of the plot you stand on")
     @Permission("uxmplots.admin.reports")
     @PlayerOnly
     public void staff(Sender sender) {
@@ -287,7 +282,7 @@ public final class AdminCommand {
     @FromConfig(
             value = "inactive",
             fallbackName = "inactive",
-            description = "Read every plot whose owner has stopped coming")
+            description = "List the plots of players who stopped coming")
     @Permission("uxmplots.admin.inactive")
     public void inactive(Sender sender) {
         java.util.Optional<org.bukkit.entity.Player> staff = sender.player();
@@ -321,28 +316,28 @@ public final class AdminCommand {
         });
     }
 
-    @FromConfig(value = "world", fallbackName = "world", description = "Set a plot world up in game")
+    @FromConfig(value = "world", fallbackName = "world", description = "Set up a plot world in game")
     @Permission("uxmplots.admin.world")
     @PlayerOnly
     public void world(Sender sender, @Arg("world") String world) {
         worldEditor.accept(sender.player().orElseThrow(), world);
     }
 
-    @FromConfig(value = "pin", fallbackName = "pin", description = "Put a build on the gallery's pinned row")
+    @FromConfig(value = "pin", fallbackName = "pin", description = "Pin a plot to the top of the gallery")
     @Permission("uxmplots.admin.pin")
     @PlayerOnly
     public void pin(Sender sender) {
         pinning.accept(sender.player().orElseThrow(), Boolean.TRUE);
     }
 
-    @FromConfig(value = "unpin", fallbackName = "unpin", description = "Take a build off the pinned row")
+    @FromConfig(value = "unpin", fallbackName = "unpin", description = "Unpin a plot from the gallery")
     @Permission("uxmplots.admin.pin")
     @PlayerOnly
     public void unpin(Sender sender) {
         pinning.accept(sender.player().orElseThrow(), Boolean.FALSE);
     }
 
-    @FromConfig(value = "reset", fallbackName = "reset", description = "Put any plot back as the generator made it")
+    @FromConfig(value = "reset", fallbackName = "reset", description = "Reset any plot to how it was generated")
     @Permission("uxmplots.admin.reset")
     @PlayerOnly
     public void reset(Sender sender) {
@@ -354,14 +349,14 @@ public final class AdminCommand {
         bench.reset(staff);
     }
 
-    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Take a picture of any plot")
+    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Save a snapshot of any plot")
     @Permission("uxmplots.admin.snapshot")
     @PlayerOnly
     public void snapshot(Sender sender) {
         bench.snapshot(sender.player().orElseThrow());
     }
 
-    @FromConfig(value = "owner", fallbackName = "owner", description = "Hand any plot to somebody else")
+    @FromConfig(value = "owner", fallbackName = "owner", description = "Give any plot to another player")
     @Permission("uxmplots.admin.owner")
     @PlayerOnly
     public void owner(
@@ -373,7 +368,7 @@ public final class AdminCommand {
         bench.handOver(sender.player().orElseThrow(), named);
     }
 
-    @FromConfig(value = "delete", fallbackName = "delete", description = "Take any plot back from its owner")
+    @FromConfig(value = "delete", fallbackName = "delete", description = "Take any plot from its owner")
     @Permission("uxmplots.admin.delete")
     @PlayerOnly
     public void delete(Sender sender) {
@@ -395,27 +390,21 @@ public final class AdminCommand {
                 "admin-" + verb + ":" + staff.getWorld().getName() + ":" + at.getBlockX() + ":" + at.getBlockZ());
     }
 
-    @FromConfig(
-            value = "unlock",
-            fallbackName = "unlock",
-            description = "Let go of a contest lock on a plot, or put it back")
+    @FromConfig(value = "unlock", fallbackName = "unlock", description = "Lift or restore a contest lock on a plot")
     @Permission("uxmplots.admin.unlock")
     @PlayerOnly
     public void unlock(Sender sender) {
         bench.unlock(sender.player().orElseThrow());
     }
 
-    @FromConfig(
-            value = "redstone",
-            fallbackName = "redstone",
-            description = "Switch a plot's redstone back on before its pause runs out")
+    @FromConfig(value = "redstone", fallbackName = "redstone", description = "Turn a plot's paused redstone back on")
     @Permission("uxmplots.admin.redstone")
     @PlayerOnly
     public void redstone(Sender sender) {
         bench.redstone(sender.player().orElseThrow());
     }
 
-    @FromConfig(value = "phase", fallbackName = "phase", description = "End the phase a contest is in")
+    @FromConfig(value = "phase", fallbackName = "phase", description = "End a contest's current phase")
     @Permission("uxmplots.admin.phase")
     public void phase(Sender sender, @Arg("contest") String contest) {
         bench.endPhase(sender.bukkit(), contest);
@@ -424,21 +413,21 @@ public final class AdminCommand {
     @FromConfig(
             value = "board-plant",
             fallbackName = "board plant",
-            description = "Plant a board where you are standing")
+            description = "Place a leaderboard where you stand")
     @Permission("uxmplots.admin.board")
     @PlayerOnly
     public void plant(Sender sender, @Arg("board") String board, @Arg("name") String name) {
         planting.plant(sender.player().orElseThrow(), board, name);
     }
 
-    @FromConfig(value = "board-uproot", fallbackName = "board uproot", description = "Take a board down")
+    @FromConfig(value = "board-uproot", fallbackName = "board uproot", description = "Remove a placed leaderboard")
     @Permission("uxmplots.admin.board")
     @PlayerOnly
     public void uproot(Sender sender, @Arg("name") String name) {
         planting.plant(sender.player().orElseThrow(), "", name);
     }
 
-    @FromConfig(value = "doctor", fallbackName = "doctor", description = "Ask how this plugin is")
+    @FromConfig(value = "doctor", fallbackName = "doctor", description = "Check the plugin and list any problem")
     @Permission("uxmplots.admin.doctor")
     public void doctor(Sender sender) {
         messages.send(sender.bukkit(), Keys.DOCTOR_HEADER);
@@ -446,6 +435,7 @@ public final class AdminCommand {
     }
 
     private void say(Sender sender, HealthReport report) {
+        HealthLines lines = new HealthLines(messages, Keys.DOCTOR_CHECKS);
         for (HealthReport.Entry entry : report.entries()) {
             messages.send(
                     sender.bukkit(),
@@ -454,8 +444,8 @@ public final class AdminCommand {
                         case WARN -> Keys.DOCTOR_WARN;
                         case FAIL -> Keys.DOCTOR_FAIL;
                     },
-                    Text.placeholder("check", entry.name()),
-                    Text.placeholder("said", entry.result().message()));
+                    Text.component("check", lines.name(sender.bukkit(), entry)),
+                    Text.component("said", lines.said(sender.bukkit(), entry)));
         }
         messages.send(sender.bukkit(), report.hasFailure() ? Keys.DOCTOR_UNWELL : Keys.DOCTOR_WELL);
     }

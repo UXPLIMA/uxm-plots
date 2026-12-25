@@ -91,20 +91,21 @@ public final class GenerateAhead {
         sinceMarked.clear();
     }
 
-    public List<String> progress() {
-        List<String> said = new ArrayList<>();
+    public record Progress(String world, long done, long total, boolean stopped, boolean waiting) {}
+
+    public List<Progress> progress() {
+        List<Progress> worldsAhead = new ArrayList<>();
         for (PlotWorldSpec world : worlds.all()) {
-            if (!world.pregen().runs()) {
-                continue;
+            if (world.pregen().runs()) {
+                worldsAhead.add(new Progress(
+                        world.world(),
+                        done.getOrDefault(world.world(), 0L),
+                        walkFor(world).total(),
+                        stopped.contains(world.world()),
+                        Boolean.TRUE.equals(waiting.get(world.world()))));
             }
-            Pregeneration walk = walkFor(world);
-            long at = done.getOrDefault(world.world(), 0L);
-            said.add(world.world() + " " + at + " of " + walk.total() + " chunks"
-                    + (stopped.contains(world.world())
-                            ? ", stopped by hand"
-                            : Boolean.TRUE.equals(waiting.get(world.world())) ? ", waiting for the server" : ""));
         }
-        return List.copyOf(said);
+        return List.copyOf(worldsAhead);
     }
 
     private void batch(PlotWorldSpec world, PregenPlan plan) {
