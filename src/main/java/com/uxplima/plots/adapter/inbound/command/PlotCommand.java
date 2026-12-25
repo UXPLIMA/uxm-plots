@@ -92,7 +92,7 @@ import com.uxplima.uxmlib.text.language.LanguageNames;
 import com.uxplima.uxmlib.text.message.Messages;
 import org.jspecify.annotations.Nullable;
 
-@FromConfig(value = PlotCommand.KEY, fallbackName = "plot", description = "Claim and manage a plot")
+@FromConfig(value = PlotCommand.KEY, fallbackName = "plot", description = "Open the plot menu")
 public final class PlotCommand {
 
     public static final String KEY = "plot";
@@ -283,7 +283,7 @@ public final class PlotCommand {
         wiring.hubWindow().accept(player);
     }
 
-    @FromConfig(value = "auto", fallbackName = "auto", description = "Take the next free plot and go to it")
+    @FromConfig(value = "auto", fallbackName = "auto", description = "Get the next free plot and go there")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void auto(Sender sender) {
@@ -306,7 +306,7 @@ public final class PlotCommand {
         wiring.travel().claimNearest(player, spec, from);
     }
 
-    @FromConfig(value = "claim", fallbackName = "claim", description = "Take the plot you are standing on")
+    @FromConfig(value = "claim", fallbackName = "claim", description = "Claim the plot you stand on")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void claim(Sender sender) {
@@ -316,7 +316,7 @@ public final class PlotCommand {
                         .claim(player, id, outcome -> wiring.purchases().said(player, outcome)));
     }
 
-    @FromConfig(value = "price", fallbackName = "price", description = "Read what your next plot costs")
+    @FromConfig(value = "price", fallbackName = "price", description = "See what your next plot costs")
     @Permission("uxmplots.claim")
     @PlayerOnly
     public void price(Sender sender) {
@@ -326,7 +326,7 @@ public final class PlotCommand {
                         wiring.replies().price(player, verbs.price().forNextPlot(player.getUniqueId(), id.world())));
     }
 
-    @FromConfig(value = "abandon", fallbackName = "abandon", description = "Give a plot of yours back")
+    @FromConfig(value = "abandon", fallbackName = "abandon", description = "Give up one of your plots")
     @Permission("uxmplots.abandon")
     @PlayerOnly
     public void abandon(Sender sender) {
@@ -342,7 +342,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "info", fallbackName = "info", description = "Read who owns the plot you are standing on")
+    @FromConfig(value = "info", fallbackName = "info", description = "See who owns the plot you stand on")
     @Permission("uxmplots.info")
     @PlayerOnly
     public void info(Sender sender) {
@@ -357,7 +357,7 @@ public final class PlotCommand {
                                         player, Keys.PLOT_INFO_UNCLAIMED, Text.placeholder("plot", id.toString()))));
     }
 
-    @FromConfig(value = "rate", fallbackName = "rate", description = "Say what you think of somebody else's plot")
+    @FromConfig(value = "rate", fallbackName = "rate", description = "Rate another player's plot")
     @Permission("uxmplots.rate")
     @PlayerOnly
     public void rate(Sender sender, @Arg(value = "stars", min = 1, max = 5) int stars) {
@@ -397,7 +397,7 @@ public final class PlotCommand {
                                                                 .categories()))));
     }
 
-    @FromConfig(value = "feel-list", fallbackName = "feel list", description = "Read what one kind has on offer")
+    @FromConfig(value = "feel-list", fallbackName = "feel list", description = "List the moods of one kind")
     @Permission("uxmplots.feel")
     @PlayerOnly
     public void feelList(Sender sender, @Arg("kind") String written) {
@@ -410,10 +410,7 @@ public final class PlotCommand {
         wiring.replies().feelings(asking, kind.get(), wiring.feelings());
     }
 
-    @FromConfig(
-            value = "feel",
-            fallbackName = "feel",
-            description = "Choose what a plot of yours sounds and looks like")
+    @FromConfig(value = "feel", fallbackName = "feel", description = "Choose how your plot sounds and looks")
     @Permission("uxmplots.feel")
     @PlayerOnly
     public void feel(
@@ -444,7 +441,7 @@ public final class PlotCommand {
                                         .orElse(choice.trim())));
     }
 
-    @FromConfig(value = "shop", fallbackName = "shop", description = "Read what a plot may wear")
+    @FromConfig(value = "shop", fallbackName = "shop", description = "Open the shop for plot extras")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void shop(Sender sender, @Arg(value = "kind", optional = true, def = "") String written) {
@@ -461,7 +458,7 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.shop().show(asking, kind));
     }
 
-    @FromConfig(value = "buy", fallbackName = "buy", description = "Buy something a plot may wear")
+    @FromConfig(value = "buy", fallbackName = "buy", description = "Buy an extra for a plot")
     @PlayerOnly
     public void buy(
             Sender sender,
@@ -488,7 +485,7 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.shop().buy(asking, kind, id));
     }
 
-    @FromConfig(value = "sell", fallbackName = "sell", description = "Put a plot of yours up for sale")
+    @FromConfig(value = "sell", fallbackName = "sell", description = "Put your plot up for sale")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void sell(
@@ -498,17 +495,14 @@ public final class PlotCommand {
         onThePlotUnder(sender, (player, plot) -> wiring.sales().list(player, plot, price, currency));
     }
 
-    @FromConfig(
-            value = "sell-cancel",
-            fallbackName = "sell cancel",
-            description = "Take a plot of yours off the market")
+    @FromConfig(value = "sell-cancel", fallbackName = "sell cancel", description = "Take your plot off the market")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void sellCancel(Sender sender) {
         onThePlotUnder(sender, (player, plot) -> wiring.sales().unlist(player, plot));
     }
 
-    @FromConfig(value = "rent", fallbackName = "rent", description = "Put a plot of yours up to rent, or take one")
+    @FromConfig(value = "rent", fallbackName = "rent", description = "Rent your plot out, or rent one")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void rent(
@@ -523,27 +517,21 @@ public final class PlotCommand {
         onThePlotUnder(sender, (player, plot) -> wiring.rents().offer(player, plot, price, currency, days));
     }
 
-    @FromConfig(
-            value = "rent-cancel",
-            fallbackName = "rent cancel",
-            description = "Stop offering a plot of yours to rent")
+    @FromConfig(value = "rent-cancel", fallbackName = "rent cancel", description = "Stop offering your plot for rent")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void rentCancel(Sender sender) {
         onThePlotUnder(sender, (player, plot) -> wiring.rents().withdraw(player, plot));
     }
 
-    @FromConfig(value = "merge", fallbackName = "merge", description = "Hold plots of yours as one")
+    @FromConfig(value = "merge", fallbackName = "merge", description = "Merge your plots into one")
     @Permission("uxmplots.merge")
     @PlayerOnly
     public void merge(Sender sender, @Arg("side") String side) {
         onThePlotUnder(sender, (player, plot) -> wiring.merges().merge(player, plot, side));
     }
 
-    @FromConfig(
-            value = "template",
-            fallbackName = "template",
-            description = "Put a layout the operator keeps down on a plot of yours")
+    @FromConfig(value = "template", fallbackName = "template", description = "Lay a saved layout on your plot")
     @Permission("uxmplots.template")
     @PlayerOnly
     public void template(Sender sender, @Arg(value = "name", optional = true, def = "") String name) {
@@ -555,28 +543,31 @@ public final class PlotCommand {
         onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().apply(player, plot, world, name));
     }
 
-    @FromConfig(value = "template-save", fallbackName = "template save", description = "Keep a plot as a layout")
+    @FromConfig(value = "template-save", fallbackName = "template save", description = "Save a plot as a layout")
     @Permission("uxmplots.template.save")
     @PlayerOnly
     public void templateSave(Sender sender, @Arg(value = "as", optional = true, def = "") String as) {
         onTheirOwnPlot(sender, (player, plot, world) -> wiring.templates().save(player, plot, world, as));
     }
 
-    @FromConfig(value = "unmerge", fallbackName = "unmerge", description = "Split a plot of yours back up")
+    @FromConfig(value = "unmerge", fallbackName = "unmerge", description = "Split your merged plot")
     @Permission("uxmplots.merge")
     @PlayerOnly
     public void unmerge(Sender sender) {
         onThePlotUnder(sender, (player, plot) -> wiring.merges().unmerge(player, plot));
     }
 
-    @FromConfig(value = "renting", fallbackName = "renting", description = "See the plots up to rent")
+    @FromConfig(value = "renting", fallbackName = "renting", description = "See the plots for rent")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void renting(Sender sender) {
         wiring.marketWindow().accept(player(sender));
     }
 
-    @FromConfig(value = "renting-mine", fallbackName = "renting mine", description = "Read what you rent and rent out")
+    @FromConfig(
+            value = "renting-mine",
+            fallbackName = "renting mine",
+            description = "See the plots you rent and rent out")
     @Permission("uxmplots.rent")
     @PlayerOnly
     public void rentingMine(Sender sender) {
@@ -584,7 +575,7 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.rents().mine(asking));
     }
 
-    @FromConfig(value = "slots", fallbackName = "slots", description = "Read how much room you have, and buy more")
+    @FromConfig(value = "slots", fallbackName = "slots", description = "See how many plots you can have, and buy more")
     @Permission("uxmplots.slots")
     @PlayerOnly
     public void slots(Sender sender) {
@@ -592,7 +583,7 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.slots().show(asking));
     }
 
-    @FromConfig(value = "slots-buy", fallbackName = "slots buy", description = "Buy room for another plot")
+    @FromConfig(value = "slots-buy", fallbackName = "slots buy", description = "Buy a slot for one more plot")
     @Permission("uxmplots.slots")
     @PlayerOnly
     public void slotsBuy(Sender sender) {
@@ -600,14 +591,14 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.slots().buy(asking));
     }
 
-    @FromConfig(value = "market", fallbackName = "market", description = "See the plots for sale and to rent")
+    @FromConfig(value = "market", fallbackName = "market", description = "See the plots for sale and for rent")
     @Permission("uxmplots.sell")
     @PlayerOnly
     public void market(Sender sender) {
         wiring.marketWindow().accept(player(sender));
     }
 
-    @FromConfig(value = "owned", fallbackName = "owned", description = "Read what you have bought from the shop")
+    @FromConfig(value = "owned", fallbackName = "owned", description = "See what you bought from the shop")
     @Permission("uxmplots.shop")
     @PlayerOnly
     public void owned(Sender sender) {
@@ -616,10 +607,7 @@ public final class PlotCommand {
                 wiring.replies().owned(asking, wiring.owning().everything(asking.getUniqueId()), wiring.shop()::offer));
     }
 
-    @FromConfig(
-            value = "outline",
-            fallbackName = "outline",
-            description = "Draw the edge of a plot in the air for a few seconds")
+    @FromConfig(value = "outline", fallbackName = "outline", description = "Show the edge of a plot for a few seconds")
     @Permission("uxmplots.outline")
     @PlayerOnly
     public void outline(Sender sender) {
@@ -632,27 +620,24 @@ public final class PlotCommand {
         messages.send(asking, Keys.PLOT_OUTLINE_SHOWN);
     }
 
-    @FromConfig(
-            value = "sponsor",
-            fallbackName = "sponsor",
-            description = "Read what a sponsored place in the gallery costs")
+    @FromConfig(value = "sponsor", fallbackName = "sponsor", description = "See what a sponsored gallery place costs")
     @Permission("uxmplots.sponsor")
     @PlayerOnly
     public void sponsorOffer(Sender sender) {
         wiring.showcase().offer(player(sender));
     }
 
-    @FromConfig(
-            value = "sponsor-buy",
-            fallbackName = "sponsor buy",
-            description = "Buy a sponsored place in the gallery")
+    @FromConfig(value = "sponsor-buy", fallbackName = "sponsor buy", description = "Buy a sponsored gallery place")
     @Permission("uxmplots.sponsor")
     @PlayerOnly
     public void sponsorBuy(Sender sender) {
         wiring.showcase().sponsor(player(sender));
     }
 
-    @FromConfig(value = "follow", fallbackName = "follow", description = "Follow a builder and hear what they build")
+    @FromConfig(
+            value = "follow",
+            fallbackName = "follow",
+            description = "Follow a builder and get news of their builds")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void follow(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -681,14 +666,14 @@ public final class PlotCommand {
                         wiring.replies().followed(player, verbs.follow().stop(player.getUniqueId(), subject), who));
     }
 
-    @FromConfig(value = "mute", fallbackName = "mute", description = "Keep following somebody without hearing about it")
+    @FromConfig(value = "mute", fallbackName = "mute", description = "Follow a builder without getting news")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void mute(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
         muting(sender, who, true);
     }
 
-    @FromConfig(value = "unmute", fallbackName = "unmute", description = "Hear from somebody you follow again")
+    @FromConfig(value = "unmute", fallbackName = "unmute", description = "Get news from a builder again")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void unmute(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -703,7 +688,7 @@ public final class PlotCommand {
                         .followed(player, verbs.follow().mute(player.getUniqueId(), subject, quiet), who));
     }
 
-    @FromConfig(value = "following", fallbackName = "following", description = "Read who you follow")
+    @FromConfig(value = "following", fallbackName = "following", description = "See who you follow")
     @Permission("uxmplots.follow")
     @PlayerOnly
     public void following(Sender sender) {
@@ -711,7 +696,7 @@ public final class PlotCommand {
         scheduler.async(() -> wiring.replies().following(asking, verbs.follow().followedBy(asking.getUniqueId())));
     }
 
-    @FromConfig(value = "members", fallbackName = "members", description = "See who builds here and who is kept off")
+    @FromConfig(value = "members", fallbackName = "members", description = "See who can build here and who is banned")
     @Permission("uxmplots.trust")
     @PlayerOnly
     public void members(Sender sender) {
@@ -719,7 +704,7 @@ public final class PlotCommand {
         plotUnder(player).ifPresent(plot -> wiring.membersWindow().accept(player, plot));
     }
 
-    @FromConfig(value = "trust", fallbackName = "trust", description = "Let somebody build on a plot of yours")
+    @FromConfig(value = "trust", fallbackName = "trust", description = "Let a player build on your plot")
     @Permission("uxmplots.trust")
     @PlayerOnly
     public void trust(
@@ -737,7 +722,7 @@ public final class PlotCommand {
                         .granted(player, verbs.grant().run(player.getUniqueId(), id, subject, grades.get())));
     }
 
-    @FromConfig(value = "untrust", fallbackName = "untrust", description = "Take that away again")
+    @FromConfig(value = "untrust", fallbackName = "untrust", description = "Stop a player from building on your plot")
     @Permission("uxmplots.trust")
     @PlayerOnly
     public void untrust(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -748,7 +733,7 @@ public final class PlotCommand {
                         wiring.replies().revoked(player, verbs.revoke().run(player.getUniqueId(), id, subject)));
     }
 
-    @FromConfig(value = "ban", fallbackName = "ban", description = "Keep somebody off a plot of yours")
+    @FromConfig(value = "ban", fallbackName = "ban", description = "Ban a player from your plot")
     @Permission("uxmplots.ban")
     @PlayerOnly
     public void ban(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -759,7 +744,7 @@ public final class PlotCommand {
                         wiring.replies().banned(player, verbs.ban().run(player.getUniqueId(), id, subject)));
     }
 
-    @FromConfig(value = "unban", fallbackName = "unban", description = "Let somebody back in")
+    @FromConfig(value = "unban", fallbackName = "unban", description = "Unban a player from your plot")
     @Permission("uxmplots.ban")
     @PlayerOnly
     public void unban(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String who) {
@@ -770,7 +755,7 @@ public final class PlotCommand {
                         wiring.replies().lifted(player, verbs.lift().run(player.getUniqueId(), id, subject)));
     }
 
-    @FromConfig(value = "name", fallbackName = "name", description = "Write a name on a plot of yours")
+    @FromConfig(value = "name", fallbackName = "name", description = "Name your plot")
     @Permission("uxmplots.name")
     @PlayerOnly
     public void name(Sender sender, @Arg(value = "name", optional = true, greedy = true) String written) {
@@ -803,7 +788,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "clear", fallbackName = "clear", description = "Take down what you built, keeping the ground")
+    @FromConfig(value = "clear", fallbackName = "clear", description = "Clear your builds and keep the ground")
     @Permission("uxmplots.clear")
     @PlayerOnly
     public void clear(Sender sender) {
@@ -820,86 +805,77 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(
-            value = "floor",
-            fallbackName = "floor",
-            description = "Lay one of the world's floors on a plot of yours")
+    @FromConfig(value = "floor", fallbackName = "floor", description = "Change the floor of your plot")
     @Permission("uxmplots.floor")
     @PlayerOnly
     public void floor(Sender sender, @Arg("pattern") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.FLOOR, named));
     }
 
-    @FromConfig(value = "floor-list", fallbackName = "floor list", description = "Read the floors this world offers")
+    @FromConfig(value = "floor-list", fallbackName = "floor list", description = "List the floors you can use")
     @Permission("uxmplots.floor")
     @PlayerOnly
     public void floorList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.FLOOR));
     }
 
-    @FromConfig(value = "wall", fallbackName = "wall", description = "Build the ring around a plot of yours")
+    @FromConfig(value = "wall", fallbackName = "wall", description = "Change the wall around your plot")
     @Permission("uxmplots.wall")
     @PlayerOnly
     public void wall(Sender sender, @Arg("pattern") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.WALL, named));
     }
 
-    @FromConfig(value = "wall-list", fallbackName = "wall list", description = "Read the walls this world offers")
+    @FromConfig(value = "wall-list", fallbackName = "wall list", description = "List the walls you can use")
     @Permission("uxmplots.wall")
     @PlayerOnly
     public void wallList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.WALL));
     }
 
-    @FromConfig(value = "border", fallbackName = "border", description = "Lay a border on the wall of a plot of yours")
+    @FromConfig(value = "border", fallbackName = "border", description = "Change the border on top of your plot's wall")
     @Permission("uxmplots.border")
     @PlayerOnly
     public void border(Sender sender, @Arg("pattern") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.BORDER, named));
     }
 
-    @FromConfig(
-            value = "ground",
-            fallbackName = "ground",
-            description = "Fill what a plot of yours is made of under its floor")
+    @FromConfig(value = "ground", fallbackName = "ground", description = "Change what is under your plot's floor")
     @Permission("uxmplots.ground")
     @PlayerOnly
     public void ground(Sender sender, @Arg("pattern") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().lay(player, id, world, Surface.GROUND, named));
     }
 
-    @FromConfig(
-            value = "biome",
-            fallbackName = "biome",
-            description = "Put one of the world's biomes on a plot of yours")
+    @FromConfig(value = "biome", fallbackName = "biome", description = "Change the biome of your plot")
     @Permission("uxmplots.biome")
     @PlayerOnly
     public void biome(Sender sender, @Arg("biome") String named) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.biomes().set(player, id, world, named));
     }
 
-    @FromConfig(value = "biome-list", fallbackName = "biome list", description = "Read the biomes this world offers")
+    @FromConfig(value = "biome-list", fallbackName = "biome list", description = "List the biomes you can use")
     @Permission("uxmplots.biome")
     @PlayerOnly
     public void biomeList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.biomes().list(player, world));
     }
 
-    @FromConfig(value = "ground-list", fallbackName = "ground list", description = "Read the grounds this world offers")
+    @FromConfig(value = "ground-list", fallbackName = "ground list", description = "List the grounds you can use")
     @Permission("uxmplots.ground")
     @PlayerOnly
     public void groundList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.GROUND));
     }
 
-    @FromConfig(value = "border-list", fallbackName = "border list", description = "Read the borders this world offers")
+    @FromConfig(value = "border-list", fallbackName = "border list", description = "List the borders you can use")
     @Permission("uxmplots.border")
     @PlayerOnly
     public void borderList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.surfaces().list(player, world, Surface.BORDER));
     }
 
-    @FromConfig(value = "reset", fallbackName = "reset", description = "Put a plot of yours back as it was generated")
+    @FromConfig(value = "reset", fallbackName = "reset", description = "Reset your plot to how it was generated")
     @Permission("uxmplots.reset")
     @PlayerOnly
     public void reset(Sender sender) {
@@ -916,7 +892,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Take a picture of a plot of yours")
+    @FromConfig(value = "snapshot", fallbackName = "snapshot", description = "Save a snapshot of your plot")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshot(Sender sender) {
@@ -926,20 +902,14 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(
-            value = "snapshot-list",
-            fallbackName = "snapshot list",
-            description = "Read the pictures you have taken")
+    @FromConfig(value = "snapshot-list", fallbackName = "snapshot list", description = "List your snapshots")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotList(Sender sender) {
         onTheirOwnPlot(sender, (player, id, world) -> wiring.snapshots().list(player, id));
     }
 
-    @FromConfig(
-            value = "snapshot-restore",
-            fallbackName = "snapshot restore",
-            description = "Put one of your pictures back")
+    @FromConfig(value = "snapshot-restore", fallbackName = "snapshot restore", description = "Restore a snapshot")
     @Permission("uxmplots.snapshot")
     @PlayerOnly
     public void snapshotRestore(Sender sender, @Arg("name") String name) {
@@ -956,7 +926,7 @@ public final class PlotCommand {
                                 wiring.replies().commandLine("snapshot-restore") + " " + name));
     }
 
-    @FromConfig(value = "flag", fallbackName = "flag", description = "Read and change the flags on a plot of yours")
+    @FromConfig(value = "flag", fallbackName = "flag", description = "See and change the settings of your plot")
     @Permission("uxmplots.flag")
     @PlayerOnly
     public void flag(
@@ -985,7 +955,7 @@ public final class PlotCommand {
                         .flagSet(player, verbs.flag().run(player.getUniqueId(), id, flag.get(), wanted), world));
     }
 
-    @FromConfig(value = "tag", fallbackName = "tag", description = "Put a word on a plot of yours")
+    @FromConfig(value = "tag", fallbackName = "tag", description = "Tag your plot")
     @Permission("uxmplots.tag")
     @PlayerOnly
     public void tag(Sender sender, @Arg("tag") String written) {
@@ -1024,7 +994,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "tags", fallbackName = "tags", description = "Read the words a plot wears")
+    @FromConfig(value = "tags", fallbackName = "tags", description = "See the tags of a plot")
     @Permission("uxmplots.tag")
     @PlayerOnly
     public void tags(Sender sender) {
@@ -1033,7 +1003,7 @@ public final class PlotCommand {
                 (player, id) -> wiring.replies().tags(player, wiring.plots().find(id), wiring.tags()));
     }
 
-    @FromConfig(value = "visiting", fallbackName = "visiting", description = "Say who may come to a plot of yours")
+    @FromConfig(value = "visiting", fallbackName = "visiting", description = "Choose who may visit your plot")
     @Permission("uxmplots.visiting")
     @PlayerOnly
     public void visiting(Sender sender, @Arg("policy") String written) {
@@ -1050,7 +1020,7 @@ public final class PlotCommand {
                                 player, verbs.listing().policy(player.getUniqueId(), id, policy.get()), policy.get()));
     }
 
-    @FromConfig(value = "hide", fallbackName = "hide", description = "Keep a plot of yours out of the gallery")
+    @FromConfig(value = "hide", fallbackName = "hide", description = "Hide your plot from the gallery")
     @Permission("uxmplots.hide")
     @PlayerOnly
     public void hide(Sender sender, @Arg(value = "value", optional = true, def = "") String value) {
@@ -1076,7 +1046,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "flags", fallbackName = "flags", description = "Read every flag and what it does")
+    @FromConfig(value = "flags", fallbackName = "flags", description = "List every plot setting and what it does")
     @Permission("uxmplots.flag")
     @PlayerOnly
     public void flags(Sender sender) {
@@ -1086,7 +1056,7 @@ public final class PlotCommand {
                         wiring.replies().flags(player, wiring.plots().find(id), world));
     }
 
-    @FromConfig(value = "home", fallbackName = "home", description = "Go to a plot of your own")
+    @FromConfig(value = "home", fallbackName = "home", description = "Teleport to your plot")
     @Permission("uxmplots.home")
     @PlayerOnly
     public void home(Sender sender, @Arg(value = "number", optional = true, def = "1", min = 1) int number) {
@@ -1096,7 +1066,7 @@ public final class PlotCommand {
                         player, wiring.plots().ownedBy(player.getUniqueId()), number, Keys.PLOT_NONE_OF_YOUR_OWN));
     }
 
-    @FromConfig(value = "tp", fallbackName = "tp", description = "Go to a plot by its coordinates")
+    @FromConfig(value = "tp", fallbackName = "tp", description = "Teleport to a plot by its coordinates")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void tp(Sender sender, @Arg(value = "plot", greedy = true) String written) {
@@ -1109,7 +1079,7 @@ public final class PlotCommand {
     @FromConfig(
             value = "session-open",
             fallbackName = "session open",
-            description = "Open a plot of yours for others to build on")
+            description = "Open your plot for others to build on")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionOpen(Sender sender, @Arg(value = "minutes", min = 1, max = 1440) int minutes) {
@@ -1132,7 +1102,7 @@ public final class PlotCommand {
                         wiring.replies().session(player, verbs.sessions().close(player.getUniqueId(), id)));
     }
 
-    @FromConfig(value = "session-join", fallbackName = "session join", description = "Join somebody's building session")
+    @FromConfig(value = "session-join", fallbackName = "session join", description = "Join a building session")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessionJoin(Sender sender) {
@@ -1152,14 +1122,14 @@ public final class PlotCommand {
                         wiring.replies().session(player, verbs.sessions().leave(player.getUniqueId(), id)));
     }
 
-    @FromConfig(value = "sessions", fallbackName = "sessions", description = "See the sessions you can join")
+    @FromConfig(value = "sessions", fallbackName = "sessions", description = "List the sessions you can join")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void sessions(Sender sender) {
         wiring.sessionWindow().accept(player(sender));
     }
 
-    @FromConfig(value = "session", fallbackName = "session", description = "Read the sessions that are open")
+    @FromConfig(value = "session", fallbackName = "session", description = "See the open building sessions")
     @Permission("uxmplots.session")
     @PlayerOnly
     public void session(Sender sender) {
@@ -1169,7 +1139,7 @@ public final class PlotCommand {
                         wiring.replies().sessionRunning(player, verbs.sessions().running(id), java.time.Instant.now()));
     }
 
-    @FromConfig(value = "report", fallbackName = "report", description = "Say there is something wrong with a build")
+    @FromConfig(value = "report", fallbackName = "report", description = "Report a build to staff")
     @Permission("uxmplots.report")
     @PlayerOnly
     public void report(Sender sender, @Arg(value = "reason", greedy = true) String reason) {
@@ -1212,7 +1182,7 @@ public final class PlotCommand {
                 Text.placeholder("limit", limit), Text.placeholder("left", left));
     }
 
-    @FromConfig(value = "chat", fallbackName = "chat", description = "Talk to the people standing in this plot")
+    @FromConfig(value = "chat", fallbackName = "chat", description = "Chat with the players on this plot")
     @Permission("uxmplots.chat")
     @PlayerOnly
     public void chat(Sender sender) {
@@ -1221,14 +1191,17 @@ public final class PlotCommand {
         messages.send(player, on ? Keys.PLOT_CHAT_ON : Keys.PLOT_CHAT_OFF);
     }
 
-    @FromConfig(value = "leaderboard", fallbackName = "leaderboard", description = "Read one of the boards")
+    @FromConfig(value = "leaderboard", fallbackName = "leaderboard", description = "See a leaderboard")
     @Permission("uxmplots.leaderboard")
     @PlayerOnly
     public void leaderboard(Sender sender) {
         wiring.boardWindow().accept(player(sender));
     }
 
-    @FromConfig(value = "leaderboard-show", fallbackName = "leaderboard show", description = "Read one board in full")
+    @FromConfig(
+            value = "leaderboard-show",
+            fallbackName = "leaderboard show",
+            description = "See one leaderboard in full")
     @Permission("uxmplots.leaderboard")
     public void leaderboard(Sender sender, @Arg("board") String named) {
         Optional<com.uxplima.plots.domain.board.BoardKind> kind = com.uxplima.plots.domain.board.BoardKind.parse(named);
@@ -1257,14 +1230,14 @@ public final class PlotCommand {
         }
     }
 
-    @FromConfig(value = "level", fallbackName = "level", description = "Read how far a plot has climbed")
+    @FromConfig(value = "level", fallbackName = "level", description = "See the level of a plot")
     @Permission("uxmplots.level")
     @PlayerOnly
     public void level(Sender sender) {
         onThePlotUnder(sender, (player, id) -> wiring.levelWindow().accept(player, id));
     }
 
-    @FromConfig(value = "tip", fallbackName = "tip", description = "Tip the builder of a plot you are standing in")
+    @FromConfig(value = "tip", fallbackName = "tip", description = "Tip the builder of the plot you stand on")
     @Permission("uxmplots.tip")
     @PlayerOnly
     public void tip(
@@ -1293,7 +1266,7 @@ public final class PlotCommand {
         });
     }
 
-    @FromConfig(value = "tips", fallbackName = "tips", description = "Read what a plot has been tipped")
+    @FromConfig(value = "tips", fallbackName = "tips", description = "See the tips a plot got")
     @Permission("uxmplots.tip")
     @PlayerOnly
     public void tips(Sender sender) {
@@ -1325,7 +1298,7 @@ public final class PlotCommand {
         }
     }
 
-    @FromConfig(value = "sign", fallbackName = "sign", description = "Leave a line in somebody's guestbook")
+    @FromConfig(value = "sign", fallbackName = "sign", description = "Sign a plot's guestbook")
     @Permission("uxmplots.guestbook")
     @PlayerOnly
     public void sign(Sender sender, @Arg(value = "note", greedy = true) String written) {
@@ -1350,14 +1323,14 @@ public final class PlotCommand {
         wiring.gallery().open(player(sender));
     }
 
-    @FromConfig(value = "random", fallbackName = "random", description = "Go to a plot nobody sent you to")
+    @FromConfig(value = "random", fallbackName = "random", description = "Visit a random plot")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void random(Sender sender) {
         wiring.randomVisit().send(player(sender));
     }
 
-    @FromConfig(value = "visit", fallbackName = "visit", description = "Go to somebody's plot, or to a plot")
+    @FromConfig(value = "visit", fallbackName = "visit", description = "Visit a player's plot")
     @Permission("uxmplots.visit")
     @PlayerOnly
     public void visit(Sender sender, @Arg(value = "target", greedy = true) String written) {
@@ -1532,7 +1505,7 @@ public final class PlotCommand {
         };
     }
 
-    @FromConfig(value = "lang", fallbackName = "lang", description = "Choose the language you read this plugin in")
+    @FromConfig(value = "lang", fallbackName = "lang", description = "Show your language and the ones you can pick")
     @Permission("uxmplots.language")
     @PlayerOnly
     public void language(Sender sender) {
@@ -1544,7 +1517,7 @@ public final class PlotCommand {
         messages.send(player, Keys.LANGUAGE_CHOICES, Text.component("languages", available(player)));
     }
 
-    @FromConfig(value = "lang-set", fallbackName = "lang set", description = "Set your language")
+    @FromConfig(value = "lang-set", fallbackName = "lang set", description = "Choose the language you read")
     @Permission("uxmplots.language")
     @PlayerOnly
     public void setLanguage(Sender sender, @Arg("language") @SuggestUsing(LanguageSuggestions.KEY) String language) {
@@ -1585,7 +1558,7 @@ public final class PlotCommand {
     @FromConfig(
             value = "lang-set-player",
             fallbackName = "lang set-player",
-            description = "Set the language another player reads")
+            description = "Set another player's language")
     @Permission("uxmplots.admin.language")
     public void setLanguageOf(
             Sender sender,
@@ -1597,7 +1570,7 @@ public final class PlotCommand {
     @FromConfig(
             value = "lang-reset-player",
             fallbackName = "lang reset-player",
-            description = "Clear the language another player chose")
+            description = "Clear another player's language choice")
     @Permission("uxmplots.admin.language")
     public void resetLanguageOf(Sender sender, @Arg("player") @SuggestUsing(PlayerNames.KEY) String name) {
         anotherPlayer().reset(sender.bukkit(), name);
